@@ -32,7 +32,11 @@ def _ensure_compiled() -> ctypes.CDLL | None:
     if not _SRC.exists():
         _COMPILE_ERROR = f"Missing {_SRC}"
         return None
-    needs_compile = (not _LIB_PATH.exists()) or (_SRC.stat().st_mtime > _LIB_PATH.stat().st_mtime)
+    src_mtime = _SRC.stat().st_mtime
+    hdr = _DIR / "c_gf2_lanczos.h"
+    if hdr.exists():
+        src_mtime = max(src_mtime, hdr.stat().st_mtime)
+    needs_compile = (not _LIB_PATH.exists()) or (src_mtime > _LIB_PATH.stat().st_mtime)
     if needs_compile:
         cmd = [
             "gcc",
@@ -41,6 +45,7 @@ def _ensure_compiled() -> ctypes.CDLL | None:
             "-fopenmp",
             "-std=gnu99",
             "-Wall",
+            "-Werror",
             "-shared",
             "-fPIC",
             "-I/home/linuxbrew/.linuxbrew/include",
@@ -297,4 +302,73 @@ def run_siqs_turbo_thread_scaling(
         "seed": seed,
         "max_speedup": max(r["speedup"] for r in rows) if rows else 1.0,
         "rows": rows,
+    }
+
+
+def run_siqs_turbo_v2_record_ladder(
+    bits_specs: tuple[tuple[int, int, float], ...] = (
+        (120, 3, 10.0),
+        (144, 3, 15.0),
+        (176, 3, 25.0),
+        (192, 3, 30.0),
+        (208, 2, 40.0),
+        (224, 2, 50.0),
+        (240, 2, 65.0),
+        (256, 2, 90.0),
+        (264, 1, 95.0),
+    ),
+    seed_base: int = 9951,
+) -> dict[str, Any]:
+    """Push APEX-SIQS Turbo v2 (SGE + Block Lanczos + uint8 SWAR + 2LP) up to 256-264b."""
+    rows: list[dict[str, Any]] = []
+    bits_for_fals: list[int] = []
+    work_for_fals: list[float] = []
+    sr_for_fals: list[float] = []
+    highest_bits_cracked = 0
+
+    for bits, n_seeds, to_s in bits_specs:
+        solved_cnt = 0
+        times_ms: list[float] = []
+        last_stats: dict[str, Any] = {}
+        for s_off in range(n_seeds):
+            n, _, _ = generate_balanced_semiprime(bits, random.Random(seed_base + bits * 100 + s_off))
+            res = apex_siqs_turbo(n, timeout_s=to_s)
+            last_stats = res.stats
+            if res.solved and verify_factorization(n, res.factors):
+                solved_cnt += 1
+                times_ms.append(res.elapsed_s * 1000.0)
+            else:
+                times_ms.append(to_s * 1000.0)
+        sr = solved_cnt / float(n_seeds)
+        med = statistics.median(times_ms)
+        if solved_cnt > 0:
+            highest_bits_cracked = max(highest_bits_cracked, bits)
+        bits_for_fals.append(bits)
+        work_for_fals.append(med)
+        sr_for_fals.append(sr)
+        rows.append({
+            "bits": bits,
+            "n_seeds": n_seeds,
+            "solved": solved_cnt,
+            "solve_rate": round(sr, 3),
+            "median_ms": round(med, 2),
+            "fb_size": int(last_stats.get("fb_size", 0)),
+            "n_polys": int(last_stats.get("n_polys", 0)),
+            "n_1lp_cycles": int(last_stats.get("n_1lp_cycles", 0)),
+            "n_2lp_cycles": int(last_stats.get("n_2lp_cycles", 0)),
+            "t_linalg_ms": round(float(last_stats.get("t_linalg_ms", 0.0)), 2),
+            "n_threads": int(last_stats.get("n_threads", 0)),
+        })
+
+    fals = falsify_scaling_claim(
+        bits_for_fals,
+        work_for_fals,
+        solve_rates=sr_for_fals,
+        name="APEX-SIQS Turbo v2 (Block Lanczos + 2LP)",
+        work_unit="ms",
+    )
+    return {
+        "highest_bits_cracked": highest_bits_cracked,
+        "rows": rows,
+        "falsifier": fals,
     }

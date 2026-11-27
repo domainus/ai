@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "c_gf2_lanczos.h"
+
 /* ========================================================================= */
 /* 64-bit / 128-bit modular helpers, Miller-Rabin, Tonelli-Shanks, Brent-Rho */
 /* ========================================================================= */
@@ -1059,6 +1061,114 @@ static int cmp_colstat_desc(const void *a, const void *b) {
     return (ca->idx > cb->idx) ? 1 : -1;
 }
 
+static int solve_gf2_sparse_lanczos_and_factor(
+    const mpz_t m,
+    const uint32_t *fb,
+    int fb_size,
+    const RelItem *rels,
+    int n_rels,
+    int n_threads,
+    mpz_t factor_out,
+    double deadline
+) {
+    int n_rows = fb_size + 1;
+    int32_t *col_ptr = (int32_t *)malloc((size_t)(n_rels + 1) * sizeof(int32_t));
+    if (!col_ptr) return -1;
+    size_t nnz = 0;
+    for (int r = 0; r < n_rels; ++r) {
+        col_ptr[r] = (int32_t)nnz;
+        nnz += (size_t)rels[r].n_odd + (rels[r].sign ? 1ULL : 0ULL);
+    }
+    col_ptr[n_rels] = (int32_t)nnz;
+
+    int32_t *col_rows = (int32_t *)malloc((nnz > 0 ? nnz : 1ULL) * sizeof(int32_t));
+    uint64_t *deps_out = (uint64_t *)calloc((size_t)n_rels, sizeof(uint64_t));
+    if (!col_rows || !deps_out) {
+        free(col_ptr); free(col_rows); free(deps_out);
+        return -1;
+    }
+
+    size_t pos = 0;
+    for (int r = 0; r < n_rels; ++r) {
+        if (rels[r].sign) col_rows[pos++] = 0;
+        for (int32_t k = 0; k < rels[r].n_odd; ++k) {
+            col_rows[pos++] = 1 + rels[r].odd_fb[k];
+        }
+    }
+
+    GF2Stats gst;
+    int nv = gf2_lanczos_solve(n_rows, n_rels, col_ptr, col_rows, n_threads, deps_out, &gst);
+    free(col_ptr);
+    free(col_rows);
+    if (nv <= 0) {
+        free(deps_out);
+        return (nv < 0) ? -1 : 0;
+    }
+
+    int solved = 0;
+    int *exp_sum = (int *)calloc((size_t)fb_size, sizeof(int));
+    if (!exp_sum) {
+        free(deps_out);
+        return -1;
+    }
+    mpz_t x_prod, y_prod, p_pow, g_val, diff;
+    mpz_init(x_prod); mpz_init(y_prod); mpz_init(p_pow); mpz_init(g_val); mpz_init(diff);
+
+    int deps_limit = (nv < 48) ? nv : 48;
+    for (int vi = 0; vi < deps_limit; ++vi) {
+        if (omp_get_wtime() >= deadline) break;
+        uint64_t vmask = 1ULL << vi;
+        mpz_set_ui(x_prod, 1UL);
+        mpz_set_ui(y_prod, 1UL);
+        memset(exp_sum, 0, (size_t)fb_size * sizeof(int));
+        int weight = 0;
+
+        for (int r = 0; r < n_rels; ++r) {
+            if ((deps_out[r] & vmask) == 0ULL) continue;
+            ++weight;
+            const RelItem *ri = &rels[r];
+            mpz_mul(x_prod, x_prod, ri->x_mod);
+            mpz_mod(x_prod, x_prod, m);
+            if (mpz_cmp_ui(ri->y_extra, 1UL) != 0) {
+                mpz_mul(y_prod, y_prod, ri->y_extra);
+                mpz_mod(y_prod, y_prod, m);
+            }
+            for (int32_t k = 0; k < ri->n_odd; ++k) {
+                exp_sum[ri->odd_fb[k]]++;
+            }
+        }
+        if (weight < 1) continue;
+        for (int fi = 0; fi < fb_size; ++fi) {
+            int half_e = exp_sum[fi] >> 1;
+            if (half_e > 0) {
+                mpz_ui_pow_ui(p_pow, (unsigned long)fb[fi], (unsigned long)half_e);
+                mpz_mul(y_prod, y_prod, p_pow);
+                mpz_mod(y_prod, y_prod, m);
+            }
+        }
+
+        mpz_sub(diff, x_prod, y_prod);
+        mpz_gcd(g_val, diff, m);
+        if (mpz_cmp_ui(g_val, 1UL) > 0 && mpz_cmp(g_val, m) < 0) {
+            mpz_set(factor_out, g_val);
+            solved = 1;
+            break;
+        }
+        mpz_add(diff, x_prod, y_prod);
+        mpz_gcd(g_val, diff, m);
+        if (mpz_cmp_ui(g_val, 1UL) > 0 && mpz_cmp(g_val, m) < 0) {
+            mpz_set(factor_out, g_val);
+            solved = 1;
+            break;
+        }
+    }
+
+    mpz_clear(x_prod); mpz_clear(y_prod); mpz_clear(p_pow); mpz_clear(g_val); mpz_clear(diff);
+    free(exp_sum);
+    free(deps_out);
+    return solved;
+}
+
 static int solve_gf2_and_factor(
     const mpz_t m,
     const uint32_t *fb,
@@ -1070,6 +1180,9 @@ static int solve_gf2_and_factor(
     double deadline
 ) {
     if (n_rels < 2) return 0;
+    if (n_rels >= 2500) {
+        return solve_gf2_sparse_lanczos_and_factor(m, fb, fb_size, rels, n_rels, n_threads, factor_out, deadline);
+    }
     int n_cols = fb_size + 1; /* bit 0 = sign (-1), bit 1+fi = fb[fi] */
 
     int *row_active = (int *)malloc((size_t)n_rels * sizeof(int));
@@ -1430,17 +1543,32 @@ static void select_siqs_params(int nk_bits, int *fb_target_out, int *m_out, int 
     } else if (nk_bits <= 192) {
         fb_d = 3200.0 + (6200.0 - 3200.0) * (nk_bits - 176) / 16.0;
         m_val = 196608;
-        skip = 43; lp1m = 70.0; lp2m = 700.0;
-    } else {
-        fb_d = 6200.0 + (9500.0 - 6200.0) * (nk_bits - 192) / 8.0;
-        if (nk_bits > 200) fb_d += (nk_bits - 200) * 500.0;
-        if (fb_d > 24000.0) fb_d = 24000.0;
+        skip = 43; lp1m = 60.0; lp2m = 450.0;
+    } else if (nk_bits <= 208) {
+        fb_d = 5800.0 + (10500.0 - 5800.0) * (nk_bits - 192) / 16.0;
         m_val = 262144;
-        skip = 43; lp1m = 80.0; lp2m = 800.0;
+        skip = 43; lp1m = 65.0; lp2m = 550.0;
+    } else if (nk_bits <= 224) {
+        fb_d = 10500.0 + (17500.0 - 10500.0) * (nk_bits - 208) / 16.0;
+        m_val = 262144;
+        skip = 47; lp1m = 75.0; lp2m = 700.0;
+    } else if (nk_bits <= 240) {
+        fb_d = 17500.0 + (26000.0 - 17500.0) * (nk_bits - 224) / 16.0;
+        m_val = 327680;
+        skip = 47; lp1m = 85.0; lp2m = 850.0;
+    } else if (nk_bits <= 256) {
+        fb_d = 26000.0 + (36000.0 - 26000.0) * (nk_bits - 240) / 16.0;
+        m_val = 393216;
+        skip = 53; lp1m = 95.0; lp2m = 1000.0;
+    } else {
+        fb_d = 36000.0 + (double)(nk_bits - 256) * 1000.0;
+        if (fb_d > 56000.0) fb_d = 56000.0;
+        m_val = 393216;
+        skip = 53; lp1m = 105.0; lp2m = 1100.0;
     }
     int fb_i = (int)llround(fb_d);
     if (fb_i < 48) fb_i = 48;
-    if (fb_i > 32000) fb_i = 32000;
+    if (fb_i > 68000) fb_i = 68000;
     *fb_target_out = fb_i;
     *m_out = m_val;
     *s_out = s_val;
@@ -1516,7 +1644,7 @@ int siqs_turbo_factor_c(
     const int NUM_SEG = 8;
     int align = (nk_bits >= 112) ? BLOCK_SIZE : 4096;
     M = ((M + align - 1) / align) * align;
-    if (M > 262144) M = 262144;
+    if (M > 393216) M = 393216;
     int sieve_len = 2 * M;
     int seg_len = sieve_len / NUM_SEG;
 
@@ -1593,11 +1721,11 @@ int siqs_turbo_factor_c(
     int *sieve_fi = (int *)malloc((size_t)fb_size * sizeof(int));
     uint32_t *sieve_p = (uint32_t *)malloc((size_t)fb_size * sizeof(uint32_t));
     uint32_t *sieve_r = (uint32_t *)malloc((size_t)fb_size * sizeof(uint32_t));
-    uint16_t *sieve_logp = (uint16_t *)malloc((size_t)fb_size * sizeof(uint16_t));
+    uint8_t *sieve_logp = (uint8_t *)malloc((size_t)fb_size * sizeof(uint8_t));
     uint64_t *sieve_recip = (uint64_t *)malloc((size_t)fb_size * sizeof(uint64_t));
     int n_sieve_all = 0;
 
-    const int LOG_SCALE = 8;
+    const int LOG_SCALE = 1;
     double small_skip_bits = 1.0;
     for (int i = 1; i < fb_size; ++i) {
         uint32_t p = fb[i];
@@ -1609,7 +1737,9 @@ int siqs_turbo_factor_c(
             sieve_fi[n_sieve_all] = i;
             sieve_p[n_sieve_all] = p;
             sieve_r[n_sieve_all] = fb_roots[i];
-            sieve_logp[n_sieve_all] = (uint16_t)llround(log2((double)p) * (double)LOG_SCALE);
+            long lp_i = llround(log2((double)p));
+            if (lp_i < 1L) lp_i = 1L;
+            sieve_logp[n_sieve_all] = (uint8_t)lp_i;
             sieve_recip[n_sieve_all] = (1ULL << 43) / (uint64_t)p;
             ++n_sieve_all;
         }
@@ -1622,12 +1752,17 @@ int siqs_turbo_factor_c(
             sieve_fi[n_sieve_all] = i;
             sieve_p[n_sieve_all] = p;
             sieve_r[n_sieve_all] = fb_roots[i];
-            sieve_logp[n_sieve_all] = (uint16_t)llround(log2((double)p) * (double)LOG_SCALE);
+            long lp_i = llround(log2((double)p));
+            if (lp_i < 1L) lp_i = 1L;
+            sieve_logp[n_sieve_all] = (uint8_t)lp_i;
             sieve_recip[n_sieve_all] = (1ULL << 43) / (uint64_t)p;
             ++n_sieve_all;
         }
     }
-    double total_fudge_bits = small_skip_bits + log2((double)lp1_bound) + 1.5 - 1.5;
+    double extra_2lp = (nk_bits >= 176) ? fmin(11.5, 4.5 + 0.14 * (double)(nk_bits - 176)) : 0.8;
+    double max_fudge_lp2 = small_skip_bits + log2((double)lp2_bound) - 2.0;
+    double total_fudge_bits = small_skip_bits + log2((double)lp1_bound) + extra_2lp;
+    if (total_fudge_bits > max_fudge_lp2) total_fudge_bits = max_fudge_lp2;
 
     mpz_t two_nk, a_target_z;
     mpz_init(two_nk);
@@ -1694,10 +1829,10 @@ int siqs_turbo_factor_c(
             int32_t *s2 = (int32_t *)malloc((size_t)n_sieve_all * sizeof(int32_t));
             int32_t *cur1 = (int32_t *)malloc((size_t)n_sieve_all * sizeof(int32_t));
             int32_t *cur2 = (int32_t *)malloc((size_t)n_sieve_all * sizeof(int32_t));
-            uint16_t *act_lp = (uint16_t *)malloc((size_t)n_sieve_all * sizeof(uint16_t));
+            uint8_t *act_lp = (uint8_t *)malloc((size_t)n_sieve_all * sizeof(uint8_t));
             uint64_t *act_recip = (uint64_t *)malloc((size_t)n_sieve_all * sizeof(uint64_t));
             int32_t *deltas = (int32_t *)malloc((size_t)15 * (size_t)n_sieve_all * sizeof(int32_t));
-            uint16_t *buf = (uint16_t *)malloc((size_t)BLOCK_SIZE * sizeof(uint16_t));
+            uint8_t *buf = (uint8_t *)malloc((size_t)BLOCK_SIZE * sizeof(uint8_t));
             int32_t *td_odd = (int32_t *)malloc(256 * sizeof(int32_t));
             int32_t td_cap = 256;
             uint16_t seg_thresh[8];
@@ -1851,11 +1986,27 @@ int siqs_turbo_factor_c(
                     for (int b_start = 0; b_start < sieve_len; b_start += BLOCK_SIZE) {
                         int blen = sieve_len - b_start;
                         if (blen > BLOCK_SIZE) blen = BLOCK_SIZE;
-                        memset(buf, 0, (size_t)blen * sizeof(uint16_t));
+
+                        /* Find minimum segment threshold across this block for unsigned 0x80 SWAR fast-skip */
+                        uint16_t blk_min_th = 65535U;
+                        {
+                            int off_s = 0;
+                            while (off_s < blen) {
+                                int sg_s = (b_start + off_s) / seg_len;
+                                if (sg_s >= NUM_SEG) sg_s = NUM_SEG - 1;
+                                if (seg_thresh[sg_s] < blk_min_th) blk_min_th = seg_thresh[sg_s];
+                                int sg_end_s = (sg_s == NUM_SEG - 1) ? sieve_len : (sg_s + 1) * seg_len;
+                                int chk_end_s = sg_end_s - b_start;
+                                off_s = (chk_end_s > blen) ? blen : chk_end_s;
+                            }
+                        }
+                        int clamped_th = (blk_min_th > 120U) ? 120 : (int)blk_min_th;
+                        uint8_t init_val = (uint8_t)(128 - clamped_th);
+                        memset(buf, init_val, (size_t)blen);
 
                         for (int i = 0; i < n_act; ++i) {
                             int32_t p = (int32_t)act_p[i];
-                            uint16_t lp = act_lp[i];
+                            uint8_t lp = act_lp[i];
                             int32_t pos = cur1[i];
                             if (pos < blen) {
                                 do {
@@ -1877,7 +2028,7 @@ int siqs_turbo_factor_c(
                             }
                         }
 
-                        /* Scan survivors in this block and trial-divide */
+                        /* Scan survivors in this block with 8-byte SWAR high-bit test and trial-divide */
                         int offset = 0;
                         while (offset < blen) {
                             int abs_p = b_start + offset;
@@ -1886,10 +2037,18 @@ int siqs_turbo_factor_c(
                             int seg_end = (seg == NUM_SEG - 1) ? sieve_len : (seg + 1) * seg_len;
                             int chunk_end = seg_end - b_start;
                             if (chunk_end > blen) chunk_end = blen;
-                            uint16_t thresh = seg_thresh[seg];
+                            int need_val = (int)init_val + (int)seg_thresh[seg];
 
                             for (int jj = offset; jj < chunk_end; ++jj) {
-                                if (buf[jj] < thresh) continue;
+                                if ((jj & 7) == 0 && jj + 8 <= chunk_end) {
+                                    uint64_t w64;
+                                    memcpy(&w64, buf + jj, 8);
+                                    if ((w64 & 0x8080808080808080ULL) == 0ULL) {
+                                        jj += 7;
+                                        continue;
+                                    }
+                                }
+                                if ((int)buf[jj] < need_val) continue;
                                 int pos_abs = b_start + jj;
                                 long x = (long)pos_abs - (long)M;
 
@@ -2033,7 +2192,7 @@ int siqs_turbo_factor_c(
                                     }
                                 } else if (rem64 >= b_sq) {
                                     if (!mr64(rem64)) {
-                                        uint64_t sp = brent64(rem64, 180);
+                                        uint64_t sp = brent64(rem64, 240);
                                         if (sp > 1ULL && sp < rem64) {
                                             uint64_t q1 = sp, q2 = rem64 / sp;
                                             if (q1 > q2) { uint64_t t = q1; q1 = q2; q2 = t; }
