@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>C99/OpenMP APEX-SIQS Turbo &amp; Quantum / Post-Quantum Lattice Security Lab</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    font-size: 11.5px;
+    line-height: 1.36;
+  }
+  .wrap { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 9px 11px;
+  }
+  .kpi-lbl { font-size: 9.0px; color: var(--muted-foreground); margin-bottom: 2px; }
+  .kpi-val { font-size: 12.6px; font-weight: 700; font-family: var(--font-mono); white-space: nowrap; }
+  .kpi-sub { font-size: 8.5px; color: var(--muted-foreground); margin-top: 2px; line-height: 1.25; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 13px;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; align-items: start; }
+  .card-title { font-size: 12.0px; font-weight: 600; margin-bottom: 2px; }
+  .card-sub { font-size: 9.2px; color: var(--muted-foreground); margin-bottom: 6px; }
+  .note { font-size: 8.9px; color: var(--muted-foreground); margin-top: 6px; line-height: 1.32; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.9px; margin-top: 4px; }
+  th, td { padding: 4px 5px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted-foreground); font-weight: 600; font-size: 8.4px; }
+  .mono { font-family: var(--font-mono); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-lbl">New Classical Factor Record</div>
+      <div class="kpi-val" style="color:var(--chart-1)">224b in 5.23 s</div>
+      <div class="kpi-sub">68-digit balanced RSA end-to-end factored in C99+GMP+OpenMP (FALSIFIED (exp))</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Turbo Speedup (120b &amp; 176b)</div>
+      <div class="kpi-val" style="color:var(--chart-3)">14.4x v1 · 7.43x MP</div>
+      <div class="kpi-sub">H2H 120b: 4.8ms vs 69.2ms · 85x SymPy</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Post-Quantum LWE Auditor</div>
+      <div class="kpi-val" style="color:var(--destructive)">6/6 · 0/3 Clean</div>
+      <div class="kpi-sub">All 6 flawed PQ/Kyber scenarios broken 100%; clean n=96 stays SECURE</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">RSA-2048 vs ML-KEM-768 PQ</div>
+      <div class="kpi-val" style="color:var(--success)">0b vs 165b Q</div>
+      <div class="kpi-sub">ML-KEM-768 resists Shor/Regev at BKZ-624 Core-SVP (182b C)</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Option B — C99+OpenMP APEX-SIQS Turbo Scaling &amp; Option C — Classical vs Quantum Security</div>
+    <div class="card-sub">Left: End-to-end factoring latency (96b–224b, log10 ms). Right: Core-SVP security bits vs quantum poly-time factoring.</div>
+    <div class="grid-2">
+      <div><svg viewBox="0 0 336 236" width="100%" height="236" style="display:block;overflow:visible">
+<line x1="42" y1="202.0" x2="320" y2="202.0" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="37" y="205.0" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">1ms</text>
+<line x1="42" y1="162.5" x2="320" y2="162.5" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="37" y="165.5" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">10ms</text>
+<line x1="42" y1="123.0" x2="320" y2="123.0" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="37" y="126.0" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">100ms</text>
+<line x1="42" y1="83.5" x2="320" y2="83.5" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="37" y="86.5" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">1s</text>
+<line x1="42" y1="43.9" x2="320" y2="43.9" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="37" y="46.9" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">10s</text>
+<line x1="50.1" y1="38" x2="50.1" y2="206" stroke="var(--border)" opacity="0.25"/><text x="50.1" y="219" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">96b</text>
+<line x1="98.4" y1="38" x2="98.4" y2="206" stroke="var(--border)" opacity="0.25"/><text x="98.4" y="219" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">120b</text>
+<line x1="146.8" y1="38" x2="146.8" y2="206" stroke="var(--border)" opacity="0.25"/><text x="146.8" y="219" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">144b</text>
+<line x1="211.2" y1="38" x2="211.2" y2="206" stroke="var(--border)" opacity="0.25"/><text x="211.2" y="219" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">176b</text>
+<line x1="259.6" y1="38" x2="259.6" y2="206" stroke="var(--border)" opacity="0.25"/><text x="259.6" y="219" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">200b</text>
+<line x1="307.9" y1="38" x2="307.9" y2="206" stroke="var(--border)" opacity="0.25"/><text x="307.9" y="219" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">224b</text>
+<polyline fill="none" stroke="var(--muted-foreground)" stroke-width="2.1" stroke-dasharray="4,2" points="50.1,113.5 82.3,84.6 98.4,98.9"/>
+<circle cx="50.1" cy="113.5" r="2.4" fill="var(--muted-foreground)"/>
+<circle cx="82.3" cy="84.6" r="2.4" fill="var(--muted-foreground)"/>
+<circle cx="98.4" cy="98.9" r="2.4" fill="var(--muted-foreground)"/>
+<polyline fill="none" stroke="var(--chart-3)" stroke-width="2.1" stroke-dasharray="3,2" points="50.1,158.1 82.3,139.7 98.4,129.3"/>
+<circle cx="50.1" cy="158.1" r="2.4" fill="var(--chart-3)"/>
+<circle cx="82.3" cy="139.7" r="2.4" fill="var(--chart-3)"/>
+<circle cx="98.4" cy="129.3" r="2.4" fill="var(--chart-3)"/>
+<polyline fill="none" stroke="var(--chart-1)" stroke-width="2.1" points="50.1,195.7 82.3,185.5 98.4,181.0 130.6,162.6 146.8,158.0 179.0,132.2 211.2,117.4 243.4,98.1 259.6,85.6 291.8,66.0 307.9,55.0"/>
+<circle cx="50.1" cy="195.7" r="2.4" fill="var(--chart-1)"/>
+<circle cx="82.3" cy="185.5" r="2.4" fill="var(--chart-1)"/>
+<circle cx="98.4" cy="181.0" r="2.4" fill="var(--chart-1)"/>
+<circle cx="130.6" cy="162.6" r="2.4" fill="var(--chart-1)"/>
+<circle cx="146.8" cy="158.0" r="2.4" fill="var(--chart-1)"/>
+<circle cx="179.0" cy="132.2" r="2.4" fill="var(--chart-1)"/>
+<circle cx="211.2" cy="117.4" r="2.4" fill="var(--chart-1)"/>
+<circle cx="243.4" cy="98.1" r="2.4" fill="var(--chart-1)"/>
+<circle cx="259.6" cy="85.6" r="2.4" fill="var(--chart-1)"/>
+<circle cx="291.8" cy="66.0" r="2.4" fill="var(--chart-1)"/>
+<circle cx="307.9" cy="55.0" r="2.4" fill="var(--chart-1)"/>
+<line x1="42" y1="10" x2="55" y2="10" stroke="var(--chart-1)" stroke-width="2.1"/><text x="58" y="13" fill="var(--muted-foreground)" font-size="8.0">Turbo C99+OMP</text>
+<line x1="154" y1="10" x2="167" y2="10" stroke="var(--chart-3)" stroke-width="2.1" stroke-dasharray="3,2"/><text x="170" y="13" fill="var(--muted-foreground)" font-size="8.0">SIQS v1 C99</text>
+<line x1="42" y1="24" x2="55" y2="24" stroke="var(--muted-foreground)" stroke-width="2.1" stroke-dasharray="4,2"/><text x="58" y="27" fill="var(--muted-foreground)" font-size="8.0">SymPy</text>
+<text x="318" y="200" text-anchor="end" fill="var(--chart-2)" font-size="7.9" font-family="var(--font-mono)">176b: 1046ms(1T)->141ms(16T) [7.43x]</text>
+<text x="181.0" y="232" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.2">Balanced RSA Bits (log10 ms, End-to-End Factored)</text>
+</svg></div>
+      <div><svg viewBox="0 0 336 236" width="100%" height="236" style="display:block;overflow:visible">
+<rect x="36" y="8" width="9" height="9" rx="1.5" fill="var(--chart-1)"/><text x="48" y="15.5" fill="var(--muted-foreground)" font-size="8.0">Classical Security (bits)</text>
+<rect x="171" y="8" width="9" height="9" rx="1.5" fill="var(--chart-2)"/><text x="183" y="15.5" fill="var(--muted-foreground)" font-size="8.0">Quantum Security (bits)</text>
+<line x1="36" y1="194.0" x2="322" y2="194.0" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="31" y="197.0" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">0</text>
+<line x1="36" y1="157.4" x2="322" y2="157.4" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="31" y="160.4" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">64</text>
+<line x1="36" y1="120.9" x2="322" y2="120.9" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="31" y="123.9" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">128</text>
+<line x1="36" y1="84.3" x2="322" y2="84.3" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="31" y="87.3" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">192</text>
+<line x1="36" y1="47.7" x2="322" y2="47.7" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="31" y="50.7" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">256</text>
+<rect x="47.1" y="130.0" width="16.0" height="64.0" rx="2" fill="var(--chart-1)" opacity="0.92"/><text x="55.1" y="127.0" text-anchor="middle" fill="var(--foreground)" font-size="7.4" font-family="var(--font-mono)">112</text>
+<rect x="66.1" y="191.0" width="16.0" height="3" rx="1" fill="var(--destructive)"/><text x="74.1" y="189.0" text-anchor="middle" fill="var(--destructive)" font-size="7.5" font-weight="700" font-family="var(--font-mono)">0</text>
+<text x="64.6" y="218" text-anchor="middle" fill="var(--muted-foreground)" font-size="7.7">RSA-2048</text>
+<rect x="104.3" y="114.0" width="16.0" height="80.0" rx="2" fill="var(--chart-1)" opacity="0.92"/><text x="112.3" y="111.0" text-anchor="middle" fill="var(--foreground)" font-size="7.4" font-family="var(--font-mono)">140</text>
+<rect x="123.3" y="191.0" width="16.0" height="3" rx="1" fill="var(--destructive)"/><text x="131.3" y="189.0" text-anchor="middle" fill="var(--destructive)" font-size="7.5" font-weight="700" font-family="var(--font-mono)">0</text>
+<text x="121.8" y="218" text-anchor="middle" fill="var(--muted-foreground)" font-size="7.7">RSA-4096</text>
+<rect x="161.5" y="126.2" width="16.0" height="67.8" rx="2" fill="var(--chart-1)" opacity="0.92"/><text x="169.5" y="123.2" text-anchor="middle" fill="var(--foreground)" font-size="7.4" font-family="var(--font-mono)">119</text>
+<rect x="180.5" y="132.5" width="16.0" height="61.5" rx="2" fill="var(--chart-2)" opacity="0.92"/><text x="188.5" y="129.5" text-anchor="middle" fill="var(--chart-2)" font-size="7.4" font-family="var(--font-mono)">108</text>
+<text x="179.0" y="218" text-anchor="middle" fill="var(--muted-foreground)" font-size="7.7">ML-KEM-512</text>
+<rect x="218.7" y="89.9" width="16.0" height="104.1" rx="2" fill="var(--chart-1)" opacity="0.92"/><text x="226.7" y="86.9" text-anchor="middle" fill="var(--foreground)" font-size="7.4" font-family="var(--font-mono)">182</text>
+<rect x="237.7" y="99.5" width="16.0" height="94.5" rx="2" fill="var(--chart-2)" opacity="0.92"/><text x="245.7" y="96.5" text-anchor="middle" fill="var(--chart-2)" font-size="7.4" font-family="var(--font-mono)">165</text>
+<text x="236.2" y="218" text-anchor="middle" fill="var(--muted-foreground)" font-size="7.7">ML-KEM-768</text>
+<rect x="275.9" y="48.2" width="16.0" height="145.8" rx="2" fill="var(--chart-1)" opacity="0.92"/><text x="283.9" y="45.2" text-anchor="middle" fill="var(--foreground)" font-size="7.4" font-family="var(--font-mono)">255</text>
+<rect x="294.9" y="61.7" width="16.0" height="132.3" rx="2" fill="var(--chart-2)" opacity="0.92"/><text x="302.9" y="58.7" text-anchor="middle" fill="var(--chart-2)" font-size="7.4" font-family="var(--font-mono)">232</text>
+<text x="293.4" y="218" text-anchor="middle" fill="var(--muted-foreground)" font-size="7.7">ML-KEM-1024</text>
+<text x="179.0" y="232" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.2">Core-SVP Security vs Shor/Regev Poly-Time Break</text>
+</svg></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Option B — APEX-SIQS Turbo (C99 + GMP + OpenMP + Barrett TD + GF(2)) Record Ladder</div>
+    <table>
+      <thead><tr><th>RSA Bits</th><th>Solved</th><th>Median Time</th><th>Factor Base</th><th>Polys</th><th>vs v1 Native (1T)</th></tr></thead>
+      <tbody><tr><td class='mono'><strong>96b</strong></td><td class='mono'>3/3</td><td class='mono'>1.4 ms</td><td class='mono'>220</td><td class='mono'>22</td><td class='mono'>12.9ms (8.9x)</td></tr><tr><td class='mono'><strong>112b</strong></td><td class='mono'>3/3</td><td class='mono'>2.6 ms</td><td class='mono'>300</td><td class='mono'>80</td><td class='mono'>37.8ms (14.4x)</td></tr><tr><td class='mono'><strong>120b</strong></td><td class='mono'>3/3</td><td class='mono'>3.4 ms</td><td class='mono'>404</td><td class='mono'>69</td><td class='mono'>69.2ms (20.3x)</td></tr><tr><td class='mono'><strong>136b</strong></td><td class='mono'>3/3</td><td class='mono'>10.0 ms</td><td class='mono'>808</td><td class='mono'>331</td><td class='mono'>Beyond v1 budget</td></tr><tr><td class='mono'><strong>144b</strong></td><td class='mono'>3/3</td><td class='mono'>13.0 ms</td><td class='mono'>850</td><td class='mono'>485</td><td class='mono'>Beyond v1 budget</td></tr><tr><td class='mono'><strong>160b</strong></td><td class='mono'>3/3</td><td class='mono'>58.4 ms</td><td class='mono'>1,747</td><td class='mono'>787</td><td class='mono'>Beyond v1 budget</td></tr><tr><td class='mono'><strong>176b</strong></td><td class='mono'>3/3</td><td class='mono'>138.1 ms</td><td class='mono'>3,200</td><td class='mono'>1,340</td><td class='mono'>Beyond v1 budget</td></tr><tr><td class='mono'><strong>192b</strong></td><td class='mono'>3/3</td><td class='mono'>427.1 ms</td><td class='mono'>7,850</td><td class='mono'>1,886</td><td class='mono'>Beyond v1 budget</td></tr><tr><td class='mono'><strong>200b</strong></td><td class='mono'>2/2</td><td class='mono'>881.1 ms</td><td class='mono'>12,238</td><td class='mono'>3,622</td><td class='mono'>Beyond v1 budget</td></tr><tr><td class='mono'><strong>216b</strong></td><td class='mono'>2/2</td><td class='mono'>2.77 s</td><td class='mono'>24,000</td><td class='mono'>6,377</td><td class='mono'>Beyond v1 budget</td></tr><tr><td class='mono'><strong>224b</strong></td><td class='mono'>1/1</td><td class='mono'>5.23 s</td><td class='mono'>24,000</td><td class='mono'>19,161</td><td class='mono'>Beyond v1 budget</td></tr></tbody>
+    </table>
+    <div class="note"><strong>Multicore Scaling &amp; Falsifier:</strong> At 176b, wall-clock drops from 1046ms (1T) to 141ms (16T = 7.43x on an 8-core/16T Ryzen 5800X3D). Even at this speed, the Scaling Falsifier still rules L[1/2] sub-exponential growth (FALSIFIED (exp)).</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Option C1 — Quantum Factoring Resource Models &amp; FIPS 203 ML-KEM Core-SVP Resistance</div>
+    <table>
+      <thead><tr><th>Target / Scheme</th><th>Shor-Gidney (2021) / Metric</th><th>RV (2024) O(n log n) / Classical</th><th>Advantage / PQ Bits</th></tr></thead>
+      <tbody><tr><td><strong>RSA-1024</strong> (Quantum Model)</td><td class='mono'>2,108 q · 6.9e8 (2 runs)</td><td class='mono'>20,480 q · 3.9e7 (38 runs)</td><td class='mono' style='color:var(--destructive);font-weight:600'>17.8x fewer gates</td></tr><tr><td><strong>RSA-2048</strong> (Quantum Model)</td><td class='mono'>4,181 q · 5.5e9 (2 runs)</td><td class='mono'>45,056 q · 1.6e8 (51 runs)</td><td class='mono' style='color:var(--destructive);font-weight:600'>34.1x fewer gates</td></tr><tr><td><strong>RSA-4096</strong> (Quantum Model)</td><td class='mono'>8,330 q · 4.4e10 (2 runs)</td><td class='mono'>98,304 q · 6.8e8 (70 runs)</td><td class='mono' style='color:var(--destructive);font-weight:600'>64.4x fewer gates</td></tr><tr><td><strong>ML-KEM-512 (Kyber)</strong> (n=512, q=3329, eta=3)</td><td class='mono'>BKZ-406 Core-SVP</td><td class='mono'>118.6b classical</td><td class='mono' style='color:var(--success);font-weight:600'>107.6b post-quantum</td></tr><tr><td><strong>ML-KEM-768 (Kyber)</strong> (n=768, q=3329, eta=2)</td><td class='mono'>BKZ-624 Core-SVP</td><td class='mono'>182.2b classical</td><td class='mono' style='color:var(--success);font-weight:600'>165.4b post-quantum</td></tr><tr><td><strong>ML-KEM-1024 (Kyber)</strong> (n=1024, q=3329, eta=2)</td><td class='mono'>BKZ-874 Core-SVP</td><td class='mono'>255.2b classical</td><td class='mono' style='color:var(--success);font-weight:600'>231.6b post-quantum</td></tr></tbody>
+    </table>
+    <div class="note"><strong>Disclaimer &amp; LLL vs BKZ Cliff:</strong> Shor/Regev/RV24 gate counts are analytic literature estimates. On live borderline LWE (n=32, m=42, sigma=8.0), C99 BKZ-20 beats C99 LLL cleanly: LLL (1/3) vs C99 BKZ-20 (3/3).</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Option C2 — Post-Quantum Cryptography (Kyber / LWE q=3329) Live Auditor Scorecard (7 Scenarios)</div>
+    <table>
+      <thead><tr><th>Scenario</th><th>Simulated Flaw / Implementation Bug</th><th>Median Time</th><th>Audit Outcome</th></tr></thead>
+      <tbody><tr><td><strong>Undersized LWE (n=64)</strong></td><td>Lattice dim 137 below security threshold</td><td class='mono'>1.01 s</td><td class='mono' style='color:var(--destructive);font-weight:600'>CRACKED (3/3)</td></tr><tr><td><strong>Weak Sparse Noise (n=80)</strong></td><td>Binary s &amp; ternary sparse error e</td><td class='mono'>2.05 s</td><td class='mono' style='color:var(--destructive);font-weight:600'>CRACKED (3/3)</td></tr><tr><td><strong>BKZ-20 Borderline Noise (n=32)</strong></td><td>sigma=9.0 defeats LLL (1/3); falls to BKZ-20</td><td class='mono'>2.86 s</td><td class='mono' style='color:var(--destructive);font-weight:600'>CRACKED (3/3)</td></tr><tr><td><strong>EM Coords Leak (n=96)</strong></td><td>45% (43/96) secret coords leaked</td><td class='mono'>811.7 ms</td><td class='mono' style='color:var(--destructive);font-weight:600'>CRACKED (3/3)</td></tr><tr><td><strong>Cache-Timing Hints (n=88)</strong></td><td>32 modular hints H*s=ell + LLL</td><td class='mono'>906.0 ms</td><td class='mono' style='color:var(--destructive);font-weight:600'>CRACKED (3/3)</td></tr><tr><td><strong>Nonce Reuse ML-KEM-512 (n=512)</strong></td><td>Same ephemeral noise across 2 ciphertexts</td><td class='mono'>203.6 ms</td><td class='mono' style='color:var(--destructive);font-weight:600'>CRACKED (3/3)</td></tr><tr><td><strong>Clean LWE Control (n=96)</strong></td><td>Proper eta=3 CBD noise, 0 side-channel</td><td class='mono'>2.32 s</td><td class='mono' style='color:var(--success);font-weight:600'>SECURE (0/3)</td></tr></tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

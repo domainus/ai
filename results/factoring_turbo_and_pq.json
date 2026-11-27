@@ -1,0 +1,729 @@
+{
+  "meta": {
+    "timestamp_utc": "2026-11-27T21:37:52Z"
+  },
+  "option_b_siqs_turbo": {
+    "head_to_head": {
+      "n_seeds": 3,
+      "rows": [
+        {
+          "bits": 96,
+          "turbo_med_ms": 2.05,
+          "v1_native_med_ms": 12.91,
+          "sympy_med_ms": 173.39,
+          "speedup_vs_v1": 6.3,
+          "speedup_vs_sympy": 84.61
+        },
+        {
+          "bits": 112,
+          "turbo_med_ms": 3.04,
+          "v1_native_med_ms": 37.76,
+          "sympy_med_ms": 935.39,
+          "speedup_vs_v1": 12.44,
+          "speedup_vs_sympy": 308.09
+        },
+        {
+          "bits": 120,
+          "turbo_med_ms": 4.8,
+          "v1_native_med_ms": 69.19,
+          "sympy_med_ms": 405.68,
+          "speedup_vs_v1": 14.42,
+          "speedup_vs_sympy": 84.55
+        }
+      ]
+    },
+    "record_ladder": {
+      "highest_bits_cracked": 224,
+      "rows": [
+        {
+          "bits": 96,
+          "n_seeds": 3,
+          "solved": 3,
+          "solve_rate": 1.0,
+          "median_ms": 1.45,
+          "fb_size": 220,
+          "n_polys": 22,
+          "n_threads": 3
+        },
+        {
+          "bits": 112,
+          "n_seeds": 3,
+          "solved": 3,
+          "solve_rate": 1.0,
+          "median_ms": 2.62,
+          "fb_size": 300,
+          "n_polys": 80,
+          "n_threads": 4
+        },
+        {
+          "bits": 120,
+          "n_seeds": 3,
+          "solved": 3,
+          "solve_rate": 1.0,
+          "median_ms": 3.41,
+          "fb_size": 404,
+          "n_polys": 69,
+          "n_threads": 5
+        },
+        {
+          "bits": 136,
+          "n_seeds": 3,
+          "solved": 3,
+          "solve_rate": 1.0,
+          "median_ms": 9.96,
+          "fb_size": 808,
+          "n_polys": 331,
+          "n_threads": 11
+        },
+        {
+          "bits": 144,
+          "n_seeds": 3,
+          "solved": 3,
+          "solve_rate": 1.0,
+          "median_ms": 13.0,
+          "fb_size": 850,
+          "n_polys": 485,
+          "n_threads": 12
+        },
+        {
+          "bits": 160,
+          "n_seeds": 3,
+          "solved": 3,
+          "solve_rate": 1.0,
+          "median_ms": 58.39,
+          "fb_size": 1747,
+          "n_polys": 787,
+          "n_threads": 16
+        },
+        {
+          "bits": 176,
+          "n_seeds": 3,
+          "solved": 3,
+          "solve_rate": 1.0,
+          "median_ms": 138.1,
+          "fb_size": 3200,
+          "n_polys": 1340,
+          "n_threads": 16
+        },
+        {
+          "bits": 192,
+          "n_seeds": 3,
+          "solved": 3,
+          "solve_rate": 1.0,
+          "median_ms": 427.15,
+          "fb_size": 7850,
+          "n_polys": 1886,
+          "n_threads": 16
+        },
+        {
+          "bits": 200,
+          "n_seeds": 2,
+          "solved": 2,
+          "solve_rate": 1.0,
+          "median_ms": 881.13,
+          "fb_size": 12238,
+          "n_polys": 3622,
+          "n_threads": 16
+        },
+        {
+          "bits": 216,
+          "n_seeds": 2,
+          "solved": 2,
+          "solve_rate": 1.0,
+          "median_ms": 2767.24,
+          "fb_size": 24000,
+          "n_polys": 6377,
+          "n_threads": 16
+        },
+        {
+          "bits": 224,
+          "n_seeds": 1,
+          "solved": 1,
+          "solve_rate": 1.0,
+          "median_ms": 5232.38,
+          "fb_size": 24000,
+          "n_polys": 19161,
+          "n_threads": 16
+        }
+      ],
+      "falsifier": {
+        "name": "APEX-SIQS Turbo (C99+OMP)",
+        "work_unit": "ms",
+        "n_rungs": 11,
+        "bits": [
+          96,
+          112,
+          120,
+          136,
+          144,
+          160,
+          176,
+          192,
+          200,
+          216,
+          224
+        ],
+        "median_work": [
+          1.454,
+          2.6227,
+          3.4088,
+          9.96,
+          12.9951,
+          58.3903,
+          138.0969,
+          427.1491,
+          881.1259,
+          2767.2445,
+          5232.3798
+        ],
+        "verdict": "FALSIFIED_EXPONENTIAL",
+        "best_model": "exp",
+        "projection_model": "exp",
+        "models": {
+          "poly": {
+            "c0": -46.58223,
+            "c1": 10.04937,
+            "rmse": 0.55291,
+            "r2": 0.95987,
+            "aicc": -7.53627
+          },
+          "l13": {
+            "c0": -17.54412,
+            "c1": 1.61658,
+            "rmse": 0.4254,
+            "r2": 0.97624,
+            "aicc": -13.30372
+          },
+          "l12": {
+            "c0": -13.02168,
+            "c1": 0.75444,
+            "rmse": 0.37795,
+            "r2": 0.98125,
+            "aicc": -15.90582
+          },
+          "exp": {
+            "c0": -6.53926,
+            "c1": 0.0956,
+            "rmse": 0.25536,
+            "r2": 0.99144,
+            "aicc": -24.53207
+          }
+        },
+        "local_degrees": [
+          {
+            "from_bits": 96,
+            "to_bits": 112,
+            "local_degree": 3.827
+          },
+          {
+            "from_bits": 112,
+            "to_bits": 120,
+            "local_degree": 3.8
+          },
+          {
+            "from_bits": 120,
+            "to_bits": 136,
+            "local_degree": 8.567
+          },
+          {
+            "from_bits": 136,
+            "to_bits": 144,
+            "local_degree": 4.654
+          },
+          {
+            "from_bits": 144,
+            "to_bits": 160,
+            "local_degree": 14.261
+          },
+          {
+            "from_bits": 160,
+            "to_bits": 176,
+            "local_degree": 9.032
+          },
+          {
+            "from_bits": 176,
+            "to_bits": 192,
+            "local_degree": 12.977
+          },
+          {
+            "from_bits": 192,
+            "to_bits": 200,
+            "local_degree": 17.737
+          },
+          {
+            "from_bits": 200,
+            "to_bits": 216,
+            "local_degree": 14.87
+          },
+          {
+            "from_bits": 216,
+            "to_bits": 224,
+            "local_degree": 17.516
+          }
+        ],
+        "local_deg_start": 3.827,
+        "local_deg_end": 17.516,
+        "local_deg_low_half": 5.632,
+        "local_deg_high_half": 13.274,
+        "degree_acceleration": 7.642,
+        "poly_blowup_ratio": 35.84,
+        "log10_years_2048": 45.6
+      }
+    },
+    "thread_scaling": {
+      "bits": 176,
+      "seed": 9801,
+      "max_speedup": 7.43,
+      "rows": [
+        {
+          "threads": 1,
+          "elapsed_ms": 1045.91,
+          "speedup": 1.0,
+          "n_polys": 1149,
+          "t_linalg_ms": 16.62
+        },
+        {
+          "threads": 2,
+          "elapsed_ms": 531.96,
+          "speedup": 1.97,
+          "n_polys": 1150,
+          "t_linalg_ms": 16.47
+        },
+        {
+          "threads": 4,
+          "elapsed_ms": 276.52,
+          "speedup": 3.78,
+          "n_polys": 1156,
+          "t_linalg_ms": 16.74
+        },
+        {
+          "threads": 8,
+          "elapsed_ms": 170.07,
+          "speedup": 6.15,
+          "n_polys": 1160,
+          "t_linalg_ms": 18.8
+        },
+        {
+          "threads": 16,
+          "elapsed_ms": 140.86,
+          "speedup": 7.43,
+          "n_polys": 1160,
+          "t_linalg_ms": 21.16
+        }
+      ]
+    }
+  },
+  "option_c_quantum_pq": {
+    "quantum_resources": {
+      "model_type": "analytic_literature_estimate",
+      "note": "Order-of-magnitude circuit resource models anchored to Gidney-Ekera 2021 / Regev 2023 / RV 2024.",
+      "rows": [
+        {
+          "rsa_bits": 512,
+          "model_type": "analytic_literature_estimate",
+          "regev_d": 23,
+          "shor_gidney_2021": {
+            "logical_qubits": 1073,
+            "runs": 2,
+            "gates_per_run": 42949673,
+            "total_gates": 85899346,
+            "classical_post_dim": 2
+          },
+          "regev_2023": {
+            "logical_qubits": 28963,
+            "runs": 27,
+            "gates_per_run": 250241,
+            "total_gates": 6756507,
+            "classical_post_dim": 50
+          },
+          "ragavan_vaikuntanathan_2024": {
+            "logical_qubits": 9216,
+            "runs": 29,
+            "gates_per_run": 323228,
+            "total_gates": 9373612,
+            "classical_post_dim": 52
+          },
+          "gate_advantage_regev_vs_shor": 12.71,
+          "gate_advantage_rv24_vs_shor": 9.16
+        },
+        {
+          "rsa_bits": 1024,
+          "model_type": "analytic_literature_estimate",
+          "regev_d": 32,
+          "shor_gidney_2021": {
+            "logical_qubits": 2108,
+            "runs": 2,
+            "gates_per_run": 343597384,
+            "total_gates": 687194768,
+            "classical_post_dim": 2
+          },
+          "regev_2023": {
+            "logical_qubits": 81920,
+            "runs": 36,
+            "gates_per_run": 786432,
+            "total_gates": 28311552,
+            "classical_post_dim": 68
+          },
+          "ragavan_vaikuntanathan_2024": {
+            "logical_qubits": 20480,
+            "runs": 38,
+            "gates_per_run": 1015808,
+            "total_gates": 38600704,
+            "classical_post_dim": 70
+          },
+          "gate_advantage_regev_vs_shor": 24.27,
+          "gate_advantage_rv24_vs_shor": 17.8
+        },
+        {
+          "rsa_bits": 2048,
+          "model_type": "analytic_literature_estimate",
+          "regev_d": 45,
+          "shor_gidney_2021": {
+            "logical_qubits": 4181,
+            "runs": 2,
+            "gates_per_run": 2748779069,
+            "total_gates": 5497558138,
+            "classical_post_dim": 2
+          },
+          "regev_2023": {
+            "logical_qubits": 231705,
+            "runs": 49,
+            "gates_per_run": 2446802,
+            "total_gates": 119893298,
+            "classical_post_dim": 94
+          },
+          "ragavan_vaikuntanathan_2024": {
+            "logical_qubits": 45056,
+            "runs": 51,
+            "gates_per_run": 3160453,
+            "total_gates": 161183103,
+            "classical_post_dim": 96
+          },
+          "gate_advantage_regev_vs_shor": 45.85,
+          "gate_advantage_rv24_vs_shor": 34.11
+        },
+        {
+          "rsa_bits": 4096,
+          "model_type": "analytic_literature_estimate",
+          "regev_d": 64,
+          "shor_gidney_2021": {
+            "logical_qubits": 8330,
+            "runs": 2,
+            "gates_per_run": 21990232556,
+            "total_gates": 43980465112,
+            "classical_post_dim": 2
+          },
+          "regev_2023": {
+            "logical_qubits": 655360,
+            "runs": 68,
+            "gates_per_run": 7549747,
+            "total_gates": 513382796,
+            "classical_post_dim": 132
+          },
+          "ragavan_vaikuntanathan_2024": {
+            "logical_qubits": 98304,
+            "runs": 70,
+            "gates_per_run": 9751757,
+            "total_gates": 682622990,
+            "classical_post_dim": 134
+          },
+          "gate_advantage_regev_vs_shor": 85.67,
+          "gate_advantage_rv24_vs_shor": 64.43
+        }
+      ]
+    },
+    "regev_bkz_audit": {
+      "seed": 8201,
+      "rows": [
+        {
+          "bits": 64,
+          "d": 8,
+          "m_samp": 10,
+          "regime": "tight",
+          "dim": 18,
+          "lll_max_log2_sigma": -19.0,
+          "bkz20_max_log2_sigma": -19.0,
+          "lll_med_ms": 1.65,
+          "bkz20_med_ms": 9.18
+        },
+        {
+          "bits": 64,
+          "d": 8,
+          "m_samp": 16,
+          "regime": "oversampled_2x",
+          "dim": 24,
+          "lll_max_log2_sigma": -18.0,
+          "bkz20_max_log2_sigma": -18.0,
+          "lll_med_ms": 3.31,
+          "bkz20_med_ms": null
+        },
+        {
+          "bits": 96,
+          "d": 12,
+          "m_samp": 14,
+          "regime": "tight",
+          "dim": 26,
+          "lll_max_log2_sigma": -20.0,
+          "bkz20_max_log2_sigma": -20.0,
+          "lll_med_ms": 4.95,
+          "bkz20_med_ms": 36.06
+        },
+        {
+          "bits": 96,
+          "d": 12,
+          "m_samp": 24,
+          "regime": "oversampled_2x",
+          "dim": 36,
+          "lll_max_log2_sigma": -19.0,
+          "bkz20_max_log2_sigma": -19.0,
+          "lll_med_ms": 12.28,
+          "bkz20_med_ms": null
+        },
+        {
+          "bits": 128,
+          "d": 16,
+          "m_samp": 18,
+          "regime": "tight",
+          "dim": 34,
+          "lll_max_log2_sigma": -21.0,
+          "bkz20_max_log2_sigma": -21.0,
+          "lll_med_ms": 13.28,
+          "bkz20_med_ms": 109.08
+        },
+        {
+          "bits": 128,
+          "d": 16,
+          "m_samp": 32,
+          "regime": "oversampled_2x",
+          "dim": 48,
+          "lll_max_log2_sigma": -19.0,
+          "bkz20_max_log2_sigma": -19.0,
+          "lll_med_ms": 37.03,
+          "bkz20_med_ms": null
+        }
+      ]
+    },
+    "ml_kem_vs_rsa_security": {
+      "rows": [
+        {
+          "scheme": "RSA-2048",
+          "family": "Classical Factoring",
+          "param_summary": "N = 2048b (2 primes)",
+          "bkz_beta": null,
+          "classical_bits": 112.0,
+          "quantum_bits": 0.0,
+          "note": "Broken in polynomial time by Shor / Regev"
+        },
+        {
+          "scheme": "RSA-4096",
+          "family": "Classical Factoring",
+          "param_summary": "N = 4096b (2 primes)",
+          "bkz_beta": null,
+          "classical_bits": 140.0,
+          "quantum_bits": 0.0,
+          "note": "Broken in polynomial time by Shor / Regev"
+        },
+        {
+          "scheme": "ML-KEM-512 (Kyber)",
+          "family": "Post-Quantum Module-LWE",
+          "param_summary": "n=512, q=3329, eta=3",
+          "bkz_beta": 406,
+          "opt_m": 512,
+          "classical_bits": 118.6,
+          "quantum_bits": 107.6,
+          "note": "Primal uSVP BKZ-406 Core-SVP"
+        },
+        {
+          "scheme": "ML-KEM-768 (Kyber)",
+          "family": "Post-Quantum Module-LWE",
+          "param_summary": "n=768, q=3329, eta=2",
+          "bkz_beta": 624,
+          "opt_m": 696,
+          "classical_bits": 182.2,
+          "quantum_bits": 165.4,
+          "note": "Primal uSVP BKZ-624 Core-SVP"
+        },
+        {
+          "scheme": "ML-KEM-1024 (Kyber)",
+          "family": "Post-Quantum Module-LWE",
+          "param_summary": "n=1024, q=3329, eta=2",
+          "bkz_beta": 874,
+          "opt_m": 896,
+          "classical_bits": 255.2,
+          "quantum_bits": 231.6,
+          "note": "Primal uSVP BKZ-874 Core-SVP"
+        }
+      ]
+    },
+    "lwe_lll_vs_bkz_scaling": {
+      "dimension_cliff": [
+        {
+          "n": 32,
+          "m": 44,
+          "dim": 77,
+          "solved": 3,
+          "n_seeds": 3,
+          "median_ms": 146.6
+        },
+        {
+          "n": 40,
+          "m": 52,
+          "dim": 93,
+          "solved": 3,
+          "n_seeds": 3,
+          "median_ms": 277.5
+        },
+        {
+          "n": 48,
+          "m": 60,
+          "dim": 109,
+          "solved": 3,
+          "n_seeds": 3,
+          "median_ms": 505.3
+        },
+        {
+          "n": 56,
+          "m": 68,
+          "dim": 125,
+          "solved": 3,
+          "n_seeds": 3,
+          "median_ms": 781.8
+        },
+        {
+          "n": 64,
+          "m": 76,
+          "dim": 141,
+          "solved": 2,
+          "n_seeds": 3,
+          "median_ms": 1061.3
+        },
+        {
+          "n": 72,
+          "m": 84,
+          "dim": 157,
+          "solved": 1,
+          "n_seeds": 3,
+          "median_ms": 1502.4
+        },
+        {
+          "n": 80,
+          "m": 92,
+          "dim": 173,
+          "solved": 0,
+          "n_seeds": 3,
+          "median_ms": 1773.9
+        }
+      ],
+      "lll_vs_bkz20_noise_cliff": [
+        {
+          "sigma": 6.0,
+          "lll_solved": 3,
+          "bkz20_solved": 3,
+          "n_seeds": 3,
+          "lll_med_ms": 129.0,
+          "bkz20_med_ms": 0.0
+        },
+        {
+          "sigma": 7.0,
+          "lll_solved": 3,
+          "bkz20_solved": 3,
+          "n_seeds": 3,
+          "lll_med_ms": 132.4,
+          "bkz20_med_ms": 0.0
+        },
+        {
+          "sigma": 8.0,
+          "lll_solved": 1,
+          "bkz20_solved": 3,
+          "n_seeds": 3,
+          "lll_med_ms": 128.6,
+          "bkz20_med_ms": 3167.3
+        },
+        {
+          "sigma": 9.0,
+          "lll_solved": 1,
+          "bkz20_solved": 3,
+          "n_seeds": 3,
+          "lll_med_ms": 130.0,
+          "bkz20_med_ms": 3119.5
+        },
+        {
+          "sigma": 10.0,
+          "lll_solved": 1,
+          "bkz20_solved": 1,
+          "n_seeds": 3,
+          "lll_med_ms": 128.4,
+          "bkz20_med_ms": 3334.1
+        }
+      ]
+    },
+    "pq_lwe_auditor": {
+      "n_seeds": 3,
+      "scenarios": [
+        {
+          "key": "toy_lwe_n64",
+          "label": "Undersized LWE (n=64)",
+          "flaw": "Lattice dim 137 below security threshold",
+          "trials": 3,
+          "cracked": 3,
+          "median_ms": 1008.3,
+          "status": "CRACKED"
+        },
+        {
+          "key": "weak_noise_n80",
+          "label": "Weak Sparse Noise (n=80)",
+          "flaw": "Binary s & ternary sparse error e",
+          "trials": 3,
+          "cracked": 3,
+          "median_ms": 2048.5,
+          "status": "CRACKED"
+        },
+        {
+          "key": "bkz_borderline_n32",
+          "label": "BKZ-20 Borderline Noise (n=32)",
+          "flaw": "sigma=9.0 defeats LLL (1/3); falls to BKZ-20",
+          "trials": 3,
+          "cracked": 3,
+          "median_ms": 2861.6,
+          "status": "CRACKED"
+        },
+        {
+          "key": "side_channel_coords_n96",
+          "label": "EM Coords Leak (n=96)",
+          "flaw": "45% (43/96) secret coords leaked",
+          "trials": 3,
+          "cracked": 3,
+          "median_ms": 811.7,
+          "status": "CRACKED"
+        },
+        {
+          "key": "side_channel_linear_hints_n88",
+          "label": "Cache-Timing Hints (n=88)",
+          "flaw": "32 modular hints H*s=ell + LLL",
+          "trials": 3,
+          "cracked": 3,
+          "median_ms": 906.0,
+          "status": "CRACKED"
+        },
+        {
+          "key": "nonce_reuse_mlkem512",
+          "label": "Nonce Reuse ML-KEM-512 (n=512)",
+          "flaw": "Same ephemeral noise across 2 ciphertexts",
+          "trials": 3,
+          "cracked": 3,
+          "median_ms": 203.6,
+          "status": "CRACKED"
+        },
+        {
+          "key": "clean_lwe_n96_control",
+          "label": "Clean LWE Control (n=96)",
+          "flaw": "Proper eta=3 CBD noise, 0 side-channel",
+          "trials": 3,
+          "cracked": 0,
+          "median_ms": 2317.0,
+          "status": "SECURE"
+        }
+      ]
+    }
+  }
+}
