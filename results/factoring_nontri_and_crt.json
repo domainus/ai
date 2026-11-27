@@ -1,0 +1,720 @@
+{
+  "meta": {
+    "held_out_seeds": [
+      7001,
+      7002,
+      7003,
+      7004,
+      7005
+    ],
+    "timestamp": "2026-11-27T15:20:20Z",
+    "total_elapsed_s": 16.67
+  },
+  "exp1_engine_speedup_and_bkz": {
+    "benchmarks": [
+      {
+        "name": "MP Mixed-(e, p) 256b d=0.223",
+        "dim": 55,
+        "solved": true,
+        "lll_ms": 6949.720680015162,
+        "total_ms": 7446.809205925092,
+        "prior_lll_ms": 51907.33227902092,
+        "speedup_vs_prior": 7.468981081252273
+      },
+      {
+        "name": "MP Mixed-(e, p) 512b d=0.224",
+        "dim": 55,
+        "solved": true,
+        "lll_ms": 23495.004737051204,
+        "total_ms": 24583.97069806233,
+        "prior_lll_ms": null,
+        "speedup_vs_prior": null
+      },
+      {
+        "name": "CRT Quot-G2 512b m=2",
+        "dim": 27,
+        "solved": true,
+        "lll_ms": 116.05546600185335,
+        "total_ms": 315.3583419043571,
+        "prior_lll_ms": null,
+        "speedup_vs_prior": null
+      },
+      {
+        "name": "CRT Quot-G2 512b m=3",
+        "dim": 64,
+        "solved": true,
+        "lll_ms": 6637.068875832483,
+        "total_ms": 8879.543208051473,
+        "prior_lll_ms": null,
+        "speedup_vs_prior": null
+      },
+      {
+        "name": "Standard RSA BD 2048b d=0.260 m=4",
+        "dim": 17,
+        "solved": true,
+        "lll_ms": 208.49173003807664,
+        "total_ms": 485.2387940045446,
+        "prior_lll_ms": null,
+        "speedup_vs_prior": null
+      }
+    ],
+    "speedup_256b_dim55": 7.468981081252273,
+    "prior_256b_lll_ms": 51907.33227902092,
+    "new_256b_lll_ms": 6949.720680015162,
+    "bkz20_knapsack": {
+      "dim": 28,
+      "lll_v0_sq": 44,
+      "bkz20_v0_sq": 28,
+      "lll_ms": 23.613303899765015,
+      "bkz20_ms": 149.9170120805502,
+      "improved_or_matched": true
+    }
+  },
+  "exp2_track1_barrier_audit": {
+    "nontri_equivalence": {
+      "bits": 256,
+      "delta": 0.265,
+      "seed": 7001,
+      "rows": [
+        {
+          "m": 4,
+          "k_mins": [
+            3
+          ],
+          "hm_tri_dim": "17x17",
+          "hm_tri_slack": -0.013146444380878641,
+          "bd_gp_dim": "17x20",
+          "bd_gp_slack": -0.013146444380878641,
+          "hm_schur_dim": "17x17",
+          "hm_schur_slack": -0.013146444380878641,
+          "bd_schur_dim": "17x20",
+          "bd_schur_slack": -0.013146444380878641,
+          "syzygy_dim": "13x16",
+          "syzygy_col_cancel_slack": -15.579281965388994,
+          "max_equiv_diff": 0.0,
+          "syzygy_worse": true
+        },
+        {
+          "m": 5,
+          "k_mins": [
+            3,
+            5
+          ],
+          "hm_tri_dim": "25x25",
+          "hm_tri_slack": -0.002699543601634602,
+          "bd_gp_dim": "25x33",
+          "bd_gp_slack": -0.002699543601634602,
+          "hm_schur_dim": "25x25",
+          "hm_schur_slack": -0.0026995436016337138,
+          "bd_schur_dim": "25x33",
+          "bd_schur_slack": -0.0026995436016337138,
+          "syzygy_dim": "20x28",
+          "syzygy_col_cancel_slack": -3.7931424847644486,
+          "max_equiv_diff": 8.881784197001252e-16,
+          "syzygy_worse": true
+        },
+        {
+          "m": 6,
+          "k_mins": [
+            3,
+            5
+          ],
+          "hm_tri_dim": "34x34",
+          "hm_tri_slack": 0.008843406527812014,
+          "bd_gp_dim": "34x42",
+          "bd_gp_slack": 0.008843406527812014,
+          "hm_schur_dim": "34x34",
+          "hm_schur_slack": 0.008843406527812014,
+          "bd_schur_dim": "34x42",
+          "bd_schur_slack": 0.008843406527812014,
+          "syzygy_dim": "28x36",
+          "syzygy_col_cancel_slack": -4.491579562592127,
+          "max_equiv_diff": 0.0,
+          "syzygy_worse": true
+        }
+      ],
+      "max_equiv_diff": 8.881784197001252e-16,
+      "syzygy_strictly_worse": true
+    },
+    "dual_mod_tautology": {
+      "bits": 256,
+      "delta": 0.32,
+      "te": 3,
+      "tn": 2,
+      "lp_predicted_delta": 0.499999988079071,
+      "dim": 10,
+      "short_vec_count": 4,
+      "tautology_divisible_count": 4,
+      "tautology_divisible_frac": 1.0,
+      "jacobian_rank": 1,
+      "expected_full_rank": 3,
+      "is_tautology_trap": true
+    }
+  },
+  "exp3_track2_crt_theory": {
+    "closed_form_formula": "(5 - 4*alpha + 2*beta_p) / 14",
+    "beta_sweep_alpha1": [
+      {
+        "beta_p": 0.0,
+        "bm_linear": 0.0,
+        "coppersmith_solo_possible": false,
+        "m2_dim27": 0.0,
+        "m3_dim64": 0.0,
+        "m5_dim216": 0.011627906976744186,
+        "asymptotic": 0.07142857142857142,
+        "jm07_m3_dim484": 0.009735744089012517
+      },
+      {
+        "beta_p": 0.15,
+        "bm_linear": 0.0,
+        "coppersmith_solo_possible": false,
+        "m2_dim27": 0.0,
+        "m3_dim64": 0.008620689655172414,
+        "m5_dim216": 0.03604651162790698,
+        "asymptotic": 0.09285714285714286,
+        "jm07_m3_dim484": 0.009735744089012517
+      },
+      {
+        "beta_p": 0.25,
+        "bm_linear": 0.0,
+        "coppersmith_solo_possible": false,
+        "m2_dim27": 0.0,
+        "m3_dim64": 0.02586206896551724,
+        "m5_dim216": 0.05232558139534884,
+        "asymptotic": 0.10714285714285714,
+        "jm07_m3_dim484": 0.009735744089012517
+      },
+      {
+        "beta_p": 0.3,
+        "bm_linear": 0.0,
+        "coppersmith_solo_possible": false,
+        "m2_dim27": 0.009090909090909113,
+        "m3_dim64": 0.034482758620689655,
+        "m5_dim216": 0.06046511627906977,
+        "asymptotic": 0.1142857142857143,
+        "jm07_m3_dim484": 0.009735744089012517
+      },
+      {
+        "beta_p": 0.4,
+        "bm_linear": 0.0,
+        "coppersmith_solo_possible": false,
+        "m2_dim27": 0.027272727272727282,
+        "m3_dim64": 0.05172413793103448,
+        "m5_dim216": 0.07674418604651163,
+        "asymptotic": 0.1285714285714286,
+        "jm07_m3_dim484": 0.009735744089012517
+      },
+      {
+        "beta_p": 0.45,
+        "bm_linear": 0.0,
+        "coppersmith_solo_possible": false,
+        "m2_dim27": 0.03636363636363634,
+        "m3_dim64": 0.0603448275862069,
+        "m5_dim216": 0.08488372093023255,
+        "asymptotic": 0.1357142857142857,
+        "jm07_m3_dim484": 0.009735744089012517
+      }
+    ],
+    "alpha_sweep": [
+      {
+        "alpha": 0.6,
+        "quot_g2_zero_leak_asym": 0.18571428571428572,
+        "quot_g2_b30_asym": 0.2285714285714286,
+        "bm_linear": 0.16000000000000003
+      },
+      {
+        "alpha": 0.75,
+        "quot_g2_zero_leak_asym": 0.14285714285714285,
+        "quot_g2_b30_asym": 0.18571428571428572,
+        "bm_linear": 0.1
+      },
+      {
+        "alpha": 0.85,
+        "quot_g2_zero_leak_asym": 0.1142857142857143,
+        "quot_g2_b30_asym": 0.15714285714285717,
+        "bm_linear": 0.06000000000000001
+      },
+      {
+        "alpha": 1.0,
+        "quot_g2_zero_leak_asym": 0.07142857142857142,
+        "quot_g2_b30_asym": 0.1142857142857143,
+        "bm_linear": 0.0
+      }
+    ],
+    "jm07_m3_reference": {
+      "m": 3,
+      "t_dp": 3,
+      "alpha": 1.0,
+      "delta_max": 0.009735744089012517,
+      "dim": 484,
+      "w_pow": 322
+    }
+  },
+  "exp4_live_heldout": {
+    "configs": [
+      {
+        "config": "std_rsa_512_d272",
+        "family": "Standard RSA (m=8)",
+        "bits": 512,
+        "delta_target": 0.272,
+        "beta_p": null,
+        "dim": 57,
+        "n_seeds": 5,
+        "solved": 5,
+        "all_verified": true,
+        "baseline_name": "BD m=4 LLL",
+        "baseline_solved": 0,
+        "median_lll_ms": 2144.812992075458,
+        "median_total_ms": 3318.7954649329185,
+        "mean_total_ms": 3307.4759264010936,
+        "trials": [
+          {
+            "seed": 7001,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 2096.397715853527,
+            "total_ms": 3235.5379560030997
+          },
+          {
+            "seed": 7002,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 2144.812992075458,
+            "total_ms": 3367.663085227832
+          },
+          {
+            "seed": 7003,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 2172.3429639823735,
+            "total_ms": 3318.7954649329185
+          },
+          {
+            "seed": 7004,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 2160.7000129297376,
+            "total_ms": 3407.029098831117
+          },
+          {
+            "seed": 7005,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 2111.2023980822414,
+            "total_ms": 3208.3540270105004
+          }
+        ]
+      },
+      {
+        "config": "std_rsa_1024_d268",
+        "family": "Standard RSA (m=6)",
+        "bits": 1024,
+        "delta_target": 0.268,
+        "beta_p": null,
+        "dim": 34,
+        "n_seeds": 5,
+        "solved": 5,
+        "all_verified": true,
+        "baseline_name": "BD m=4 LLL",
+        "baseline_solved": 0,
+        "median_lll_ms": 771.4833039790392,
+        "median_total_ms": 1359.9601758178324,
+        "mean_total_ms": 1360.6852503493428,
+        "trials": [
+          {
+            "seed": 7001,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 771.4833039790392,
+            "total_ms": 1359.9601758178324
+          },
+          {
+            "seed": 7002,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 760.4461070150137,
+            "total_ms": 1302.9823889955878
+          },
+          {
+            "seed": 7003,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 760.8083100058138,
+            "total_ms": 1313.7601339258254
+          },
+          {
+            "seed": 7004,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 784.4432638958097,
+            "total_ms": 1461.1290390603244
+          },
+          {
+            "seed": 7005,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 788.1785000208765,
+            "total_ms": 1365.5945139471442
+          }
+        ]
+      },
+      {
+        "config": "crt_full_e_512_b40_d020",
+        "family": "CRT-RSA Quot-G2 (m=2)",
+        "bits": 512,
+        "delta_target": 0.02,
+        "beta_p": 0.4,
+        "dim": 27,
+        "n_seeds": 5,
+        "solved": 5,
+        "all_verified": true,
+        "baseline_name": "Copp. solo / BM",
+        "baseline_solved": 0,
+        "median_lll_ms": 117.4474370200187,
+        "median_total_ms": 315.4078428633511,
+        "mean_total_ms": 316.0984775982797,
+        "trials": [
+          {
+            "seed": 7001,
+            "alpha_actual": 0.9939403546976961,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 118.46116394735873,
+            "total_ms": 331.3748841173947
+          },
+          {
+            "seed": 7002,
+            "alpha_actual": 0.9946020284895373,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 117.4474370200187,
+            "total_ms": 310.9616821166128
+          },
+          {
+            "seed": 7003,
+            "alpha_actual": 0.994000286757591,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 118.97185700945556,
+            "total_ms": 315.4078428633511
+          },
+          {
+            "seed": 7004,
+            "alpha_actual": 0.9951163309328326,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 114.97433902695775,
+            "total_ms": 306.5711408853531
+          },
+          {
+            "seed": 7005,
+            "alpha_actual": 0.9945519716596264,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 116.67265184223652,
+            "total_ms": 316.1768380086869
+          }
+        ]
+      },
+      {
+        "config": "crt_full_e_512_b30_d025",
+        "family": "CRT-RSA Quot-G2 (m=3)",
+        "bits": 512,
+        "delta_target": 0.025,
+        "beta_p": 0.3,
+        "dim": 64,
+        "n_seeds": 5,
+        "solved": 5,
+        "all_verified": true,
+        "baseline_name": "Copp. solo / BM",
+        "baseline_solved": 0,
+        "median_lll_ms": 6780.94065701589,
+        "median_total_ms": 9209.129779133946,
+        "mean_total_ms": 9882.512947218493,
+        "trials": [
+          {
+            "seed": 7001,
+            "alpha_actual": 0.9958753424165737,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 6566.3973349146545,
+            "total_ms": 8819.906393997371
+          },
+          {
+            "seed": 7002,
+            "alpha_actual": 0.9965625051272057,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 6780.94065701589,
+            "total_ms": 9041.535093914717
+          },
+          {
+            "seed": 7003,
+            "alpha_actual": 0.9911276925857073,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 7003.150910837576,
+            "total_ms": 9209.129779133946
+          },
+          {
+            "seed": 7004,
+            "alpha_actual": 0.9951380243918344,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 9439.468681113794,
+            "total_ms": 12852.926142979413
+          },
+          {
+            "seed": 7005,
+            "alpha_actual": 0.9972423040601351,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 6744.387571932748,
+            "total_ms": 9489.067326067016
+          }
+        ]
+      },
+      {
+        "config": "crt_full_e_512_b25_d018",
+        "family": "CRT-RSA Quot-G2 (m=3)",
+        "bits": 512,
+        "delta_target": 0.018,
+        "beta_p": 0.25,
+        "dim": 64,
+        "n_seeds": 5,
+        "solved": 5,
+        "all_verified": true,
+        "baseline_name": "Copp. solo / BM",
+        "baseline_solved": 0,
+        "median_lll_ms": 6392.158163012937,
+        "median_total_ms": 8539.59252499044,
+        "mean_total_ms": 8931.704372167587,
+        "trials": [
+          {
+            "seed": 7001,
+            "alpha_actual": 0.9908255559354769,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 8292.858548928052,
+            "total_ms": 10464.532777899876
+          },
+          {
+            "seed": 7002,
+            "alpha_actual": 0.991666934723983,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 6222.302651964128,
+            "total_ms": 8373.560738982633
+          },
+          {
+            "seed": 7003,
+            "alpha_actual": 0.995944734258596,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 6379.803136922419,
+            "total_ms": 8493.674013996497
+          },
+          {
+            "seed": 7004,
+            "alpha_actual": 0.9928347959912932,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 6392.158163012937,
+            "total_ms": 8539.59252499044
+          },
+          {
+            "seed": 7005,
+            "alpha_actual": 0.996217897661786,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "lll_ms": 6516.487217973918,
+            "total_ms": 8787.161804968491
+          }
+        ]
+      },
+      {
+        "config": "mp_ep_512_d224",
+        "family": "MP Mixed-(e, p) (9,4)",
+        "bits": 512,
+        "delta_target": 0.224,
+        "beta_p": null,
+        "dim": 55,
+        "n_seeds": 5,
+        "solved": 5,
+        "all_verified": true,
+        "baseline_name": "Wiener & May 1-var",
+        "baseline_solved": 0,
+        "median_lll_ms": 22856.334435986355,
+        "median_total_ms": 23906.077994965017,
+        "mean_total_ms": 22920.848666364327,
+        "trials": [
+          {
+            "seed": 7001,
+            "delta_actual": 0.22274488540058301,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "wiener_solved": false,
+            "may_1var_solved": false,
+            "lll_ms": 22912.647638004273,
+            "total_ms": 23976.440662983805
+          },
+          {
+            "seed": 7002,
+            "delta_actual": 0.2234592075532861,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "wiener_solved": false,
+            "may_1var_solved": false,
+            "lll_ms": 22856.334435986355,
+            "total_ms": 23906.077994965017
+          },
+          {
+            "seed": 7003,
+            "delta_actual": 0.22279406588086836,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "wiener_solved": false,
+            "may_1var_solved": false,
+            "lll_ms": 22720.00939794816,
+            "total_ms": 23818.07938311249
+          },
+          {
+            "seed": 7004,
+            "delta_actual": 0.2223907969165365,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "wiener_solved": false,
+            "may_1var_solved": false,
+            "lll_ms": 17725.244011031464,
+            "total_ms": 18756.094317883253
+          },
+          {
+            "seed": 7005,
+            "delta_actual": 0.22219741057551837,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "wiener_solved": false,
+            "may_1var_solved": false,
+            "lll_ms": 23064.24198206514,
+            "total_ms": 24147.55097287707
+          }
+        ]
+      },
+      {
+        "config": "mp_ep_512_d228",
+        "family": "MP Mixed-(e, p) (10,4)",
+        "bits": 512,
+        "delta_target": 0.228,
+        "beta_p": null,
+        "dim": 66,
+        "n_seeds": 5,
+        "solved": 5,
+        "all_verified": true,
+        "baseline_name": "Wiener & May 1-var",
+        "baseline_solved": 0,
+        "median_lll_ms": 50380.53768617101,
+        "median_total_ms": 52232.99685586244,
+        "mean_total_ms": 52399.46658355184,
+        "trials": [
+          {
+            "seed": 7001,
+            "delta_actual": 0.22800415953270217,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "wiener_solved": false,
+            "may_1var_solved": false,
+            "lll_ms": 46346.04225610383,
+            "total_ms": 48205.864345887676
+          },
+          {
+            "seed": 7002,
+            "delta_actual": 0.22678627555853606,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "wiener_solved": false,
+            "may_1var_solved": false,
+            "lll_ms": 52804.64331107214,
+            "total_ms": 54627.63807596639
+          },
+          {
+            "seed": 7003,
+            "delta_actual": 0.2267003177129402,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "wiener_solved": false,
+            "may_1var_solved": false,
+            "lll_ms": 53595.8159819711,
+            "total_ms": 55498.23372904211
+          },
+          {
+            "seed": 7004,
+            "delta_actual": 0.22728170606163348,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "wiener_solved": false,
+            "may_1var_solved": false,
+            "lll_ms": 50380.53768617101,
+            "total_ms": 52232.99685586244
+          },
+          {
+            "seed": 7005,
+            "delta_actual": 0.22806825323371277,
+            "solved": true,
+            "verified": true,
+            "baseline_solved": false,
+            "wiener_solved": false,
+            "may_1var_solved": false,
+            "lll_ms": 49631.27621682361,
+            "total_ms": 51432.59991100058
+          }
+        ]
+      }
+    ]
+  },
+  "summary": {
+    "n_configs": 7,
+    "live_solved_total": 35,
+    "live_trials_total": 35,
+    "baseline_solved_total": 0,
+    "all_live_verified": true,
+    "speedup_256b_dim55": 7.468981081252273,
+    "max_nontri_equiv_diff": 8.881784197001252e-16,
+    "syzygy_strictly_worse": true,
+    "tautology_jac_rank": 1,
+    "crt_zero_leak_asymptotic": 0.07142857142857142
+  }
+}

@@ -1,0 +1,763 @@
+{
+  "meta": {
+    "n_seeds_a": 5,
+    "n_seeds_b": 3,
+    "timestamp_utc": "2026-11-27T19:36:16Z"
+  },
+  "track_a_moonshot": {
+    "class_group_probe": {
+      "n_seeds": 8,
+      "walk_steps": 48,
+      "pos_control_24b_solved": 5,
+      "pos_control_24b_trials": 5,
+      "max_abs_z": 1.648,
+      "total_ambig_splits": 0,
+      "leak_detected": false,
+      "rows": [
+        {
+          "bits": 48,
+          "sp_norm_mean": 0.8661,
+          "pr_norm_mean": 0.8711,
+          "z_norm": -0.511,
+          "z_tiny": 0.333,
+          "z_l1_proxy": 0.661,
+          "ambig_splits": 0
+        },
+        {
+          "bits": 64,
+          "sp_norm_mean": 0.871,
+          "pr_norm_mean": 0.8765,
+          "z_norm": -0.774,
+          "z_tiny": 1.271,
+          "z_l1_proxy": -0.061,
+          "ambig_splits": 0
+        },
+        {
+          "bits": 80,
+          "sp_norm_mean": 0.8675,
+          "pr_norm_mean": 0.8633,
+          "z_norm": 0.474,
+          "z_tiny": -0.767,
+          "z_l1_proxy": -1.648,
+          "ambig_splits": 0
+        },
+        {
+          "bits": 96,
+          "sp_norm_mean": 0.8447,
+          "pr_norm_mean": 0.8531,
+          "z_norm": -0.542,
+          "z_tiny": 0.277,
+          "z_l1_proxy": 1.153,
+          "ambig_splits": 0
+        }
+      ]
+    },
+    "ec_torsion_probe": {
+      "n_seeds": 8,
+      "k_max": 64,
+      "pos_control_5torsion_solved": 5,
+      "pos_control_trials": 5,
+      "clean_accidental_splits": 0,
+      "max_abs_z": 2.155,
+      "leak_detected": false,
+      "rows": [
+        {
+          "bits": 48,
+          "sp_unif_mean": 0.5119,
+          "pr_unif_mean": 0.4917,
+          "z_unif": 0.989,
+          "z_lsb": 0.062,
+          "z_lsb_lag1": -0.915
+        },
+        {
+          "bits": 64,
+          "sp_unif_mean": 0.5172,
+          "pr_unif_mean": 0.487,
+          "z_unif": 2.021,
+          "z_lsb": 1.62,
+          "z_lsb_lag1": -0.076
+        },
+        {
+          "bits": 80,
+          "sp_unif_mean": 0.4763,
+          "pr_unif_mean": 0.4975,
+          "z_unif": -1.187,
+          "z_lsb": 2.155,
+          "z_lsb_lag1": 0.313
+        },
+        {
+          "bits": 96,
+          "sp_unif_mean": 0.511,
+          "pr_unif_mean": 0.5026,
+          "z_unif": 0.489,
+          "z_lsb": 0.62,
+          "z_lsb_lag1": 0.242
+        }
+      ]
+    },
+    "quadratic_norm_probe": {
+      "pos_control_2048b_solved": 5,
+      "pos_control_2048b_trials": 5,
+      "pos_control_2048b_med_ms": 17.9,
+      "zero_leak_ladder": [
+        {
+          "bits": 16,
+          "found": 21,
+          "n_seeds": 21,
+          "median_steps": 34.0,
+          "median_ms": 0.005
+        },
+        {
+          "bits": 20,
+          "found": 21,
+          "n_seeds": 21,
+          "median_steps": 225.0,
+          "median_ms": 0.023
+        },
+        {
+          "bits": 24,
+          "found": 21,
+          "n_seeds": 21,
+          "median_steps": 586.0,
+          "median_ms": 0.064
+        },
+        {
+          "bits": 28,
+          "found": 21,
+          "n_seeds": 21,
+          "median_steps": 3315.0,
+          "median_ms": 0.363
+        },
+        {
+          "bits": 32,
+          "found": 21,
+          "n_seeds": 21,
+          "median_steps": 16922.0,
+          "median_ms": 2.261
+        },
+        {
+          "bits": 36,
+          "found": 21,
+          "n_seeds": 21,
+          "median_steps": 60374.0,
+          "median_ms": 8.14
+        },
+        {
+          "bits": 40,
+          "found": 21,
+          "n_seeds": 21,
+          "median_steps": 197022.0,
+          "median_ms": 25.562
+        },
+        {
+          "bits": 44,
+          "found": 21,
+          "n_seeds": 21,
+          "median_steps": 742943.0,
+          "median_ms": 99.884
+        }
+      ],
+      "falsifier": {
+        "name": "Cornacchia Zero-Leak x^2+y^2",
+        "work_unit": "steps",
+        "n_rungs": 8,
+        "bits": [
+          16,
+          20,
+          24,
+          28,
+          32,
+          36,
+          40,
+          44
+        ],
+        "median_work": [
+          34.0,
+          225.0,
+          586.0,
+          3315.0,
+          16922.0,
+          60374.0,
+          197022.0,
+          742943.0
+        ],
+        "verdict": "FALSIFIED_SUBEXP_L12",
+        "best_model": "l12",
+        "projection_model": "l12",
+        "models": {
+          "poly": {
+            "c0": -24.35624,
+            "c1": 9.8775,
+            "rmse": 0.38733,
+            "r2": 0.9859,
+            "aicc": -8.77566
+          },
+          "l13": {
+            "c0": -9.6535,
+            "c1": 3.2415,
+            "rmse": 0.22141,
+            "r2": 0.99539,
+            "aicc": -17.72417
+          },
+          "l12": {
+            "c0": -6.78642,
+            "c1": 1.98077,
+            "rmse": 0.17817,
+            "r2": 0.99702,
+            "aicc": -21.20059
+          },
+          "exp": {
+            "c0": -1.9221,
+            "c1": 0.51247,
+            "rmse": 0.1999,
+            "r2": 0.99624,
+            "aicc": -19.35901
+          }
+        },
+        "local_degrees": [
+          {
+            "from_bits": 16,
+            "to_bits": 20,
+            "local_degree": 8.469
+          },
+          {
+            "from_bits": 20,
+            "to_bits": 24,
+            "local_degree": 5.25
+          },
+          {
+            "from_bits": 24,
+            "to_bits": 28,
+            "local_degree": 11.242
+          },
+          {
+            "from_bits": 28,
+            "to_bits": 32,
+            "local_degree": 12.208
+          },
+          {
+            "from_bits": 32,
+            "to_bits": 36,
+            "local_degree": 10.799
+          },
+          {
+            "from_bits": 36,
+            "to_bits": 40,
+            "local_degree": 11.226
+          },
+          {
+            "from_bits": 40,
+            "to_bits": 44,
+            "local_degree": 13.926
+          }
+        ],
+        "local_deg_start": 8.469,
+        "local_deg_end": 13.926,
+        "local_deg_low_half": 7.864,
+        "local_deg_high_half": 11.766,
+        "degree_acceleration": 3.902,
+        "poly_blowup_ratio": 7.719,
+        "log10_years_2048": 68.87
+      }
+    },
+    "evolved_gnfs": {
+      "n_seeds": 5,
+      "area_target": 60000,
+      "b_smooth": 8000,
+      "methods": {
+        "base_m_1_3": [
+          {
+            "bits": 64,
+            "med_joint_smooth_cnt": 394,
+            "med_joint_smooth_rate": 0.0107138,
+            "med_f_smooth_rate": 0.0467981,
+            "med_alpha": 1.724,
+            "med_pairs_per_joint_smooth": 93.34
+          },
+          {
+            "bits": 80,
+            "med_joint_smooth_cnt": 67,
+            "med_joint_smooth_rate": 0.0018219,
+            "med_f_smooth_rate": 0.0162882,
+            "med_alpha": 1.833,
+            "med_pairs_per_joint_smooth": 548.88
+          },
+          {
+            "bits": 96,
+            "med_joint_smooth_cnt": 15,
+            "med_joint_smooth_rate": 0.0004079,
+            "med_f_smooth_rate": 0.0073963,
+            "med_alpha": 1.894,
+            "med_pairs_per_joint_smooth": 2451.67
+          },
+          {
+            "bits": 112,
+            "med_joint_smooth_cnt": 2,
+            "med_joint_smooth_rate": 5.44e-05,
+            "med_f_smooth_rate": 0.0030727,
+            "med_alpha": 1.217,
+            "med_pairs_per_joint_smooth": 18387.5
+          },
+          {
+            "bits": 128,
+            "med_joint_smooth_cnt": 0,
+            "med_joint_smooth_rate": 0.0,
+            "med_f_smooth_rate": 0.0006254,
+            "med_alpha": 1.926,
+            "med_pairs_per_joint_smooth": null
+          }
+        ],
+        "kleinjung_rot_1_3": [
+          {
+            "bits": 64,
+            "med_joint_smooth_cnt": 2204,
+            "med_joint_smooth_rate": 0.060102,
+            "med_f_smooth_rate": 0.154995,
+            "med_alpha": -0.899,
+            "med_pairs_per_joint_smooth": 16.64
+          },
+          {
+            "bits": 80,
+            "med_joint_smooth_cnt": 861,
+            "med_joint_smooth_rate": 0.0231677,
+            "med_f_smooth_rate": 0.1137065,
+            "med_alpha": -0.38,
+            "med_pairs_per_joint_smooth": 43.16
+          },
+          {
+            "bits": 96,
+            "med_joint_smooth_cnt": 226,
+            "med_joint_smooth_rate": 0.0061341,
+            "med_f_smooth_rate": 0.0558858,
+            "med_alpha": -0.089,
+            "med_pairs_per_joint_smooth": 163.02
+          },
+          {
+            "bits": 112,
+            "med_joint_smooth_cnt": 33,
+            "med_joint_smooth_rate": 0.0008957,
+            "med_f_smooth_rate": 0.0203566,
+            "med_alpha": -1.004,
+            "med_pairs_per_joint_smooth": 1116.45
+          },
+          {
+            "bits": 128,
+            "med_joint_smooth_cnt": 5,
+            "med_joint_smooth_rate": 0.0001357,
+            "med_f_smooth_rate": 0.0081427,
+            "med_alpha": -0.676,
+            "med_pairs_per_joint_smooth": 7368.6
+          }
+        ],
+        "root_sieve_evolved_1_3": [
+          {
+            "bits": 64,
+            "med_joint_smooth_cnt": 2124,
+            "med_joint_smooth_rate": 0.05765,
+            "med_f_smooth_rate": 0.1520183,
+            "med_alpha": -1.417,
+            "med_pairs_per_joint_smooth": 17.35
+          },
+          {
+            "bits": 80,
+            "med_joint_smooth_cnt": 861,
+            "med_joint_smooth_rate": 0.0231677,
+            "med_f_smooth_rate": 0.1137065,
+            "med_alpha": -0.38,
+            "med_pairs_per_joint_smooth": 43.16
+          },
+          {
+            "bits": 96,
+            "med_joint_smooth_cnt": 266,
+            "med_joint_smooth_rate": 0.0071091,
+            "med_f_smooth_rate": 0.0623456,
+            "med_alpha": -1.776,
+            "med_pairs_per_joint_smooth": 140.67
+          },
+          {
+            "bits": 112,
+            "med_joint_smooth_cnt": 34,
+            "med_joint_smooth_rate": 0.0009228,
+            "med_f_smooth_rate": 0.0256222,
+            "med_alpha": -1.106,
+            "med_pairs_per_joint_smooth": 1083.62
+          },
+          {
+            "bits": 128,
+            "med_joint_smooth_cnt": 7,
+            "med_joint_smooth_rate": 0.00019,
+            "med_f_smooth_rate": 0.0090655,
+            "med_alpha": -1.044,
+            "med_pairs_per_joint_smooth": 5263.29
+          }
+        ]
+      },
+      "falsifiers": {
+        "base_m_1_3": {
+          "name": "base_m_1_3",
+          "work_unit": "pairs",
+          "n_rungs": 4,
+          "bits": [
+            64,
+            80,
+            96,
+            112
+          ],
+          "median_work": [
+            93.34,
+            548.88,
+            2451.67,
+            18387.5
+          ],
+          "verdict": "FALSIFIED_EXPONENTIAL",
+          "best_model": "exp",
+          "projection_model": "exp",
+          "models": {
+            "poly": {
+              "c0": -34.03286,
+              "c1": 9.23484,
+              "rmse": 0.23341,
+              "r2": 0.98556,
+              "aicc": 4.3602
+            },
+            "l13": {
+              "c0": -11.74535,
+              "c1": 1.87877,
+              "rmse": 0.17514,
+              "r2": 0.99187,
+              "aicc": 2.06272
+            },
+            "l12": {
+              "c0": -8.00489,
+              "c1": 0.96032,
+              "rmse": 0.15439,
+              "r2": 0.99368,
+              "aicc": 1.05401
+            },
+            "exp": {
+              "c0": -2.42338,
+              "c1": 0.15641,
+              "rmse": 0.10754,
+              "r2": 0.99693,
+              "aicc": -1.83936
+            }
+          },
+          "local_degrees": [
+            {
+              "from_bits": 64,
+              "to_bits": 80,
+              "local_degree": 7.939
+            },
+            {
+              "from_bits": 80,
+              "to_bits": 96,
+              "local_degree": 8.209
+            },
+            {
+              "from_bits": 96,
+              "to_bits": 112,
+              "local_degree": 13.071
+            }
+          ],
+          "local_deg_start": 7.939,
+          "local_deg_end": 13.071,
+          "local_deg_low_half": 7.939,
+          "local_deg_high_half": 10.369,
+          "degree_acceleration": 2.43,
+          "poly_blowup_ratio": 2.317,
+          "log10_years_2048": 79.88
+        },
+        "kleinjung_rot_1_3": {
+          "name": "kleinjung_rot_1_3",
+          "work_unit": "pairs",
+          "n_rungs": 5,
+          "bits": [
+            64,
+            80,
+            96,
+            112,
+            128
+          ],
+          "median_work": [
+            16.64,
+            43.16,
+            163.02,
+            1116.45,
+            7368.6
+          ],
+          "verdict": "FALSIFIED_EXPONENTIAL",
+          "best_model": "exp",
+          "projection_model": "exp",
+          "models": {
+            "poly": {
+              "c0": -34.13976,
+              "c1": 8.74467,
+              "rmse": 0.52239,
+              "r2": 0.94385,
+              "aicc": 3.50655
+            },
+            "l13": {
+              "c0": -12.65473,
+              "c1": 1.73777,
+              "rmse": 0.43118,
+              "r2": 0.96174,
+              "aicc": 1.58759
+            },
+            "l12": {
+              "c0": -9.07157,
+              "c1": 0.87961,
+              "rmse": 0.39645,
+              "r2": 0.96766,
+              "aicc": 0.74792
+            },
+            "exp": {
+              "c0": -3.74491,
+              "c1": 0.13921,
+              "rmse": 0.30355,
+              "r2": 0.98104,
+              "aicc": -1.92211
+            }
+          },
+          "local_degrees": [
+            {
+              "from_bits": 64,
+              "to_bits": 80,
+              "local_degree": 4.271
+            },
+            {
+              "from_bits": 80,
+              "to_bits": 96,
+              "local_degree": 7.289
+            },
+            {
+              "from_bits": 96,
+              "to_bits": 112,
+              "local_degree": 12.482
+            },
+            {
+              "from_bits": 112,
+              "to_bits": 128,
+              "local_degree": 14.132
+            }
+          ],
+          "local_deg_start": 4.271,
+          "local_deg_end": 14.132,
+          "local_deg_low_half": 4.271,
+          "local_deg_high_half": 10.977,
+          "degree_acceleration": 6.706,
+          "poly_blowup_ratio": 22.933,
+          "log10_years_2048": 68.7
+        },
+        "root_sieve_evolved_1_3": {
+          "name": "root_sieve_evolved_1_3",
+          "work_unit": "pairs",
+          "n_rungs": 5,
+          "bits": [
+            64,
+            80,
+            96,
+            112,
+            128
+          ],
+          "median_work": [
+            17.35,
+            43.16,
+            140.67,
+            1083.62,
+            5263.29
+          ],
+          "verdict": "FALSIFIED_EXPONENTIAL",
+          "best_model": "exp",
+          "projection_model": "exp",
+          "models": {
+            "poly": {
+              "c0": -32.2363,
+              "c1": 8.30414,
+              "rmse": 0.49814,
+              "r2": 0.9434,
+              "aicc": 3.03133
+            },
+            "l13": {
+              "c0": -11.82985,
+              "c1": 1.64986,
+              "rmse": 0.41419,
+              "r2": 0.96087,
+              "aicc": 1.18558
+            },
+            "l12": {
+              "c0": -8.42666,
+              "c1": 0.83504,
+              "rmse": 0.38265,
+              "r2": 0.9666,
+              "aicc": 0.39374
+            },
+            "exp": {
+              "c0": -3.36749,
+              "c1": 0.13212,
+              "rmse": 0.3003,
+              "r2": 0.97943,
+              "aicc": -2.02986
+            }
+          },
+          "local_degrees": [
+            {
+              "from_bits": 64,
+              "to_bits": 80,
+              "local_degree": 4.084
+            },
+            {
+              "from_bits": 80,
+              "to_bits": 96,
+              "local_degree": 6.48
+            },
+            {
+              "from_bits": 96,
+              "to_bits": 112,
+              "local_degree": 13.244
+            },
+            {
+              "from_bits": 112,
+              "to_bits": 128,
+              "local_degree": 11.836
+            }
+          ],
+          "local_deg_start": 4.084,
+          "local_deg_end": 11.836,
+          "local_deg_low_half": 4.084,
+          "local_deg_high_half": 10.424,
+          "degree_acceleration": 6.34,
+          "poly_blowup_ratio": 17.887,
+          "log10_years_2048": 64.49
+        }
+      },
+      "probe_256b": {
+        "base_m_1_3": {
+          "med_alpha": 1.523,
+          "med_score": 93.85
+        },
+        "kleinjung_rot_1_3": {
+          "med_alpha": -0.527,
+          "med_score": 86.73
+        },
+        "root_sieve_evolved_1_3": {
+          "med_alpha": -1.453,
+          "med_score": 86.09
+        }
+      }
+    }
+  },
+  "track_b_auditor_2048": {
+    "n_seeds": 3,
+    "scenarios": [
+      {
+        "key": "batch_gcd_128",
+        "label": "Fleet Batch-GCD (128x 2048b)",
+        "flaw": "Shared entropy prime in 8/128 keys",
+        "trials": 8,
+        "cracked": 8,
+        "false_positives": 0,
+        "median_ms": 155.56,
+        "status": "CRACKED"
+      },
+      {
+        "key": "fermat_close",
+        "label": "Close Primes (2048b)",
+        "flaw": "|p - q| ~ N^0.25 (~516b diff)",
+        "trials": 3,
+        "cracked": 3,
+        "median_ms": 104.39,
+        "status": "CRACKED"
+      },
+      {
+        "key": "pollard_pm1",
+        "label": "Smooth p-1 (2048b)",
+        "flaw": "p-1 is 18,000-smooth",
+        "trials": 3,
+        "cracked": 3,
+        "median_ms": 368.81,
+        "status": "CRACKED"
+      },
+      {
+        "key": "williams_pp1",
+        "label": "Smooth p+1 (2048b)",
+        "flaw": "p+1 is 18,000-smooth",
+        "trials": 3,
+        "cracked": 3,
+        "median_ms": 1312.48,
+        "status": "CRACKED"
+      },
+      {
+        "key": "ecm_unbalanced",
+        "label": "Unbalanced Prime (2048b)",
+        "flaw": "32b factor x 2016b prime",
+        "trials": 3,
+        "cracked": 3,
+        "median_ms": 3851.54,
+        "status": "CRACKED"
+      },
+      {
+        "key": "wiener_small_d",
+        "label": "Wiener Small d (2048b)",
+        "flaw": "d \u2248 N^0.24",
+        "trials": 3,
+        "cracked": 3,
+        "median_ms": 224.59,
+        "status": "CRACKED"
+      },
+      {
+        "key": "boneh_durfee",
+        "label": "Boneh-Durfee C99 (2048b)",
+        "flaw": "d \u2248 N^0.262 (past Wiener)",
+        "trials": 3,
+        "cracked": 3,
+        "median_ms": 1508.01,
+        "status": "CRACKED"
+      },
+      {
+        "key": "coppersmith_msb",
+        "label": "Coppersmith MSB (2048b)",
+        "flaw": "58% high bits of p leaked",
+        "trials": 3,
+        "cracked": 3,
+        "median_ms": 226.29,
+        "status": "CRACKED"
+      },
+      {
+        "key": "coppersmith_lsb",
+        "label": "Coppersmith LSB (2048b)",
+        "flaw": "58% low bits of p leaked",
+        "trials": 3,
+        "cracked": 3,
+        "median_ms": 1785.7,
+        "status": "CRACKED"
+      },
+      {
+        "key": "cold_boot_20",
+        "label": "Cold-Boot 20% Decay (2048b)",
+        "flaw": "PKCS#1 RAM 20% 1->0 decay",
+        "trials": 3,
+        "cracked": 3,
+        "median_ms": 486.38,
+        "status": "CRACKED"
+      },
+      {
+        "key": "cold_boot_30",
+        "label": "Cold-Boot 30% Decay (2048b)",
+        "flaw": "PKCS#1 RAM 30% 1->0 decay",
+        "trials": 3,
+        "cracked": 3,
+        "median_ms": 475.52,
+        "status": "CRACKED"
+      },
+      {
+        "key": "clean_2048b",
+        "label": "Clean Healthy RSA (2048b)",
+        "flaw": "No side-channel, e=65537",
+        "trials": 3,
+        "cracked": 0,
+        "median_ms": 2526.33,
+        "status": "SECURE"
+      }
+    ]
+  }
+}

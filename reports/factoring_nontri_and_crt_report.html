@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .wrap { display: flex; flex-direction: column; gap: 11px; width: 100%; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 12px;
+  }
+  .kpi-lbl { font-size: 9.5px; color: var(--muted-foreground); margin-bottom: 2px; }
+  .kpi-val { font-size: 17px; font-weight: 700; font-family: var(--font-mono); }
+  .kpi-sub { font-size: 9px; color: var(--muted-foreground); margin-top: 2px; line-height: 1.28; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .card-title { font-size: 12.5px; font-weight: 600; margin-bottom: 2px; }
+  .card-sub { font-size: 10px; color: var(--muted-foreground); margin-bottom: 8px; }
+  .note { font-size: 9.5px; color: var(--muted-foreground); margin-top: 7px; line-height: 1.35; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5px; margin-top: 6px; }
+  th, td { padding: 4px 5px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted-foreground); font-weight: 600; font-size: 8.8px; }
+  .mono { font-family: var(--font-mono); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-lbl">Held-Out Live Breaks</div>
+      <div class="kpi-val" style="color:var(--success)">35/35</div>
+      <div class="kpi-sub">7/7 regimes PASS · Baselines 0/35</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Lazy-Ortho Engine</div>
+      <div class="kpi-val" style="color:var(--chart-1)">7.47×</div>
+      <div class="kpi-sub">256b 55d 51.91 s → 6.95 s · 512b 66d δ=0.228</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Full-e CRT Quot-G₂</div>
+      <div class="kpi-val" style="color:var(--chart-2)">δ*=0.0714</div>
+      <div class="kpi-sub">(5 - 4α + 2βp) / 14 · Live 512b βp∈[0.25,0.40]</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Std RSA Wall Audit</div>
+      <div class="kpi-val" style="color:var(--chart-3)">8.9e-16</div>
+      <div class="kpi-sub">HM_tri ≡ BD_GP ≡ Schur · Dual-mod Jac 1/3</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Full-e (α≈1) CRT-RSA Quotient-Ring G₂ Frontier &amp; Native Lazy-Ortho MGS LLL Scaling</div>
+    <div class="card-sub">Left: Quotient ring Z[u_p, u_q, k, l]/⟨h⟩ (dim (m+1)³, zero R) beats JM07 m=3 (0.0097) at m=5 (0.0116) &amp; breaks Double-Impossible Zone βp&lt;0.50. Right: LLL wall times &amp; BKZ-20 (28d ||v₀||² 44→28).</div>
+    <div class="grid-2">
+      <div><svg viewBox="0 0 336 222" width="100%" height="222" style="display:block;overflow:visible">
+<line x1="42" y1="190.0" x2="324" y2="190.0" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/><text x="36" y="193.5" text-anchor="end" fill="var(--muted-foreground)" font-size="9" font-family="var(--font-mono)">0.00</text>
+<line x1="42" y1="158.1" x2="324" y2="158.1" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/><text x="36" y="161.6" text-anchor="end" fill="var(--muted-foreground)" font-size="9" font-family="var(--font-mono)">0.03</text>
+<line x1="42" y1="126.3" x2="324" y2="126.3" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/><text x="36" y="129.8" text-anchor="end" fill="var(--muted-foreground)" font-size="9" font-family="var(--font-mono)">0.06</text>
+<line x1="42" y1="94.4" x2="324" y2="94.4" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/><text x="36" y="97.9" text-anchor="end" fill="var(--muted-foreground)" font-size="9" font-family="var(--font-mono)">0.09</text>
+<line x1="42" y1="62.6" x2="324" y2="62.6" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/><text x="36" y="66.1" text-anchor="end" fill="var(--muted-foreground)" font-size="9" font-family="var(--font-mono)">0.12</text>
+<line x1="42.0" y1="36" x2="42.0" y2="190" stroke="var(--border)" opacity="0.28"/><text x="42.0" y="203" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">0.00</text>
+<line x1="136.0" y1="36" x2="136.0" y2="190" stroke="var(--border)" opacity="0.28"/><text x="136.0" y="203" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">0.15</text>
+<line x1="198.7" y1="36" x2="198.7" y2="190" stroke="var(--border)" opacity="0.28"/><text x="198.7" y="203" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">0.25</text>
+<line x1="230.0" y1="36" x2="230.0" y2="190" stroke="var(--border)" opacity="0.28"/><text x="230.0" y="203" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">0.30</text>
+<line x1="292.7" y1="36" x2="292.7" y2="190" stroke="var(--border)" opacity="0.28"/><text x="292.7" y="203" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">0.40</text>
+<line x1="324.0" y1="36" x2="324.0" y2="190" stroke="var(--border)" opacity="0.28"/><text x="324.0" y="203" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">0.45</text>
+<line x1="42" y1="179.7" x2="324" y2="179.7" stroke="var(--warning)" stroke-width="1.3" stroke-dasharray="4,2"/><line x1="42" y1="190.0" x2="324" y2="190.0" stroke="var(--destructive)" stroke-width="1.4" stroke-dasharray="3,2"/>
+<polyline fill="none" stroke="var(--chart-1)" stroke-width="2.2" points="42.0,114.1 136.0,91.4 198.7,76.2 230.0,68.6 292.7,53.4 324.0,45.9"/><polyline fill="none" stroke="var(--chart-2)" stroke-width="1.8" stroke-dasharray="4,2" points="42.0,177.7 136.0,151.7 198.7,134.4 230.0,125.8 292.7,108.5 324.0,99.8"/><polyline fill="none" stroke="var(--chart-3)" stroke-width="1.8" points="42.0,190.0 136.0,180.8 198.7,162.5 230.0,153.4 292.7,135.1 324.0,125.9"/><polyline fill="none" stroke="var(--chart-4)" stroke-width="1.7" stroke-dasharray="2,2" points="42.0,190.0 136.0,190.0 198.7,190.0 230.0,180.3 292.7,161.0 324.0,151.4"/>
+<circle cx="42.0" cy="114.1" r="2.6" fill="var(--chart-1)"><title>βp=0.00: asym=0.0714, m3(64d)=0.0000</title></circle>
+<circle cx="136.0" cy="91.4" r="2.6" fill="var(--chart-1)"><title>βp=0.15: asym=0.0929, m3(64d)=0.0086</title></circle>
+<circle cx="198.7" cy="76.2" r="2.6" fill="var(--chart-1)"><title>βp=0.25: asym=0.1071, m3(64d)=0.0259</title></circle>
+<circle cx="230.0" cy="68.6" r="2.6" fill="var(--chart-1)"><title>βp=0.30: asym=0.1143, m3(64d)=0.0345</title></circle>
+<circle cx="292.7" cy="53.4" r="2.6" fill="var(--chart-1)"><title>βp=0.40: asym=0.1286, m3(64d)=0.0517</title></circle>
+<circle cx="324.0" cy="45.9" r="2.6" fill="var(--chart-1)"><title>βp=0.45: asym=0.1357, m3(64d)=0.0603</title></circle>
+<polygon points="292.7,164.3 297.2,168.8 292.7,173.3 288.2,168.8" fill="var(--success)" stroke="var(--background)" stroke-width="1"><title>crt_full_e_512_b40_d020: 5/5 512b (27d)</title></polygon>
+<polygon points="230.0,158.9 234.5,163.4 230.0,167.9 225.5,163.4" fill="var(--success)" stroke="var(--background)" stroke-width="1"><title>crt_full_e_512_b30_d025: 5/5 512b (64d)</title></polygon>
+<polygon points="198.7,166.4 203.2,170.9 198.7,175.4 194.2,170.9" fill="var(--success)" stroke="var(--background)" stroke-width="1"><title>crt_full_e_512_b25_d018: 5/5 512b (64d)</title></polygon>
+<rect x="32" y="3" width="6.5" height="4" rx="1" fill="var(--chart-1)"/><text x="40.5" y="7.5" fill="var(--foreground)" font-size="7.6">Asym</text>
+<rect x="78" y="3" width="6.5" height="4" rx="1" fill="var(--chart-2)"/><text x="86.5" y="7.5" fill="var(--foreground)" font-size="7.6">m=5 (216d)</text>
+<rect x="150" y="3" width="6.5" height="4" rx="1" fill="var(--chart-3)"/><text x="158.5" y="7.5" fill="var(--foreground)" font-size="7.6">m=3 (64d)</text>
+<rect x="218" y="3" width="6.5" height="4" rx="1" fill="var(--chart-4)"/><text x="226.5" y="7.5" fill="var(--foreground)" font-size="7.6">m=2 (27d)</text>
+<rect x="32" y="15" width="6.5" height="4" rx="1" fill="var(--warning)"/><text x="40.5" y="19.5" fill="var(--foreground)" font-size="7.6">JM07 m=3 (0.0097)</text>
+<rect x="142" y="15" width="6.5" height="4" rx="1" fill="var(--destructive)"/><text x="150.5" y="19.5" fill="var(--foreground)" font-size="7.6">BM = 0.0000</text>
+<rect x="222" y="15" width="6.5" height="4" rx="1" fill="var(--success)"/><text x="230.5" y="19.5" fill="var(--foreground)" font-size="7.6">5/5 Live 512b</text>
+<line x1="42" y1="36" x2="42" y2="190" stroke="var(--border)"/><line x1="42" y1="190" x2="324" y2="190" stroke="var(--border)"/><text x="183.0" y="218" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.6">Leaked Fraction of p Bits βp (Solo Coppersmith = 0% for βp &lt; 0.50)</text></svg></div>
+      <div><svg viewBox="0 0 336 222" width="100%" height="222" style="display:block;overflow:visible">
+<line x1="146.2" y1="32" x2="146.2" y2="192" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="146.2" y="205" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.2" font-family="var(--font-mono)">0.1s</text>
+<line x1="192.2" y1="32" x2="192.2" y2="192" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="192.2" y="205" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.2" font-family="var(--font-mono)">1s</text>
+<line x1="238.3" y1="32" x2="238.3" y2="192" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="238.3" y="205" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.2" font-family="var(--font-mono)">10s</text>
+<line x1="274.1" y1="32" x2="274.1" y2="192" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="274.1" y="205" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.2" font-family="var(--font-mono)">60s</text>
+<text x="108" y="48.3" text-anchor="end" fill="var(--foreground)" font-size="8.3">MP 256b 55d (Prior)</text><rect x="114" y="37.3" width="157.2" height="16.0" rx="2.5" fill="var(--destructive)" opacity="0.9"/><text x="275.2" y="48.3" fill="var(--foreground)" font-size="8.0" font-family="var(--font-mono)">51.91 s</text>
+<text x="108" y="75.0" text-anchor="end" fill="var(--foreground)" font-size="8.3">MP 256b 55d (Lazy)</text><rect x="114" y="64.0" width="117.0" height="16.0" rx="2.5" fill="var(--success)" opacity="0.9"/><text x="235.0" y="75.0" fill="var(--foreground)" font-size="8.0" font-family="var(--font-mono)">6.95 s (7.5×)</text>
+<text x="108" y="101.7" text-anchor="end" fill="var(--foreground)" font-size="8.3">MP 512b 55d (LLL)</text><rect x="114" y="90.7" width="141.4" height="16.0" rx="2.5" fill="var(--chart-1)" opacity="0.9"/><text x="259.4" y="101.7" fill="var(--foreground)" font-size="8.0" font-family="var(--font-mono)">23.50 s</text>
+<text x="108" y="128.3" text-anchor="end" fill="var(--foreground)" font-size="8.3">CRT 512b 27d (Tot)</text><rect x="114" y="117.3" width="55.2" height="16.0" rx="2.5" fill="var(--chart-1)" opacity="0.9"/><text x="173.2" y="128.3" fill="var(--foreground)" font-size="8.0" font-family="var(--font-mono)">315.4 ms</text>
+<text x="108" y="155.0" text-anchor="end" fill="var(--foreground)" font-size="8.3">CRT 512b 64d (LLL)</text><rect x="114" y="144.0" width="116.1" height="16.0" rx="2.5" fill="var(--chart-1)" opacity="0.9"/><text x="234.1" y="155.0" fill="var(--foreground)" font-size="8.0" font-family="var(--font-mono)">6.64 s</text>
+<text x="108" y="181.7" text-anchor="end" fill="var(--foreground)" font-size="8.3">BD 2048b 17d (LLL)</text><rect x="114" y="170.7" width="46.9" height="16.0" rx="2.5" fill="var(--chart-1)" opacity="0.9"/><text x="164.9" y="181.7" fill="var(--foreground)" font-size="8.0" font-family="var(--font-mono)">208.5 ms</text>
+<text x="114" y="12" fill="var(--foreground)" font-size="8.4" font-weight="600">Lazy-Ortho MGS LLL Scaling (log₁₀ ms)</text><line x1="114" y1="32" x2="114" y2="192" stroke="var(--border)"/><line x1="114" y1="192" x2="288" y2="192" stroke="var(--border)"/><text x="201.0" y="218" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.6">Wall Time (Prior 51.9s → 6.95s)</text></svg></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Track 1 — Standard RSA Non-Triangular Gram-Volume Equivalence &amp; Dual-Mod Tautology Audit</div>
+    <table>
+      <thead><tr><th>Depth</th><th>HM_tri (r×r)</th><th>BD_GP (r×c)</th><th>HM_schur</th><th>BD_schur</th><th>Syzygy Col-Cancel</th><th>Max Δ</th></tr></thead>
+      <tbody><tr><td class='mono'>m=4</td><td class='mono'>-0.013146 (17x17)</td><td class='mono'>-0.013146 (17x20)</td><td class='mono'>-0.013146</td><td class='mono'>-0.013146</td><td class='mono' style='color:var(--destructive)'>-15.5793 (13x16)</td><td class='mono' style='color:var(--success);font-weight:700'>0.00e+00</td></tr><tr><td class='mono'>m=5</td><td class='mono'>-0.002700 (25x25)</td><td class='mono'>-0.002700 (25x33)</td><td class='mono'>-0.002700</td><td class='mono'>-0.002700</td><td class='mono' style='color:var(--destructive)'>-3.7931 (20x28)</td><td class='mono' style='color:var(--success);font-weight:700'>8.88e-16</td></tr><tr><td class='mono'>m=6</td><td class='mono'>0.008843 (34x34)</td><td class='mono'>0.008843 (34x42)</td><td class='mono'>0.008843</td><td class='mono'>0.008843</td><td class='mono' style='color:var(--destructive)'>-4.4916 (28x36)</td><td class='mono' style='color:var(--success);font-weight:700'>0.00e+00</td></tr></tbody>
+    </table>
+    <div class="note"><strong>Dual-Mod (e, N) + d Tautology Trap (256b, te=3, tn=2):</strong> Naive 10d LP predicts δ=0.5000, yet 4/4 short vectors (&lt;W) vanish identically mod T(d,k,u) = ed−(N+1)k+u−1 with GF(2⁶¹−1) Jacobian rank 1/3.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Track 1 &amp; Track 2 — Held-Out Live Factorization Suite (35/35, Seeds 7001–7005)</div>
+    <table>
+      <thead><tr><th>Regime / Bits</th><th>Target δ</th><th>Leak βp</th><th>Defeated Baselines</th><th>Our Solver</th><th>Med LLL / Total</th><th>Verified</th></tr></thead>
+      <tbody><tr><td>Standard RSA (m=8) · 512b</td><td class='mono'>δ=0.272</td><td class='mono'>—</td><td class='mono' style='color:var(--muted-foreground)'>BD m=4 LLL: 0/5</td><td class='mono' style='color:var(--success);font-weight:700'>5/5 (57d)</td><td class='mono'>2.14 s / 3.32 s</td><td class='mono' style='color:var(--success);font-weight:700'>PASS</td></tr><tr><td>Standard RSA (m=6) · 1024b</td><td class='mono'>δ=0.268</td><td class='mono'>—</td><td class='mono' style='color:var(--muted-foreground)'>BD m=4 LLL: 0/5</td><td class='mono' style='color:var(--success);font-weight:700'>5/5 (34d)</td><td class='mono'>771.5 ms / 1.36 s</td><td class='mono' style='color:var(--success);font-weight:700'>PASS</td></tr><tr><td>CRT-RSA Quot-G2 (m=2) · 512b</td><td class='mono'>δ=0.020</td><td class='mono'>βp=0.40</td><td class='mono' style='color:var(--muted-foreground)'>Copp. solo / BM: 0/5</td><td class='mono' style='color:var(--success);font-weight:700'>5/5 (27d)</td><td class='mono'>117.4 ms / 315.4 ms</td><td class='mono' style='color:var(--success);font-weight:700'>PASS</td></tr><tr><td>CRT-RSA Quot-G2 (m=3) · 512b</td><td class='mono'>δ=0.025</td><td class='mono'>βp=0.30</td><td class='mono' style='color:var(--muted-foreground)'>Copp. solo / BM: 0/5</td><td class='mono' style='color:var(--success);font-weight:700'>5/5 (64d)</td><td class='mono'>6.78 s / 9.21 s</td><td class='mono' style='color:var(--success);font-weight:700'>PASS</td></tr><tr><td>CRT-RSA Quot-G2 (m=3) · 512b</td><td class='mono'>δ=0.018</td><td class='mono'>βp=0.25</td><td class='mono' style='color:var(--muted-foreground)'>Copp. solo / BM: 0/5</td><td class='mono' style='color:var(--success);font-weight:700'>5/5 (64d)</td><td class='mono'>6.39 s / 8.54 s</td><td class='mono' style='color:var(--success);font-weight:700'>PASS</td></tr><tr><td>MP Mixed-(e, p) (9,4) · 512b</td><td class='mono'>δ=0.224</td><td class='mono'>—</td><td class='mono' style='color:var(--muted-foreground)'>Wiener &amp; May 1-var: 0/5</td><td class='mono' style='color:var(--success);font-weight:700'>5/5 (55d)</td><td class='mono'>22.86 s / 23.91 s</td><td class='mono' style='color:var(--success);font-weight:700'>PASS</td></tr><tr><td>MP Mixed-(e, p) (10,4) · 512b</td><td class='mono'>δ=0.228</td><td class='mono'>—</td><td class='mono' style='color:var(--muted-foreground)'>Wiener &amp; May 1-var: 0/5</td><td class='mono' style='color:var(--success);font-weight:700'>5/5 (66d)</td><td class='mono'>50.38 s / 52.23 s</td><td class='mono' style='color:var(--success);font-weight:700'>PASS</td></tr></tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

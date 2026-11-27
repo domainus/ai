@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>Option 3 Lattice Engine &amp; Path 3 Regev Frontier</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    font-size: 11.8px;
+    line-height: 1.38;
+  }
+  .wrap { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 11px;
+  }
+  .kpi-lbl { font-size: 9.2px; color: var(--muted-foreground); margin-bottom: 2px; }
+  .kpi-val { font-size: 16.5px; font-weight: 700; font-family: var(--font-mono); }
+  .kpi-sub { font-size: 8.8px; color: var(--muted-foreground); margin-top: 2px; line-height: 1.25; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; align-items: start; }
+  .card-title { font-size: 12.2px; font-weight: 600; margin-bottom: 2px; }
+  .card-sub { font-size: 9.6px; color: var(--muted-foreground); margin-bottom: 7px; }
+  .note { font-size: 9.2px; color: var(--muted-foreground); margin-top: 6px; line-height: 1.32; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.3px; margin-top: 5px; }
+  th, td { padding: 4px 5px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted-foreground); font-weight: 600; font-size: 8.7px; }
+  .mono { font-family: var(--font-mono); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-lbl">Opt 3 Engine (256b / 100d)</div>
+      <div class="kpi-val" style="color:var(--chart-1)">10.8× / 6.85×</div>
+      <div class="kpi-sub">256b 55d 4.79 s · 100d Regev 559.0 ms · 512b 16.48 s</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Classical Zero-Coll DFT</div>
+      <div class="kpi-val" style="color:var(--warning)">1.02× vs 6.25×</div>
+      <div class="kpi-sub">Clean SNR 0/5 sig · Collisions trigger ≥7.5σ</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Hybrid L₀ + Oversampling</div>
+      <div class="kpi-val" style="color:var(--success)">+4.5b / +4.5b</div>
+      <div class="kpi-sub">48b trivial L₀ σ_den/σ=0.693 · 64b m=12→32 gains 4.5b</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">45%-Corrupt RANSAC / Live</div>
+      <div class="kpi-val" style="color:var(--chart-3)">5/5 · 30/30</div>
+      <div class="kpi-sub">Naive 0/5 at 45% bad · 256b 88d in 484.0 ms</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Option 3 Hardware-Speed C99 Engine &amp; Regev Oversampling Noise-Tolerance Scaling</div>
+    <div class="card-sub">Left: Batch-U + mpf_get_d_2exp + 80-bit LD speedups vs prior engine (log scale). Right: Raising samples m/d from 1.5× to 4× buys +4.5 bits extra phase-noise tolerance.</div>
+    <div class="grid-2">
+      <div><svg viewBox="0 0 336 224" width="100%" height="224" style="display:block;overflow:visible">
+<line x1="114.0" y1="34" x2="114.0" y2="200" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="114.0" y="213" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">100ms</text>
+<line x1="173.3" y1="34" x2="173.3" y2="200" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="173.3" y="213" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">1s</text>
+<line x1="232.7" y1="34" x2="232.7" y2="200" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="232.7" y="213" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">10s</text>
+<line x1="292.0" y1="34" x2="292.0" y2="200" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="292.0" y="213" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">100s</text>
+<text x="108" y="50.8" text-anchor="end" fill="var(--foreground)" font-size="8.7" font-family="var(--font-mono)">MP (e,p) 256b 55d</text>
+<rect x="114" y="37.6" width="109.3" height="9.4" rx="2" fill="var(--muted-foreground)" opacity="0.48"><title>MP Mixed-(e, p) 256b 55d Prior: 6.95 s</title></rect>
+<rect x="114" y="48.6" width="99.7" height="9.4" rx="2" fill="var(--chart-2)"><title>MP Mixed-(e, p) 256b 55d Option 3: 4.79 s</title></rect>
+<text x="227.3" y="50.8" text-anchor="start" fill="var(--success)" font-size="8.7" font-weight="600" font-family="var(--font-mono)">1.45×</text>
+<text x="108" y="78.5" text-anchor="end" fill="var(--foreground)" font-size="8.7" font-family="var(--font-mono)">MP (e,p) 512b 55d</text>
+<rect x="114" y="65.3" width="140.7" height="9.4" rx="2" fill="var(--muted-foreground)" opacity="0.48"><title>MP Mixed-(e, p) 512b 55d Prior: 23.50 s</title></rect>
+<rect x="114" y="76.3" width="131.5" height="9.4" rx="2" fill="var(--chart-2)"><title>MP Mixed-(e, p) 512b 55d Option 3: 16.48 s</title></rect>
+<text x="258.7" y="78.5" text-anchor="start" fill="var(--success)" font-size="8.7" font-weight="600" font-family="var(--font-mono)">1.43×</text>
+<text x="108" y="106.2" text-anchor="end" fill="var(--foreground)" font-size="8.7" font-family="var(--font-mono)">CRT G2 512b 64d</text>
+<rect x="114" y="93.0" width="108.1" height="9.4" rx="2" fill="var(--muted-foreground)" opacity="0.48"><title>CRT Quot-G2 512b 64d Prior: 6.64 s</title></rect>
+<rect x="114" y="104.0" width="102.5" height="9.4" rx="2" fill="var(--chart-2)"><title>CRT Quot-G2 512b 64d Option 3: 5.34 s</title></rect>
+<text x="226.1" y="106.2" text-anchor="start" fill="var(--success)" font-size="8.7" font-weight="600" font-family="var(--font-mono)">1.24×</text>
+<text x="108" y="133.8" text-anchor="end" fill="var(--foreground)" font-size="8.7" font-family="var(--font-mono)">Regev 128b 64d</text>
+<rect x="114" y="120.6" width="61.4" height="9.4" rx="2" fill="var(--muted-foreground)" opacity="0.48"><title>Regev 128b 64d Prior: 1.08 s</title></rect>
+<rect x="114" y="131.6" width="6.7" height="9.4" rx="2" fill="var(--chart-1)"><title>Regev 128b 64d Option 3: 129.8 ms</title></rect>
+<text x="179.4" y="133.8" text-anchor="start" fill="var(--success)" font-size="8.7" font-weight="600" font-family="var(--font-mono)">8.35×</text>
+<text x="108" y="161.5" text-anchor="end" fill="var(--foreground)" font-size="8.7" font-family="var(--font-mono)">Regev 128b 100d</text>
+<rect x="114" y="148.3" width="93.9" height="9.4" rx="2" fill="var(--muted-foreground)" opacity="0.48"><title>Regev 128b 100d Prior: 3.83 s</title></rect>
+<rect x="114" y="159.3" width="44.3" height="9.4" rx="2" fill="var(--chart-1)"><title>Regev 128b 100d Option 3: 559.0 ms</title></rect>
+<text x="211.9" y="161.5" text-anchor="start" fill="var(--success)" font-size="8.7" font-weight="600" font-family="var(--font-mono)">6.85×</text>
+<text x="108" y="189.2" text-anchor="end" fill="var(--foreground)" font-size="8.7" font-family="var(--font-mono)">Regev 256b 88d</text>
+<rect x="114" y="176.0" width="91.8" height="9.4" rx="2" fill="var(--muted-foreground)" opacity="0.48"><title>Regev 256b 88d Prior: 3.52 s</title></rect>
+<rect x="114" y="187.0" width="40.1" height="9.4" rx="2" fill="var(--chart-1)"><title>Regev 256b 88d Option 3: 474.3 ms</title></rect>
+<text x="209.8" y="189.2" text-anchor="start" fill="var(--success)" font-size="8.7" font-weight="600" font-family="var(--font-mono)">7.42×</text>
+<rect x="4" y="9" width="8" height="8" rx="1.5" fill="var(--muted-foreground)" opacity="0.55"/><text x="15" y="16" fill="var(--muted-foreground)" font-size="8.2">Prior</text>
+<rect x="50" y="9" width="8" height="8" rx="1.5" fill="var(--chart-2)" opacity="1"/><text x="61" y="16" fill="var(--muted-foreground)" font-size="8.2">Opt 3 Coppersmith</text>
+<rect x="146" y="9" width="8" height="8" rx="1.5" fill="var(--chart-1)" opacity="1"/><text x="157" y="16" fill="var(--muted-foreground)" font-size="8.2">Opt 3 Regev (LD80+U)</text>
+</svg></div>
+      <div><svg viewBox="0 0 336 224" width="100%" height="224" style="display:block;overflow:visible">
+<line x1="42" y1="194.0" x2="320" y2="194.0" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="36" y="197.0" text-anchor="end" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">2^-19</text>
+<line x1="42" y1="167.3" x2="320" y2="167.3" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="36" y="170.3" text-anchor="end" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">2^-18</text>
+<line x1="42" y1="140.7" x2="320" y2="140.7" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="36" y="143.7" text-anchor="end" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">2^-17</text>
+<line x1="42" y1="114.0" x2="320" y2="114.0" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="36" y="117.0" text-anchor="end" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">2^-16</text>
+<line x1="42" y1="87.3" x2="320" y2="87.3" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="36" y="90.3" text-anchor="end" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">2^-15</text>
+<line x1="42" y1="60.7" x2="320" y2="60.7" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="36" y="63.7" text-anchor="end" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">2^-14</text>
+<line x1="42" y1="34.0" x2="320" y2="34.0" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="36" y="37.0" text-anchor="end" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">2^-13</text>
+<line x1="65.7" y1="34" x2="65.7" y2="194" stroke="var(--border)" opacity="0.28"/><text x="65.7" y="207" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">1.5×d</text>
+<line x1="113.2" y1="34" x2="113.2" y2="194" stroke="var(--border)" opacity="0.28"/><text x="113.2" y="207" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">2.0×d</text>
+<line x1="208.0" y1="34" x2="208.0" y2="194" stroke="var(--border)" opacity="0.28"/><text x="208.0" y="207" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">3.0×d</text>
+<line x1="302.9" y1="34" x2="302.9" y2="194" stroke="var(--border)" opacity="0.28"/><text x="302.9" y="207" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5" font-family="var(--font-mono)">4.0×d</text>
+<polyline fill="none" stroke="var(--chart-1)" stroke-width="2.2" points="65.7,180.7 113.2,127.3 208.0,87.3 302.9,60.7"/><polyline fill="none" stroke="var(--chart-3)" stroke-width="2.2" stroke-dasharray="4,2" points="65.7,180.7 113.2,154.0 208.0,114.0 302.9,87.3"/>
+<circle cx="65.7" cy="180.7" r="3.1" fill="var(--chart-1)"><title>64b Unconst (1.5×d): max log2(σ) = -18.5</title></circle><text x="60.7" y="171.7" text-anchor="middle" fill="var(--chart-1)" font-size="8.2" font-family="var(--font-mono)">-18.5</text>
+<circle cx="113.2" cy="127.3" r="3.1" fill="var(--chart-1)"><title>64b Unconst (2.0×d): max log2(σ) = -16.5</title></circle><text x="113.2" y="120.3" text-anchor="middle" fill="var(--chart-1)" font-size="8.2" font-family="var(--font-mono)">-16.5</text>
+<circle cx="208.0" cy="87.3" r="3.1" fill="var(--chart-1)"><title>64b Unconst (3.0×d): max log2(σ) = -15.0</title></circle><text x="208.0" y="80.3" text-anchor="middle" fill="var(--chart-1)" font-size="8.2" font-family="var(--font-mono)">-15.0</text>
+<circle cx="302.9" cy="60.7" r="3.1" fill="var(--chart-1)"><title>64b Unconst (4.0×d): max log2(σ) = -14.0</title></circle><text x="302.9" y="53.7" text-anchor="middle" fill="var(--chart-1)" font-size="8.2" font-family="var(--font-mono)">-14.0</text>
+<rect x="62.9" y="177.9" width="5.6" height="5.6" fill="var(--chart-3)"><title>96b (1.5×d): max log2(σ) = -18.5</title></rect><text x="65.7" y="193.7" text-anchor="middle" fill="var(--chart-3)" font-size="8.2" font-family="var(--font-mono)">-18.5</text>
+<rect x="110.4" y="151.2" width="5.6" height="5.6" fill="var(--chart-3)"><title>96b (2.0×d): max log2(σ) = -17.5</title></rect><text x="113.2" y="167.0" text-anchor="middle" fill="var(--chart-3)" font-size="8.2" font-family="var(--font-mono)">-17.5</text>
+<rect x="205.2" y="111.2" width="5.6" height="5.6" fill="var(--chart-3)"><title>96b (3.0×d): max log2(σ) = -16.0</title></rect><text x="208.0" y="127.0" text-anchor="middle" fill="var(--chart-3)" font-size="8.2" font-family="var(--font-mono)">-16.0</text>
+<rect x="300.1" y="84.5" width="5.6" height="5.6" fill="var(--chart-3)"><title>96b (4.0×d): max log2(σ) = -15.0</title></rect><text x="302.9" y="100.3" text-anchor="middle" fill="var(--chart-3)" font-size="8.2" font-family="var(--font-mono)">-15.0</text>
+<text x="181.0" y="220" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.5">Oversampling Ratio m / d (phase samples per prime)</text>
+<line x1="42" y1="13" x2="55" y2="13" stroke="var(--chart-1)" stroke-width="2.2"/><text x="59" y="16" fill="var(--muted-foreground)" font-size="8.5">64b Unconst (d=8)</text>
+<line x1="170" y1="13" x2="183" y2="13" stroke="var(--chart-3)" stroke-width="2.2"/><text x="187" y="16" fill="var(--muted-foreground)" font-size="8.5">96b (d=12, dash)</text>
+</svg></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Part A — Classical Frequency-Sample Surrogate Audits &amp; Hybrid Syndrome Denoising (Seeds 8001–8005, Zero-Leak)</div>
+    <table>
+      <thead><tr><th>Audit / Surrogate</th><th>Public Setup</th><th>Theoretical Limit</th><th>Observed Measurement</th><th>Verdict</th></tr></thead>
+      <tbody><tr><td><strong>Zero-Collision DFT</strong></td><td>Random a ∈ Z_N (S clean)</td><td class='mono'>1/N Σ|Fₐ|² err ≤ 5.6e-17</td><td class='mono'>SNR 1.020 (0/5 sig)</td><td class='mono' style='color:var(--muted-foreground);font-weight:600'>PASS (flat noise)</td></tr><tr><td><strong>Collision-Injected DFT</strong></td><td>Public g(x) = g(y) mod N cliques</td><td class='mono'>Coherent pair phase 1</td><td class='mono'>SNR 6.25× (z ≥ 7.5σ)</td><td class='mono' style='color:var(--chart-1);font-weight:600'>SPIKE ONLY W/ COLLISION</td></tr><tr><td><strong>Fejér Low-Freq Proximity</strong></td><td>a = 1..64 on clean S</td><td class='mono'>No modular proxy leak</td><td class='mono'>SNR 0.999 (max|z| 2.71)</td><td class='mono' style='color:var(--muted-foreground);font-weight:600'>0/5 sig (noise)</td></tr><tr><td><strong>Jacobi Symbol FFT</strong></td><td>d-D FFT of (∏p_i^{x_i} / N)</td><td class='mono'>100% power on s/2</td><td class='mono'>Peak ≥ 1.000000</td><td class='mono' style='color:var(--warning);font-weight:600'>5/5 mod-2 parity only</td></tr><tr><td><strong>Smooth Subgroup (B=1000)</strong></td><td>b_i^M mod N incremental</td><td class='mono'>Collapses to Pollard p−1</td><td class='mono'>Smooth 5/5 vs Unconst 0/5</td><td class='mono' style='color:var(--muted-foreground);font-weight:600'>0% on balanced RSA</td></tr><tr><td><strong>Hybrid Trivial-L₀ Syndrome</strong></td><td>3 trivial rels (prod ≡ ±1)</td><td class='mono'>σ_den/σ 0.693 (th 0.707)</td><td class='mono'>Cliff -15.0b → -10.5b</td><td class='mono' style='color:var(--success);font-weight:600'>+4.5b denoised (5/5)</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Part B — Extended Regev Post-Processing Frontier, Quantization &amp; Corrupted-Shot RANSAC (30/30 Verified)</div>
+    <table>
+      <thead><tr><th>Benchmark / Regime</th><th>Key Structure</th><th>Lattice Dim</th><th>Quant / Noise</th><th>Med LLL</th><th>Solved (Verif)</th></tr></thead>
+      <tbody><tr><td><strong>64b Unconst (q=12b)</strong></td><td>Unconstrained balanced</td><td class='mono'>32d (8+24)</td><td class='mono'>q=12b quant</td><td class='mono'>6.2 ms</td><td class='mono' style='color:var(--success);font-weight:600'>5/5 (5/5)</td></tr><tr><td><strong>96b Regev 48d</strong></td><td>Oracle smooth-(p−1,q−1)</td><td class='mono'>48d (12+36)</td><td class='mono'>S=2^28 σ=2^-20</td><td class='mono'>38.2 ms</td><td class='mono' style='color:var(--success);font-weight:600'>5/5 (5/5)</td></tr><tr><td><strong>128b Regev 64d</strong></td><td>Oracle smooth-(p−1,q−1)</td><td class='mono'>64d (16+48)</td><td class='mono'>S=2^36 σ=2^-24</td><td class='mono'>132.3 ms</td><td class='mono' style='color:var(--success);font-weight:600'>5/5 (5/5)</td></tr><tr><td><strong>128b Regev 100d</strong></td><td>Oracle smooth-(p−1,q−1)</td><td class='mono'>100d (16+84)</td><td class='mono'>S=2^36 σ=2^-24</td><td class='mono'>553.5 ms</td><td class='mono' style='color:var(--success);font-weight:600'>5/5 (5/5)</td></tr><tr><td><strong>160b Regev 72d</strong></td><td>Oracle smooth-(p−1,q−1)</td><td class='mono'>72d (18+54)</td><td class='mono'>S=2^40 σ=2^-28</td><td class='mono'>222.5 ms</td><td class='mono' style='color:var(--success);font-weight:600'>5/5 (5/5)</td></tr><tr><td><strong>256b Regev 88d</strong></td><td>Oracle smooth-(p−1,q−1)</td><td class='mono'>88d (22+66)</td><td class='mono'>S=2^48 σ=2^-40</td><td class='mono'>484.0 ms</td><td class='mono' style='color:var(--success);font-weight:600'>5/5 (5/5)</td></tr></tbody>
+    </table>
+    <div class="note"><strong>Coarse Phase &amp; Decoherence Resilience:</strong> Unconstrained 64b RSA factors with q=11 bits/coord (88 phase bits total); 128b drops from q=13b (LLL) to q=12b with BKZ-20 (192b). With 35%/45% random garbage shots on 64b (d=8, m=36), naive LLL falls to 2/5 and 0/5 while RANSAC m_sub=12 recovers 5/5 (8 trials, 30.0 ms) and 5/5 (87 trials, 334.3 ms).</div>
+  </div>
+</div>
+</body>
+</html>

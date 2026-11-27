@@ -1,0 +1,1869 @@
+{
+  "meta": {
+    "n_seeds": 5,
+    "timeout_s": 12.0,
+    "timestamp_utc": "2026-11-27T17:22:38Z"
+  },
+  "exp1_titans_scaling": {
+    "n_seeds": 5,
+    "titans": {
+      "pollard_rho_brent": {
+        "label": "Pollard Rho (Brent)",
+        "ladder": [
+          {
+            "bits": 32,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 0.132,
+            "min_ms": 0.07,
+            "max_ms": 0.188
+          },
+          {
+            "bits": 40,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 0.307,
+            "min_ms": 0.11,
+            "max_ms": 0.587
+          },
+          {
+            "bits": 48,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 0.997,
+            "min_ms": 0.237,
+            "max_ms": 1.34
+          },
+          {
+            "bits": 56,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 2.526,
+            "min_ms": 1.069,
+            "max_ms": 7.77
+          },
+          {
+            "bits": 64,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 10.966,
+            "min_ms": 5.975,
+            "max_ms": 39.781
+          },
+          {
+            "bits": 72,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 66.95,
+            "min_ms": 22.781,
+            "max_ms": 153.275
+          }
+        ],
+        "falsifier": {
+          "name": "Pollard Rho (Brent)",
+          "work_unit": "ms",
+          "n_rungs": 6,
+          "bits": [
+            32,
+            40,
+            48,
+            56,
+            64,
+            72
+          ],
+          "median_work": [
+            0.132,
+            0.3066,
+            0.9968,
+            2.5259,
+            10.9657,
+            66.9502
+          ],
+          "verdict": "FALSIFIED_EXPONENTIAL",
+          "best_model": "exp",
+          "projection_model": "exp",
+          "models": {
+            "poly": {
+              "c0": -28.26544,
+              "c1": 7.4045,
+              "rmse": 0.51454,
+              "r2": 0.94042,
+              "aicc": 0.02632
+            },
+            "l13": {
+              "c0": -13.94175,
+              "c1": 1.91567,
+              "rmse": 0.417,
+              "r2": 0.96087,
+              "aicc": -2.49614
+            },
+            "l12": {
+              "c0": -11.33761,
+              "c1": 1.071,
+              "rmse": 0.38015,
+              "r2": 0.96748,
+              "aicc": -3.60642
+            },
+            "exp": {
+              "c0": -7.23068,
+              "c1": 0.22056,
+              "rmse": 0.28458,
+              "r2": 0.98178,
+              "aicc": -7.08087
+            }
+          },
+          "local_degrees": [
+            {
+              "from_bits": 32,
+              "to_bits": 40,
+              "local_degree": 3.777
+            },
+            {
+              "from_bits": 40,
+              "to_bits": 48,
+              "local_degree": 6.467
+            },
+            {
+              "from_bits": 48,
+              "to_bits": 56,
+              "local_degree": 6.032
+            },
+            {
+              "from_bits": 56,
+              "to_bits": 64,
+              "local_degree": 10.995
+            },
+            {
+              "from_bits": 64,
+              "to_bits": 72,
+              "local_degree": 15.36
+            }
+          ],
+          "local_deg_start": 3.777,
+          "local_deg_end": 15.36,
+          "local_deg_low_half": 4.942,
+          "local_deg_high_half": 10.311,
+          "degree_acceleration": 5.369,
+          "poly_blowup_ratio": 9.993,
+          "log10_years_2048": 122.34
+        }
+      },
+      "squfof": {
+        "label": "SQUFOF (Forms)",
+        "ladder": [
+          {
+            "bits": 32,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 0.171,
+            "min_ms": 0.022,
+            "max_ms": 0.343
+          },
+          {
+            "bits": 40,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 0.476,
+            "min_ms": 0.086,
+            "max_ms": 1.844
+          },
+          {
+            "bits": 48,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 1.178,
+            "min_ms": 0.547,
+            "max_ms": 3.118
+          },
+          {
+            "bits": 56,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 8.17,
+            "min_ms": 0.564,
+            "max_ms": 22.897
+          },
+          {
+            "bits": 64,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 41.942,
+            "min_ms": 6.636,
+            "max_ms": 223.471
+          },
+          {
+            "bits": 72,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 310.11,
+            "min_ms": 2.226,
+            "max_ms": 713.136
+          }
+        ],
+        "falsifier": {
+          "name": "SQUFOF (Forms)",
+          "work_unit": "ms",
+          "n_rungs": 6,
+          "bits": [
+            32,
+            40,
+            48,
+            56,
+            64,
+            72
+          ],
+          "median_work": [
+            0.1709,
+            0.4756,
+            1.1777,
+            8.1704,
+            41.9421,
+            310.11
+          ],
+          "verdict": "FALSIFIED_EXPONENTIAL",
+          "best_model": "exp",
+          "projection_model": "exp",
+          "models": {
+            "poly": {
+              "c0": -34.21891,
+              "c1": 9.13455,
+              "rmse": 0.66267,
+              "r2": 0.93541,
+              "aicc": 3.06232
+            },
+            "l13": {
+              "c0": -16.56284,
+              "c1": 2.36514,
+              "rmse": 0.53902,
+              "r2": 0.95727,
+              "aicc": 0.58397
+            },
+            "l12": {
+              "c0": -13.35161,
+              "c1": 1.32264,
+              "rmse": 0.49226,
+              "r2": 0.96436,
+              "aicc": -0.50492
+            },
+            "exp": {
+              "c0": -8.28547,
+              "c1": 0.27254,
+              "rmse": 0.37106,
+              "r2": 0.97975,
+              "aicc": -3.89667
+            }
+          },
+          "local_degrees": [
+            {
+              "from_bits": 32,
+              "to_bits": 40,
+              "local_degree": 4.588
+            },
+            {
+              "from_bits": 40,
+              "to_bits": 48,
+              "local_degree": 4.973
+            },
+            {
+              "from_bits": 48,
+              "to_bits": 56,
+              "local_degree": 12.566
+            },
+            {
+              "from_bits": 56,
+              "to_bits": 64,
+              "local_degree": 12.25
+            },
+            {
+              "from_bits": 64,
+              "to_bits": 72,
+              "local_degree": 16.986
+            }
+          ],
+          "local_deg_start": 4.588,
+          "local_deg_end": 16.986,
+          "local_deg_low_half": 4.755,
+          "local_deg_high_half": 13.544,
+          "degree_acceleration": 8.789,
+          "poly_blowup_ratio": 38.846,
+          "log10_years_2048": 153.93
+        }
+      },
+      "class_group_factor": {
+        "label": "Class Group Cl(-kN)",
+        "ladder": [
+          {
+            "bits": 32,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 1.931,
+            "min_ms": 0.51,
+            "max_ms": 11.97
+          },
+          {
+            "bits": 40,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 6.968,
+            "min_ms": 1.344,
+            "max_ms": 60.253
+          },
+          {
+            "bits": 48,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 11.988,
+            "min_ms": 2.257,
+            "max_ms": 125.58
+          },
+          {
+            "bits": 56,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 58.721,
+            "min_ms": 5.494,
+            "max_ms": 176.09
+          },
+          {
+            "bits": 64,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 71.717,
+            "min_ms": 27.618,
+            "max_ms": 678.15
+          },
+          {
+            "bits": 72,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 343.05,
+            "min_ms": 51.398,
+            "max_ms": 1159.9
+          },
+          {
+            "bits": 80,
+            "n_seeds": 9,
+            "solved": 8,
+            "verified": 8,
+            "solve_rate": 0.8888888888888888,
+            "median_ms": 575.604,
+            "min_ms": 36.374,
+            "max_ms": 12087.036
+          }
+        ],
+        "falsifier": {
+          "name": "Class Group Cl(-kN)",
+          "work_unit": "ms",
+          "n_rungs": 7,
+          "bits": [
+            32,
+            40,
+            48,
+            56,
+            64,
+            72,
+            80
+          ],
+          "median_work": [
+            1.9315,
+            6.9678,
+            11.9877,
+            58.7206,
+            71.7169,
+            343.0496,
+            575.6039
+          ],
+          "verdict": "FALSIFIED_SUBEXP_L12",
+          "best_model": "l12",
+          "projection_model": "l12",
+          "models": {
+            "poly": {
+              "c0": -21.22514,
+              "c1": 6.25067,
+              "rmse": 0.31877,
+              "r2": 0.97254,
+              "aicc": -9.0062
+            },
+            "l13": {
+              "c0": -8.77307,
+              "c1": 1.56669,
+              "rmse": 0.27045,
+              "r2": 0.98023,
+              "aicc": -11.30745
+            },
+            "l12": {
+              "c0": -6.52708,
+              "c1": 0.86474,
+              "rmse": 0.26114,
+              "r2": 0.98157,
+              "aicc": -11.79754
+            },
+            "exp": {
+              "c0": -3.00802,
+              "c1": 0.17179,
+              "rmse": 0.26514,
+              "r2": 0.981,
+              "aicc": -11.58516
+            }
+          },
+          "local_degrees": [
+            {
+              "from_bits": 32,
+              "to_bits": 40,
+              "local_degree": 5.75
+            },
+            {
+              "from_bits": 40,
+              "to_bits": 48,
+              "local_degree": 2.976
+            },
+            {
+              "from_bits": 48,
+              "to_bits": 56,
+              "local_degree": 10.308
+            },
+            {
+              "from_bits": 56,
+              "to_bits": 64,
+              "local_degree": 1.497
+            },
+            {
+              "from_bits": 64,
+              "to_bits": 72,
+              "local_degree": 13.288
+            },
+            {
+              "from_bits": 72,
+              "to_bits": 80,
+              "local_degree": 4.912
+            }
+          ],
+          "local_deg_start": 5.75,
+          "local_deg_end": 4.912,
+          "local_deg_low_half": 4.548,
+          "local_deg_high_half": 7.468,
+          "degree_acceleration": 2.92,
+          "poly_blowup_ratio": 4.248,
+          "log10_years_2048": 24.79
+        }
+      },
+      "ecm_titans_factor": {
+        "label": "Adaptive ECM (X:Z)",
+        "ladder": [
+          {
+            "bits": 32,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 0.254,
+            "min_ms": 0.247,
+            "max_ms": 1.824
+          },
+          {
+            "bits": 40,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 1.851,
+            "min_ms": 0.437,
+            "max_ms": 3.376
+          },
+          {
+            "bits": 48,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 3.849,
+            "min_ms": 0.738,
+            "max_ms": 11.572
+          },
+          {
+            "bits": 56,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 1.644,
+            "min_ms": 1.14,
+            "max_ms": 4.965
+          },
+          {
+            "bits": 64,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 6.049,
+            "min_ms": 2.432,
+            "max_ms": 19.451
+          },
+          {
+            "bits": 72,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 8.792,
+            "min_ms": 3.84,
+            "max_ms": 33.805
+          },
+          {
+            "bits": 80,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 28.455,
+            "min_ms": 6.729,
+            "max_ms": 151.014
+          },
+          {
+            "bits": 88,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 62.291,
+            "min_ms": 12.875,
+            "max_ms": 147.322
+          },
+          {
+            "bits": 96,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 86.833,
+            "min_ms": 16.276,
+            "max_ms": 1251.089
+          },
+          {
+            "bits": 104,
+            "n_seeds": 9,
+            "solved": 9,
+            "verified": 9,
+            "solve_rate": 1.0,
+            "median_ms": 297.501,
+            "min_ms": 98.142,
+            "max_ms": 1779.958
+          }
+        ],
+        "falsifier": {
+          "name": "Adaptive ECM (X:Z)",
+          "work_unit": "ms",
+          "n_rungs": 10,
+          "bits": [
+            32,
+            40,
+            48,
+            56,
+            64,
+            72,
+            80,
+            88,
+            96,
+            104
+          ],
+          "median_work": [
+            0.2543,
+            1.851,
+            3.8493,
+            1.6442,
+            6.0494,
+            8.7921,
+            28.4552,
+            62.2906,
+            86.8332,
+            297.5012
+          ],
+          "verdict": "FALSIFIED_EXPONENTIAL",
+          "best_model": "exp",
+          "projection_model": "exp",
+          "models": {
+            "poly": {
+              "c0": -19.54623,
+              "c1": 5.2501,
+              "rmse": 0.60838,
+              "r2": 0.91056,
+              "aicc": -4.22475
+            },
+            "l13": {
+              "c0": -8.54935,
+              "c1": 1.24128,
+              "rmse": 0.54409,
+              "r2": 0.92846,
+              "aicc": -6.45835
+            },
+            "l12": {
+              "c0": -6.59517,
+              "c1": 0.66872,
+              "rmse": 0.52528,
+              "r2": 0.93332,
+              "aicc": -7.16216
+            },
+            "exp": {
+              "c0": -3.56972,
+              "c1": 0.12391,
+              "rmse": 0.49344,
+              "r2": 0.94116,
+              "aicc": -8.41274
+            }
+          },
+          "local_degrees": [
+            {
+              "from_bits": 32,
+              "to_bits": 40,
+              "local_degree": 8.896
+            },
+            {
+              "from_bits": 40,
+              "to_bits": 48,
+              "local_degree": 4.016
+            },
+            {
+              "from_bits": 48,
+              "to_bits": 56,
+              "local_degree": -5.518
+            },
+            {
+              "from_bits": 56,
+              "to_bits": 64,
+              "local_degree": 9.756
+            },
+            {
+              "from_bits": 64,
+              "to_bits": 72,
+              "local_degree": 3.174
+            },
+            {
+              "from_bits": 72,
+              "to_bits": 80,
+              "local_degree": 11.147
+            },
+            {
+              "from_bits": 80,
+              "to_bits": 88,
+              "local_degree": 8.22
+            },
+            {
+              "from_bits": 88,
+              "to_bits": 96,
+              "local_degree": 3.818
+            },
+            {
+              "from_bits": 96,
+              "to_bits": 104,
+              "local_degree": 15.385
+            }
+          ],
+          "local_deg_start": 8.896,
+          "local_deg_end": 15.385,
+          "local_deg_low_half": 3.741,
+          "local_deg_high_half": 7.955,
+          "degree_acceleration": 4.215,
+          "poly_blowup_ratio": 8.295,
+          "log10_years_2048": 64.34
+        }
+      },
+      "apex_siqs_native": {
+        "label": "APEX-SIQS (C99 Sieve)",
+        "ladder": [
+          {
+            "bits": 56,
+            "n_seeds": 5,
+            "solved": 5,
+            "verified": 5,
+            "solve_rate": 1.0,
+            "median_ms": 1.921,
+            "min_ms": 1.444,
+            "max_ms": 2.314
+          },
+          {
+            "bits": 64,
+            "n_seeds": 5,
+            "solved": 5,
+            "verified": 5,
+            "solve_rate": 1.0,
+            "median_ms": 2.239,
+            "min_ms": 2.046,
+            "max_ms": 3.242
+          },
+          {
+            "bits": 72,
+            "n_seeds": 5,
+            "solved": 5,
+            "verified": 5,
+            "solve_rate": 1.0,
+            "median_ms": 3.347,
+            "min_ms": 2.955,
+            "max_ms": 9.658
+          },
+          {
+            "bits": 80,
+            "n_seeds": 5,
+            "solved": 5,
+            "verified": 5,
+            "solve_rate": 1.0,
+            "median_ms": 5.372,
+            "min_ms": 5.097,
+            "max_ms": 5.653
+          },
+          {
+            "bits": 88,
+            "n_seeds": 5,
+            "solved": 5,
+            "verified": 5,
+            "solve_rate": 1.0,
+            "median_ms": 8.116,
+            "min_ms": 6.937,
+            "max_ms": 8.42
+          },
+          {
+            "bits": 96,
+            "n_seeds": 5,
+            "solved": 5,
+            "verified": 5,
+            "solve_rate": 1.0,
+            "median_ms": 13.166,
+            "min_ms": 11.767,
+            "max_ms": 14.998
+          },
+          {
+            "bits": 104,
+            "n_seeds": 5,
+            "solved": 5,
+            "verified": 5,
+            "solve_rate": 1.0,
+            "median_ms": 22.746,
+            "min_ms": 21.13,
+            "max_ms": 41.845
+          },
+          {
+            "bits": 112,
+            "n_seeds": 5,
+            "solved": 5,
+            "verified": 5,
+            "solve_rate": 1.0,
+            "median_ms": 34.713,
+            "min_ms": 27.754,
+            "max_ms": 43.471
+          },
+          {
+            "bits": 120,
+            "n_seeds": 5,
+            "solved": 5,
+            "verified": 5,
+            "solve_rate": 1.0,
+            "median_ms": 62.855,
+            "min_ms": 56.003,
+            "max_ms": 88.318
+          }
+        ],
+        "falsifier": {
+          "name": "APEX-SIQS (C99 Sieve)",
+          "work_unit": "ms",
+          "n_rungs": 9,
+          "bits": [
+            56,
+            64,
+            72,
+            80,
+            88,
+            96,
+            104,
+            112,
+            120
+          ],
+          "median_work": [
+            1.9213,
+            2.2394,
+            3.3474,
+            5.3715,
+            8.1155,
+            13.1656,
+            22.7463,
+            34.7129,
+            62.8547
+          ],
+          "verdict": "FALSIFIED_EXPONENTIAL",
+          "best_model": "exp",
+          "projection_model": "exp",
+          "models": {
+            "poly": {
+              "c0": -18.5481,
+              "c1": 4.66505,
+              "rmse": 0.23218,
+              "r2": 0.96016,
+              "aicc": -20.28416
+            },
+            "l13": {
+              "c0": -7.4231,
+              "c1": 0.96092,
+              "rmse": 0.18148,
+              "r2": 0.97566,
+              "aicc": -24.71851
+            },
+            "l12": {
+              "c0": -5.54408,
+              "c1": 0.49297,
+              "rmse": 0.16251,
+              "r2": 0.98048,
+              "aicc": -26.70629
+            },
+            "exp": {
+              "c0": -2.72864,
+              "c1": 0.08086,
+              "rmse": 0.11342,
+              "r2": 0.99049,
+              "aicc": -33.17912
+            }
+          },
+          "local_degrees": [
+            {
+              "from_bits": 56,
+              "to_bits": 64,
+              "local_degree": 1.147
+            },
+            {
+              "from_bits": 64,
+              "to_bits": 72,
+              "local_degree": 3.413
+            },
+            {
+              "from_bits": 72,
+              "to_bits": 80,
+              "local_degree": 4.489
+            },
+            {
+              "from_bits": 80,
+              "to_bits": 88,
+              "local_degree": 4.33
+            },
+            {
+              "from_bits": 88,
+              "to_bits": 96,
+              "local_degree": 5.561
+            },
+            {
+              "from_bits": 96,
+              "to_bits": 104,
+              "local_degree": 6.831
+            },
+            {
+              "from_bits": 104,
+              "to_bits": 112,
+              "local_degree": 5.704
+            },
+            {
+              "from_bits": 112,
+              "to_bits": 120,
+              "local_degree": 8.605
+            }
+          ],
+          "local_deg_start": 1.147,
+          "local_deg_end": 8.605,
+          "local_deg_low_half": 2.895,
+          "local_deg_high_half": 6.044,
+          "degree_acceleration": 3.149,
+          "poly_blowup_ratio": 3.992,
+          "log10_years_2048": 38.17
+        }
+      }
+    },
+    "polynomial_control": {
+      "n_seeds": 5,
+      "n_reps": 80,
+      "rows": [
+        {
+          "bits": 256,
+          "median_ms": 6.4025,
+          "min_ms": 6.2301,
+          "max_ms": 6.5878
+        },
+        {
+          "bits": 384,
+          "median_ms": 13.8171,
+          "min_ms": 13.1556,
+          "max_ms": 14.1394
+        },
+        {
+          "bits": 512,
+          "median_ms": 29.4819,
+          "min_ms": 29.2113,
+          "max_ms": 29.672
+        },
+        {
+          "bits": 768,
+          "median_ms": 74.023,
+          "min_ms": 72.4236,
+          "max_ms": 75.3105
+        },
+        {
+          "bits": 1024,
+          "median_ms": 164.1921,
+          "min_ms": 157.7085,
+          "max_ms": 167.43
+        },
+        {
+          "bits": 1536,
+          "median_ms": 497.842,
+          "min_ms": 496.0643,
+          "max_ms": 500.5794
+        },
+        {
+          "bits": 2048,
+          "median_ms": 1132.3415,
+          "min_ms": 1127.1381,
+          "max_ms": 1149.625
+        }
+      ],
+      "falsifier": {
+        "name": "ModExp Polynomial Control",
+        "work_unit": "ms",
+        "n_rungs": 7,
+        "bits": [
+          256,
+          384,
+          512,
+          768,
+          1024,
+          1536,
+          2048
+        ],
+        "median_work": [
+          6.4025,
+          13.8171,
+          29.4819,
+          74.023,
+          164.1921,
+          497.842,
+          1132.3415
+        ],
+        "verdict": "CONSISTENT_WITH_POLYNOMIAL",
+        "best_model": "poly",
+        "projection_model": "poly",
+        "models": {
+          "poly": {
+            "c0": -12.24762,
+            "c1": 2.51232,
+            "rmse": 0.10504,
+            "r2": 0.99638,
+            "aicc": -24.54794
+          },
+          "l13": {
+            "c0": -1.45243,
+            "c1": 0.20509,
+            "rmse": 0.11449,
+            "r2": 0.9957,
+            "aicc": -23.34189
+          },
+          "l12": {
+            "c0": -0.07345,
+            "c1": 0.07246,
+            "rmse": 0.19051,
+            "r2": 0.9881,
+            "aicc": -16.21235
+          },
+          "exp": {
+            "c0": 1.7453,
+            "c1": 0.00404,
+            "rmse": 0.39267,
+            "r2": 0.94943,
+            "aicc": -6.08699
+          }
+        },
+        "local_degrees": [
+          {
+            "from_bits": 256,
+            "to_bits": 384,
+            "local_degree": 1.897
+          },
+          {
+            "from_bits": 384,
+            "to_bits": 512,
+            "local_degree": 2.634
+          },
+          {
+            "from_bits": 512,
+            "to_bits": 768,
+            "local_degree": 2.27
+          },
+          {
+            "from_bits": 768,
+            "to_bits": 1024,
+            "local_degree": 2.769
+          },
+          {
+            "from_bits": 1024,
+            "to_bits": 1536,
+            "local_degree": 2.736
+          },
+          {
+            "from_bits": 1536,
+            "to_bits": 2048,
+            "local_degree": 2.856
+          }
+        ],
+        "local_deg_start": 1.897,
+        "local_deg_end": 2.856,
+        "local_deg_low_half": 2.183,
+        "local_deg_high_half": 2.651,
+        "degree_acceleration": 0.468,
+        "poly_blowup_ratio": 1.954,
+        "log10_years_2048": -7.5
+      }
+    },
+    "unbalanced_28b_in_112b": {
+      "ecm_titans_factor": {
+        "solved": 5,
+        "n_seeds": 5,
+        "median_ms": 89.15
+      },
+      "class_group_factor": {
+        "solved": 0,
+        "n_seeds": 5,
+        "median_ms": 3001.06
+      },
+      "apex_siqs_native": {
+        "solved": 5,
+        "n_seeds": 5,
+        "median_ms": 34.48
+      }
+    }
+  },
+  "exp2_dickman_siqs_wall": {
+    "n_seeds": 5,
+    "b_smooth": 6000,
+    "n_samples": 4000,
+    "rows": [
+      {
+        "bits": 64,
+        "b_smooth": 6000,
+        "random_n_smooth_rate": 0.00025,
+        "dickman_n_pred": 0.0002681,
+        "qs_poly_smooth_rate": 0.0145,
+        "ks_siqs_poly_smooth_rate": 0.015,
+        "dickman_qs_pred": 0.0167587,
+        "ks_boost_ratio": 1.03
+      },
+      {
+        "bits": 80,
+        "b_smooth": 6000,
+        "random_n_smooth_rate": 0.0,
+        "dickman_n_pred": 5.5e-06,
+        "qs_poly_smooth_rate": 0.0025,
+        "ks_siqs_poly_smooth_rate": 0.00425,
+        "dickman_qs_pred": 0.0036297,
+        "ks_boost_ratio": 1.7
+      },
+      {
+        "bits": 96,
+        "b_smooth": 6000,
+        "random_n_smooth_rate": 0.0,
+        "dickman_n_pred": 0.0,
+        "qs_poly_smooth_rate": 0.0005,
+        "ks_siqs_poly_smooth_rate": 0.00075,
+        "dickman_qs_pred": 0.0006996,
+        "ks_boost_ratio": 1.5
+      },
+      {
+        "bits": 112,
+        "b_smooth": 6000,
+        "random_n_smooth_rate": 0.0,
+        "dickman_n_pred": 0.0,
+        "qs_poly_smooth_rate": 0.0,
+        "ks_siqs_poly_smooth_rate": 0.0,
+        "dickman_qs_pred": 0.0001169,
+        "ks_boost_ratio": 0.0
+      }
+    ],
+    "smooth_input_shell_audit": [
+      {
+        "bits": 64,
+        "shell_tested_all": 18655,
+        "shell_hits_all": 340,
+        "all_rate": 0.018226,
+        "shell_tested_smooth_in": 1220,
+        "shell_hits_smooth_in": 23,
+        "smooth_in_rate": 0.018852,
+        "starvation_ratio": 0.97
+      },
+      {
+        "bits": 80,
+        "shell_tested_all": 18655,
+        "shell_hits_all": 101,
+        "all_rate": 0.005414,
+        "shell_tested_smooth_in": 1220,
+        "shell_hits_smooth_in": 4,
+        "smooth_in_rate": 0.003279,
+        "starvation_ratio": 1.65
+      }
+    ]
+  },
+  "exp3_gnfs_poly_smoothness": {
+    "n_seeds": 5,
+    "area_target": 60000,
+    "b_smooth": 8000,
+    "methods": {
+      "base_m_1_3": [
+        {
+          "bits": 64,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 394,
+          "med_joint_smooth_rate": 0.0107138,
+          "med_f_smooth_rate": 0.0467981,
+          "med_alpha": 1.724,
+          "med_log_norm_joint": 19.26,
+          "med_pairs_per_joint_smooth": 93.34,
+          "med_pairs_per_f_smooth": 21.37
+        },
+        {
+          "bits": 80,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 67,
+          "med_joint_smooth_rate": 0.0018219,
+          "med_f_smooth_rate": 0.0162882,
+          "med_alpha": 1.833,
+          "med_log_norm_joint": 25.53,
+          "med_pairs_per_joint_smooth": 548.88,
+          "med_pairs_per_f_smooth": 61.39
+        },
+        {
+          "bits": 96,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 15,
+          "med_joint_smooth_rate": 0.0004079,
+          "med_f_smooth_rate": 0.0073963,
+          "med_alpha": 1.894,
+          "med_log_norm_joint": 29.87,
+          "med_pairs_per_joint_smooth": 2451.67,
+          "med_pairs_per_f_smooth": 135.2
+        },
+        {
+          "bits": 112,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 2,
+          "med_joint_smooth_rate": 5.44e-05,
+          "med_f_smooth_rate": 0.0030727,
+          "med_alpha": 1.217,
+          "med_log_norm_joint": 36.48,
+          "med_pairs_per_joint_smooth": 18387.5,
+          "med_pairs_per_f_smooth": 325.44
+        },
+        {
+          "bits": 128,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 0,
+          "med_joint_smooth_rate": 0.0,
+          "med_f_smooth_rate": 0.0006254,
+          "med_alpha": 1.926,
+          "med_log_norm_joint": 43.21,
+          "med_pairs_per_joint_smooth": null,
+          "med_pairs_per_f_smooth": 1598.91
+        }
+      ],
+      "kleinjung_rot_1_3": [
+        {
+          "bits": 64,
+          "n_seeds": 5,
+          "med_coprime_tested": 36807,
+          "med_joint_smooth_cnt": 2204,
+          "med_joint_smooth_rate": 0.060102,
+          "med_f_smooth_rate": 0.154995,
+          "med_alpha": -0.899,
+          "med_log_norm_joint": 19.36,
+          "med_pairs_per_joint_smooth": 16.64,
+          "med_pairs_per_f_smooth": 6.45
+        },
+        {
+          "bits": 80,
+          "n_seeds": 5,
+          "med_coprime_tested": 37069,
+          "med_joint_smooth_cnt": 861,
+          "med_joint_smooth_rate": 0.0231677,
+          "med_f_smooth_rate": 0.1137065,
+          "med_alpha": -0.38,
+          "med_log_norm_joint": 23.26,
+          "med_pairs_per_joint_smooth": 43.16,
+          "med_pairs_per_f_smooth": 8.79
+        },
+        {
+          "bits": 96,
+          "n_seeds": 5,
+          "med_coprime_tested": 36843,
+          "med_joint_smooth_cnt": 226,
+          "med_joint_smooth_rate": 0.0061341,
+          "med_f_smooth_rate": 0.0558858,
+          "med_alpha": -0.089,
+          "med_log_norm_joint": 29.3,
+          "med_pairs_per_joint_smooth": 163.02,
+          "med_pairs_per_f_smooth": 17.89
+        },
+        {
+          "bits": 112,
+          "n_seeds": 5,
+          "med_coprime_tested": 36843,
+          "med_joint_smooth_cnt": 33,
+          "med_joint_smooth_rate": 0.0008957,
+          "med_f_smooth_rate": 0.0203566,
+          "med_alpha": -1.004,
+          "med_log_norm_joint": 34.95,
+          "med_pairs_per_joint_smooth": 1116.45,
+          "med_pairs_per_f_smooth": 49.12
+        },
+        {
+          "bits": 128,
+          "n_seeds": 5,
+          "med_coprime_tested": 36843,
+          "med_joint_smooth_cnt": 5,
+          "med_joint_smooth_rate": 0.0001357,
+          "med_f_smooth_rate": 0.0081427,
+          "med_alpha": -0.676,
+          "med_log_norm_joint": 40.33,
+          "med_pairs_per_joint_smooth": 7368.6,
+          "med_pairs_per_f_smooth": 122.81
+        }
+      ],
+      "lll_2_2": [
+        {
+          "bits": 64,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 556,
+          "med_joint_smooth_rate": 0.015119,
+          "med_f_smooth_rate": 0.1063766,
+          "med_alpha": -0.013,
+          "med_log_norm_joint": 27.03,
+          "med_pairs_per_joint_smooth": 66.14,
+          "med_pairs_per_f_smooth": 9.4
+        },
+        {
+          "bits": 80,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 141,
+          "med_joint_smooth_rate": 0.0038341,
+          "med_f_smooth_rate": 0.0534874,
+          "med_alpha": 0.071,
+          "med_log_norm_joint": 33.65,
+          "med_pairs_per_joint_smooth": 260.82,
+          "med_pairs_per_f_smooth": 18.7
+        },
+        {
+          "bits": 96,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 28,
+          "med_joint_smooth_rate": 0.0007614,
+          "med_f_smooth_rate": 0.0258056,
+          "med_alpha": -0.038,
+          "med_log_norm_joint": 41.56,
+          "med_pairs_per_joint_smooth": 1313.39,
+          "med_pairs_per_f_smooth": 38.75
+        },
+        {
+          "bits": 112,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 5,
+          "med_joint_smooth_rate": 0.000136,
+          "med_f_smooth_rate": 0.0085384,
+          "med_alpha": 0.526,
+          "med_log_norm_joint": 48.56,
+          "med_pairs_per_joint_smooth": 7355.0,
+          "med_pairs_per_f_smooth": 117.12
+        },
+        {
+          "bits": 128,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 0,
+          "med_joint_smooth_rate": 0.0,
+          "med_f_smooth_rate": 0.003671,
+          "med_alpha": 0.166,
+          "med_log_norm_joint": 56.01,
+          "med_pairs_per_joint_smooth": null,
+          "med_pairs_per_f_smooth": 272.41
+        }
+      ],
+      "lll_3_3": [
+        {
+          "bits": 64,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 688,
+          "med_joint_smooth_rate": 0.0187084,
+          "med_f_smooth_rate": 0.1494494,
+          "med_alpha": -0.259,
+          "med_log_norm_joint": 18.15,
+          "med_pairs_per_joint_smooth": 53.45,
+          "med_pairs_per_f_smooth": 6.69
+        },
+        {
+          "bits": 80,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 229,
+          "med_joint_smooth_rate": 0.0062271,
+          "med_f_smooth_rate": 0.075622,
+          "med_alpha": -0.489,
+          "med_log_norm_joint": 23.91,
+          "med_pairs_per_joint_smooth": 160.59,
+          "med_pairs_per_f_smooth": 13.22
+        },
+        {
+          "bits": 96,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 71,
+          "med_joint_smooth_rate": 0.0019307,
+          "med_f_smooth_rate": 0.0462542,
+          "med_alpha": -1.177,
+          "med_log_norm_joint": 29.79,
+          "med_pairs_per_joint_smooth": 517.96,
+          "med_pairs_per_f_smooth": 21.62
+        },
+        {
+          "bits": 112,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 17,
+          "med_joint_smooth_rate": 0.0004623,
+          "med_f_smooth_rate": 0.016533,
+          "med_alpha": 0.051,
+          "med_log_norm_joint": 35.64,
+          "med_pairs_per_joint_smooth": 2163.24,
+          "med_pairs_per_f_smooth": 60.49
+        },
+        {
+          "bits": 128,
+          "n_seeds": 5,
+          "med_coprime_tested": 36775,
+          "med_joint_smooth_cnt": 4,
+          "med_joint_smooth_rate": 0.0001088,
+          "med_f_smooth_rate": 0.0105235,
+          "med_alpha": -0.914,
+          "med_log_norm_joint": 40.92,
+          "med_pairs_per_joint_smooth": 9193.75,
+          "med_pairs_per_f_smooth": 95.03
+        }
+      ],
+      "smooth_input_probe": [
+        {
+          "bits": 64,
+          "n_seeds": 5,
+          "med_coprime_tested": 4797,
+          "med_joint_smooth_cnt": 414,
+          "med_joint_smooth_rate": 0.0863039,
+          "med_f_smooth_rate": 0.2140921,
+          "med_alpha": -0.899,
+          "med_log_norm_joint": 19.36,
+          "med_pairs_per_joint_smooth": 11.59,
+          "med_pairs_per_f_smooth": 4.67
+        },
+        {
+          "bits": 80,
+          "n_seeds": 5,
+          "med_coprime_tested": 4467,
+          "med_joint_smooth_cnt": 148,
+          "med_joint_smooth_rate": 0.0316037,
+          "med_f_smooth_rate": 0.1478988,
+          "med_alpha": -0.38,
+          "med_log_norm_joint": 23.26,
+          "med_pairs_per_joint_smooth": 31.64,
+          "med_pairs_per_f_smooth": 6.76
+        },
+        {
+          "bits": 96,
+          "n_seeds": 5,
+          "med_coprime_tested": 4307,
+          "med_joint_smooth_cnt": 43,
+          "med_joint_smooth_rate": 0.0099837,
+          "med_f_smooth_rate": 0.0782447,
+          "med_alpha": -0.089,
+          "med_log_norm_joint": 29.3,
+          "med_pairs_per_joint_smooth": 100.16,
+          "med_pairs_per_f_smooth": 12.78
+        },
+        {
+          "bits": 112,
+          "n_seeds": 5,
+          "med_coprime_tested": 4307,
+          "med_joint_smooth_cnt": 5,
+          "med_joint_smooth_rate": 0.0011609,
+          "med_f_smooth_rate": 0.0253076,
+          "med_alpha": -1.004,
+          "med_log_norm_joint": 34.95,
+          "med_pairs_per_joint_smooth": 861.4,
+          "med_pairs_per_f_smooth": 39.51
+        },
+        {
+          "bits": 128,
+          "n_seeds": 5,
+          "med_coprime_tested": 4307,
+          "med_joint_smooth_cnt": 1,
+          "med_joint_smooth_rate": 0.0002322,
+          "med_f_smooth_rate": 0.0111446,
+          "med_alpha": -0.676,
+          "med_log_norm_joint": 40.33,
+          "med_pairs_per_joint_smooth": 4307.0,
+          "med_pairs_per_f_smooth": 89.73
+        }
+      ]
+    },
+    "falsifiers": {
+      "base_m_1_3": {
+        "name": "base_m_1_3 (joint)",
+        "work_unit": "pairs",
+        "n_rungs": 4,
+        "bits": [
+          64,
+          80,
+          96,
+          112
+        ],
+        "median_work": [
+          93.34,
+          548.88,
+          2451.67,
+          18387.5
+        ],
+        "verdict": "FALSIFIED_EXPONENTIAL",
+        "best_model": "exp",
+        "projection_model": "exp",
+        "models": {
+          "poly": {
+            "c0": -34.03286,
+            "c1": 9.23484,
+            "rmse": 0.23341,
+            "r2": 0.98556,
+            "aicc": 4.3602
+          },
+          "l13": {
+            "c0": -11.74535,
+            "c1": 1.87877,
+            "rmse": 0.17514,
+            "r2": 0.99187,
+            "aicc": 2.06272
+          },
+          "l12": {
+            "c0": -8.00489,
+            "c1": 0.96032,
+            "rmse": 0.15439,
+            "r2": 0.99368,
+            "aicc": 1.05401
+          },
+          "exp": {
+            "c0": -2.42338,
+            "c1": 0.15641,
+            "rmse": 0.10754,
+            "r2": 0.99693,
+            "aicc": -1.83936
+          }
+        },
+        "local_degrees": [
+          {
+            "from_bits": 64,
+            "to_bits": 80,
+            "local_degree": 7.939
+          },
+          {
+            "from_bits": 80,
+            "to_bits": 96,
+            "local_degree": 8.209
+          },
+          {
+            "from_bits": 96,
+            "to_bits": 112,
+            "local_degree": 13.071
+          }
+        ],
+        "local_deg_start": 7.939,
+        "local_deg_end": 13.071,
+        "degree_acceleration": 5.132,
+        "poly_blowup_ratio": 2.317,
+        "log10_years_2048": 79.88
+      },
+      "kleinjung_rot_1_3": {
+        "name": "kleinjung_rot_1_3 (joint)",
+        "work_unit": "pairs",
+        "n_rungs": 5,
+        "bits": [
+          64,
+          80,
+          96,
+          112,
+          128
+        ],
+        "median_work": [
+          16.64,
+          43.16,
+          163.02,
+          1116.45,
+          7368.6
+        ],
+        "verdict": "FALSIFIED_EXPONENTIAL",
+        "best_model": "exp",
+        "projection_model": "exp",
+        "models": {
+          "poly": {
+            "c0": -34.13976,
+            "c1": 8.74467,
+            "rmse": 0.52239,
+            "r2": 0.94385,
+            "aicc": 3.50655
+          },
+          "l13": {
+            "c0": -12.65473,
+            "c1": 1.73777,
+            "rmse": 0.43118,
+            "r2": 0.96174,
+            "aicc": 1.58759
+          },
+          "l12": {
+            "c0": -9.07157,
+            "c1": 0.87961,
+            "rmse": 0.39645,
+            "r2": 0.96766,
+            "aicc": 0.74792
+          },
+          "exp": {
+            "c0": -3.74491,
+            "c1": 0.13921,
+            "rmse": 0.30355,
+            "r2": 0.98104,
+            "aicc": -1.92211
+          }
+        },
+        "local_degrees": [
+          {
+            "from_bits": 64,
+            "to_bits": 80,
+            "local_degree": 4.271
+          },
+          {
+            "from_bits": 80,
+            "to_bits": 96,
+            "local_degree": 7.289
+          },
+          {
+            "from_bits": 96,
+            "to_bits": 112,
+            "local_degree": 12.482
+          },
+          {
+            "from_bits": 112,
+            "to_bits": 128,
+            "local_degree": 14.132
+          }
+        ],
+        "local_deg_start": 4.271,
+        "local_deg_end": 14.132,
+        "degree_acceleration": 9.861,
+        "poly_blowup_ratio": 22.933,
+        "log10_years_2048": 68.7
+      },
+      "lll_2_2": {
+        "name": "lll_2_2 (joint)",
+        "work_unit": "pairs",
+        "n_rungs": 4,
+        "bits": [
+          64,
+          80,
+          96,
+          112
+        ],
+        "median_work": [
+          66.14,
+          260.82,
+          1313.39,
+          7355.0
+        ],
+        "verdict": "FALSIFIED_EXPONENTIAL",
+        "best_model": "exp",
+        "projection_model": "exp",
+        "models": {
+          "poly": {
+            "c0": -30.83392,
+            "c1": 8.36944,
+            "rmse": 0.23444,
+            "r2": 0.98232,
+            "aicc": 4.3956
+          },
+          "l13": {
+            "c0": -10.64937,
+            "c1": 1.70415,
+            "rmse": 0.17389,
+            "r2": 0.99027,
+            "aicc": 2.00529
+          },
+          "l12": {
+            "c0": -7.26072,
+            "c1": 0.87133,
+            "rmse": 0.15082,
+            "r2": 0.99268,
+            "aicc": 0.86678
+          },
+          "exp": {
+            "c0": -2.20307,
+            "c1": 0.14202,
+            "rmse": 0.08903,
+            "r2": 0.99745,
+            "aicc": -3.35026
+          }
+        },
+        "local_degrees": [
+          {
+            "from_bits": 64,
+            "to_bits": 80,
+            "local_degree": 6.149
+          },
+          {
+            "from_bits": 80,
+            "to_bits": 96,
+            "local_degree": 8.866
+          },
+          {
+            "from_bits": 96,
+            "to_bits": 112,
+            "local_degree": 11.176
+          }
+        ],
+        "local_deg_start": 6.149,
+        "local_deg_end": 11.176,
+        "degree_acceleration": 5.027,
+        "poly_blowup_ratio": 3.562,
+        "log10_years_2048": 71.1
+      },
+      "lll_3_3": {
+        "name": "lll_3_3 (joint)",
+        "work_unit": "pairs",
+        "n_rungs": 5,
+        "bits": [
+          64,
+          80,
+          96,
+          112,
+          128
+        ],
+        "median_work": [
+          53.45,
+          160.59,
+          517.96,
+          2163.24,
+          9193.75
+        ],
+        "verdict": "FALSIFIED_EXPONENTIAL",
+        "best_model": "exp",
+        "projection_model": "exp",
+        "models": {
+          "poly": {
+            "c0": -26.95791,
+            "c1": 7.36039,
+            "rmse": 0.2999,
+            "r2": 0.97307,
+            "aicc": -2.04297
+          },
+          "l13": {
+            "c0": -8.8241,
+            "c1": 1.45791,
+            "rmse": 0.22332,
+            "r2": 0.98507,
+            "aicc": -4.99171
+          },
+          "l12": {
+            "c0": -5.80305,
+            "c1": 0.73706,
+            "rmse": 0.19418,
+            "r2": 0.98871,
+            "aicc": -6.38959
+          },
+          "exp": {
+            "c0": -1.31472,
+            "c1": 0.11628,
+            "rmse": 0.11632,
+            "r2": 0.99595,
+            "aicc": -11.51425
+          }
+        },
+        "local_degrees": [
+          {
+            "from_bits": 64,
+            "to_bits": 80,
+            "local_degree": 4.93
+          },
+          {
+            "from_bits": 80,
+            "to_bits": 96,
+            "local_degree": 6.423
+          },
+          {
+            "from_bits": 96,
+            "to_bits": 112,
+            "local_degree": 9.273
+          },
+          {
+            "from_bits": 112,
+            "to_bits": 128,
+            "local_degree": 10.836
+          }
+        ],
+        "local_deg_start": 4.93,
+        "local_deg_end": 10.836,
+        "degree_acceleration": 5.906,
+        "poly_blowup_ratio": 5.642,
+        "log10_years_2048": 55.62
+      },
+      "smooth_input_probe": {
+        "name": "smooth_input_probe (joint)",
+        "work_unit": "pairs",
+        "n_rungs": 5,
+        "bits": [
+          64,
+          80,
+          96,
+          112,
+          128
+        ],
+        "median_work": [
+          11.59,
+          31.64,
+          100.16,
+          861.4,
+          4307.0
+        ],
+        "verdict": "FALSIFIED_EXPONENTIAL",
+        "best_model": "exp",
+        "projection_model": "exp",
+        "models": {
+          "poly": {
+            "c0": -33.8006,
+            "c1": 8.58364,
+            "rmse": 0.51049,
+            "r2": 0.94432,
+            "aicc": 3.2762
+          },
+          "l13": {
+            "c0": -12.70402,
+            "c1": 1.70508,
+            "rmse": 0.42476,
+            "r2": 0.96145,
+            "aicc": 1.43768
+          },
+          "l12": {
+            "c0": -9.18599,
+            "c1": 0.86293,
+            "rmse": 0.39266,
+            "r2": 0.96705,
+            "aicc": 0.65196
+          },
+          "exp": {
+            "c0": -3.95633,
+            "c1": 0.13651,
+            "rmse": 0.30928,
+            "r2": 0.97956,
+            "aicc": -1.73504
+          }
+        },
+        "local_degrees": [
+          {
+            "from_bits": 64,
+            "to_bits": 80,
+            "local_degree": 4.501
+          },
+          {
+            "from_bits": 80,
+            "to_bits": 96,
+            "local_degree": 6.32
+          },
+          {
+            "from_bits": 96,
+            "to_bits": 112,
+            "local_degree": 13.959
+          },
+          {
+            "from_bits": 112,
+            "to_bits": 128,
+            "local_degree": 12.053
+          }
+        ],
+        "local_deg_start": 4.501,
+        "local_deg_end": 12.053,
+        "degree_acceleration": 7.552,
+        "poly_blowup_ratio": 16.416,
+        "log10_years_2048": 66.94
+      }
+    },
+    "probe_192b": {
+      "base_m_1_3": {
+        "med_eff_joint_bits": 153.51,
+        "med_alpha": 1.264,
+        "med_dickman_pred_rate": 8.28e-07
+      },
+      "kleinjung_rot_1_3": {
+        "med_eff_joint_bits": 142.65,
+        "med_alpha": -0.621,
+        "med_dickman_pred_rate": 5.113e-06
+      },
+      "kleinjung_rot_1_4": {
+        "med_eff_joint_bits": 139.82,
+        "med_alpha": -0.733,
+        "med_dickman_pred_rate": 5.64e-06
+      },
+      "lll_2_2": {
+        "med_eff_joint_bits": 176.54,
+        "med_alpha": -0.357,
+        "med_dickman_pred_rate": 2.1e-08
+      },
+      "lll_3_3": {
+        "med_eff_joint_bits": 170.87,
+        "med_alpha": -0.529,
+        "med_dickman_pred_rate": 5.6e-08
+      }
+    }
+  }
+}
