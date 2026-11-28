@@ -23,16 +23,18 @@ def _build_crossover_curve_svg(xover: dict[str, Any]) -> str:
     solvers = xover["solvers"]
     ca = xover["crossover_analysis"]
 
-    W, H = 336, 244
-    pad_l, pad_r, pad_t, pad_b = 44, 14, 40, 32
+    W, H = 336, 250
+    pad_l, pad_r, pad_t, pad_b = 44, 14, 48, 32
     pw = W - pad_l - pad_r
     ph = H - pad_t - pad_b
 
     series_specs = [
         ("apex_siqs_turbo", "SIQS Turbo v2", "var(--chart-1)", ""),
-        ("gnfs_kleinjung_14_sq", "GNFS v2 (1,4)", "var(--chart-2)", ""),
-        ("gnfs_montgomery_22_sq", "GNFS v2 (2,2)", "var(--chart-3)", "4,2"),
+        ("gnfs_kleinjung_14_sq", "GNFS CPU (1,4)", "var(--chart-2)", ""),
     ]
+    if solvers.get("gnfs_kleinjung_14_sq_gpu"):
+        series_specs.append(("gnfs_kleinjung_14_sq_gpu", "GNFS RTX 5080", "var(--chart-4)", ""))
+    series_specs.append(("gnfs_montgomery_22_sq", "GNFS (2,2)", "var(--chart-3)", "4,2"))
 
     all_b = [int(r["bits"]) for rows in solvers.values() for r in rows]
     all_log = [math.log10(max(1.0, float(r["wall_ms"]))) for rows in solvers.values() for r in rows]
@@ -64,7 +66,11 @@ def _build_crossover_curve_svg(xover: dict[str, Any]) -> str:
             f'fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">{lbl}</text>'
         )
 
-    ticks = sorted({int(r["bits"]) for r in solvers.get("apex_siqs_turbo", [])} | {int(r["bits"]) for r in solvers.get("gnfs_kleinjung_14_sq", [])})
+    ticks = sorted(
+        {int(r["bits"]) for r in solvers.get("apex_siqs_turbo", [])}
+        | {int(r["bits"]) for r in solvers.get("gnfs_kleinjung_14_sq", [])}
+        | {int(r["bits"]) for r in solvers.get("gnfs_kleinjung_14_sq_gpu", [])}
+    )
     x_last = xp(float(ticks[-1])) if ticks else 0.0
     last_lbl_x = -1e9
     for idx, b_tick in enumerate(ticks):
@@ -72,7 +78,7 @@ def _build_crossover_curve_svg(xover: dict[str, Any]) -> str:
         lines.append(
             f'<line x1="{xx:.1f}" y1="{pad_t}" x2="{xx:.1f}" y2="{H - pad_b}" stroke="var(--border)" opacity="0.25"/>'
         )
-        show_lbl = (idx == 0) or (idx == len(ticks) - 1) or ((xx - last_lbl_x) >= 15.5 and (x_last - xx) >= 15.5)
+        show_lbl = (idx == 0) or (idx == len(ticks) - 1) or ((xx - last_lbl_x) >= 18.5 and (x_last - xx) >= 18.5)
         if show_lbl:
             last_lbl_x = xx
             lines.append(
@@ -80,16 +86,20 @@ def _build_crossover_curve_svg(xover: dict[str, Any]) -> str:
                 f'fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">{b_tick}</text>'
             )
 
-    # Legend (top horizontal row cleanly separated from plot)
+    # Legend (compact 2-column grid cleanly separated from plot)
     for li, (_, label, col, dash) in enumerate(series_specs):
-        lx = pad_l + li * 95
+        col_i = li % 2
+        row_i = li // 2
+        lx = pad_l + col_i * 136
+        ly = 10 + row_i * 12
         da = f' stroke-dasharray="{dash}"' if dash else ""
         lines.append(
-            f'<line x1="{lx}" y1="11" x2="{lx + 14}" y2="11" stroke="{col}" stroke-width="2.1"{da}/>'
-            f'<text x="{lx + 18}" y="14" fill="var(--muted-foreground)" font-size="7.8">{_esc(label)}</text>'
+            f'<line x1="{lx}" y1="{ly}" x2="{lx + 14}" y2="{ly}" stroke="{col}" stroke-width="2.1"{da}/>'
+            f'<text x="{lx + 18}" y="{ly + 3}" fill="var(--muted-foreground)" font-size="7.6">{_esc(label)}</text>'
         )
+    sub_y = 10 + ((len(series_specs) + 1) // 2) * 12 + 1
     lines.append(
-        f'<text x="{pad_l}" y="25" fill="var(--muted-foreground)" font-size="7.2">'
+        f'<text x="{pad_l}" y="{sub_y}" fill="var(--muted-foreground)" font-size="7.0">'
         f'Solid = verified solve · Hollow = timeout bound</text>'
     )
 
@@ -158,10 +168,14 @@ def _build_crossover_curve_svg(xover: dict[str, Any]) -> str:
 
 
 def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
-    """Plot GNFS v2 / SIQS v2 runtime ratio approaching the 1.0x parity line."""
+    """Plot GNFS CPU & RTX 5080 / SIQS v2 runtime ratio approaching and crossing 1.0x parity."""
     solvers = xover["solvers"]
     k14_rows = [
         r for r in solvers["gnfs_kleinjung_14_sq"]
+        if float(r.get("solve_rate", 0.0)) > 0.0 and r.get("gnfs_to_siqs_ratio") is not None
+    ]
+    gpu_rows = [
+        r for r in solvers.get("gnfs_kleinjung_14_sq_gpu", [])
         if float(r.get("solve_rate", 0.0)) > 0.0 and r.get("gnfs_to_siqs_ratio") is not None
     ]
     m22_rows = [
@@ -169,28 +183,29 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
         if float(r.get("solve_rate", 0.0)) > 0.0 and r.get("gnfs_to_siqs_ratio") is not None
     ]
 
-    W, H = 336, 244
-    pad_l, pad_r, pad_t, pad_b = 44, 14, 40, 32
+    W, H = 336, 250
+    pad_l, pad_r, pad_t, pad_b = 44, 14, 48, 32
     pw = W - pad_l - pad_r
     ph = H - pad_t - pad_b
 
-    all_b = [int(r["bits"]) for r in k14_rows + m22_rows] or [160, 256]
-    all_ratios = [float(r["gnfs_to_siqs_ratio"]) for r in k14_rows + m22_rows] or [1.0, 45.0]
+    ratio_rows = k14_rows + gpu_rows + m22_rows
+    all_b = [int(r["bits"]) for r in ratio_rows] or [160, 272]
+    all_ratios = [float(r["gnfs_to_siqs_ratio"]) for r in ratio_rows] or [0.2, 45.0]
     x_min = float(min(all_b) - 6)
     x_max = float(max(all_b) + 22)
-    y_min = math.log10(min(0.35, min(all_ratios) * 0.72))
+    y_min = math.log10(min(0.16, min(all_ratios) * 0.72))
     y_max = math.log10(max(10.0, max(all_ratios) * 1.45))
 
     def xp(b: float) -> float:
         return pad_l + ((b - x_min) / max(1.0, x_max - x_min)) * pw
 
     def yp(ratio: float) -> float:
-        lg = math.log10(max(0.1, ratio))
+        lg = math.log10(max(0.05, ratio))
         return pad_t + ph * (1.0 - (lg - y_min) / max(0.3, y_max - y_min))
 
     lines = [f'<svg viewBox="0 0 {W} {H}" width="100%" height="{H}" style="display:block;overflow:visible">']
 
-    for tick in (0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0):
+    for tick in (0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0):
         lg = math.log10(tick)
         if y_min <= lg <= y_max:
             yy = yp(tick)
@@ -223,22 +238,30 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
             )
 
     lines.append(
-        f'<line x1="{pad_l}" y1="11" x2="{pad_l + 14}" y2="11" stroke="var(--chart-2)" stroke-width="2.1"/>'
-        f'<text x="{pad_l + 18}" y="14" fill="var(--muted-foreground)" font-size="7.8">GNFS (1,4) / SIQS v2</text>'
-        f'<line x1="{pad_l + 145}" y1="11" x2="{pad_l + 159}" y2="11" stroke="var(--chart-3)" stroke-width="2.1" stroke-dasharray="4,2"/>'
-        f'<text x="{pad_l + 163}" y="14" fill="var(--muted-foreground)" font-size="7.8">GNFS (2,2) / SIQS v2</text>'
+        f'<line x1="{pad_l}" y1="10" x2="{pad_l + 14}" y2="10" stroke="var(--chart-2)" stroke-width="2.1"/>'
+        f'<text x="{pad_l + 18}" y="13" fill="var(--muted-foreground)" font-size="7.6">GNFS CPU / SIQS</text>'
+        f'<line x1="{pad_l + 136}" y1="10" x2="{pad_l + 150}" y2="10" stroke="var(--chart-3)" stroke-width="2.1" stroke-dasharray="4,2"/>'
+        f'<text x="{pad_l + 154}" y="13" fill="var(--muted-foreground)" font-size="7.6">GNFS (2,2) / SIQS</text>'
     )
+    if gpu_rows:
+        lines.append(
+            f'<line x1="{pad_l}" y1="22" x2="{pad_l + 14}" y2="22" stroke="var(--chart-4)" stroke-width="2.1"/>'
+            f'<text x="{pad_l + 18}" y="25" fill="var(--muted-foreground)" font-size="7.6">GNFS RTX 5080 / SIQS</text>'
+        )
     lines.append(
-        f'<text x="{pad_l + 4}" y="{yp(1.0) - 4:.1f}" text-anchor="start" '
+        f'<text x="{W - pad_r - 2:.1f}" y="{yp(1.0) - 5:.1f}" text-anchor="end" '
         f'fill="var(--success)" font-size="7.3" font-family="var(--font-mono)">1.0x Parity Line</text>'
     )
 
     k_pts = [(xp(float(r["bits"])), yp(float(r["gnfs_to_siqs_ratio"]))) for r in k14_rows]
+    g_pts = [(xp(float(r["bits"])), yp(float(r["gnfs_to_siqs_ratio"]))) for r in gpu_rows]
     m_pts = [(xp(float(r["bits"])), yp(float(r["gnfs_to_siqs_ratio"]))) for r in m22_rows]
     if len(m_pts) >= 2:
         lines.append(f'<polyline fill="none" stroke="var(--chart-3)" stroke-width="2.0" stroke-dasharray="4,2" points="{_polyline(m_pts)}"/>')
     if len(k_pts) >= 2:
         lines.append(f'<polyline fill="none" stroke="var(--chart-2)" stroke-width="2.2" points="{_polyline(k_pts)}"/>')
+    if len(g_pts) >= 2:
+        lines.append(f'<polyline fill="none" stroke="var(--chart-4)" stroke-width="2.2" points="{_polyline(g_pts)}"/>')
 
     for r in m22_rows:
         lines.append(f'<circle cx="{xp(float(r["bits"])):.1f}" cy="{yp(float(r["gnfs_to_siqs_ratio"])):.1f}" r="2.7" fill="var(--chart-3)"/>')
@@ -250,23 +273,38 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
         pt_col = "var(--success)" if val < 1.0 else "var(--chart-2)"
         lines.append(f'<circle cx="{xx:.1f}" cy="{yy:.1f}" r="3.1" fill="{pt_col}"/>')
         if idx == 0:
-            dx, dy, anchor = 5.0, -7.0, "start"
+            dx, dy, anchor = 3.0, 12.0, "start"
         elif idx == n_k - 1:
             dx, dy, anchor = 5.0, 3.0, "start"
         elif idx == n_k - 2:
-            dx, dy, anchor = 6.0, -5.0, "start"
+            dx, dy, anchor = 6.0, -4.0, "start"
         elif idx == n_k - 3:
-            dx, dy, anchor = -6.0, 4.0, "end"
+            dx, dy, anchor = 5.0, -5.0, "start"
         elif idx == n_k - 4:
-            dx, dy, anchor = -5.0, 12.0, "end"
+            dx, dy, anchor = 3.0, -9.0, "start"
         elif idx == n_k - 5 and n_k >= 6:
-            dx, dy, anchor = 0.0, -8.0, "middle"
+            dx, dy, anchor = 0.0, -7.0, "middle"
+        elif idx == n_k - 6 and n_k >= 7:
+            dx, dy, anchor = -4.0, -7.0, "end"
         else:
             dx, dy, anchor = 0.0, -7.0, "middle"
         lines.append(
             f'<text x="{xx + dx:.1f}" y="{yy + dy:.1f}" text-anchor="{anchor}" '
             f'fill="{pt_col}" font-size="7.3" font-family="var(--font-mono)" font-weight="600">{val:.2f}x</text>'
         )
+
+    n_g = len(gpu_rows)
+    for idx, r in enumerate(gpu_rows):
+        xx = xp(float(r["bits"]))
+        yy = yp(float(r["gnfs_to_siqs_ratio"]))
+        val = float(r["gnfs_to_siqs_ratio"])
+        lines.append(f'<circle cx="{xx:.1f}" cy="{yy:.1f}" r="3.1" fill="var(--chart-4)"/>')
+        if idx in (0, n_g - 1) or n_g <= 3:
+            dx, dy, anchor = (5.0, 3.0, "start") if idx == n_g - 1 else (0.0, 11.0, "middle")
+            lines.append(
+                f'<text x="{xx + dx:.1f}" y="{yy + dy:.1f}" text-anchor="{anchor}" '
+                f'fill="var(--chart-4)" font-size="7.2" font-family="var(--font-mono)" font-weight="600">{val:.2f}x</text>'
+            )
 
     lines.append(
         f'<text x="{pad_l + pw / 2:.1f}" y="{H - 4}" text-anchor="middle" '
@@ -542,10 +580,17 @@ def build_html(data: dict[str, Any]) -> str:
 
     k14_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq"] if float(r.get("solve_rate", 0.0)) > 0.0]
     top_k14 = k14_solved[-1] if k14_solved else xover["solvers"]["gnfs_kleinjung_14_sq"][-1]
-    k160 = next((r for r in k14_solved if r["bits"] == 160), k14_solved[0])
+
+    gpu_rows = xover["solvers"].get("gnfs_kleinjung_14_sq_gpu", [])
+    gpu_solved = [r for r in gpu_rows if float(r.get("solve_rate", 0.0)) > 0.0]
+    top_gpu = gpu_solved[-1] if gpu_solved else None
 
     min_ratio = ca.get("min_gnfs_to_siqs_ratio")
-    ratio_160 = k160.get("gnfs_to_siqs_ratio")
+    min_gpu_ratio = ca.get("gpu_min_gnfs_to_siqs_ratio")
+    peak_ratio = max(
+        (float(r["gnfs_to_siqs_ratio"]) for r in k14_solved if r.get("gnfs_to_siqs_ratio") is not None),
+        default=None,
+    )
     est_cross = ca.get("live_crossover_bits") or ca.get("l_notation_crossover_bits") or ca.get("log_linear_crossover_bits_ge192")
     cross_lbl = f"Live {ca['live_crossover_bits']}b" if ca.get("live_crossover_observed") else (f"Est ~{est_cross:.0f}b" if est_cross else "Converging")
 
@@ -556,34 +601,56 @@ def build_html(data: dict[str, Any]) -> str:
     b_top = top_poly["base_m_13"]["skewed_log2_norm_sum"]
     low_poly_bits = int(poly_ladder["rows"][0]["bits"])
 
-    siqs_by_b = {r["bits"]: r for r in xover["solvers"]["apex_siqs_turbo"]}
-    m22_by_b = {r["bits"]: r for r in xover["solvers"]["gnfs_montgomery_22_sq"]}
-    k14_by_b = {r["bits"]: r for r in xover["solvers"]["gnfs_kleinjung_14_sq"]}
+    siqs_by_b = {int(r["bits"]): r for r in xover["solvers"]["apex_siqs_turbo"]}
+    m22_by_b = {int(r["bits"]): r for r in xover["solvers"]["gnfs_montgomery_22_sq"]}
+    k14_by_b = {int(r["bits"]): r for r in xover["solvers"]["gnfs_kleinjung_14_sq"]}
+    gpu_by_b = {int(r["bits"]): r for r in gpu_rows}
+    all_table_bits = sorted(set(siqs_by_b) | set(k14_by_b) | set(m22_by_b) | set(gpu_by_b))
 
     table_rows_html: list[str] = []
-    for r_k in xover["solvers"]["gnfs_kleinjung_14_sq"]:
-        b = int(r_k["bits"])
+    for b in all_table_bits:
         r_s = siqs_by_b.get(b)
+        r_k = k14_by_b.get(b)
+        r_g = gpu_by_b.get(b)
         r_m = m22_by_b.get(b)
         siqs_cell = _fmt_ms(float(r_s["wall_ms"])) if (r_s and r_s["solve_rate"] > 0) else (f"TO ({r_s['timeout_s']:.0f}s)" if r_s else "—")
-        k14_cell = _fmt_ms(float(r_k["wall_ms"])) if r_k["solve_rate"] > 0 else f"TO ({r_k['timeout_s']:.0f}s)"
-        m22_cell = _fmt_ms(float(r_m["wall_ms"])) if (r_m and r_m["solve_rate"] > 0) else (f"TO ({r_m['timeout_s']:.0f}s)" if r_m else "—")
-        rat_val = r_k.get("gnfs_to_siqs_ratio")
+        k14_cell = (
+            _fmt_ms(float(r_k["wall_ms"]))
+            if (r_k and r_k["solve_rate"] > 0)
+            else (f"TO ({r_k['timeout_s']:.0f}s)" if r_k else "—")
+        )
+        gpu_cell = (
+            _fmt_ms(float(r_g["wall_ms"]))
+            if (r_g and r_g["solve_rate"] > 0)
+            else (f"TO ({r_g['timeout_s']:.0f}s)" if r_g else "—")
+        )
+        rat_val = r_k.get("gnfs_to_siqs_ratio") if r_k else None
         rat_cell = f"{rat_val:.2f}x" if rat_val is not None else "—"
         rat_style = " style='color:var(--success);font-weight:700'" if (rat_val is not None and float(rat_val) < 1.0) else ""
+        gpu_sp_cell = "—"
+        if r_k and r_g and r_k["solve_rate"] > 0 and r_g["solve_rate"] > 0:
+            gpu_sp_cell = f"{float(r_k['wall_ms']) / max(1.0, float(r_g['wall_ms'])):.2f}x"
+        elif r_g and r_g.get("gnfs_to_siqs_ratio") is not None:
+            gpu_sp_cell = f"{float(r_g['gnfs_to_siqs_ratio']):.2f}x S"
+
+        ref_r = r_k if (r_k and r_k["solve_rate"] > 0) else (r_g if (r_g and r_g["solve_rate"] > 0) else r_k)
+        rels_cell = f"{int(ref_r['n_rels']):,}" if (ref_r and ref_r.get("n_rels", 0) > 0) else "—"
         stg_cell = (
-            f"{r_k['t_sieve_ms']:.0f} / {r_k['t_linalg_ms']:.0f} / {r_k['t_sqrt_ms']:.0f}"
-            if r_k["solve_rate"] > 0
-            else f"{r_k['t_sieve_ms']:.0f} / 0 / 0"
+            f"{ref_r['t_sieve_ms']:.0f}/{ref_r['t_linalg_ms']:.0f}/{ref_r['t_sqrt_ms']:.0f}"
+            if (ref_r and ref_r["solve_rate"] > 0)
+            else (f"{ref_r['t_sieve_ms']:.0f}/0/0" if ref_r else "—")
         )
-        mat_cell = f"{r_k['m_act'] // 1000}k×{r_k['n_act'] // 1000}k" if r_k["m_act"] > 0 else "—"
+        if ref_r and ref_r is r_g and not (r_k and r_k["solve_rate"] > 0):
+            stg_cell += " (G)"
+        mat_cell = f"{ref_r['m_act'] // 1000}k×{ref_r['n_act'] // 1000}k" if (ref_r and ref_r.get("m_act", 0) > 0) else "—"
         table_rows_html.append(
             f"<tr><td class='mono'><strong>{b}b</strong></td>"
             f"<td class='mono'>{_esc(siqs_cell)}</td>"
             f"<td class='mono'>{_esc(k14_cell)}</td>"
             f"<td class='mono'{rat_style}>{_esc(rat_cell)}</td>"
-            f"<td class='mono'>{_esc(m22_cell)}</td>"
-            f"<td class='mono'>{r_k['n_rels']:,}</td>"
+            f"<td class='mono' style='color:var(--chart-4)'>{_esc(gpu_cell)}</td>"
+            f"<td class='mono'>{_esc(gpu_sp_cell)}</td>"
+            f"<td class='mono'>{_esc(rels_cell)}</td>"
             f"<td class='mono'>{_esc(stg_cell)}</td>"
             f"<td class='mono'>{_esc(mat_cell)}</td></tr>"
         )
@@ -594,11 +661,18 @@ def build_html(data: dict[str, Any]) -> str:
     ll_cross = ca.get("log_linear_crossover_bits_ge192")
     k_272 = k14_by_b.get(272)
     k_280 = k14_by_b.get(280)
+    k_288 = k14_by_b.get(288)
+    k_300 = k14_by_b.get(300)
+    g_288 = gpu_by_b.get(288)
+    g_300 = gpu_by_b.get(300)
+    g_320 = gpu_by_b.get(320)
     b39_ref = ca.get("baseline_39dccd0_ref") or {}
     b2f_ref = ca.get("baseline_2f20bef_ref") or {}
+    bb9_ref = ca.get("baseline_b91ceab_ref") or {}
     b39_272 = (b39_ref.get("wall_ms_by_bits") or {}).get("272")
     b2f_272 = (b2f_ref.get("wall_ms_by_bits") or {}).get("272")
     b2f_280 = (b2f_ref.get("wall_ms_by_bits") or {}).get("280")
+    bb9_288 = (bb9_ref.get("wall_ms_by_bits") or {}).get("288")
     sieve_opt_note = ""
     if k_272 and b39_272 and k_272.get("solve_rate", 0.0) > 0.0:
         sp272_39 = float(b39_272) / max(1.0, float(k_272["wall_ms"]))
@@ -608,31 +682,64 @@ def build_html(data: dict[str, Any]) -> str:
             if (b2f_280 and k_280 and k_280.get("solve_rate", 0.0) > 0.0)
             else ""
         )
+        w288_part = (
+            f"; 288b {_fmt_ms(float(bb9_288))} (<code>b91ceab</code>) &rarr; {_fmt_ms(float(k_288['wall_ms']))}"
+            if (bb9_288 and k_288 and k_288.get("solve_rate", 0.0) > 0.0)
+            else ""
+        )
+        w300_part = (
+            f"; new 300b CPU frontier {_fmt_ms(float(k_300['wall_ms']))}"
+            if (k_300 and k_300.get("solve_rate", 0.0) > 0.0)
+            else ""
+        )
         sieve_opt_note = (
-            f"<li><strong>AVX2 lattice sieve + Cavallar weight-5 speedup:</strong> AVX2 8-wide <code>safegcd</code> &amp; FK basis reduction, "
-            f"3-band Tier-1 / monotone-<code>logp</code> Tier-2 sieve, adaptive 2-level bucket transpose (<code>n_reg&gt;64</code>), and weight-5 Cavallar merge "
-            f"cut 272b from {_fmt_ms(float(b39_272))} (<code>39dccd0</code>){v3_part} to {_fmt_ms(float(k_272['wall_ms']))} "
-            f"({sp272_39:.2f}x total){w280_part}.</li>"
+            f"<li><strong>Non-monic Kleinjung polyselect (<code>l1&gt;1</code>, K=128) + AVX2 lattice sieve:</strong> "
+            f"Eliminating K=24 quadrature aliasing and allowing non-monic <code>l1&gt;1</code> roots unlocked higher-yield polys: "
+            f"272b {_fmt_ms(float(b39_272))} (<code>39dccd0</code>){v3_part} &rarr; {_fmt_ms(float(k_272['wall_ms']))} "
+            f"({sp272_39:.2f}x){w280_part}{w288_part}{w300_part}.</li>"
+        )
+    gpu_opt_note = ""
+    if top_gpu:
+        g_parts: list[str] = []
+        if g_288 and k_288 and g_288.get("solve_rate", 0.0) > 0.0 and k_288.get("solve_rate", 0.0) > 0.0:
+            g_parts.append(f"288b in {_fmt_ms(float(g_288['wall_ms']))} ({float(k_288['wall_ms'])/float(g_288['wall_ms']):.2f}x vs CPU)")
+        if g_300 and k_300 and g_300.get("solve_rate", 0.0) > 0.0 and k_300.get("solve_rate", 0.0) > 0.0:
+            g_parts.append(f"300b in {_fmt_ms(float(g_300['wall_ms']))} ({float(k_300['wall_ms'])/float(g_300['wall_ms']):.2f}x vs CPU)")
+        if g_320 and g_320.get("solve_rate", 0.0) > 0.0:
+            g_parts.append(f"320b (97d) in {_fmt_ms(float(g_320['wall_ms']))}")
+        detail_g = "; ".join(g_parts) if g_parts else f"{top_gpu['bits']}b in {_fmt_ms(float(top_gpu['wall_ms']))}"
+        gpu_opt_note = (
+            f"<li><strong>RTX 5080 NVRTC 2-pass shared-memory Special-Q sieve:</strong> "
+            f"Dynamic CUDA kernel compilation with packed <code>u32</code> FB hits achieves &gt;99.7% CPU survivor parity: {detail_g}.</li>"
         )
     poly_me_note = ""
     if "kleinjung_15" in top_poly and "murphy_e" in top_poly["kleinjung_14"] and "murphy_e" in top_poly["kleinjung_15"]:
         me4 = float(top_poly["kleinjung_14"]["murphy_e"])
         me5 = float(top_poly["kleinjung_15"]["murphy_e"])
         k5_top = top_poly["kleinjung_15"]["skewed_log2_norm_sum"]
+        l1_top = int(top_poly["kleinjung_14"].get("l1", 1))
         me_cmp = f"out-yields ({me4 / max(1e-30, me5):.2f}x)" if me4 >= me5 else f"trails ({me4 / max(1e-30, me5):.2f}x)"
         poly_me_note = (
-            f"<li><strong>Dickman-&rho; Murphy-&Epsilon; polynomial ranking through {top_poly_bits}b:</strong> Joint Special-Q ellipse scoring shows monic deg-4 "
-            f"(<code>kleinjung_14</code>: {k_top:.1f}b norm, Murphy-&Epsilon; {me4:.2e}) {me_cmp} monic deg-5 "
+            f"<li><strong>K=128 Dickman-&rho; Murphy-&Epsilon; polynomial ranking through {top_poly_bits}b:</strong> Non-monic deg-4 "
+            f"(<code>kleinjung_14</code>, <code>l1={l1_top}</code>: {k_top:.1f}b norm, Murphy-&Epsilon; {me4:.2e}) {me_cmp} monic deg-5 "
             f"(<code>kleinjung_15</code>: {k5_top:.1f}b norm, Murphy-&Epsilon; {me5:.2e}) at {top_poly_bits}b.</li>"
         )
-    all_xover_bits = [int(r["bits"]) for r in xover["solvers"]["gnfs_kleinjung_14_sq"]]
+    all_xover_bits = all_table_bits
     min_xb, max_xb = min(all_xover_bits), max(all_xover_bits)
+
+    peak_lbl = f"{top_gpu['bits']}b GPU / {top_k14['bits']}b CPU" if top_gpu else f"{top_k14['bits']}b in {_fmt_ms(float(top_k14['wall_ms']))}"
+    peak_sub = (
+        f"RTX 5080 {_fmt_ms(float(top_gpu['wall_ms']))} &middot; CPU {_fmt_ms(float(top_k14['wall_ms']))}"
+        if top_gpu
+        else f"K14 (1,4) &middot; LA {_fmt_ms(float(top_k14['t_linalg_ms']))} &middot; Sqrt {_fmt_ms(float(top_k14['t_sqrt_ms']))}"
+    )
+    conv_sub = f"{cross_lbl} &middot; GPU {min_gpu_ratio:.2f}x" if min_gpu_ratio is not None else f"{cross_lbl} (L[1/3] vs L[1/2])"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>GNFS v4 AVX2 Lattice Sieve, Murphy-E Polys, and SIQS Crossover</title>
+<title>GNFS v5 Polyselect, 300b CPU &amp; RTX 5080 GPU Scaling Report</title>
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
@@ -650,7 +757,7 @@ def build_html(data: dict[str, Any]) -> str:
     padding: 9px 10px;
   }}
   .kpi-lbl {{ font-size: 8.6px; color: var(--muted-foreground); margin-bottom: 2px; }}
-  .kpi-val {{ font-size: 11.4px; font-weight: 700; font-family: var(--font-mono); white-space: nowrap; }}
+  .kpi-val {{ font-size: 11.2px; font-weight: 700; font-family: var(--font-mono); white-space: nowrap; }}
   .kpi-sub {{ font-size: 8.2px; color: var(--muted-foreground); margin-top: 2px; line-height: 1.25; }}
   .card {{
     background: var(--card);
@@ -661,9 +768,9 @@ def build_html(data: dict[str, Any]) -> str:
   .grid-2 {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }}
   .card-title {{ font-size: 11.6px; font-weight: 600; margin-bottom: 2px; }}
   .card-sub {{ font-size: 8.8px; color: var(--muted-foreground); margin-bottom: 6px; }}
-  table {{ width: 100%; border-collapse: collapse; font-size: 8.4px; margin-top: 4px; }}
-  th, td {{ padding: 4px 5px; border-bottom: 1px solid var(--border); text-align: left; }}
-  th {{ color: var(--muted-foreground); font-weight: 600; font-size: 8.0px; }}
+  table {{ width: 100%; border-collapse: collapse; font-size: 7.9px; margin-top: 4px; }}
+  th, td {{ padding: 4px 4px; border-bottom: 1px solid var(--border); text-align: left; }}
+  th {{ color: var(--muted-foreground); font-weight: 600; font-size: 7.6px; }}
   .mono {{ font-family: var(--font-mono); white-space: nowrap; }}
   ul.findings {{ margin-top: 7px; padding-left: 15px; font-size: 8.6px; color: var(--muted-foreground); }}
   ul.findings li {{ margin-bottom: 3px; }}
@@ -682,25 +789,25 @@ def build_html(data: dict[str, Any]) -> str:
       <div class="kpi-sub">{_esc(_fmt_ms(base_sqrt_ms))} &rarr; {_esc(_fmt_ms(new_sqrt_160_ms))} real dep</div>
     </div>
     <div class="kpi">
-      <div class="kpi-lbl">Peak GNFS v4 Solved</div>
-      <div class="kpi-val" style="color:var(--chart-2)">{top_k14['bits']}b in {_esc(_fmt_ms(float(top_k14['wall_ms'])))}</div>
-      <div class="kpi-sub">K14 (1,4) &middot; LA {_esc(_fmt_ms(float(top_k14['t_linalg_ms'])))} &middot; Sqrt {_esc(_fmt_ms(float(top_k14['t_sqrt_ms'])))}</div>
+      <div class="kpi-lbl">Peak GNFS v5 Solved</div>
+      <div class="kpi-val" style="color:var(--chart-2)">{_esc(peak_lbl)}</div>
+      <div class="kpi-sub">{peak_sub}</div>
     </div>
     <div class="kpi">
       <div class="kpi-lbl">GNFS / SIQS Convergence</div>
-      <div class="kpi-val" style="color:{('var(--success)' if (min_ratio is not None and min_ratio < 1.0) else 'var(--chart-1)')}">{(f"{ratio_160:.1f}x" if ratio_160 else "—")} &rarr; {(f"{min_ratio:.2f}x" if min_ratio else "—")}</div>
-      <div class="kpi-sub">{_esc(cross_lbl)} (L[1/3] vs L[1/2])</div>
+      <div class="kpi-val" style="color:{('var(--success)' if (min_ratio is not None and min_ratio < 1.0) else 'var(--chart-1)')}">{(f"{peak_ratio:.1f}x" if peak_ratio else "—")} &rarr; {(f"{min_ratio:.2f}x" if min_ratio else "—")}</div>
+      <div class="kpi-sub">{conv_sub}</div>
     </div>
     <div class="kpi">
       <div class="kpi-lbl">{top_poly_bits}b Poly Norm Sum</div>
       <div class="kpi-val" style="color:var(--chart-3)">{k_top:.1f}b vs {m_top:.1f}b</div>
-      <div class="kpi-sub">(1,4) Murphy-&Epsilon; vs (2,2) ({b_top:.1f}b base-m)</div>
+      <div class="kpi-sub">l1&gt;1 (1,4) vs (2,2) ({b_top:.1f}b base-m)</div>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-title">SIQS Turbo v2 vs GNFS v4 Scaling &amp; Ratio Convergence ({min_xb}b&ndash;{max_xb}b)</div>
-    <div class="card-sub">Left: Verified wall-clock times (log10 ms) on identical balanced semiprimes. Right: GNFS (1,4) / SIQS Turbo v2 {(f"runtime ratio below 1.0x parity from {ca['live_crossover_bits']}b onward." if ca.get('live_crossover_bits') is not None else "runtime ratio closing toward parity.")}</div>
+    <div class="card-title">SIQS Turbo v2 vs GNFS v5 CPU &amp; RTX 5080 Scaling ({min_xb}b&ndash;{max_xb}b)</div>
+    <div class="card-sub">Left: Verified wall-clock times (log10 ms) on identical balanced semiprimes. Right: GNFS CPU &amp; RTX 5080 / SIQS Turbo v2 {(f"runtime ratios below 1.0x parity from {ca['live_crossover_bits']}b onward." if ca.get('live_crossover_bits') is not None else "runtime ratios closing toward parity.")}</div>
     <div class="grid-2">
       <div>{svg_xover}</div>
       <div>{svg_ratio}</div>
@@ -708,7 +815,7 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">GNFS v4 Stage Breakdown &amp; Algebraic Square-Root Ablation</div>
+    <div class="card-title">GNFS v5 CPU Stage Breakdown &amp; Algebraic Square-Root Ablation</div>
     <div class="card-sub">Left: Sieve, Block Lanczos, Rational+Hensel Sqrt, and Setup+Poly time share. Right: Signed binary product tree fix vs buggy 580caf6 leaf-mod and Montgomery ideal-LLL.</div>
     <div class="grid-2">
       <div>{svg_stages}</div>
@@ -717,20 +824,21 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">Polynomial Norm Ladder ({low_poly_bits}b&ndash;{top_poly_bits}b): Murphy-&Epsilon; Kleinjung (1,4) &amp; (1,5) vs Montgomery (2,2) &amp; Cubic</div>
-    <div class="card-sub">Dickman-&rho; Special-Q Murphy-&Epsilon; + 2D root-sieve compares degree-4 vs degree-5 Kleinjung norms up to {top_poly_bits} bits.</div>
+    <div class="card-title">Polynomial Norm Ladder ({low_poly_bits}b&ndash;{top_poly_bits}b): Non-Monic Kleinjung (1,4) &amp; (1,5) vs Montgomery (2,2)</div>
+    <div class="card-sub">K=128 Dickman-&rho; Murphy-&Epsilon; + 2D root-sieve compares non-monic degree-4 (<code>l1&gt;1</code>) vs monic degree-5 norms through {top_poly_bits} bits.</div>
     <div>{svg_poly}</div>
   </div>
 
   <div class="card">
-    <div class="card-title">Apples-to-Apples Verified Benchmark Summary (All CPU Cores)</div>
+    <div class="card-title">Apples-to-Apples Verified Benchmark Summary (All CPU Cores &amp; RTX 5080)</div>
     <table>
-      <thead><tr><th>Bits</th><th>SIQS v2</th><th>GNFS (1,4)</th><th>Ratio</th><th>GNFS (2,2)</th><th>K14 Rels</th><th>Sieve / LA / Sqrt (ms)</th><th>Active Mat</th></tr></thead>
+      <thead><tr><th>Bits</th><th>SIQS v2</th><th>CPU (1,4)</th><th>CPU/SIQS</th><th>RTX 5080</th><th>GPU Gain</th><th>Rels</th><th>Sieve/LA/Sqrt (ms)</th><th>Active Mat</th></tr></thead>
       <tbody>{''.join(table_rows_html)}</tbody>
     </table>
     <ul class="findings">
-      <li><strong>Sqrt bottleneck eliminated:</strong> Removing premature per-leaf <code>mod M</code> in <code>zpoly_product_tree</code> and indexing rational FB columns cut 160b sqrt from 14,526 ms to {new_sqrt_160_ms:.1f} ms and held 240b&ndash;{top_k14['bits']}b deg-4 sqrt fast enough for end-to-end solves.</li>
+      <li><strong>Sqrt bottleneck eliminated:</strong> Removing premature per-leaf <code>mod M</code> in <code>zpoly_product_tree</code> and indexing rational FB columns cut 160b sqrt from 14,526 ms to {new_sqrt_160_ms:.1f} ms and held 240b&ndash;{(top_gpu['bits'] if top_gpu else top_k14['bits'])}b deg-4 sqrt fast enough for end-to-end solves.</li>
       {sieve_opt_note}
+      {gpu_opt_note}
       {poly_me_note}
       <li><strong>Empirical crossover achieved:</strong> <code>apex_siqs_turbo</code> ({_esc(siqs_fv)}) vs <code>gnfs_kleinjung_14_sq</code> ({_esc(k14_fv)}); {_esc(cross_lbl)}, L-notation cross ~{(f"{l_cross:.0f}b" if l_cross else "—")} (log-linear &ge;192b ~{(f"{ll_cross:.0f}b" if ll_cross else "—")}).</li>
     </ul>

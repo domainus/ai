@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import ctypes
+import importlib.util
 import math
 import random
 import statistics
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -42,20 +44,103 @@ from research.factoring.moonshot_nonsmooth_lab import (
 _DIR = Path(__file__).resolve().parent
 _SRC = _DIR / "c_gnfs_engine.c"
 _HDR = _DIR / "c_gf2_lanczos.h"
+_CUDA_HDR = _DIR / "c_gnfs_cuda.h"
 _LIB_PATH = _DIR / "_c_gnfs_engine.so"
 
 _LIB: ctypes.CDLL | None = None
 _COMPILE_ERROR: str | None = None
+
+_POLY_SRC = _DIR / "c_gnfs_polyselect.c"
+_POLY_LIB_PATH = _DIR / "_c_gnfs_polyselect.so"
+_POLY_LIB: ctypes.CDLL | None = None
+_POLY_COMPILE_ERROR: str | None = None
+
+
+def _ensure_polyselect_compiled() -> ctypes.CDLL | None:
+    global _POLY_LIB, _POLY_COMPILE_ERROR
+    if _POLY_LIB is not None:
+        return _POLY_LIB
+    if not _POLY_SRC.exists():
+        _POLY_COMPILE_ERROR = f"Missing {_POLY_SRC}"
+        return None
+    needs_compile = (not _POLY_LIB_PATH.exists()) or (_POLY_SRC.stat().st_mtime > _POLY_LIB_PATH.stat().st_mtime)
+    if needs_compile:
+        cmd = [
+            "gcc",
+            "-O3",
+            "-march=native",
+            "-fopenmp",
+            "-std=gnu99",
+            "-Wall",
+            "-Werror",
+            "-shared",
+            "-fPIC",
+            "-I/home/linuxbrew/.linuxbrew/include",
+            "-L/home/linuxbrew/.linuxbrew/lib",
+            "-Wl,-rpath,/home/linuxbrew/.linuxbrew/lib",
+            str(_POLY_SRC),
+            "-lgmp",
+            "-lm",
+            "-o",
+            str(_POLY_LIB_PATH),
+        ]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=30)
+        except Exception as exc:
+            _POLY_COMPILE_ERROR = str(exc)
+            return None
+        if proc.returncode != 0:
+            _POLY_COMPILE_ERROR = proc.stderr.strip() or f"gcc exited with {proc.returncode}"
+            return None
+    try:
+        plib = ctypes.CDLL(str(_POLY_LIB_PATH))
+        fn = plib.gnfs_polyselect_c
+        fn.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+        ]
+        fn.restype = ctypes.c_int
+        _POLY_LIB = plib
+    except Exception as exc:
+        _POLY_COMPILE_ERROR = str(exc)
+        return None
+    return _POLY_LIB
+
+
+def _find_nvrtc_lib_path() -> str | None:
+    try:
+        spec = importlib.util.find_spec("nvidia.cu13")
+        if spec and spec.submodule_search_locations:
+            for base in spec.submodule_search_locations:
+                p = Path(base) / "lib" / "libnvrtc.so.13"
+                if p.exists():
+                    return str(p)
+    except Exception:
+        pass
+    for root in (Path(sys.prefix), Path(sys.base_prefix)):
+        cands = list(root.glob("lib/python*/site-packages/nvidia/cu13/lib/libnvrtc.so.13"))
+        if cands:
+            return str(cands[0])
+    return None
 
 
 def _ensure_compiled() -> ctypes.CDLL | None:
     global _LIB, _COMPILE_ERROR
     if _LIB is not None:
         return _LIB
-    if not _SRC.exists() or not _HDR.exists():
-        _COMPILE_ERROR = f"Missing {_SRC} or {_HDR}"
+    if not _SRC.exists() or not _HDR.exists() or not _CUDA_HDR.exists():
+        _COMPILE_ERROR = f"Missing {_SRC}, {_HDR}, or {_CUDA_HDR}"
         return None
-    src_mtime = max(_SRC.stat().st_mtime, _HDR.stat().st_mtime)
+    src_mtime = max(_SRC.stat().st_mtime, _HDR.stat().st_mtime, _CUDA_HDR.stat().st_mtime)
     needs_compile = (not _LIB_PATH.exists()) or (src_mtime > _LIB_PATH.stat().st_mtime)
     if needs_compile:
         cmd = [
@@ -74,6 +159,7 @@ def _ensure_compiled() -> ctypes.CDLL | None:
             str(_SRC),
             "-lgmp",
             "-lm",
+            "-ldl",
             "-o",
             str(_LIB_PATH),
         ]
@@ -238,6 +324,64 @@ def _ensure_compiled() -> ctypes.CDLL | None:
             ctypes.POINTER(ctypes.c_int32),
         ]
         f_fkv.restype = ctypes.c_int
+
+        f_set_nvrtc = lib.gnfs_cuda_set_nvrtc_path_c
+        f_set_nvrtc.argtypes = [ctypes.c_char_p]
+        f_set_nvrtc.restype = None
+
+        f_gpu_avail = lib.gnfs_gpu_available_c
+        f_gpu_avail.argtypes = []
+        f_gpu_avail.restype = ctypes.c_int
+
+        f_gnfs_v3 = lib.gnfs_factor_v3_c
+        f_gnfs_v3.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_char_p),
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_char_p),
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_double,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_double,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_double),
+        ]
+        f_gnfs_v3.restype = ctypes.c_int
+
+        f_gpu_par = lib.gnfs_test_gpu_sieve_parity_c
+        f_gpu_par.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_char_p),
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_char_p),
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_double,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_int),
+        ]
+        f_gpu_par.restype = ctypes.c_int
+
+        nvrtc_cand = _find_nvrtc_lib_path()
+        if nvrtc_cand:
+            f_set_nvrtc(nvrtc_cand.encode("utf-8"))
 
         _LIB = lib
     except Exception as exc:
@@ -709,8 +853,9 @@ def compute_murphy_e(
     q_avg: float,
     alpha_f: float,
     alpha_g: float = 0.0,
+    n_samples: int = 128,
 ) -> float:
-    """Estimate Murphy's E(F, g, s) by K=24 quadrature over the Special-Q sieve ellipse."""
+    """Estimate Murphy's E(F, g, s) by quadrature over the Special-Q sieve ellipse."""
     if skew <= 0.0 or b0 <= 2.0 or b1 <= 2.0 or area <= 0.0 or q_avg <= 1.0:
         return 0.0
     R = math.sqrt(area * q_avg)
@@ -724,7 +869,7 @@ def compute_murphy_e(
     lg_sc, sg = _scale_poly_for_eval(g)
     sx = math.sqrt(skew)
     sy = 1.0 / sx
-    k_pts = 24
+    k_pts = max(8, int(n_samples))
     tot = 0.0
     for k in range(k_pts):
         th = (k + 0.5) * math.pi / k_pts
@@ -947,13 +1092,99 @@ def _kleinjung_deg_evolved_core(n: int, degree: int, b_alpha: int = 400) -> dict
     }
 
 
+def kleinjung_polyselect_c(
+    n: int,
+    degree: int = 4,
+    b_alpha: int = 400,
+    n_threads: int = 0,
+) -> dict[str, Any] | None:
+    """Native C99+OpenMP Kleinjung polynomial selection (Pool A non-monic l1=p1*p2 + Pool B wide monic)."""
+    plib = _ensure_polyselect_compiled()
+    if plib is None or degree not in (4, 5):
+        return None
+    bits = n.bit_length()
+    b0_p, b1_p, a_lim_p, b_lim_p = _select_gnfs_params(bits, f"kleinjung_1{degree}_sq")
+    b0_f = float(max(500, b0_p))
+    b1_f = float(max(700, b1_p))
+    area_f = float(max(200000, 2 * a_lim_p * b_lim_p))
+    q_avg_f = float(max(b1_p * 3.0, 20000.0))
+
+    out_buf = ctypes.create_string_buffer(65536)
+    cnt = int(
+        plib.gnfs_polyselect_c(
+            format(int(n), "x").encode("ascii"),
+            ctypes.c_int(int(degree)),
+            ctypes.c_double(b0_f),
+            ctypes.c_double(b1_f),
+            ctypes.c_double(area_f),
+            ctypes.c_double(q_avg_f),
+            ctypes.c_int(int(b_alpha)),
+            ctypes.c_int(8),
+            ctypes.c_int(int(n_threads)),
+            out_buf,
+            ctypes.c_size_t(len(out_buf)),
+        )
+    )
+    if cnt <= 0:
+        return None
+
+    for line in out_buf.value.decode("ascii").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split("|")
+        if len(parts) != 7:
+            continue
+        f_s, g_s, _l0_s, l1_s, sk_s, al_s, me_s = parts
+        f = [int(x, 16) for x in f_s.split(",")]
+        g = [int(x, 16) for x in g_s.split(",")]
+        l1 = int(l1_s, 16)
+        if len(f) != degree + 1 or len(g) != 2 or g[1] <= 0:
+            continue
+        if math.gcd(l1, n) != 1:
+            continue
+        if not _is_irreducible_over_q_small(f):
+            continue
+        if abs(exact_poly_resultant(g, f)) != n:
+            continue
+        m = (-g[0] * pow(g[1], -1, n)) % n
+        sk = float(sk_s)
+        al = float(al_s)
+        me = float(me_s)
+        lf_out = compute_skewed_log_norm(f, sk)
+        lg_out = compute_skewed_log_norm(g, sk)
+        return {
+            "method": f"kleinjung_1_{degree}",
+            "degree_g": 1,
+            "degree_f": degree,
+            "m": m,
+            "l1": int(g[1]),
+            "g": g,
+            "f": f,
+            "skew": sk,
+            "log_norm_f": float(lf_out),
+            "log_norm_g": float(lg_out),
+            "alpha": al,
+            "murphy_e": me,
+            "score": float(lf_out + lg_out + al),
+            "max_coeff_bits": max(abs(c).bit_length() for c in f + g),
+        }
+    return None
+
+
 def kleinjung_deg4_evolved(n: int, b_alpha: int = 400) -> dict[str, Any]:
     """Select an irreducible degree-4 Kleinjung (1, 4) GNFS polynomial maximizing joint Murphy-E."""
+    res = kleinjung_polyselect_c(n, degree=4, b_alpha=b_alpha)
+    if res is not None:
+        return res
     return _kleinjung_deg_evolved_core(n, degree=4, b_alpha=b_alpha)
 
 
 def kleinjung_deg5_evolved(n: int, b_alpha: int = 400) -> dict[str, Any]:
     """Select an irreducible degree-5 Kleinjung (1, 5) GNFS polynomial maximizing joint Murphy-E."""
+    res = kleinjung_polyselect_c(n, degree=5, b_alpha=b_alpha)
+    if res is not None:
+        return res
     return _kleinjung_deg_evolved_core(n, degree=5, b_alpha=b_alpha)
 
 
@@ -997,7 +1228,9 @@ def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
             280: (230000, 370000, 2048, 512),
             288: (230000, 360000, 2048, 512),
             300: (260000, 420000, 2048, 512),
+            312: (285000, 460000, 2048, 512),
             320: (300000, 480000, 2048, 512),
+            332: (340000, 540000, 2048, 1024),
         }
     elif mode == "kleinjung_15_sq":
         table = {
@@ -1011,7 +1244,9 @@ def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
             256: (150000, 240000, 2048, 384),
             280: (230000, 370000, 2048, 512),
             300: (260000, 420000, 2048, 512),
+            312: (285000, 460000, 2048, 512),
             320: (300000, 480000, 2048, 512),
+            332: (340000, 540000, 2048, 1024),
         }
     elif mode in ("evolved_13_sq_1lp", "evolved_13_sq_2lp", "mnfs_v2"):
         table = {
@@ -1043,12 +1278,72 @@ def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
     return table[keys[-1]]
 
 
+def gnfs_gpu_available() -> bool:
+    """Return True if libcuda.so.1 + libnvrtc + CUDA device initialize cleanly."""
+    lib = _ensure_compiled()
+    if lib is None:
+        return False
+    return bool(lib.gnfs_gpu_available_c())
+
+
+def test_gpu_sieve_parity_c(
+    n: int,
+    poly: dict[str, Any],
+    b0: int,
+    b1: int,
+    a_lim: int,
+    b_lim: int,
+    n_sq_test: int = 8,
+) -> dict[str, int]:
+    """Compare RTX 5080 GPU Special-Q sieve output against CPU reference."""
+    lib = _ensure_compiled()
+    if lib is None:
+        raise RuntimeError(f"GNFS engine unavailable: {_COMPILE_ERROR}")
+    f0 = _make_primitive(poly["g"])
+    f1 = _make_primitive(poly["f"])
+    f0_arr, _k0 = _poly_hex_array(f0)
+    f1_arr, _k1 = _poly_hex_array(f1)
+    c_cpu = ctypes.c_int(0)
+    c_gpu = ctypes.c_int(0)
+    c_ovl = ctypes.c_int(0)
+    c_bad = ctypes.c_int(0)
+    rc = int(
+        lib.gnfs_test_gpu_sieve_parity_c(
+            format(int(n), "x").encode("ascii"),
+            ctypes.c_int(len(f0) - 1),
+            f0_arr,
+            ctypes.c_int(len(f1) - 1),
+            f1_arr,
+            format(int(poly["m"]), "x").encode("ascii"),
+            ctypes.c_int(int(b0)),
+            ctypes.c_int(int(b1)),
+            ctypes.c_int(int(a_lim)),
+            ctypes.c_int(int(b_lim)),
+            ctypes.c_double(float(poly.get("skew", 1.0))),
+            ctypes.c_int(int(n_sq_test)),
+            ctypes.byref(c_cpu),
+            ctypes.byref(c_gpu),
+            ctypes.byref(c_ovl),
+            ctypes.byref(c_bad),
+        )
+    )
+    if rc != 0:
+        raise RuntimeError(f"gnfs_test_gpu_sieve_parity_c failed with {rc}")
+    return {
+        "cpu_surv": int(c_cpu.value),
+        "gpu_surv": int(c_gpu.value),
+        "overlap": int(c_ovl.value),
+        "invalid_gpu_hits": int(c_bad.value),
+    }
+
+
 def _split_gnfs(
     n: int,
     mode: str = "montgomery_22_sq",
     timeout_s: float = 30.0,
     n_threads: int = 0,
     use_mont_sqrt: bool = False,
+    use_gpu: bool = False,
 ) -> tuple[int | None, dict[str, Any], bool]:
     lib = _ensure_compiled()
     if lib is None:
@@ -1113,7 +1408,7 @@ def _split_gnfs(
         f0_arr, _k0 = _poly_hex_array(f0)
         f1_arr, _k1 = _poly_hex_array(f1)
         rc = int(
-            lib.gnfs_factor_v2_c(
+            lib.gnfs_factor_v3_c(
                 format(int(n), "x").encode("ascii"),
                 ctypes.c_int(len(f0) - 1),
                 f0_arr,
@@ -1128,6 +1423,7 @@ def _split_gnfs(
                 ctypes.c_int(B_lim),
                 ctypes.c_double(skew_hint),
                 ctypes.c_int(1 if use_mont_sqrt else 0),
+                ctypes.c_int(1 if use_gpu else 0),
                 ctypes.c_int(n_threads),
                 ctypes.c_double(float(timeout_s)),
                 out_buf,
@@ -1169,15 +1465,17 @@ def gnfs_factor(
     timeout_s: float = 30.0,
     n_threads: int = 0,
     use_mont_sqrt: bool = False,
+    use_gpu: bool = False,
 ) -> FactorResult:
     """Factor balanced composite n end-to-end using native C99+GMP+OpenMP GNFS."""
     return factor_complete(
         n,
         lambda m, rem_t: _split_gnfs(
-            m, mode=mode, timeout_s=rem_t, n_threads=n_threads, use_mont_sqrt=use_mont_sqrt
+            m, mode=mode, timeout_s=rem_t, n_threads=n_threads,
+            use_mont_sqrt=use_mont_sqrt, use_gpu=use_gpu,
         ),
         timeout_s=timeout_s,
-        algorithm=f"gnfs_{mode}",
+        algorithm=f"gnfs_{mode}{'_gpu' if use_gpu else ''}",
     )
 
 

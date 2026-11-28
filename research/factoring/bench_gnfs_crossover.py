@@ -28,6 +28,7 @@ from research.factoring.classical_titans_lab import (
 from research.factoring.gnfs_engine import (
     bench_alg_sqrt_ablation_c,
     gnfs_factor,
+    gnfs_gpu_available,
     kleinjung_deg4_evolved,
     kleinjung_deg5_evolved,
     montgomery_two_quadratics_evolved,
@@ -67,6 +68,18 @@ BASELINE_2F20BEF_REF = {
         "280": 111782.0,
     },
     "m_act_272b": 89605,
+}
+
+BASELINE_B91CEAB_REF = {
+    "commit": "b91ceab",
+    "mode": "kleinjung_14_sq",
+    "wall_ms_by_bits": {
+        "256": 26682.5,
+        "264": 41740.8,
+        "272": 66809.9,
+        "280": 80045.3,
+        "288": 182934.0,
+    },
 }
 
 
@@ -157,10 +170,10 @@ def run_sqrt_ablation() -> dict[str, Any]:
 
 
 def run_poly_ladder(
-    bits_list: tuple[int, ...] = (160, 192, 224, 240, 256, 264, 280, 288, 300, 320),
+    bits_list: tuple[int, ...] = (160, 192, 224, 240, 256, 264, 272, 280, 288, 300, 312, 320, 332),
     n_seeds: int = 3,
 ) -> dict[str, Any]:
-    """Compare polynomial log-norms, skew, Murphy alpha, and Murphy-E from 160b to 320b."""
+    """Compare polynomial log-norms, skew, l1, Murphy alpha, and K=128 Murphy-E from 160b to 332b."""
     rows: list[dict[str, Any]] = []
     inv_ln2 = 1.0 / math.log(2.0)
 
@@ -220,6 +233,8 @@ def run_poly_ladder(
                 }
                 if "murphy_e" in pdict:
                     rec["murphy_e"] = float(pdict["murphy_e"])
+                if mkey in ("kleinjung_14", "kleinjung_15"):
+                    rec["l1"] = float(int(pdict.get("l1", g_p[1] if len(g_p) > 1 else 1)))
                 per_m[mkey].append(rec)
 
         summary: dict[str, Any] = {"bits": bits, "n_seeds": n_seeds}
@@ -234,6 +249,8 @@ def run_poly_ladder(
             }
             if "murphy_e" in vals[0]:
                 entry["murphy_e"] = float(f"{statistics.median(v['murphy_e'] for v in vals):.4e}")
+            if "l1" in vals[0]:
+                entry["l1"] = int(round(statistics.median(v["l1"] for v in vals)))
             summary[mkey] = entry
         rows.append(summary)
     return {"bits_list": list(bits_list), "n_seeds": n_seeds, "rows": rows}
@@ -253,9 +270,13 @@ def _fit_line(xs: list[float], ys: list[float]) -> tuple[float, float] | None:
     return a, b
 
 
-def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
-    """Run apples-to-apples SIQS Turbo v2 vs GNFS v2 (2,2) and (1,4) from 160b through 288b."""
-    specs = {
+def run_siqs_vs_gnfs_crossover(
+    existing_xover: dict[str, Any] | None = None,
+    rerun_siqs: bool = False,
+) -> dict[str, Any]:
+    """Run apples-to-apples SIQS Turbo v2 vs GNFS CPU (to 300b) & RTX 5080 GPU (to 320b)."""
+    gpu_avail = gnfs_gpu_available()
+    specs: dict[str, list[tuple[int, int, float]]] = {
         "apex_siqs_turbo": [
             (160, 2, 30.0),
             (192, 2, 45.0),
@@ -278,20 +299,45 @@ def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
             (224, 2, 60.0),
             (240, 1, 90.0),
             (256, 1, 120.0),
-            (264, 1, 160.0),
-            (272, 1, 200.0),
-            (280, 1, 200.0),
-            (288, 1, 260.0),
+            (264, 1, 140.0),
+            (272, 1, 140.0),
+            (280, 1, 140.0),
+            (288, 1, 200.0),
+            (300, 1, 300.0),
         ],
     }
+    if gpu_avail:
+        specs["gnfs_kleinjung_14_sq_gpu"] = [
+            (224, 2, 30.0),
+            (240, 1, 45.0),
+            (256, 1, 60.0),
+            (264, 1, 60.0),
+            (272, 1, 90.0),
+            (280, 1, 120.0),
+            (288, 1, 150.0),
+            (300, 1, 180.0),
+            (312, 1, 300.0),
+            (320, 1, 420.0),
+        ]
 
     solvers: dict[str, list[dict[str, Any]]] = {k: [] for k in specs}
     falsifiers: dict[str, Any] = {}
 
+    cached_siqs = ((existing_xover or {}).get("solvers") or {}).get("apex_siqs_turbo")
     for solver_name, bit_specs in specs.items():
-        b_all: list[int] = []
-        w_all: list[float] = []
-        sr_all: list[float] = []
+        if solver_name == "apex_siqs_turbo" and (not rerun_siqs) and cached_siqs and len(cached_siqs) >= len(bit_specs):
+            solvers[solver_name] = list(cached_siqs)
+            b_all = [int(r["bits"]) for r in cached_siqs]
+            w_all = [float(r["wall_ms"]) for r in cached_siqs]
+            sr_all = [float(r["solve_rate"]) for r in cached_siqs]
+            falsifiers[solver_name] = falsify_scaling_claim(
+                b_all, w_all, solve_rates=sr_all, name=solver_name, work_unit="ms"
+            )
+            continue
+
+        b_all = []
+        w_all = []
+        sr_all = []
         for bits, n_seeds, timeout_s in bit_specs:
             ok_cnt = 0
             walls: list[float] = []
@@ -303,8 +349,10 @@ def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
                     res = apex_siqs_turbo(n, timeout_s=timeout_s, n_threads=0)
                 elif solver_name == "gnfs_montgomery_22_sq":
                     res = gnfs_factor(n, mode="montgomery_22_sq", timeout_s=timeout_s, n_threads=0, use_mont_sqrt=False)
+                elif solver_name == "gnfs_kleinjung_14_sq_gpu":
+                    res = gnfs_factor(n, mode="kleinjung_14_sq", timeout_s=timeout_s, n_threads=0, use_mont_sqrt=False, use_gpu=True)
                 else:
-                    res = gnfs_factor(n, mode="kleinjung_14_sq", timeout_s=timeout_s, n_threads=0, use_mont_sqrt=False)
+                    res = gnfs_factor(n, mode="kleinjung_14_sq", timeout_s=timeout_s, n_threads=0, use_mont_sqrt=False, use_gpu=False)
                 last_st = dict(res.stats)
                 ok = bool(res.solved and verify_factorization(n, res.factors))
                 if ok:
@@ -348,7 +396,10 @@ def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
         )
 
     siqs_by_b = {r["bits"]: r for r in solvers["apex_siqs_turbo"] if r["solve_rate"] > 0.0}
-    for gname in ("gnfs_montgomery_22_sq", "gnfs_kleinjung_14_sq"):
+    gnfs_names = ["gnfs_montgomery_22_sq", "gnfs_kleinjung_14_sq"]
+    if "gnfs_kleinjung_14_sq_gpu" in solvers:
+        gnfs_names.append("gnfs_kleinjung_14_sq_gpu")
+    for gname in gnfs_names:
         for row in solvers[gname]:
             sr = siqs_by_b.get(row["bits"])
             if sr and row["solve_rate"] > 0.0 and sr["wall_ms"] > 0:
@@ -357,18 +408,24 @@ def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
                 row["gnfs_to_siqs_ratio"] = None
 
     k14_solved = [r for r in solvers["gnfs_kleinjung_14_sq"] if r["solve_rate"] > 0.0]
+    k14_gpu_solved = [r for r in solvers.get("gnfs_kleinjung_14_sq_gpu", []) if r["solve_rate"] > 0.0]
     siqs_solved = [r for r in solvers["apex_siqs_turbo"] if r["solve_rate"] > 0.0]
     siqs_map = {r["bits"]: r for r in siqs_solved}
 
-    live_crossover_bits: int | None = None
-    for r in k14_solved:
-        sr = siqs_map.get(r["bits"])
-        if sr and r["wall_ms"] <= sr["wall_ms"]:
-            live_crossover_bits = int(r["bits"])
-            break
+    def _sustained_crossover(rows: list[dict[str, Any]]) -> int | None:
+        paired = [r for r in rows if r["bits"] in siqs_map]
+        for idx, r in enumerate(paired):
+            if all(p["wall_ms"] <= siqs_map[p["bits"]]["wall_ms"] for p in paired[idx:]):
+                return int(r["bits"])
+        return None
+
+    live_crossover_bits = _sustained_crossover(k14_solved)
+    gpu_live_crossover_bits = _sustained_crossover(k14_gpu_solved)
 
     ratios = [r["gnfs_to_siqs_ratio"] for r in k14_solved if r.get("gnfs_to_siqs_ratio") is not None]
     min_ratio = min(ratios) if ratios else None
+    gpu_ratios = [r["gnfs_to_siqs_ratio"] for r in k14_gpu_solved if r.get("gnfs_to_siqs_ratio") is not None]
+    gpu_min_ratio = min(gpu_ratios) if gpu_ratios else None
 
     # Log-linear fit on bits >= 192
     siqs_192 = [r for r in siqs_solved if r["bits"] >= 192]
@@ -416,23 +473,29 @@ def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
             "l_half_fit_siqs": [round(v, 5) for v in fit_siqs_l] if fit_siqs_l else None,
             "l_third_fit_k14": [round(v, 5) for v in fit_k14_l] if fit_k14_l else None,
             "highest_k14_solved_bits": max((r["bits"] for r in k14_solved), default=None),
+            "highest_k14_gpu_solved_bits": max((r["bits"] for r in k14_gpu_solved), default=None),
+            "gpu_available": gpu_avail,
+            "gpu_live_crossover_bits": gpu_live_crossover_bits,
+            "gpu_min_gnfs_to_siqs_ratio": gpu_min_ratio,
             "highest_siqs_solved_bits": max((r["bits"] for r in siqs_solved), default=None),
             "baseline_39dccd0_ref": BASELINE_39DCCD0_REF,
             "baseline_2f20bef_ref": BASELINE_2F20BEF_REF,
+            "baseline_b91ceab_ref": BASELINE_B91CEAB_REF,
         },
     }
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="GNFS Sqrt Ablation, Poly Ladder (160b-320b), and SIQS vs GNFS Crossover.")
+    parser = argparse.ArgumentParser(description="GNFS Sqrt Ablation, Poly Ladder (160b-332b), and SIQS vs GNFS Crossover.")
     parser.add_argument("--only", choices=["all", "sqrt", "poly", "crossover"], default="all")
+    parser.add_argument("--rerun-siqs", action="store_true", help="Re-run SIQS Turbo v2 ladder instead of reusing cached SIQS rows.")
     args = parser.parse_args()
 
     out = _load_existing() if args.only != "all" else {}
     out["meta"] = {
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "cpu_count": os.cpu_count(),
-        "description": "GNFS Sqrt Ablation, 160b-320b Poly Norm Ladder, and SIQS Turbo v2 vs GNFS v4 Crossover",
+        "description": "GNFS Sqrt Ablation, 160b-332b Poly Norm Ladder, and SIQS Turbo v2 vs GNFS (CPU + RTX 5080 GPU) Crossover",
     }
 
     if args.only in ("all", "sqrt"):
@@ -442,15 +505,18 @@ def main() -> None:
         print(f"      Done in {time.perf_counter() - t0:.2f}s", flush=True)
 
     if args.only in ("all", "poly"):
-        print("[2/3] Running 160b-320b Polynomial Norm Ladder (base_m, evolved_13, montgomery_22, kleinjung_14, kleinjung_15)...", flush=True)
+        print("[2/3] Running 160b-332b Polynomial Norm Ladder (base_m, evolved_13, montgomery_22, kleinjung_14, kleinjung_15)...", flush=True)
         t0 = time.perf_counter()
         out["poly_ladder"] = run_poly_ladder()
         print(f"      Done in {time.perf_counter() - t0:.2f}s", flush=True)
 
     if args.only in ("all", "crossover"):
-        print("[3/3] Running Apples-to-Apples SIQS Turbo v2 vs GNFS v4 Crossover Ladder (160b->288b)...", flush=True)
+        print("[3/3] Running Apples-to-Apples SIQS Turbo v2 vs GNFS CPU (to 300b) & RTX 5080 GPU (to 320b) Crossover...", flush=True)
         t0 = time.perf_counter()
-        out["siqs_vs_gnfs_crossover"] = run_siqs_vs_gnfs_crossover()
+        out["siqs_vs_gnfs_crossover"] = run_siqs_vs_gnfs_crossover(
+            existing_xover=out.get("siqs_vs_gnfs_crossover"),
+            rerun_siqs=args.rerun_siqs,
+        )
         print(f"      Done in {time.perf_counter() - t0:.2f}s", flush=True)
 
     RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
