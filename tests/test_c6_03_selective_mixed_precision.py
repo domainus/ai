@@ -39,8 +39,8 @@ if CUDA:
 CANONICAL_RESULT = ROOT / "results" / "cycle6_c6_03_selective_mixed_precision.json"
 # The canonical result and its producer commit. ``None`` only in the producer commit itself, before the
 # canonical run (the result file does not exist there); the result commit pins both.
-CANONICAL_SHA256 = None
-CANONICAL_PRODUCER = None
+CANONICAL_SHA256 = "32d260157a6dc4b9e3ea58116f65b983af1a3a265dc751919ce6e284109b7caa"
+CANONICAL_PRODUCER = "bbbcc0ad287ec85ac522ee24abe0a6b5a5848ccf"
 WIDE = ("hadamard_b64", "kron_hadamard_full", "cross_b64_butterfly_b16", "cross_full_butterfly_b16")
 
 
@@ -979,6 +979,9 @@ def test_validator_rejects_tampering_of_the_canonical_result(canonical, name):
 
 
 CANONICAL_PROBE_OVERRIDES = {
+    # five samples: one changed sample keeps the median (and the verdict) consistent, three do not
+    "idle samples": (lambda p: [x.__setitem__("utilization_pct", 99.0) for x in p["meta"]["idle_gpu_check"]["samples"][:3]],
+                     "idle_gpu_check"),
     "boolean row count": (lambda p: _row(p, "had_b16_gptq@uniform").update(bf16_layer_count=False), "BF16 layer count"),
     "boolean batch": (lambda p: _model(p, "w2048_6l").__setitem__("batch", 4.0), "config"),
     "fewer cross mixes saved": (lambda p: _model(p)["kernel_kinds_per_forward"]["kron_hadamard_full_gptq@uniform"]
