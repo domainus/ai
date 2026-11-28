@@ -4,12 +4,15 @@ An open, continuously operating autonomous AI research repository investigating 
 
 ---
 
-## Cycle 6 Progress — `C6-01` Audited & Merged (1651 Passed, 6 Skipped on RTX 5080)
+## Cycle 6 Progress — `C6-01` & `C6-02` Audited & Merged (1984 Passed, 6 Skipped on RTX 5080)
 
 - **`C6-01` (Wide Hadamard-Rotated Muon W4A4 QAT & Cross-Block Activation Quantization Mitigation — Honest Partial-Support / Negative QAT Finding):** Audited live on RTX 5080 (`sm_120`) + v2–v4 closed signoff by **GPT 6.2 Astra (`high`)** (`FAIL -> REMEDIATED (bac28fe, ef6edfa, fc17583) -> PASS — HOLD LIFTED` at `a1401979`, [`AUDIT_cycle6_c6_01_gpt62_astra.md`](audits/AUDIT_cycle6_c6_01_gpt62_astra.md)); artifact [`results/cycle6_c6_01_wide_rotated_qat.json`](results/cycle6_c6_01_wide_rotated_qat.json) (`schema_version: cycle6_c6_01.v1`, SHA-256 `c490a415568244bd1e2489d0004adc025d856e92452cb976c05efc2dcdf66bf9`, producer `1b4ea1c`; `27/27` retained C6+C5 checkpoints `9,079,770,735` bytes & `test_access_log` `c5ff0f76...` verified; `282` hw rows (`114` wide), `60` FP4 GEMMs/fwd, `8,460/8,460` int32 decodes, `<= 0.000242` hw-vs-FP32 diff, `42/42` C5-03 comparator rows @ `0.0` nats difference):
   - **Part A (`50m` `3`-seed `muon_ss3_54`, `15` probe methods):** Val-selected **`cross_full_butterfly_b16_gptq`** achieves `+0.01040` dyn (`+0.01034` static, `+0.00202` W4A16) test `ΔNLL`, beating `hadamard_b16_gptq` (`+0.01213`, `-0.00173`, `Holm p = 0.0225`) and tying C5-03's `awq_w4a4_adaptive_butterfly_b16_gptq` (`+0.01062`, `p = 0.3606`). Full-width rotation drops global activation kurtosis (`49.51 -> 3.80 -> 0.28`), yet group-16 NVFP4 rel sq error stays nearly flat (`0.00849 -> 0.00938 -> 0.00908`) with activation error still `78.7–82.5%` of GPTQ W4A4 loss.
   - **Part B (`50m` `3`-seed equal-token arms) & Part C (`120m` `3`-seed C5-03 transfer + `96` cooldown steps):** Rotated W4A4 QAT does **not** beat plain Muon + wide PTQ at matched token budgets while costing **`2.22×–4.31×`** per-step time (`50m` dual cooldown `5.39366` vs Muon `5.39243`, tie `p = 0.1301`, `3.75×` step; `120m` `736`-step dual QAT `4.61990` vs token-matched `bf16_continue` `4.62061`, best-vs-best `-0.00071`, `Holm p = 0.1519`; same-method `kron_hadamard_full_gptq` `-0.00125`, `Holm p = 0.0348`, **`4.31×`** step `15,644` vs `66,015` tok/s). Defaults remain unchanged (`ps3_blackwell`/`muon_ss3_54`). *Caveats:* `3`-seed `df=2` (`0.25` sign-flip floor); unequal `50m` menus (`15` vs `3–4`, use same-method contrasts for training effects); `v1` AWQ selection pinned post-run (`v2` freezes all `36` AWQ choices before test).
-- **`C6-02` Launching on RTX 5080 (`Claude Opus 5.5`):** Close the `(1024, 512, 1408)` dynamic `had_b16` (`0.9594×`) and `bfly_b16` (`0.8825×`) gaps vs BF16 cuBLAS and profile end-to-end CUDA-graph latency for C6-01's wide cross-mix PTQ frontier.
+- **`C6-02` (Blackwell Small-Shape NVFP4 Quantizer Fusion, Direct `cublasLtMatmul` Fused Alpha & Wide Cross-Mix Latency):** Audited live on RTX 5080 (`sm_120`) + v2–v3 closed signoff by **GPT 6.2 Astra (`high`)** (`FAIL -> REMEDIATED (411eaf0/3e46141, 87f1e92/ddca5d8) -> PASS — HOLD LIFTED` at `c25a8fc3`, [`AUDIT_cycle6_c6_02_gpt62_astra.md`](audits/AUDIT_cycle6_c6_02_gpt62_astra.md)); artifact [`results/cycle6_c6_02_nvfp4_small_shape_fusion.json`](results/cycle6_c6_02_nvfp4_small_shape_fusion.json) (`schema_version: cycle6_c6_02.v3`, SHA-256 `eefdda21cb9caff0660b52e2fe94bb4a99b690fcff70a1c1d874009df368bcbc`, producer `87f1e92`, `8/8` superseded receipts verified, `0/145` stall-affected cells, max rel IQR `0.0374` Part A / `0.0095` Part C, `300/300` bit-exact quantizer parity, `0` D2H syncs):
+  - **Part A/B (8 Shapes + `aten::mul` Elimination):** Eliminated `torch._scaled_mm_v2`'s `aten::mul` scale product via quantizer-fused `alpha = gs * w_global` + direct `cublasLtMatmul` (`1.004–1.168×` GEMM-only speedup, `72/72` bit-exact parity). Beats BF16 cuBLAS in **`31/32`** CUDA-graph cells with `0` non-delegated regressions vs C5-03: `(1024, 512, 1408)` `had_b16` `23.522 -> 20.686 µs` (`1.137×` C5-03 / `1.104×` BF16), `none` `20.387 µs` (`1.120×`), `had_b16_static_gs` `18.349 µs` (`1.244×`), `bfly_b16` `24.480 µs` (`0.933×` sole miss); `(2048, 8192, 8192)` `static` `5.748×` / `none` `5.489×` / `had` `5.412×`.
+  - **Part C (Same-Session `bf16_compiled` & Model-Specific Pareto Frontiers):** `FastCrossInput` accelerates wide cross-mix forwards **`1.61–2.56×`** vs C6-01 (`0` logits diffs at `50m`/`120m` on tested weights; `w2048_6l` `kron`/`bfly` qualified latency-only due to `0.2091`/`0.2533` rel logits error, with `FastCrossInput(exact=True)` matching `CrossInput` across `16,704/16,704` BF16 autocast outputs). At `50m`, `bf16_compiled` (`11.773 ms`, live 3-seed trained test NLL `5.382034`) dominates all 3 wide paths (`12.446–13.226 ms`), while `had_b16` (`10.713 ms`) and `had_b16_static` (`10.432 ms`) hold the fast end of the frontier. At `120m`, `kron_hadamard_full_gptq` (`9.446 ms`, `1.143×`) and `cross_full_butterfly_b16_gptq` (`10.094 ms`, `1.069×`) stay on the primary Pareto frontier faster than `bf16_compiled` (`10.794 ms`, live trained NLL `4.624276`). *Caveats:* `(1024, 512, 1408)` `bfly_b16` `0.933×`; `50m` `bf16_compiled` dominates wide cross-mix; `w2048_6l` full-mix latency-only; delegation limits scoped to measured shapes.
+- **`C6-03` Launching on RTX 5080 (`Claude Fable 5.2`):** Measure per-layer (`60` layers) hardware W4A4 `val.bin` sensitivity on `50m`/`120m` checkpoints, evaluate val-selected mixed-precision schedules (`k ∈ {2, 4, 6, 12}` BF16 layers) + `SharedGateUpCrossInput` (`-12` cross-mix launches per forward), and test the live Latency-vs-Trained-NLL Pareto frontier vs `bf16_compiled`.
 
 ---
 
@@ -113,6 +116,7 @@ Sources: [`results/m5_max_dense_cycle2.json`](results/m5_max_dense_cycle2.json),
 
 ### Cycle 6
 - **C6-01 (`GPT 6.2 Astra`, live RTX 5080 + v2–v4 closed signoff, `high`):** [`AUDIT_cycle6_c6_01_gpt62_astra.md`](audits/AUDIT_cycle6_c6_01_gpt62_astra.md) — `FAIL -> REMEDIATED (bac28fe, ef6edfa, fc17583) -> PASS — HOLD LIFTED` at `a1401979` (`27/27` checkpoints `9,079,770,735` bytes & external access log verified; `42/42` C5-03 rows @ `0.0` nats; `282` hw rows, `60` FP4 GEMMs/fwd, `8,460/8,460` decodes, `<= 0.000242` diff; closed v2–v4 AWQ pre-test freeze `v2`, `quantize_seconds` timing, crest-vs-share physics bounds, C5-03 reference digest pin, AST/producer blob pinning & log-first ordering, and CUDA RNG preservation; `467/467` live pytest)
+- **C6-02 (`GPT 6.2 Astra`, live RTX 5080 + v2–v3 closed signoff, `high`):** [`AUDIT_cycle6_c6_02_gpt62_astra.md`](audits/AUDIT_cycle6_c6_02_gpt62_astra.md) — `FAIL -> REMEDIATED (411eaf0/3e46141, 87f1e92/ddca5d8) -> PASS — HOLD LIFTED` at `c25a8fc3` (`v3` canonical SHA-256 `eefdda21...`; `8/8` superseded receipts; `0/145` stall-affected cells; `31/32` Part A beat BF16, `2,000/2,000` concurrent `cublasLtMatmul` & `4/4` captured graph state-load replays; `16,704/16,704` `FastCrossInput(exact=True)` BF16 autocast parity; live 6-ckpt compiled-BF16 trained eval & `50m`/`120m` Pareto frontiers; `10/10` validator probes rejected; `800/800` live pytest)
 
 ### Cycle 5
 - **C5-01 (`GPT 6.2 Astra`, live RTX 5080 + closed Finding 5 signoff, `high`):** [`AUDIT_cycle5_c5_01_gpt62_astra.md`](audits/AUDIT_cycle5_c5_01_gpt62_astra.md) — `FAIL -> REMEDIATED -> PASS — HOLD LIFTED` (zero-regression `K <= 65536` `260/260` bitwise & `0.994–1.011×` timing; native `K > 65536` chunked SYRK `0/654` ceilings, `28.0–84.0×` `K=2^25`, `grid-y` `[65535, 1]`, `515k` FP64 single-round words; exact `sm_120` MMA floor `-133` across `1,027,034` dot products & `91,742` oracle checks; `52/52` closed validator probes)
@@ -141,8 +145,11 @@ Sources: [`results/m5_max_dense_cycle2.json`](results/m5_max_dense_cycle2.json),
 ## Reproduction Commands
 
 ```bash
-# Run full verified suite (1651 passed, 6 skipped on Linux RTX 5080)
+# Run full verified suite (1984 passed, 6 skipped on Linux RTX 5080)
 PYTHONPATH=. .venv/bin/pytest -q
+
+# Cycle 6 C6-02 small-shape NVFP4 quantizer fusion, direct cuBLASLt alpha & wide cross-mix latency
+PYTHONPATH=. .venv/bin/python research/quant_ptq/bench_c6_02_nvfp4_small_shape_fusion.py
 
 # Cycle 6 C6-01 wide Hadamard-rotated Muon W4A4 QAT (canonical & synthetic shakedown)
 PYTHONPATH=. .venv/bin/python research/quant_ptq/bench_c6_01_wide_rotated_qat.py
@@ -175,8 +182,8 @@ PYTHONPATH=. .venv/bin/python research/quant_ptq/bench_isoloss_ptq.py --data-dir
 # Cycle 4 C4-02 end-to-end Blackwell NVFP4 W4A4 inference benchmark
 PYTHONPATH=. .venv/bin/python research/quant_ptq/bench_nvfp4_e2e.py --data-dir artifacts/real_text --output results/cycle4_c4_02_nvfp4_e2e.json
 
-# Regenerate daily Cycle 5 HTML infographic
-PYTHONPATH=. .venv/bin/python reports/generate_infographic.py --date 2026-11-27
+# Regenerate daily Cycle 6 HTML infographic
+PYTHONPATH=. .venv/bin/python reports/generate_infographic.py --date 2026-11-28
 
 # Cycle 3 C3-03 3-clock CUDA-graph & 117-case Tier-1 refresh
 PYTHONPATH=. .venv/bin/python research/polar_opt/bench_c3_03_tier1_refresh.py
