@@ -70,7 +70,7 @@ def _build_crossover_curve_svg(xover: dict[str, Any]) -> str:
         lines.append(
             f'<line x1="{xx:.1f}" y1="{pad_t}" x2="{xx:.1f}" y2="{H - pad_b}" stroke="var(--border)" opacity="0.25"/>'
             f'<text x="{xx:.1f}" y="{H - pad_b + 13}" text-anchor="middle" '
-            f'fill="var(--muted-foreground)" font-size="7.6" font-family="var(--font-mono)">{b_tick}</text>'
+            f'fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">{b_tick}</text>'
         )
 
     # Legend (top horizontal row cleanly separated from plot)
@@ -170,8 +170,8 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
     all_b = [int(r["bits"]) for r in k14_rows + m22_rows] or [160, 256]
     all_ratios = [float(r["gnfs_to_siqs_ratio"]) for r in k14_rows + m22_rows] or [1.0, 45.0]
     x_min = float(min(all_b) - 6)
-    x_max = float(max(all_b) + 18)
-    y_min = math.log10(min(0.65, min(all_ratios) * 0.8))
+    x_max = float(max(all_b) + 22)
+    y_min = math.log10(min(0.35, min(all_ratios) * 0.72))
     y_max = math.log10(max(10.0, max(all_ratios) * 1.45))
 
     def xp(b: float) -> float:
@@ -183,7 +183,7 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
 
     lines = [f'<svg viewBox="0 0 {W} {H}" width="100%" height="{H}" style="display:block;overflow:visible">']
 
-    for tick in (1.0, 2.0, 5.0, 10.0, 20.0, 50.0):
+    for tick in (0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0):
         lg = math.log10(tick)
         if y_min <= lg <= y_max:
             yy = yp(tick)
@@ -191,12 +191,13 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
             col = "var(--success)" if is_parity else "var(--border)"
             dash = "4,3" if is_parity else "2,3"
             op = "0.9" if is_parity else "0.55"
+            tick_lbl = f"{tick:.1f}x" if tick < 1.0 else f"{tick:g}x"
             lines.append(
                 f'<line x1="{pad_l}" y1="{yy:.1f}" x2="{W - pad_r}" y2="{yy:.1f}" '
                 f'stroke="{col}" stroke-dasharray="{dash}" opacity="{op}"/>'
                 f'<text x="{pad_l - 5}" y="{yy + 3:.1f}" text-anchor="end" '
                 f'fill="{"var(--success)" if is_parity else "var(--muted-foreground)"}" '
-                f'font-size="8.0" font-family="var(--font-mono)">{tick:g}x</text>'
+                f'font-size="8.0" font-family="var(--font-mono)">{tick_lbl}</text>'
             )
 
     for r in k14_rows:
@@ -204,7 +205,7 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
         lines.append(
             f'<line x1="{xx:.1f}" y1="{pad_t}" x2="{xx:.1f}" y2="{H - pad_b}" stroke="var(--border)" opacity="0.25"/>'
             f'<text x="{xx:.1f}" y="{H - pad_b + 13}" text-anchor="middle" '
-            f'fill="var(--muted-foreground)" font-size="7.6" font-family="var(--font-mono)">{r["bits"]}</text>'
+            f'fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">{r["bits"]}</text>'
         )
 
     lines.append(
@@ -214,7 +215,7 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
         f'<text x="{pad_l + 163}" y="14" fill="var(--muted-foreground)" font-size="7.8">GNFS (2,2) / SIQS v2</text>'
     )
     lines.append(
-        f'<text x="{pad_l + 4}" y="{yp(1.0) - 5:.1f}" text-anchor="start" '
+        f'<text x="{pad_l + 4}" y="{yp(1.0) - 4:.1f}" text-anchor="start" '
         f'fill="var(--success)" font-size="7.3" font-family="var(--font-mono)">1.0x Parity Line</text>'
     )
 
@@ -227,22 +228,30 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
 
     for r in m22_rows:
         lines.append(f'<circle cx="{xp(float(r["bits"])):.1f}" cy="{yp(float(r["gnfs_to_siqs_ratio"])):.1f}" r="2.7" fill="var(--chart-3)"/>')
+    n_k = len(k14_rows)
     for idx, r in enumerate(k14_rows):
         xx = xp(float(r["bits"]))
         yy = yp(float(r["gnfs_to_siqs_ratio"]))
-        lines.append(f'<circle cx="{xx:.1f}" cy="{yy:.1f}" r="3.0" fill="var(--chart-2)"/>')
         val = float(r["gnfs_to_siqs_ratio"])
+        pt_col = "var(--success)" if val < 1.0 else "var(--chart-2)"
+        lines.append(f'<circle cx="{xx:.1f}" cy="{yy:.1f}" r="3.1" fill="{pt_col}"/>')
         if idx == 0:
             dx, dy, anchor = 5.0, -7.0, "start"
-        elif idx == len(k14_rows) - 1:
-            dx, dy, anchor = 4.0, -5.0, "start"
-        elif idx == len(k14_rows) - 2:
-            dx, dy, anchor = -3.0, -8.0, "end"
+        elif idx == n_k - 1:
+            dx, dy, anchor = 5.0, 3.0, "start"
+        elif idx == n_k - 2:
+            dx, dy, anchor = 2.0, -11.0, "start"
+        elif idx == n_k - 3:
+            dx, dy, anchor = -2.0, 11.5, "end"
+        elif idx == n_k - 4:
+            dx, dy, anchor = -2.0, -7.5, "end"
+        elif idx == n_k - 5 and n_k >= 6:
+            dx, dy, anchor = -3.0, 11.0, "end"
         else:
             dx, dy, anchor = 0.0, -7.0, "middle"
         lines.append(
             f'<text x="{xx + dx:.1f}" y="{yy + dy:.1f}" text-anchor="{anchor}" '
-            f'fill="var(--chart-2)" font-size="7.4" font-family="var(--font-mono)" font-weight="600">{val:.2f}x</text>'
+            f'fill="{pt_col}" font-size="7.3" font-family="var(--font-mono)" font-weight="600">{val:.2f}x</text>'
         )
 
     lines.append(
@@ -524,7 +533,9 @@ def build_html(data: dict[str, Any]) -> str:
         siqs_cell = _fmt_ms(float(r_s["wall_ms"])) if (r_s and r_s["solve_rate"] > 0) else (f"TO ({r_s['timeout_s']:.0f}s)" if r_s else "—")
         k14_cell = _fmt_ms(float(r_k["wall_ms"])) if r_k["solve_rate"] > 0 else f"TO ({r_k['timeout_s']:.0f}s)"
         m22_cell = _fmt_ms(float(r_m["wall_ms"])) if (r_m and r_m["solve_rate"] > 0) else (f"TO ({r_m['timeout_s']:.0f}s)" if r_m else "—")
-        rat_cell = f"{r_k['gnfs_to_siqs_ratio']:.2f}x" if r_k.get("gnfs_to_siqs_ratio") is not None else "—"
+        rat_val = r_k.get("gnfs_to_siqs_ratio")
+        rat_cell = f"{rat_val:.2f}x" if rat_val is not None else "—"
+        rat_style = " style='color:var(--success);font-weight:700'" if (rat_val is not None and float(rat_val) < 1.0) else ""
         stg_cell = (
             f"{r_k['t_sieve_ms']:.0f} / {r_k['t_linalg_ms']:.0f} / {r_k['t_sqrt_ms']:.0f}"
             if r_k["solve_rate"] > 0
@@ -535,7 +546,7 @@ def build_html(data: dict[str, Any]) -> str:
             f"<tr><td class='mono'><strong>{b}b</strong></td>"
             f"<td class='mono'>{_esc(siqs_cell)}</td>"
             f"<td class='mono'>{_esc(k14_cell)}</td>"
-            f"<td class='mono'>{_esc(rat_cell)}</td>"
+            f"<td class='mono'{rat_style}>{_esc(rat_cell)}</td>"
             f"<td class='mono'>{_esc(m22_cell)}</td>"
             f"<td class='mono'>{r_k['n_rels']:,}</td>"
             f"<td class='mono'>{_esc(stg_cell)}</td>"
@@ -546,6 +557,19 @@ def build_html(data: dict[str, Any]) -> str:
     k14_fv, _ = _verdict_short(xover["falsifiers"]["gnfs_kleinjung_14_sq"]["verdict"])
     l_cross = ca.get("l_notation_crossover_bits")
     ll_cross = ca.get("log_linear_crossover_bits_ge192")
+    k_272 = k14_by_b.get(272)
+    b39_ref = ca.get("baseline_39dccd0_ref") or {}
+    b39_272 = (b39_ref.get("wall_ms_by_bits") or {}).get("272")
+    b39_m272 = b39_ref.get("m_act_272b")
+    sieve_opt_note = ""
+    if k_272 and b39_272 and k_272.get("solve_rate", 0.0) > 0.0:
+        sp272 = float(b39_272) / max(1.0, float(k_272["wall_ms"]))
+        mat_note = f" (active matrix {b39_m272:,} &rarr; {k_272['m_act']:,} via Cavallar 2/3/4-LP merging)" if b39_m272 else ""
+        sieve_opt_note = (
+            f"<li><strong>Special-Q lattice + Cavallar merge speedup:</strong> 32-bit <code>invmod</code>, L1-DTLB-sized <code>J_q&le;512</code> sublattices, "
+            f"AVX2 survivor scan, and Cavallar merging cut 272b GNFS from {_fmt_ms(float(b39_272))} (<code>39dccd0</code>) to "
+            f"{_fmt_ms(float(k_272['wall_ms']))} ({sp272:.2f}x faster){mat_note}.</li>"
+        )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -603,11 +627,11 @@ def build_html(data: dict[str, Any]) -> str:
     <div class="kpi">
       <div class="kpi-lbl">Peak GNFS v2 Solved</div>
       <div class="kpi-val" style="color:var(--chart-2)">{top_k14['bits']}b in {_esc(_fmt_ms(float(top_k14['wall_ms'])))}</div>
-      <div class="kpi-sub">Kleinjung (1,4) · LA {top_k14['t_linalg_ms']:.0f}ms · Sqrt {top_k14['t_sqrt_ms']:.0f}ms</div>
+      <div class="kpi-sub">K14 (1,4) &middot; LA {_esc(_fmt_ms(float(top_k14['t_linalg_ms'])))} &middot; Sqrt {_esc(_fmt_ms(float(top_k14['t_sqrt_ms'])))}</div>
     </div>
     <div class="kpi">
       <div class="kpi-lbl">GNFS / SIQS Convergence</div>
-      <div class="kpi-val" style="color:var(--chart-1)">{(f"{ratio_160:.1f}x" if ratio_160 else "—")} &rarr; {(f"{min_ratio:.2f}x" if min_ratio else "—")}</div>
+      <div class="kpi-val" style="color:{('var(--success)' if (min_ratio is not None and min_ratio < 1.0) else 'var(--chart-1)')}">{(f"{ratio_160:.1f}x" if ratio_160 else "—")} &rarr; {(f"{min_ratio:.2f}x" if min_ratio else "—")}</div>
       <div class="kpi-sub">{_esc(cross_lbl)} (L[1/3] vs L[1/2])</div>
     </div>
     <div class="kpi">
@@ -648,8 +672,9 @@ def build_html(data: dict[str, Any]) -> str:
       <tbody>{''.join(table_rows_html)}</tbody>
     </table>
     <ul class="findings">
-      <li><strong>Sqrt bottleneck eliminated:</strong> Removing premature per-leaf <code>mod M</code> in <code>zpoly_product_tree</code> and indexing rational FB columns cut 160b sqrt from 14,526 ms to {new_sqrt_160_ms:.1f} ms and held 240b&ndash;256b deg-4 sqrt under ~1.5 s.</li>
-      <li><strong>Empirical crossover trajectory:</strong> <code>apex_siqs_turbo</code> ({_esc(siqs_fv)}) vs <code>gnfs_kleinjung_14_sq</code> ({_esc(k14_fv)}); L-notation fit places crossover at ~{(f"{l_cross:.0f}b" if l_cross else "—")} (log-linear &ge;192b fit ~{(f"{ll_cross:.0f}b" if ll_cross else "—")}).</li>
+      <li><strong>Sqrt bottleneck eliminated:</strong> Removing premature per-leaf <code>mod M</code> in <code>zpoly_product_tree</code> and indexing rational FB columns cut 160b sqrt from 14,526 ms to {new_sqrt_160_ms:.1f} ms and held 240b&ndash;280b deg-4 sqrt fast enough for end-to-end solves.</li>
+      {sieve_opt_note}
+      <li><strong>Empirical crossover achieved:</strong> <code>apex_siqs_turbo</code> ({_esc(siqs_fv)}) vs <code>gnfs_kleinjung_14_sq</code> ({_esc(k14_fv)}); {_esc(cross_lbl)}, L-notation cross ~{(f"{l_cross:.0f}b" if l_cross else "—")} (log-linear &ge;192b ~{(f"{ll_cross:.0f}b" if ll_cross else "—")}).</li>
     </ul>
   </div>
 </div>

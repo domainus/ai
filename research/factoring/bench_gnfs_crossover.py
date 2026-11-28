@@ -46,6 +46,17 @@ BASELINE_580CAF6_160B = {
     "t_sqrt_ms": 14526.0,
 }
 
+BASELINE_39DCCD0_REF = {
+    "commit": "39dccd0",
+    "mode": "kleinjung_14_sq",
+    "wall_ms_by_bits": {
+        "256": 71598.8,
+        "264": 87024.1,
+        "272": 152575.4,
+    },
+    "m_act_272b": 110524,
+}
+
 
 def _load_existing() -> dict[str, Any]:
     if RESULTS_PATH.exists():
@@ -216,7 +227,7 @@ def _fit_line(xs: list[float], ys: list[float]) -> tuple[float, float] | None:
 
 
 def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
-    """Run apples-to-apples SIQS Turbo v2 vs GNFS v2 (2,2) and (1,4) from 160b through 272b."""
+    """Run apples-to-apples SIQS Turbo v2 vs GNFS v2 (2,2) and (1,4) from 160b through 280b."""
     specs = {
         "apex_siqs_turbo": [
             (160, 2, 30.0),
@@ -226,6 +237,7 @@ def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
             (256, 1, 120.0),
             (264, 1, 160.0),
             (272, 1, 200.0),
+            (280, 1, 360.0),
         ],
         "gnfs_montgomery_22_sq": [
             (160, 2, 30.0),
@@ -240,6 +252,7 @@ def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
             (256, 1, 120.0),
             (264, 1, 160.0),
             (272, 1, 200.0),
+            (280, 1, 200.0),
         ],
     }
 
@@ -375,6 +388,7 @@ def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
             "l_third_fit_k14": [round(v, 5) for v in fit_k14_l] if fit_k14_l else None,
             "highest_k14_solved_bits": max((r["bits"] for r in k14_solved), default=None),
             "highest_siqs_solved_bits": max((r["bits"] for r in siqs_solved), default=None),
+            "baseline_39dccd0_ref": BASELINE_39DCCD0_REF,
         },
     }
 

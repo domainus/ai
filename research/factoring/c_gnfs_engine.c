@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __AVX2__
+#include <immintrin.h>
+#endif
 
 #include "c_gf2_lanczos.h"
 
@@ -13,7 +16,29 @@
 /* 64-bit / 128-bit Modular Arithmetic, Primality, Roots Mod p               */
 /* ========================================================================= */
 
+static inline uint32_t gnfs_invmod_u32(uint32_t a, uint32_t p) {
+    uint32_t am = a % p;
+    if (am == 0U) return 0U;
+    int32_t t = 0, newt = 1;
+    int32_t r = (int32_t)p, newr = (int32_t)am;
+    while (newr != 0) {
+        int32_t q = r / newr;
+        int32_t tmp_t = t - q * newt;
+        t = newt;
+        newt = tmp_t;
+        int32_t tmp_r = r - q * newr;
+        r = newr;
+        newr = tmp_r;
+    }
+    if (r > 1) return 0U;
+    if (t < 0) t += (int32_t)p;
+    return (uint32_t)t;
+}
+
 static inline uint64_t gnfs_mulmod64(uint64_t a, uint64_t b, uint64_t m) {
+    if (m < (1ULL << 32) && a < m && b < m) {
+        return (a * b) % m;
+    }
     return (uint64_t)(((__uint128_t)a * (__uint128_t)b) % (__uint128_t)m);
 }
 
@@ -38,6 +63,9 @@ static uint64_t gnfs_gcd64(uint64_t a, uint64_t b) {
 }
 
 static uint64_t gnfs_invmod_p(uint64_t a, uint64_t p) {
+    if (p < 0x80000000ULL) {
+        return (uint64_t)gnfs_invmod_u32((uint32_t)(a % p), (uint32_t)p);
+    }
     a %= p;
     if (a == 0ULL) return 0ULL;
     return gnfs_powmod64(a, p - 2ULL, p);
@@ -81,6 +109,21 @@ static uint64_t gnfs_tonelli64(uint64_t n, uint64_t p) {
     return r;
 }
 
+/* Fast 64-bit CIOS Montgomery arithmetic for odd n < 2^62 */
+static inline uint64_t mont_ninv64(uint64_t n) {
+    uint64_t inv = n;
+    for (int i = 0; i < 5; ++i) inv *= 2ULL - n * inv;
+    return ~inv + 1ULL; /* -n^(-1) mod 2^64 */
+}
+
+static inline uint64_t mont_mul64(uint64_t a, uint64_t b, uint64_t n, uint64_t ninv) {
+    __uint128_t t = (__uint128_t)a * (__uint128_t)b;
+    uint64_t m = (uint64_t)t * ninv;
+    __uint128_t u = t + (__uint128_t)m * (__uint128_t)n;
+    uint64_t hi = (uint64_t)(u >> 64);
+    return (hi >= n) ? (hi - n) : hi;
+}
+
 static int gnfs_mr64(uint64_t n) {
     if (n < 2ULL) return 0;
     static const uint64_t sp[12] = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37};
@@ -91,6 +134,36 @@ static int gnfs_mr64(uint64_t n) {
     uint64_t d = n - 1ULL;
     int s = __builtin_ctzll(d);
     d >>= s;
+    if (n < (1ULL << 62)) {
+        static const uint64_t b32[3] = {2ULL, 7ULL, 61ULL};
+        static const uint64_t b64[7] = {2ULL, 325ULL, 9375ULL, 28178ULL, 450775ULL, 9780504ULL, 1795265022ULL};
+        const uint64_t *bases = (n < 4759123141ULL) ? b32 : b64;
+        int nb = (n < 4759123141ULL) ? 3 : 7;
+        uint64_t ninv = mont_ninv64(n);
+        uint64_t R1 = (uint64_t)((((__uint128_t)1ULL) << 64) % (__uint128_t)n);
+        uint64_t nR = n - R1;
+        uint64_t R2 = (uint64_t)(((__uint128_t)R1 * (__uint128_t)R1) % (__uint128_t)n);
+        for (int i = 0; i < nb; ++i) {
+            uint64_t ar = bases[i] % n;
+            if (ar == 0ULL) continue;
+            uint64_t cur = mont_mul64(ar, R2, n, ninv);
+            uint64_t x = R1;
+            uint64_t e = d;
+            while (e > 0ULL) {
+                if (e & 1ULL) x = mont_mul64(x, cur, n, ninv);
+                e >>= 1ULL;
+                if (e > 0ULL) cur = mont_mul64(cur, cur, n, ninv);
+            }
+            if (x == R1 || x == nR) continue;
+            int wit = 1;
+            for (int r = 1; r < s; ++r) {
+                x = mont_mul64(x, x, n, ninv);
+                if (x == nR) { wit = 0; break; }
+            }
+            if (wit) return 0;
+        }
+        return 1;
+    }
     for (int i = 0; i < 12; ++i) {
         uint64_t a = sp[i];
         if (a >= n) break;
@@ -104,6 +177,10 @@ static int gnfs_mr64(uint64_t n) {
         if (wit) return 0;
     }
     return 1;
+}
+
+int gnfs_test_mr64_c(uint64_t n) {
+    return gnfs_mr64(n);
 }
 
 static uint64_t gnfs_brent64(uint64_t n, int max_steps) {
@@ -144,21 +221,6 @@ static uint64_t gnfs_brent64(uint64_t n, int max_steps) {
         if (1ULL < g && g < n) return g;
     }
     return 0ULL;
-}
-
-/* Fast 64-bit CIOS Montgomery Pollard-Rho (Brent) for odd n < 2^63 */
-static inline uint64_t mont_ninv64(uint64_t n) {
-    uint64_t inv = n;
-    for (int i = 0; i < 5; ++i) inv *= 2ULL - n * inv;
-    return ~inv + 1ULL; /* -n^(-1) mod 2^64 */
-}
-
-static inline uint64_t mont_mul64(uint64_t a, uint64_t b, uint64_t n, uint64_t ninv) {
-    __uint128_t t = (__uint128_t)a * (__uint128_t)b;
-    uint64_t m = (uint64_t)t * ninv;
-    __uint128_t u = t + (__uint128_t)m * (__uint128_t)n;
-    uint64_t hi = (uint64_t)(u >> 64);
-    return (hi >= n) ? (hi - n) : hi;
 }
 
 static uint64_t gnfs_brent64_mont(uint64_t n, int max_steps) {
@@ -2118,9 +2180,19 @@ typedef struct {
     int n_small;
     FBItem *sieve_fb;
     uint8_t *sieve_logp;
+    uint32_t *sieve_p;
+    uint32_t *sieve_r;
+    uint32_t *sieve_inv32;
+    uint32_t *sieve_maxq32;
+    int32_t *sieve_col;
     int n_sieve;
     int n_fb_cols;
     double skip_bits;
+
+    int can_eval_128;
+    int c_max_bits;
+    __int128 c0_128;
+    __int128 c1_128;
 
     int sign_col_base;
     int fb_col_base;
@@ -2130,12 +2202,32 @@ typedef struct {
     double log2_abs_max_hint;
 } GNFSSide;
 
+static int mpz_to_i128(const mpz_t z, __int128 *out) {
+    int sgn = mpz_sgn(z);
+    if (sgn == 0) {
+        *out = 0;
+        return 1;
+    }
+    if (mpz_sizeinbase(z, 2) > 125) return 0;
+    uint64_t words[2] = {0ULL, 0ULL};
+    size_t count = 0;
+    mpz_export(words, &count, -1, sizeof(uint64_t), 0, 0, z);
+    __uint128_t mag = (((__uint128_t)words[1]) << 64) | (__uint128_t)words[0];
+    *out = (sgn < 0) ? -(__int128)mag : (__int128)mag;
+    return 1;
+}
+
 static void side_clear(GNFSSide *s) {
     for (int i = 0; i < 6; ++i) mpz_clear(s->coeffs[i]);
     mpz_clear(s->c_d);
     free(s->small_fb);
     free(s->sieve_fb);
     free(s->sieve_logp);
+    free(s->sieve_p);
+    free(s->sieve_r);
+    free(s->sieve_inv32);
+    free(s->sieve_maxq32);
+    free(s->sieve_col);
 }
 
 static int side_init(
@@ -2182,6 +2274,16 @@ static int side_init(
     s->B_bound = B_bound;
     s->r1 = find_real_roots_approx(s->coeffs, deg, s->real_roots);
 
+    s->can_eval_128 = 0;
+    s->c_max_bits = max_e;
+    s->c0_128 = 0;
+    s->c1_128 = 0;
+    if (deg == 1 && max_e <= 92) {
+        if (mpz_to_i128(s->coeffs[0], &s->c0_128) && mpz_to_i128(s->coeffs[1], &s->c1_128)) {
+            s->can_eval_128 = 1;
+        }
+    }
+
     s->sign_col_base = col_offset;
     int n_sign_cols = (deg == 1) ? 1 : s->r1;
     s->fb_col_base = col_offset + n_sign_cols;
@@ -2191,7 +2293,12 @@ static int side_init(
     s->small_fb = (FBItem *)malloc((size_t)cap_fb * sizeof(FBItem));
     s->sieve_fb = (FBItem *)malloc((size_t)cap_fb * sizeof(FBItem));
     s->sieve_logp = (uint8_t *)malloc((size_t)cap_fb * sizeof(uint8_t));
-    if (!s->small_fb || !s->sieve_fb || !s->sieve_logp) return -1;
+    s->sieve_p = (uint32_t *)malloc((size_t)cap_fb * sizeof(uint32_t));
+    s->sieve_r = (uint32_t *)malloc((size_t)cap_fb * sizeof(uint32_t));
+    s->sieve_inv32 = (uint32_t *)malloc((size_t)cap_fb * sizeof(uint32_t));
+    s->sieve_maxq32 = (uint32_t *)malloc((size_t)cap_fb * sizeof(uint32_t));
+    s->sieve_col = (int32_t *)malloc((size_t)cap_fb * sizeof(int32_t));
+    if (!s->small_fb || !s->sieve_fb || !s->sieve_logp || !s->sieve_p || !s->sieve_r || !s->sieve_inv32 || !s->sieve_maxq32 || !s->sieve_col) return -1;
 
     int fb_cid = 0;
     s->skip_bits = 0.6;
@@ -2203,6 +2310,9 @@ static int side_init(
         max_p = p;
         uint8_t lp = (uint8_t)fmax(1.0, llround(log2((double)p)));
         uint64_t rec = (1ULL << 42) / (uint64_t)p;
+        uint32_t inv32 = p;
+        for (int nt = 0; nt < 4; ++nt) inv32 *= 2U - p * inv32;
+        uint32_t maxq32 = UINT32_MAX / p;
 
         int is_proj = (mpz_divisible_ui_p(s->c_d, p) != 0);
         uint64_t roots[6];
@@ -2215,8 +2325,14 @@ static int side_init(
                 s->small_fb[s->n_small++] = it;
                 s->skip_bits += log2((double)p) / (double)(p + 1U);
             } else {
-                s->sieve_logp[s->n_sieve] = lp;
-                s->sieve_fb[s->n_sieve++] = it;
+                int idx = s->n_sieve++;
+                s->sieve_logp[idx] = lp;
+                s->sieve_p[idx] = p;
+                s->sieve_r[idx] = it.r;
+                s->sieve_inv32[idx] = inv32;
+                s->sieve_maxq32[idx] = maxq32;
+                s->sieve_col[idx] = it.col_id;
+                s->sieve_fb[idx] = it;
             }
         }
         if (is_proj) {
@@ -2226,8 +2342,14 @@ static int side_init(
                 s->small_fb[s->n_small++] = it;
                 s->skip_bits += log2((double)p) / (double)(p + 1U);
             } else {
-                s->sieve_logp[s->n_sieve] = lp;
-                s->sieve_fb[s->n_sieve++] = it;
+                int idx = s->n_sieve++;
+                s->sieve_logp[idx] = lp;
+                s->sieve_p[idx] = p;
+                s->sieve_r[idx] = it.r;
+                s->sieve_inv32[idx] = inv32;
+                s->sieve_maxq32[idx] = maxq32;
+                s->sieve_col[idx] = it.col_id;
+                s->sieve_fb[idx] = it;
             }
         }
     }
@@ -2244,14 +2366,44 @@ static int side_init(
             s->lp2_bound = s->lp1_bound * s->lp1_bound;
         }
     } else {
-        uint64_t mult = (B_eff >= 150000ULL) ? 10ULL
-                      : ((B_eff >= 40000ULL) ? 14ULL : ((B_eff >= 16000ULL) ? 18ULL : 24ULL));
+        uint64_t mult;
+        uint64_t lp1_cap;
+        int lp2_bits;
+        if (B_eff >= 355000ULL) {
+            mult = 16ULL;
+            lp1_cap = 5200000ULL;
+            lp2_bits = 44;
+        } else if (B_eff >= 310000ULL) {
+            mult = 14ULL;
+            lp1_cap = 4200000ULL;
+            lp2_bits = 43;
+        } else if (B_eff >= 260000ULL) {
+            mult = 14ULL;
+            lp1_cap = 3600000ULL;
+            lp2_bits = 43;
+        } else if (B_eff >= 150000ULL) {
+            mult = 10ULL;
+            lp1_cap = 2600000ULL;
+            lp2_bits = 42;
+        } else if (B_eff >= 40000ULL) {
+            mult = 14ULL;
+            lp1_cap = (1ULL << 23);
+            lp2_bits = 42;
+        } else if (B_eff >= 16000ULL) {
+            mult = 18ULL;
+            lp1_cap = (1ULL << 23);
+            lp2_bits = 42;
+        } else {
+            mult = 24ULL;
+            lp1_cap = (1ULL << 23);
+            lp2_bits = 42;
+        }
         s->lp1_bound = B_eff * mult;
-        uint64_t lp1_cap = (B_eff >= 150000ULL) ? 2600000ULL : (1ULL << 23);
         if (s->lp1_bound > lp1_cap) s->lp1_bound = lp1_cap;
         if (s->lp1_bound < B_eff * 2ULL) s->lp1_bound = B_eff * 2ULL;
         s->lp2_bound = use_2lp ? (s->lp1_bound * s->lp1_bound) : s->lp1_bound;
-        if (s->lp2_bound > (1ULL << 42)) s->lp2_bound = (1ULL << 42);
+        uint64_t lp2_cap = (lp2_bits >= 60) ? (1ULL << 60) : (1ULL << lp2_bits);
+        if (s->lp2_bound > lp2_cap) s->lp2_bound = lp2_cap;
     }
 
     s->char_col_base = s->fb_col_base + s->n_fb_cols;
@@ -2569,6 +2721,67 @@ static int finalize_side_cofactor_and_chars(
     return 1;
 }
 
+static inline int td_strip_prime(
+    int *in_u64,
+    int *in_128,
+    uint64_t *rem64,
+    __uint128_t *mag128,
+    mpz_t val_z,
+    uint32_t p,
+    int32_t col_id,
+    int32_t **col_buf,
+    int32_t *n_cols,
+    int32_t *col_cap
+) {
+    if (*in_u64) {
+        uint64_t v = *rem64;
+        if (v % (uint64_t)p == 0ULL) {
+            int cnt = 0;
+            do { v /= (uint64_t)p; ++cnt; } while (v % (uint64_t)p == 0ULL);
+            *rem64 = v;
+            if ((cnt & 1) && col_id >= 0) {
+                if (append_col(col_buf, n_cols, col_cap, col_id) != 0) return -1;
+            }
+        }
+        return 0;
+    }
+    if (*in_128) {
+        __uint128_t m = *mag128;
+        if (m % (__uint128_t)p == 0) {
+            int cnt = 0;
+            do { m /= (__uint128_t)p; ++cnt; } while (m % (__uint128_t)p == 0);
+            *mag128 = m;
+            if ((cnt & 1) && col_id >= 0) {
+                if (append_col(col_buf, n_cols, col_cap, col_id) != 0) return -1;
+            }
+            if ((m >> 62) == 0) {
+                *rem64 = (uint64_t)m;
+                *in_u64 = 1;
+            }
+        }
+        return 0;
+    }
+    if (mpz_divisible_ui_p(val_z, p)) {
+        int cnt = 0;
+        do { mpz_divexact_ui(val_z, val_z, p); ++cnt; } while (mpz_divisible_ui_p(val_z, p));
+        if ((cnt & 1) && col_id >= 0) {
+            if (append_col(col_buf, n_cols, col_cap, col_id) != 0) return -1;
+        }
+        size_t nb = mpz_sizeinbase(val_z, 2);
+        if (nb <= 62) {
+            *rem64 = (uint64_t)mpz_get_ui(val_z);
+            *in_u64 = 1;
+        } else if (nb <= 125) {
+            uint64_t words[2] = {0ULL, 0ULL};
+            size_t count = 0;
+            mpz_export(words, &count, -1, sizeof(uint64_t), 0, 0, val_z);
+            *mag128 = (((__uint128_t)words[1]) << 64) | (__uint128_t)words[0];
+            *in_128 = 1;
+        }
+    }
+    return 0;
+}
+
 /* Bucket-assisted Phase A trial division (no Pollard-Rho; defers cofactor split until both sides pass) */
 static int trial_divide_side_bucket_phase_a(
     const GNFSSide *side,
@@ -2576,6 +2789,11 @@ static int trial_divide_side_bucket_phase_a(
     int64_t a,
     int64_t b,
     int64_t j,
+    int32_t x,
+    int32_t jr,
+    int32_t R_ROWS,
+    const int32_t *rhop,
+    const int32_t *off_reg_start,
     uint64_t special_q,
     uint64_t special_rq,
     int split_idx,
@@ -2601,38 +2819,133 @@ static int trial_divide_side_bucket_phase_a(
 ) {
     *n_lp_out = 0;
     *is_full_side = 1;
-    eval_homog_mpz(side->coeffs, side->deg, a, b, val_z, tmp1, tmp2);
-    if (mpz_sgn(val_z) == 0) return 0;
 
-    if (side->deg == 1) {
-        if (mpz_sgn(val_z) < 0) {
+    uint64_t rem64 = 0ULL;
+    __uint128_t mag128 = 0;
+    int in_u64 = 0;
+    int in_128 = 0;
+
+    int64_t aa = (a < 0) ? -a : a;
+    uint64_t ab_u = (uint64_t)aa | (uint64_t)(b > 0 ? b : -b);
+    int ab_bits = (ab_u == 0ULL) ? 1 : (64 - __builtin_clzll(ab_u));
+
+    if (side->can_eval_128 && (side->c_max_bits + ab_bits <= 123)) {
+        __int128 v128 = side->c1_128 * (__int128)a + side->c0_128 * (__int128)b;
+        if (v128 == 0) return 0;
+        if (v128 < 0) {
             if (append_col(col_buf, n_cols, col_cap, side->sign_col_base) != 0) return -1;
+            mag128 = (__uint128_t)(-v128);
+        } else {
+            mag128 = (__uint128_t)v128;
+        }
+        in_128 = 1;
+        if ((mag128 >> 62) == 0) {
+            rem64 = (uint64_t)mag128;
+            in_u64 = 1;
         }
     } else {
-        double ratio = (double)a / (double)b;
-        for (int k = 0; k < side->r1; ++k) {
-            if (ratio < side->real_roots[k]) {
-                if (append_col(col_buf, n_cols, col_cap, side->sign_col_base + k) != 0) return -1;
+        eval_homog_mpz(side->coeffs, side->deg, a, b, val_z, tmp1, tmp2);
+        if (mpz_sgn(val_z) == 0) return 0;
+
+        if (side->deg == 1) {
+            if (mpz_sgn(val_z) < 0) {
+                if (append_col(col_buf, n_cols, col_cap, side->sign_col_base) != 0) return -1;
             }
+        } else {
+            double ratio = (double)a / (double)b;
+            for (int k = 0; k < side->r1; ++k) {
+                if (ratio < side->real_roots[k]) {
+                    if (append_col(col_buf, n_cols, col_cap, side->sign_col_base + k) != 0) return -1;
+                }
+            }
+        }
+
+        mpz_abs(val_z, val_z);
+        size_t nb = mpz_sizeinbase(val_z, 2);
+        if (nb <= 62) {
+            rem64 = (uint64_t)mpz_get_ui(val_z);
+            in_u64 = 1;
+        } else if (nb <= 125) {
+            uint64_t words[2] = {0ULL, 0ULL};
+            size_t count = 0;
+            mpz_export(words, &count, -1, sizeof(uint64_t), 0, 0, val_z);
+            mag128 = (((__uint128_t)words[1]) << 64) | (__uint128_t)words[0];
+            in_128 = 1;
         }
     }
 
-    mpz_abs(val_z, val_z);
-
     if (special_q > 1ULL) {
-        if (!mpz_divisible_ui_p(val_z, (unsigned long)special_q)) return 0;
-        int cnt = 0;
-        do {
-            mpz_divexact_ui(val_z, val_z, (unsigned long)special_q);
-            ++cnt;
-        } while (mpz_divisible_ui_p(val_z, (unsigned long)special_q));
-        if (cnt & 1) {
+        int sq_cnt = 0;
+        if (in_u64) {
+            if (rem64 % special_q != 0ULL) return 0;
+            do { rem64 /= special_q; ++sq_cnt; } while (rem64 % special_q == 0ULL);
+        } else if (in_128) {
+            if (mag128 % (__uint128_t)special_q != 0) return 0;
+            do { mag128 /= (__uint128_t)special_q; ++sq_cnt; } while (mag128 % (__uint128_t)special_q == 0);
+            if ((mag128 >> 62) == 0) { rem64 = (uint64_t)mag128; in_u64 = 1; }
+        } else {
+            if (!mpz_divisible_ui_p(val_z, (unsigned long)special_q)) return 0;
+            do {
+                mpz_divexact_ui(val_z, val_z, (unsigned long)special_q);
+                ++sq_cnt;
+            } while (mpz_divisible_ui_p(val_z, (unsigned long)special_q));
+            size_t nb = mpz_sizeinbase(val_z, 2);
+            if (nb <= 62) {
+                rem64 = (uint64_t)mpz_get_ui(val_z);
+                in_u64 = 1;
+            } else if (nb <= 125) {
+                uint64_t words[2] = {0ULL, 0ULL};
+                size_t count = 0;
+                mpz_export(words, &count, -1, sizeof(uint64_t), 0, 0, val_z);
+                mag128 = (((__uint128_t)words[1]) << 64) | (__uint128_t)words[0];
+                in_128 = 1;
+            }
+        }
+        if (sq_cnt & 1) {
             lp_out[(*n_lp_out)++] = (LPEntry){side_idx, special_q, special_rq};
             *is_full_side = 0;
         }
     }
 
-    for (int i = 0; i < side->n_small && mpz_cmp_ui(val_z, 1UL) > 0; ++i) {
+    if (in_u64 && rem64 == 1ULL) {
+        *rem64_out = 1ULL;
+        return 1;
+    }
+
+    /* Tier 2 (p >= W) first: strip known bucket hits immediately to collapse bit-width into u128/u64 */
+    const uint32_t *sp_p = side->sieve_p;
+    const uint32_t *sp_inv = side->sieve_inv32;
+    const uint32_t *sp_maxq = side->sieve_maxq32;
+    const int32_t *sp_col = side->sieve_col;
+
+    if (!hit_overflow) {
+        for (int hi = 0; hi < n_always; ++hi) {
+            if (in_u64 && rem64 == 1ULL) { *rem64_out = 1ULL; return 1; }
+            int idx = always_hits[hi];
+            if (td_strip_prime(&in_u64, &in_128, &rem64, &mag128, val_z, sp_p[idx], sp_col[idx], col_buf, n_cols, col_cap) != 0) return -1;
+        }
+        for (int hi = 0; hi < n_divj; ++hi) {
+            if (in_u64 && rem64 == 1ULL) { *rem64_out = 1ULL; return 1; }
+            int idx = divj_hits[hi];
+            uint32_t p = sp_p[idx];
+            if ((uint32_t)((uint32_t)j * sp_inv[idx]) > sp_maxq[idx]) continue;
+            if (td_strip_prime(&in_u64, &in_128, &rem64, &mag128, val_z, p, sp_col[idx], col_buf, n_cols, col_cap) != 0) return -1;
+        }
+        for (int hi = 0; hi < n_hits; ++hi) {
+            if (in_u64 && rem64 == 1ULL) { *rem64_out = 1ULL; return 1; }
+            int idx = hit_idxs[hi];
+            if (td_strip_prime(&in_u64, &in_128, &rem64, &mag128, val_z, sp_p[idx], sp_col[idx], col_buf, n_cols, col_cap) != 0) return -1;
+        }
+    }
+
+    if (in_u64 && rem64 == 1ULL) {
+        *rem64_out = 1ULL;
+        return 1;
+    }
+
+    /* Small primes (p < skip_cut = 13) */
+    for (int i = 0; i < side->n_small; ++i) {
+        if (in_u64 && rem64 == 1ULL) { *rem64_out = 1ULL; return 1; }
         const FBItem *it = &side->small_fb[i];
         uint32_t p = it->p;
         int64_t bm = b % (int64_t)p;
@@ -2643,117 +2956,65 @@ static int trial_divide_side_bucket_phase_a(
             if (am < 0) am += (int64_t)p;
             if (((uint64_t)am) != (((uint64_t)it->r * (uint64_t)bm) % (uint64_t)p)) continue;
         }
-        if (mpz_divisible_ui_p(val_z, p)) {
-            int cnt = 0;
-            do {
-                mpz_divexact_ui(val_z, val_z, p);
-                ++cnt;
-            } while (mpz_divisible_ui_p(val_z, p));
-            if (cnt & 1) {
-                if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1;
-            }
-        }
+        if (td_strip_prime(&in_u64, &in_128, &rem64, &mag128, val_z, p, it->col_id, col_buf, n_cols, col_cap) != 0) return -1;
     }
 
-    uint64_t rem64 = 0ULL;
-    int in_u64 = 0;
-    if (mpz_sizeinbase(val_z, 2) <= 62) {
-        rem64 = (uint64_t)mpz_get_ui(val_z);
-        in_u64 = 1;
+    if (in_u64 && rem64 == 1ULL) {
+        *rem64_out = 1ULL;
+        return 1;
     }
 
-    /* Tier 1 (p < W): small sorted prefix of sieve_fb */
+    /* Tier 1 (skip_cut <= p < W): zero-division Granlund-Montgomery congruence filter */
+    uint32_t ux = (uint32_t)x;
+    uint32_t ujr = (uint32_t)jr;
+    uint32_t uR = (uint32_t)R_ROWS;
+    uint32_t uj = (uint32_t)j;
+    uint64_t b_bound = (uint64_t)side->B_bound;
     for (int i = 0; i < split_idx; ++i) {
-        if (in_u64) { if (rem64 == 1ULL) break; }
-        else { if (mpz_cmp_ui(val_z, 1UL) == 0) break; }
-        const FBItem *it = &side->sieve_fb[i];
-        uint32_t p = it->p;
-        if (in_u64 && rem64 > (uint64_t)side->B_bound && rem64 < (uint64_t)p * (uint64_t)p) {
-            *rem64_out = rem64;
-            return (rem64 <= side->lp2_bound && !(rem64 > side->lp1_bound && (!use_2lp || gnfs_mr64(rem64)))) ? 1 : 0;
-        }
-        int64_t bm = b % (int64_t)p;
-        if (it->r == p) {
-            if (bm != 0) continue;
+        if (in_u64) {
+            if (rem64 == 1ULL) { *rem64_out = 1ULL; return 1; }
+            uint32_t p = sp_p[i];
+            if (rem64 > b_bound && rem64 < (uint64_t)p * (uint64_t)p) {
+                *rem64_out = rem64;
+                return (rem64 <= side->lp1_bound) ? 1 : 0;
+            }
+            int32_t rh = rhop[i];
+            if (rh >= 0) {
+                uint32_t u = ux + uR * p - (uint32_t)off_reg_start[i] - ujr * (uint32_t)rh;
+                if ((uint32_t)(u * sp_inv[i]) > sp_maxq[i]) continue;
+            } else if (rh == -3) {
+                if ((uint32_t)(uj * sp_inv[i]) > sp_maxq[i]) continue;
+            } else if (rh != -2) {
+                continue;
+            }
+            if (rem64 % (uint64_t)p == 0ULL) {
+                int cnt = 0;
+                do { rem64 /= (uint64_t)p; ++cnt; } while (rem64 % (uint64_t)p == 0ULL);
+                if (cnt & 1) {
+                    if (append_col(col_buf, n_cols, col_cap, sp_col[i]) != 0) return -1;
+                }
+            }
         } else {
-            int64_t am = a % (int64_t)p;
-            if (am < 0) am += (int64_t)p;
-            if (((uint64_t)am) != (((uint64_t)it->r * (uint64_t)bm) % (uint64_t)p)) continue;
-        }
-        if (!in_u64) {
-            if (mpz_divisible_ui_p(val_z, p)) {
-                int cnt = 0;
-                do { mpz_divexact_ui(val_z, val_z, p); ++cnt; } while (mpz_divisible_ui_p(val_z, p));
-                if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
-                if (mpz_sizeinbase(val_z, 2) <= 62) { rem64 = (uint64_t)mpz_get_ui(val_z); in_u64 = 1; }
+            uint32_t p = sp_p[i];
+            int32_t rh = rhop[i];
+            if (rh >= 0) {
+                uint32_t u = ux + uR * p - (uint32_t)off_reg_start[i] - ujr * (uint32_t)rh;
+                if ((uint32_t)(u * sp_inv[i]) > sp_maxq[i]) continue;
+            } else if (rh == -3) {
+                if ((uint32_t)(uj * sp_inv[i]) > sp_maxq[i]) continue;
+            } else if (rh != -2) {
+                continue;
             }
-        } else if (rem64 % p == 0ULL) {
-            int cnt = 0;
-            do { rem64 /= p; ++cnt; } while (rem64 % p == 0ULL);
-            if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
-        }
-    }
-
-    /* Tier 2 (p >= W): divide recovered bucket hits + always_hits + matching divj_hits (or scan if overflow) */
-    if (!hit_overflow) {
-        for (int hi = 0; hi < n_always; ++hi) {
-            const FBItem *it = &side->sieve_fb[always_hits[hi]];
-            uint32_t p = it->p;
-            if (!in_u64) {
-                if (mpz_divisible_ui_p(val_z, p)) {
-                    int cnt = 0;
-                    do { mpz_divexact_ui(val_z, val_z, p); ++cnt; } while (mpz_divisible_ui_p(val_z, p));
-                    if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
-                    if (mpz_sizeinbase(val_z, 2) <= 62) { rem64 = (uint64_t)mpz_get_ui(val_z); in_u64 = 1; }
-                }
-            } else if (rem64 % p == 0ULL) {
-                int cnt = 0;
-                do { rem64 /= p; ++cnt; } while (rem64 % p == 0ULL);
-                if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
-            }
-        }
-        for (int hi = 0; hi < n_divj; ++hi) {
-            const FBItem *it = &side->sieve_fb[divj_hits[hi]];
-            uint32_t p = it->p;
-            if ((j % (int64_t)p) != 0) continue;
-            if (!in_u64) {
-                if (mpz_divisible_ui_p(val_z, p)) {
-                    int cnt = 0;
-                    do { mpz_divexact_ui(val_z, val_z, p); ++cnt; } while (mpz_divisible_ui_p(val_z, p));
-                    if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
-                    if (mpz_sizeinbase(val_z, 2) <= 62) { rem64 = (uint64_t)mpz_get_ui(val_z); in_u64 = 1; }
-                }
-            } else if (rem64 % p == 0ULL) {
-                int cnt = 0;
-                do { rem64 /= p; ++cnt; } while (rem64 % p == 0ULL);
-                if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
-            }
-        }
-        for (int hi = 0; hi < n_hits; ++hi) {
-            const FBItem *it = &side->sieve_fb[hit_idxs[hi]];
-            uint32_t p = it->p;
-            if (!in_u64) {
-                if (mpz_divisible_ui_p(val_z, p)) {
-                    int cnt = 0;
-                    do { mpz_divexact_ui(val_z, val_z, p); ++cnt; } while (mpz_divisible_ui_p(val_z, p));
-                    if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
-                    if (mpz_sizeinbase(val_z, 2) <= 62) { rem64 = (uint64_t)mpz_get_ui(val_z); in_u64 = 1; }
-                }
-            } else if (rem64 % p == 0ULL) {
-                int cnt = 0;
-                do { rem64 /= p; ++cnt; } while (rem64 % p == 0ULL);
-                if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
-            }
+            if (td_strip_prime(&in_u64, &in_128, &rem64, &mag128, val_z, p, sp_col[i], col_buf, n_cols, col_cap) != 0) return -1;
         }
     }
 
     int rem_start = hit_overflow ? split_idx : bucket_end;
     for (int i = rem_start; i < side->n_sieve; ++i) {
-        if (in_u64) { if (rem64 == 1ULL) break; }
-        else { if (mpz_cmp_ui(val_z, 1UL) == 0) break; }
+        if (in_u64 && rem64 == 1ULL) break;
         const FBItem *it = &side->sieve_fb[i];
         uint32_t p = it->p;
-        if (in_u64 && rem64 > (uint64_t)side->B_bound && rem64 < (uint64_t)p * (uint64_t)p) break;
+        if (in_u64 && rem64 > b_bound && rem64 < (uint64_t)p * (uint64_t)p) break;
         int64_t bm = b % (int64_t)p;
         if (it->r == p) {
             if (bm != 0) continue;
@@ -2762,26 +3023,13 @@ static int trial_divide_side_bucket_phase_a(
             if (am < 0) am += (int64_t)p;
             if (((uint64_t)am) != (((uint64_t)it->r * (uint64_t)bm) % (uint64_t)p)) continue;
         }
-        if (!in_u64) {
-            if (mpz_divisible_ui_p(val_z, p)) {
-                int cnt = 0;
-                do { mpz_divexact_ui(val_z, val_z, p); ++cnt; } while (mpz_divisible_ui_p(val_z, p));
-                if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
-                if (mpz_sizeinbase(val_z, 2) <= 62) { rem64 = (uint64_t)mpz_get_ui(val_z); in_u64 = 1; }
-            }
-        } else if (rem64 % p == 0ULL) {
-            int cnt = 0;
-            do { rem64 /= p; ++cnt; } while (rem64 % p == 0ULL);
-            if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
-        }
+        if (td_strip_prime(&in_u64, &in_128, &rem64, &mag128, val_z, p, it->col_id, col_buf, n_cols, col_cap) != 0) return -1;
     }
 
-    if (!in_u64) {
-        if (mpz_sizeinbase(val_z, 2) <= 62) rem64 = (uint64_t)mpz_get_ui(val_z);
-        else return 0;
-    }
+    if (!in_u64) return 0;
     if (rem64 > side->lp2_bound) return 0;
-    if (rem64 > side->lp1_bound && (!use_2lp || gnfs_mr64(rem64))) return 0;
+    uint64_t b2 = b_bound * b_bound;
+    if (rem64 > side->lp1_bound && (!use_2lp || rem64 < b2 || gnfs_mr64(rem64))) return 0;
     *rem64_out = rem64;
     return 1;
 }
@@ -2841,6 +3089,33 @@ static int compute_lp_peel_excess(
     return act_rels - (n_fixed_rows + act_lps);
 }
 
+static const double GNFS_LOG2_MANT_LUT[64] = {
+    0.011227255423254, 0.033423001537450, 0.055282435501190, 0.076815597050831,
+    0.098032082960527, 0.118941072723507, 0.139551352398794, 0.159871336778389,
+    0.179909090014934, 0.199672344836364, 0.219168520462162, 0.238404739325079,
+    0.257387842692652, 0.276124405274238, 0.294620748891627, 0.312882955284355,
+    0.330916878114617, 0.348728154231078, 0.366322214245816, 0.383704292474052,
+    0.400879436282184, 0.417852514885898, 0.434628227636725, 0.451211111832329,
+    0.467605550082997, 0.483815777264256, 0.499845887083205, 0.515699838284042,
+    0.531381460516312, 0.546894459887637, 0.562242424221073, 0.577428828035749,
+    0.592457037268080, 0.607330313749611, 0.622051819456376, 0.636624620543649,
+    0.651051691178929, 0.665335917185176, 0.679480099505446, 0.693486957499325,
+    0.707359132080883, 0.721099188707185, 0.734709620225838, 0.748192849589460,
+    0.761551232444479, 0.774787059601173, 0.787902559391432, 0.800899899920305,
+    0.813781191217037, 0.826548487290915, 0.839203788096944, 0.851749041416058,
+    0.864186144654280, 0.876516946565000, 0.888743248898259, 0.900866807980749,
+    0.912889336229962, 0.924812503605781, 0.936637939002571, 0.948367231584678,
+    0.960001932068081, 0.971543553950772, 0.982993574694310, 0.994353436858858,
+};
+
+static inline double fast_log2_pos(double x) {
+    uint64_t u;
+    memcpy(&u, &x, sizeof(u));
+    int exp2 = (int)((u >> 52) & 0x7FFULL) - 1023;
+    int mant6 = (int)((u >> 46) & 63ULL);
+    return (double)exp2 + GNFS_LOG2_MANT_LUT[mant6];
+}
+
 /* Pure-double scaled Horner norm estimator (hot sieve replacement for GMP coeffs) */
 static double estimate_max_log2_homog_fast(const GNFSSide *side, int64_t a0, int64_t a1, int64_t b0, int64_t b1) {
     int64_t as[3] = {a0, (a0 + a1) >> 1, a1};
@@ -2850,10 +3125,12 @@ static double estimate_max_log2_homog_fast(const GNFSSide *side, int64_t a0, int
     for (int i = 0; i < 3; ++i) {
         double ad = (double)as[i];
         double bd = (double)bs[i];
-        double sc = fmax(fabs(ad), fabs(bd));
+        double aad = fabs(ad), abd = fabs(bd);
+        double sc = (aad > abd) ? aad : abd;
         if (sc < 1.0) continue;
-        double u = ad / sc;
-        double w = bd / sc;
+        double inv_sc = 1.0 / sc;
+        double u = ad * inv_sc;
+        double w = bd * inv_sc;
         double wp = 1.0;
         double val = side->dcoeffs[deg];
         for (int k = deg - 1; k >= 0; --k) {
@@ -2862,7 +3139,7 @@ static double estimate_max_log2_homog_fast(const GNFSSide *side, int64_t a0, int
         }
         double av = fabs(val);
         if (av > 1e-300) {
-            double l2 = (double)side->dcoeffs_shift + (double)deg * log2(sc) + log2(av);
+            double l2 = (double)side->dcoeffs_shift + (double)deg * fast_log2_pos(sc) + fast_log2_pos(av);
             if (l2 > mx) mx = l2;
         }
     }
@@ -2917,35 +3194,35 @@ static void fk_compute_basis(
     int32_t *a1_out,
     int32_t *b1_out
 ) {
-    int64_t a0 = (int64_t)p, b0 = 0;
-    int64_t a1 = (int64_t)rh - (int64_t)p, b1 = 1;
-    while (a0 >= (int64_t)W || -a1 >= (int64_t)W) {
-        if (a0 >= (int64_t)W && -a1 >= (int64_t)W) {
+    int32_t a0 = p, b0 = 0;
+    int32_t a1 = rh - p, b1 = 1;
+    while (a0 >= W || -a1 >= W) {
+        if (a0 >= W && -a1 >= W) {
             if (a0 >= -a1) {
-                int64_t q = a0 / (-a1);
+                int32_t q = a0 / (-a1);
                 a0 += q * a1;
                 b0 += q * b1;
             } else {
-                int64_t q = (-a1) / a0;
+                int32_t q = (-a1) / a0;
                 a1 += q * a0;
                 b1 += q * b0;
             }
-        } else if (a0 >= (int64_t)W) {
-            int64_t k = (a0 - (int64_t)W) / (-a1) + 1;
+        } else if (a0 >= W) {
+            int32_t k = (a0 - W) / (-a1) + 1;
             a0 += k * a1;
             b0 += k * b1;
             break;
         } else {
-            int64_t k = ((-a1) - (int64_t)W) / a0 + 1;
+            int32_t k = ((-a1) - W) / a0 + 1;
             a1 += k * a0;
             b1 += k * b0;
             break;
         }
     }
-    *a0_out = (int32_t)a0;
-    *b0_out = (int32_t)b0;
-    *a1_out = (int32_t)a1;
-    *b1_out = (int32_t)b1;
+    *a0_out = a0;
+    *b0_out = b0;
+    *a1_out = a1;
+    *b1_out = b1;
 }
 
 /* Unit test hook verifying Franke-Kleinjung lattice enumeration parity vs brute-force */
@@ -3352,15 +3629,645 @@ typedef struct {
     int cap;
 } SQBucket;
 
+static void __attribute__((noinline)) sq_bucket_grow(SQBucket *b) {
+    int nc = (b->cap < 4096) ? 4096 : (b->cap * 2);
+    uint32_t *ni = (uint32_t *)realloc(b->items, (size_t)nc * sizeof(uint32_t));
+    if (!ni) return;
+    b->items = ni;
+    b->cap = nc;
+}
+
 static inline void sq_bucket_push(SQBucket *b, uint32_t v) {
-    if (b->len >= b->cap) {
-        int nc = (b->cap < 64) ? 64 : (b->cap * 2);
-        uint32_t *ni = (uint32_t *)realloc(b->items, (size_t)nc * sizeof(uint32_t));
-        if (!ni) return;
-        b->items = ni;
-        b->cap = nc;
+    if (__builtin_expect(b->len >= b->cap, 0)) {
+        sq_bucket_grow(b);
+        if (b->len >= b->cap) return;
     }
     b->items[b->len++] = v;
+}
+
+/* ========================================================================= */
+/* Cavallar / Markowitz Relation Filtering (2/3/4-Way Merge + Excess Prune)  */
+/* ========================================================================= */
+
+typedef struct {
+    int32_t *rows;
+    int32_t len;
+    int32_t cap;
+} FiltCol;
+
+typedef struct {
+    int32_t dst;
+    int32_t src;
+} FiltMerge;
+
+typedef struct {
+    int32_t col;
+    int32_t wt;
+} FiltColWt;
+
+static int cmp_filt_col_wt_desc(const void *pa, const void *pb) {
+    const FiltColWt *a = (const FiltColWt *)pa;
+    const FiltColWt *b = (const FiltColWt *)pb;
+    if (b->wt != a->wt) return (b->wt > a->wt) ? 1 : -1;
+    return (a->col > b->col) ? 1 : ((a->col < b->col) ? -1 : 0);
+}
+
+static void filt_drain_singletons(
+    int n_cols,
+    FiltCol *cols,
+    uint8_t *c_act,
+    int32_t *rdeg,
+    int32_t *rxor,
+    int32_t *s_queue,
+    int *sq_head,
+    int *sq_tail
+) {
+    while (*sq_head < *sq_tail) {
+        int32_t r0 = s_queue[(*sq_head)++];
+        if (rdeg[r0] != 1) continue;
+        int32_t c = rxor[r0];
+        if (c < 0 || c >= n_cols || !c_act[c]) continue;
+        c_act[c] = 0;
+        for (int32_t k = 0; k < cols[c].len; ++k) {
+            int32_t rr = cols[c].rows[k];
+            rdeg[rr]--;
+            rxor[rr] ^= c;
+            if (rdeg[rr] == 1) s_queue[(*sq_tail)++] = rr;
+        }
+        free(cols[c].rows);
+        cols[c].rows = NULL;
+        cols[c].len = 0;
+    }
+    *sq_head = 0;
+    *sq_tail = 0;
+}
+
+static int filt_merge_two_cols(
+    int32_t dst,
+    int32_t src,
+    int deact_src,
+    FiltCol *cols,
+    uint8_t *c_act,
+    int32_t *rdeg,
+    int32_t *rxor,
+    int32_t *s_queue,
+    int *sq_tail,
+    int32_t **sym_tmp_p,
+    int *sym_cap_p,
+    FiltMerge **merges_p,
+    int *n_merges_p,
+    int *cap_merges_p,
+    int32_t *zero_cols,
+    int *n_zero_cols_p
+) {
+    int32_t need = cols[dst].len + cols[src].len;
+    if (need > *sym_cap_p) {
+        int ncap = (need * 2 > 256) ? (need * 2) : 256;
+        int32_t *nt = (int32_t *)realloc(*sym_tmp_p, (size_t)ncap * sizeof(int32_t));
+        if (!nt) return -1;
+        *sym_tmp_p = nt;
+        *sym_cap_p = ncap;
+    }
+    if (*n_merges_p >= *cap_merges_p) {
+        int ncm = (*cap_merges_p < 1024) ? 1024 : (*cap_merges_p * 2);
+        FiltMerge *nm = (FiltMerge *)realloc(*merges_p, (size_t)ncm * sizeof(FiltMerge));
+        if (!nm) return -1;
+        *merges_p = nm;
+        *cap_merges_p = ncm;
+    }
+
+    int32_t *sym_tmp = *sym_tmp_p;
+    int32_t i1 = 0, i2 = 0, out_l = 0;
+    const int32_t *r1 = cols[dst].rows;
+    const int32_t *r2 = cols[src].rows;
+    int32_t l1 = cols[dst].len, l2 = cols[src].len;
+    while (i1 < l1 && i2 < l2) {
+        int32_t a = r1[i1], b = r2[i2];
+        if (a < b) { sym_tmp[out_l++] = a; ++i1; }
+        else if (b < a) { sym_tmp[out_l++] = b; ++i2; }
+        else { ++i1; ++i2; }
+    }
+    while (i1 < l1) sym_tmp[out_l++] = r1[i1++];
+    while (i2 < l2) sym_tmp[out_l++] = r2[i2++];
+
+    for (int32_t k = 0; k < l1; ++k) {
+        int32_t rr = r1[k];
+        rdeg[rr]--;
+        rxor[rr] ^= dst;
+        if (rdeg[rr] == 1) s_queue[(*sq_tail)++] = rr;
+    }
+
+    (*merges_p)[(*n_merges_p)++] = (FiltMerge){dst, src};
+
+    if (deact_src) {
+        for (int32_t k = 0; k < l2; ++k) {
+            int32_t rr = r2[k];
+            rdeg[rr]--;
+            rxor[rr] ^= src;
+            if (rdeg[rr] == 1) s_queue[(*sq_tail)++] = rr;
+        }
+        c_act[src] = 0;
+        free(cols[src].rows);
+        cols[src].rows = NULL;
+        cols[src].len = 0;
+    }
+
+    if (out_l == 0) {
+        c_act[dst] = 0;
+        free(cols[dst].rows);
+        cols[dst].rows = NULL;
+        cols[dst].len = 0;
+        if (*n_zero_cols_p < 64) zero_cols[(*n_zero_cols_p)++] = dst;
+    } else {
+        if (out_l > cols[dst].cap) {
+            int32_t ncap = out_l * 2;
+            int32_t *nb = (int32_t *)realloc(cols[dst].rows, (size_t)ncap * sizeof(int32_t));
+            if (!nb) return -1;
+            cols[dst].rows = nb;
+            cols[dst].cap = ncap;
+        }
+        memcpy(cols[dst].rows, sym_tmp, (size_t)out_l * sizeof(int32_t));
+        cols[dst].len = out_l;
+        for (int32_t k = 0; k < out_l; ++k) {
+            int32_t rr = sym_tmp[k];
+            rdeg[rr]++;
+            rxor[rr] ^= dst;
+            if (rdeg[rr] == 1) s_queue[(*sq_tail)++] = rr;
+        }
+    }
+    return 0;
+}
+
+static int gnfs_filter_and_solve(
+    int n_rows,
+    int n_cols,
+    const int32_t *col_ptr,
+    const int32_t *col_rows,
+    int n_threads,
+    uint64_t *deps_orig_out,
+    GF2Stats *gst_out,
+    int *m_filt_out,
+    int *n_filt_out,
+    int *n_merges_out,
+    double *t_filter_ms_out,
+    double *t_la_ms_out
+) {
+    if (deps_orig_out && n_cols > 0) memset(deps_orig_out, 0, (size_t)n_cols * sizeof(uint64_t));
+    if (m_filt_out) *m_filt_out = n_rows;
+    if (n_filt_out) *n_filt_out = n_cols;
+    if (n_merges_out) *n_merges_out = 0;
+    if (t_filter_ms_out) *t_filter_ms_out = 0.0;
+    if (t_la_ms_out) *t_la_ms_out = 0.0;
+    if (n_rows <= 0 || n_cols <= 0 || !col_ptr || !col_rows || !deps_orig_out) return 0;
+
+    double tf0 = omp_get_wtime();
+
+    FiltCol *cols = (FiltCol *)calloc((size_t)n_cols, sizeof(FiltCol));
+    uint8_t *c_act = (uint8_t *)malloc((size_t)n_cols);
+    uint8_t *col_touched = (uint8_t *)malloc((size_t)n_cols);
+    int32_t *rdeg = (int32_t *)calloc((size_t)n_rows, sizeof(int32_t));
+    int32_t *rxor = (int32_t *)calloc((size_t)n_rows, sizeof(int32_t));
+    int32_t *s_queue = (int32_t *)malloc((size_t)n_rows * sizeof(int32_t));
+    int32_t *w_cols = (int32_t *)malloc((size_t)n_rows * 4ULL * sizeof(int32_t));
+    uint8_t *w_cnt = (uint8_t *)malloc((size_t)n_rows);
+    int32_t *w_rows = (int32_t *)malloc((size_t)n_rows * sizeof(int32_t));
+    FiltColWt *cw_buf = (FiltColWt *)malloc((size_t)n_cols * sizeof(FiltColWt));
+    int cap_merges = n_cols * 2 + 1024;
+    FiltMerge *merges = (FiltMerge *)malloc((size_t)cap_merges * sizeof(FiltMerge));
+    int32_t *sym_tmp = (int32_t *)malloc(512 * sizeof(int32_t));
+    int sym_cap = 512;
+    int32_t zero_cols[64];
+    int n_zero_cols = 0;
+    int n_merges = 0;
+
+    if (!cols || !c_act || !col_touched || !rdeg || !rxor || !s_queue ||
+        !w_cols || !w_cnt || !w_rows || !cw_buf || !merges || !sym_tmp) {
+        free(cols); free(c_act); free(col_touched); free(rdeg); free(rxor); free(s_queue);
+        free(w_cols); free(w_cnt); free(w_rows); free(cw_buf); free(merges); free(sym_tmp);
+        return -1;
+    }
+
+    int alloc_err = 0;
+    for (int j = 0; j < n_cols; ++j) {
+        int32_t p0 = col_ptr[j], p1 = col_ptr[j + 1];
+        int32_t raw_len = p1 - p0;
+        if (raw_len > 0) {
+            int32_t *buf = (int32_t *)malloc((size_t)raw_len * sizeof(int32_t));
+            if (!buf) { alloc_err = 1; break; }
+            int32_t valid = 0;
+            for (int32_t k = p0; k < p1; ++k) {
+                int32_t rr = col_rows[k];
+                if (rr >= 0 && rr < n_rows) buf[valid++] = rr;
+            }
+            if (valid > 1) qsort(buf, (size_t)valid, sizeof(int32_t), gf2_cmp_i32);
+            int32_t ulen = 0;
+            for (int32_t k = 0; k < valid; ) {
+                int32_t rr = buf[k];
+                int32_t k2 = k + 1;
+                while (k2 < valid && buf[k2] == rr) ++k2;
+                if ((k2 - k) & 1) buf[ulen++] = rr;
+                k = k2;
+            }
+            if (ulen > 0) {
+                cols[j].rows = buf;
+                cols[j].len = ulen;
+                cols[j].cap = raw_len;
+                c_act[j] = 1;
+                for (int32_t k = 0; k < ulen; ++k) {
+                    int32_t rr = buf[k];
+                    rdeg[rr]++;
+                    rxor[rr] ^= j;
+                }
+            } else {
+                free(buf);
+                c_act[j] = 0;
+                if (n_zero_cols < 64) zero_cols[n_zero_cols++] = j;
+            }
+        } else {
+            c_act[j] = 0;
+            if (n_zero_cols < 64) zero_cols[n_zero_cols++] = j;
+        }
+    }
+
+    if (!alloc_err) {
+        int sq_head = 0, sq_tail = 0;
+        for (int r = 0; r < n_rows; ++r) {
+            if (rdeg[r] == 1) s_queue[sq_tail++] = r;
+        }
+        filt_drain_singletons(n_cols, cols, c_act, rdeg, rxor, s_queue, &sq_head, &sq_tail);
+
+        int max_wt_cap = (n_rows > 12000) ? 220 : 120;
+        for (int outer = 0; outer < 14 && !alloc_err; ++outer) {
+            int progress = 0;
+
+            /* Pass A: repeated disjoint weight-2 merges + singletons */
+            for (int w2p = 0; w2p < 4 && !alloc_err; ++w2p) {
+                memset(w_cnt, 0, (size_t)n_rows);
+                int n_w = 0;
+                for (int j = 0; j < n_cols; ++j) {
+                    if (!c_act[j]) continue;
+                    for (int32_t k = 0; k < cols[j].len; ++k) {
+                        int32_t r = cols[j].rows[k];
+                        if (rdeg[r] == 2) {
+                            uint8_t c = w_cnt[r];
+                            if (c < 2U) {
+                                w_cols[(size_t)r * 4ULL + c] = j;
+                                w_cnt[r] = (uint8_t)(c + 1U);
+                                if (c == 1U) w_rows[n_w++] = r;
+                            }
+                        }
+                    }
+                }
+                if (n_w == 0) break;
+                memset(col_touched, 0, (size_t)n_cols);
+                int merged_w2 = 0;
+                for (int wi = 0; wi < n_w; ++wi) {
+                    int32_t r = w_rows[wi];
+                    if (rdeg[r] != 2 || w_cnt[r] != 2U) continue;
+                    int32_t c1 = w_cols[(size_t)r * 4ULL];
+                    int32_t c2 = w_cols[(size_t)r * 4ULL + 1ULL];
+                    if (!c_act[c1] || !c_act[c2] || c1 == c2) continue;
+                    if (col_touched[c1] || col_touched[c2]) continue;
+                    if (cols[c1].len + cols[c2].len > max_wt_cap) continue;
+                    int32_t src = (cols[c1].len <= cols[c2].len) ? c1 : c2;
+                    int32_t dst = (src == c1) ? c2 : c1;
+                    if (filt_merge_two_cols(
+                            dst, src, 1, cols, c_act, rdeg, rxor, s_queue, &sq_tail,
+                            &sym_tmp, &sym_cap, &merges, &n_merges, &cap_merges, zero_cols, &n_zero_cols
+                        ) != 0) {
+                        alloc_err = 1;
+                        break;
+                    }
+                    col_touched[c1] = 1;
+                    col_touched[c2] = 1;
+                    ++merged_w2;
+                    ++progress;
+                }
+                filt_drain_singletons(n_cols, cols, c_act, rdeg, rxor, s_queue, &sq_head, &sq_tail);
+                if (!merged_w2) break;
+            }
+            if (alloc_err) break;
+
+            /* Count active rows/cols and total nnz */
+            int m_act = 0, n_act = 0;
+            size_t tot_nnz = 0;
+            for (int r = 0; r < n_rows; ++r) {
+                if (rdeg[r] > 0) ++m_act;
+            }
+            for (int j = 0; j < n_cols; ++j) {
+                if (c_act[j] && cols[j].len > 0) {
+                    cw_buf[n_act++] = (FiltColWt){j, cols[j].len};
+                    tot_nnz += (size_t)cols[j].len;
+                }
+            }
+            if (m_act <= 2500 || n_act <= m_act + 16) break;
+
+            /* Pass B: Excess heavy-column dropping keeping >= keep_ex headroom */
+            int keep_ex = (n_rows > 12000) ? 140 : 72;
+            int ex = n_act - m_act;
+            if (ex > keep_ex + 96) {
+                qsort(cw_buf, (size_t)n_act, sizeof(FiltColWt), cmp_filt_col_wt_desc);
+                int cur_n = n_act, cur_m = m_act;
+                int drop_limit = ex - keep_ex - 32;
+                int dropped = 0;
+                for (int ci = 0; ci < n_act && dropped < drop_limit; ++ci) {
+                    if (cur_n - cur_m <= keep_ex + 32) break;
+                    int32_t c = cw_buf[ci].col;
+                    if (!c_act[c] || cols[c].len < 12) continue;
+                    c_act[c] = 0;
+                    cur_n--;
+                    dropped++;
+                    for (int32_t k = 0; k < cols[c].len; ++k) {
+                        int32_t rr = cols[c].rows[k];
+                        rdeg[rr]--;
+                        rxor[rr] ^= c;
+                        if (rdeg[rr] == 0) cur_m--;
+                        else if (rdeg[rr] == 1) s_queue[sq_tail++] = rr;
+                    }
+                    free(cols[c].rows);
+                    cols[c].rows = NULL;
+                    cols[c].len = 0;
+                }
+                if (dropped > 0) {
+                    filt_drain_singletons(n_cols, cols, c_act, rdeg, rxor, s_queue, &sq_head, &sq_tail);
+                    m_act = 0; n_act = 0; tot_nnz = 0;
+                    for (int r = 0; r < n_rows; ++r) if (rdeg[r] > 0) ++m_act;
+                    for (int j = 0; j < n_cols; ++j) {
+                        if (c_act[j] && cols[j].len > 0) {
+                            ++n_act;
+                            tot_nnz += (size_t)cols[j].len;
+                        }
+                    }
+                    progress += dropped;
+                }
+            }
+
+            if (m_act <= 2500) break;
+            double avg_wt = (n_act > 0) ? ((double)tot_nnz / (double)n_act) : 999.0;
+            if (avg_wt >= 115.0) break;
+
+            /* Pass C: Bounded weight-3 and (if sparser) weight-4 Cavallar merges */
+            int max_target_w = (m_act > 6000 && avg_wt < 95.0 && outer >= 1) ? 4 : 3;
+            for (int target_w = 3; target_w <= max_target_w && !alloc_err; ++target_w) {
+                memset(w_cnt, 0, (size_t)n_rows);
+                int n_w = 0;
+                for (int j = 0; j < n_cols; ++j) {
+                    if (!c_act[j]) continue;
+                    for (int32_t k = 0; k < cols[j].len; ++k) {
+                        int32_t r = cols[j].rows[k];
+                        if (rdeg[r] == target_w) {
+                            uint8_t c = w_cnt[r];
+                            if ((int)c < target_w) {
+                                w_cols[(size_t)r * 4ULL + c] = j;
+                                w_cnt[r] = (uint8_t)(c + 1U);
+                                if ((int)c + 1 == target_w) w_rows[n_w++] = r;
+                            }
+                        }
+                    }
+                }
+                if (n_w == 0) continue;
+                int max_piv_wt = (target_w == 3) ? 65 : 42;
+                int budget_cols = (n_cols > 10000) ? (n_cols / 3) : n_cols;
+                int merged_k = 0;
+                memset(col_touched, 0, (size_t)n_cols);
+                for (int wi = 0; wi < n_w && merged_k < budget_cols; ++wi) {
+                    int32_t r = w_rows[wi];
+                    if (rdeg[r] != target_w || (int)w_cnt[r] != target_w) continue;
+                    int32_t g[4];
+                    int ok = 1;
+                    for (int u = 0; u < target_w; ++u) {
+                        g[u] = w_cols[(size_t)r * 4ULL + (size_t)u];
+                        if (!c_act[g[u]] || col_touched[g[u]]) { ok = 0; break; }
+                        for (int v = 0; v < u; ++v) {
+                            if (g[v] == g[u]) { ok = 0; break; }
+                        }
+                        if (!ok) break;
+                    }
+                    if (!ok) continue;
+
+                    int piv = 0;
+                    for (int u = 1; u < target_w; ++u) {
+                        if (cols[g[u]].len < cols[g[piv]].len) piv = u;
+                    }
+                    if (piv != 0) {
+                        int32_t t = g[0]; g[0] = g[piv]; g[piv] = t;
+                    }
+                    int32_t src = g[0];
+                    if (cols[src].len > max_piv_wt) continue;
+                    for (int u = 1; u < target_w; ++u) {
+                        if (cols[g[u]].len + cols[src].len > max_wt_cap) { ok = 0; break; }
+                    }
+                    if (!ok) continue;
+
+                    for (int u = 0; u < target_w; ++u) col_touched[g[u]] = 1;
+                    for (int u = 1; u < target_w; ++u) {
+                        if (filt_merge_two_cols(
+                                g[u], src, (u == target_w - 1), cols, c_act, rdeg, rxor, s_queue, &sq_tail,
+                                &sym_tmp, &sym_cap, &merges, &n_merges, &cap_merges, zero_cols, &n_zero_cols
+                            ) != 0) {
+                            alloc_err = 1;
+                            break;
+                        }
+                    }
+                    if (alloc_err) break;
+                    ++merged_k;
+                    ++progress;
+                }
+                filt_drain_singletons(n_cols, cols, c_act, rdeg, rxor, s_queue, &sq_head, &sq_tail);
+            }
+
+            if (!progress) break;
+        }
+    }
+
+    free(col_touched); free(s_queue); free(w_cols); free(w_cnt); free(w_rows); free(cw_buf); free(rxor); free(sym_tmp);
+
+    if (alloc_err) {
+        for (int j = 0; j < n_cols; ++j) free(cols[j].rows);
+        free(cols); free(c_act); free(rdeg); free(merges);
+        return -1;
+    }
+
+    int32_t *row_map = (int32_t *)malloc((size_t)n_rows * sizeof(int32_t));
+    int32_t *act_col_to_orig = (int32_t *)malloc((size_t)n_cols * sizeof(int32_t));
+    if (!row_map || !act_col_to_orig) {
+        for (int j = 0; j < n_cols; ++j) free(cols[j].rows);
+        free(cols); free(c_act); free(rdeg); free(merges); free(row_map); free(act_col_to_orig);
+        return -1;
+    }
+
+    int m_act = 0;
+    for (int r = 0; r < n_rows; ++r) {
+        row_map[r] = (rdeg[r] > 0) ? (m_act++) : -1;
+    }
+    free(rdeg);
+
+    int n_act = 0;
+    size_t act_nnz = 0;
+    for (int j = 0; j < n_cols; ++j) {
+        if (c_act[j] && cols[j].len > 0) {
+            act_col_to_orig[n_act++] = j;
+            act_nnz += (size_t)cols[j].len;
+        }
+    }
+    free(c_act);
+
+    if (m_filt_out) *m_filt_out = m_act;
+    if (n_filt_out) *n_filt_out = n_act;
+    if (n_merges_out) *n_merges_out = n_merges;
+
+    int32_t *c_ptr = (int32_t *)malloc((size_t)(n_act + 1) * sizeof(int32_t));
+    int32_t *c_rows = (int32_t *)malloc((act_nnz > 0 ? act_nnz : 1ULL) * sizeof(int32_t));
+    uint64_t *out_act = (n_act > 0) ? (uint64_t *)calloc((size_t)n_act, sizeof(uint64_t)) : NULL;
+    if (!c_ptr || !c_rows || (n_act > 0 && !out_act)) {
+        for (int j = 0; j < n_cols; ++j) free(cols[j].rows);
+        free(cols); free(merges); free(row_map); free(act_col_to_orig);
+        free(c_ptr); free(c_rows); free(out_act);
+        return -1;
+    }
+
+    size_t wpos = 0;
+    for (int aj = 0; aj < n_act; ++aj) {
+        int oj = act_col_to_orig[aj];
+        c_ptr[aj] = (int32_t)wpos;
+        for (int32_t k = 0; k < cols[oj].len; ++k) {
+            c_rows[wpos++] = row_map[cols[oj].rows[k]];
+        }
+    }
+    c_ptr[n_act] = (int32_t)wpos;
+
+    for (int j = 0; j < n_cols; ++j) free(cols[j].rows);
+    free(cols);
+    free(row_map);
+
+    double tf1 = omp_get_wtime();
+    if (t_filter_ms_out) *t_filter_ms_out = (tf1 - tf0) * 1000.0;
+
+    int nv_act = 0;
+    GF2Stats gst;
+    memset(&gst, 0, sizeof(gst));
+    double tla0 = omp_get_wtime();
+    if (n_act > 0 && n_act > m_act) {
+        nv_act = gf2_lanczos_solve(m_act, n_act, c_ptr, c_rows, n_threads, out_act, &gst);
+    }
+    double tla1 = omp_get_wtime();
+    if (t_la_ms_out) *t_la_ms_out = (tla1 - tla0) * 1000.0;
+    if (gst_out) *gst_out = gst;
+
+    free(c_ptr);
+    free(c_rows);
+    if (nv_act < 0) {
+        free(out_act); free(act_col_to_orig); free(merges);
+        return nv_act;
+    }
+
+    for (int aj = 0; aj < n_act; ++aj) {
+        deps_orig_out[act_col_to_orig[aj]] = out_act[aj];
+    }
+    free(out_act);
+    free(act_col_to_orig);
+
+    int total_nv = nv_act;
+    for (int z = 0; z < n_zero_cols && total_nv < 64; ++z) {
+        deps_orig_out[zero_cols[z]] |= (1ULL << total_nv);
+        ++total_nv;
+    }
+
+    /* Reverse merge replay into original column indices */
+    for (int mi = n_merges - 1; mi >= 0; --mi) {
+        deps_orig_out[merges[mi].src] ^= deps_orig_out[merges[mi].dst];
+    }
+    free(merges);
+
+    if (total_nv <= 0) return 0;
+
+    /* Exact GF(2) verification against original CSC matrix B_orig * x == 0 */
+    uint64_t valid_mask = (total_nv == 64) ? ~0ULL : ((1ULL << total_nv) - 1ULL);
+    uint64_t nz_mask = 0ULL;
+    uint64_t *row_acc = (uint64_t *)calloc((size_t)n_rows, sizeof(uint64_t));
+    if (!row_acc) return -1;
+    for (int j = 0; j < n_cols; ++j) {
+        uint64_t xj = deps_orig_out[j] & valid_mask;
+        if (xj == 0ULL) continue;
+        nz_mask |= xj;
+        for (int32_t k = col_ptr[j]; k < col_ptr[j + 1]; ++k) {
+            int32_t r = col_rows[k];
+            if (r >= 0 && r < n_rows) row_acc[r] ^= xj;
+        }
+    }
+    uint64_t bad_mask = 0ULL;
+    for (int r = 0; r < n_rows; ++r) bad_mask |= row_acc[r];
+    free(row_acc);
+
+    uint64_t good_mask = valid_mask & nz_mask & (~bad_mask);
+    if (good_mask == 0ULL) {
+        memset(deps_orig_out, 0, (size_t)n_cols * sizeof(uint64_t));
+        return 0;
+    }
+    if (good_mask != valid_mask) {
+        int bit_map[64];
+        int n_good = 0;
+        for (int b = 0; b < 64; ++b) {
+            if ((good_mask >> b) & 1ULL) bit_map[n_good++] = b;
+        }
+        for (int j = 0; j < n_cols; ++j) {
+            uint64_t v = deps_orig_out[j], nv_bits = 0ULL;
+            for (int k = 0; k < n_good; ++k) {
+                if ((v >> bit_map[k]) & 1ULL) nv_bits |= (1ULL << k);
+            }
+            deps_orig_out[j] = nv_bits;
+        }
+        total_nv = n_good;
+    }
+    return total_nv;
+}
+
+int gnfs_test_filter_c(
+    int n_rows,
+    int n_cols,
+    const int32_t *col_ptr,
+    const int32_t *col_rows,
+    int *m_act_out,
+    int *n_act_out,
+    int *n_merges_out,
+    int *n_vecs_out,
+    int *verified_vecs_out
+) {
+    if (n_rows <= 0 || n_cols <= 0 || !col_ptr || !col_rows) return -2;
+    uint64_t *deps = (uint64_t *)calloc((size_t)n_cols, sizeof(uint64_t));
+    if (!deps) return -1;
+    GF2Stats gst;
+    int m_f = 0, n_f = 0, n_m = 0;
+    double tf_ms = 0.0, tla_ms = 0.0;
+    int nv = gnfs_filter_and_solve(n_rows, n_cols, col_ptr, col_rows, 0, deps, &gst, &m_f, &n_f, &n_m, &tf_ms, &tla_ms);
+    int v_ok = 0;
+    if (nv > 0) {
+        uint64_t *row_acc = (uint64_t *)calloc((size_t)n_rows, sizeof(uint64_t));
+        if (row_acc) {
+            uint64_t nz = 0ULL;
+            for (int j = 0; j < n_cols; ++j) {
+                uint64_t xj = deps[j];
+                nz |= xj;
+                for (int32_t k = col_ptr[j]; k < col_ptr[j + 1]; ++k) {
+                    int32_t r = col_rows[k];
+                    if (r >= 0 && r < n_rows) row_acc[r] ^= xj;
+                }
+            }
+            uint64_t bad = 0ULL;
+            for (int r = 0; r < n_rows; ++r) bad |= row_acc[r];
+            for (int b = 0; b < nv; ++b) {
+                if (((nz >> b) & 1ULL) && !((bad >> b) & 1ULL)) ++v_ok;
+            }
+            free(row_acc);
+        }
+    }
+    if (m_act_out) *m_act_out = (m_f > 0 && n_f > 0 && gst.m_act > 0 && gst.m_act < m_f) ? gst.m_act : m_f;
+    if (n_act_out) *n_act_out = (m_f > 0 && n_f > 0 && gst.n_act > 0 && gst.n_act < n_f) ? gst.n_act : n_f;
+    if (n_merges_out) *n_merges_out = n_m + gst.n_merges;
+    if (n_vecs_out) *n_vecs_out = (nv > 0) ? nv : 0;
+    if (verified_vecs_out) *verified_vecs_out = v_ok;
+    free(deps);
+    return (nv >= 0) ? 0 : -1;
 }
 
 static int run_gnfs_core(
@@ -3393,7 +4300,7 @@ static int run_gnfs_core(
     int n_all_primes = gnfs_sieve_primes_upto(max_B + 100, &all_primes);
     if (n_all_primes < 0) return -1;
 
-    int skip_cut = 13;
+    int skip_cut = (B0 >= 16000 && B1 >= 16000) ? 29 : 13;
     GNFSSide side0, side1, side2;
     int col_off = has_field2 ? 2 : 1; /* parity bits: bit 0 (and bit 1 in MNFS) */
     col_off = side_init(&side0, deg0, f0_c, B0, skip_cut, all_primes, n_all_primes, use_2lp, col_off);
@@ -3415,14 +4322,14 @@ static int run_gnfs_core(
     SQItem *sq_list = NULL;
     int n_sq = 0;
     if (use_special_q) {
-        int cap_sq = 131072;
+        int cap_sq = 262144;
         sq_list = (SQItem *)malloc((size_t)cap_sq * sizeof(SQItem));
         if (!sq_list) {
             side_clear(&side0); side_clear(&side1); if (has_field2) side_clear(&side2);
             return -1;
         }
-        uint64_t q_max = (uint64_t)B1 * 48ULL + 200000ULL;
-        uint64_t q_cap = (B1 >= 150000) ? 12000000ULL : 6000000ULL;
+        uint64_t q_max = (uint64_t)B1 * 32ULL + 200000ULL;
+        uint64_t q_cap = (B1 >= 250000) ? 16000000ULL : ((B1 >= 150000) ? 12000000ULL : 6000000ULL);
         if (q_max > q_cap) q_max = q_cap;
         uint32_t *sq_primes = NULL;
         int n_sq_p = gnfs_sieve_primes_upto((int)q_max, &sq_primes);
@@ -3474,6 +4381,13 @@ static int run_gnfs_core(
 
     double t_setup_end = omp_get_wtime();
 
+    const char *prof_env = getenv("GNFS_PROFILE");
+    int do_profile = (prof_env != NULL && prof_env[0] != '\0' && prof_env[0] != '0');
+    double prof_sq_setup_ms = 0.0, prof_norm_ms = 0.0, prof_t1_ms = 0.0, prof_t2_ms = 0.0;
+    double prof_scan_ms = 0.0, prof_td0_ms = 0.0, prof_td1_ms = 0.0, prof_cofac_ms = 0.0;
+    double prof_filter_ms = 0.0;
+    long long prof_sq_done = 0, prof_surv = 0, prof_pass0 = 0, prof_pass1 = 0;
+
     int cap_rels = n_fixed_rows * 3 + 4096;
     GNFSRel *rels = (GNFSRel *)malloc((size_t)cap_rels * sizeof(GNFSRel));
     GHashMap64 seen_ab, lp_map;
@@ -3487,8 +4401,8 @@ static int run_gnfs_core(
     int32_t next_lp_id = 0;
     int64_t cnt_full = 0, cnt_1lp = 0, cnt_2lp = 0;
     volatile int stop_flag = 0;
-    int target_excess = 48;
-    int next_check_rels = n_fixed_rows + 80;
+    int target_excess = (n_fixed_rows >= 12000) ? 128 : 48;
+    int next_check_rels = n_fixed_rows + ((n_fixed_rows >= 12000) ? 256 : 80);
     int cur_excess = -1000;
 
     int line_b_cursor = 1;
@@ -3524,15 +4438,31 @@ static int run_gnfs_core(
         }
     }
 
+    if (use_special_q && use_2lp) {
+        double extra_f = 0.0;
+        if (B1 >= 355000) {
+            extra_f = 5.0;
+        } else if (B1 >= 310000) {
+            extra_f = 5.2;
+        } else if (B1 >= 260000) {
+            extra_f = 4.8;
+        } else if (B1 >= 220000) {
+            extra_f = 5.5;
+        }
+        fudge0 += extra_f;
+        fudge1 += extra_f;
+        fudge2 += extra_f;
+    }
+
     /* Special-Q power-of-2 grid fitting 32KB L1d region with 15-bit pos */
-    int I_q = (A_lim <= 512) ? 512 : ((A_lim <= 1024) ? 1024 : 2048);
+    int I_q = (A_lim <= 512) ? 512 : ((A_lim <= 1024) ? 1024 : ((A_lim <= 2048) ? 2048 : 4096));
     int W = 2 * I_q;
-    int logW = (W == 1024) ? 10 : ((W == 2048) ? 11 : 12);
-    int J_q = (B_lim < 1024) ? B_lim : 1024;
+    int logW = (W == 1024) ? 10 : ((W == 2048) ? 11 : ((W == 4096) ? 12 : 13));
+    int J_q = (B_lim < 2048) ? B_lim : 2048;
     if (J_q < 64) J_q = 64;
     const int REG_SIZE = 32768;
-    int R_ROWS = REG_SIZE / W; /* 8 when W=4096, 16 when W=2048, 32 when W=1024 */
-    int logR = (R_ROWS == 8) ? 3 : ((R_ROWS == 16) ? 4 : 5);
+    int R_ROWS = REG_SIZE / W; /* 4 when W=8192, 8 when W=4096, 16 when W=2048, 32 when W=1024 */
+    int logR = (R_ROWS == 4) ? 2 : ((R_ROWS == 8) ? 3 : ((R_ROWS == 16) ? 4 : 5));
     int n_reg = (J_q + R_ROWS - 1) / R_ROWS;
 
     int split_idx0 = 0;
@@ -3587,8 +4517,14 @@ static int run_gnfs_core(
             int max_alg_split = (has_field2 && split_idx2 > split_idx1) ? split_idx2 : split_idx1;
             int32_t *rho0 = use_special_q ? (int32_t *)malloc((size_t)(split_idx0 + 1) * sizeof(int32_t)) : NULL;
             int32_t *off0 = use_special_q ? (int32_t *)malloc((size_t)(split_idx0 + 1) * sizeof(int32_t)) : NULL;
+            int32_t *off_reg0 = use_special_q ? (int32_t *)malloc((size_t)(split_idx0 + 1) * sizeof(int32_t)) : NULL;
             int32_t *rho1 = use_special_q ? (int32_t *)malloc((size_t)(max_alg_split + 1) * sizeof(int32_t)) : NULL;
             int32_t *off1 = use_special_q ? (int32_t *)malloc((size_t)(max_alg_split + 1) * sizeof(int32_t)) : NULL;
+            int32_t *off_reg1 = use_special_q ? (int32_t *)malloc((size_t)(max_alg_split + 1) * sizeof(int32_t)) : NULL;
+
+            double loc_sq_setup = 0.0, loc_norm = 0.0, loc_t1 = 0.0, loc_t2 = 0.0;
+            double loc_scan = 0.0, loc_td0 = 0.0, loc_td1 = 0.0, loc_cofac = 0.0;
+            long long loc_sq_cnt = 0, loc_surv = 0, loc_p0 = 0, loc_p1 = 0;
 
             SQBucket *bkt0 = use_special_q ? (SQBucket *)calloc((size_t)n_reg, sizeof(SQBucket)) : NULL;
             SQBucket *bkt1 = use_special_q ? (SQBucket *)calloc((size_t)n_reg, sizeof(SQBucket)) : NULL;
@@ -3774,6 +4710,7 @@ static int run_gnfs_core(
                     int alg_split = (my_sq.field_id == 1U) ? split_idx1 : split_idx2;
                     int alg_bk_end = (my_sq.field_id == 1U) ? bucket_end1 : bucket_end2;
 
+                    double tp_a = do_profile ? omp_get_wtime() : 0.0;
                     int64_t u0, v0, u1, v1;
                     gauss_reduce_special_q_skewed((int64_t)my_sq.q, (int64_t)my_sq.r_q, skew_hint, &u0, &v0, &u1, &v1);
 
@@ -3792,52 +4729,61 @@ static int run_gnfs_core(
                         int *n_alw = (pass_s == 0) ? &n_always0 : &n_always1;
                         int32_t *dvj = (pass_s == 0) ? divj0 : divj1;
                         int *n_dvj = (pass_s == 0) ? &n_divj0 : &n_divj1;
+                        const uint32_t *sd_p = sd->sieve_p;
+                        const uint32_t *sd_r = sd->sieve_r;
 
-                        /* Tier 1 (p < W) */
+                        /* Tier 1 (p < W) using zero-__udivti3 32-bit invmod */
                         for (int i = 0; i < sp_i; ++i) {
-                            int64_t p = (int64_t)sd->sieve_fb[i].p;
-                            int64_t r = (int64_t)sd->sieve_fb[i].r;
+                            uint32_t p32 = sd_p[i];
+                            uint32_t r32 = sd_r[i];
+                            int64_t p64 = (int64_t)p32;
                             int64_t Ap, Bp;
-                            if (r == p) { Ap = v0 % p; Bp = v1 % p; }
-                            else { Ap = (u0 - r * v0) % p; Bp = (u1 - r * v1) % p; }
-                            if (Ap < 0) Ap += p;
-                            if (Bp < 0) Bp += p;
+                            if (r32 == p32) { Ap = v0 % p64; Bp = v1 % p64; }
+                            else { Ap = (u0 - (int64_t)r32 * v0) % p64; Bp = (u1 - (int64_t)r32 * v1) % p64; }
+                            if (Ap < 0) Ap += p64;
+                            if (Bp < 0) Bp += p64;
                             if (Ap == 0) {
                                 rhop[i] = (Bp == 0) ? -2 : -3;
                                 offp[i] = (Bp == 0) ? 0 : -1;
                             } else {
-                                uint64_t invA = gnfs_invmod_p((uint64_t)Ap, (uint64_t)p);
-                                uint64_t negB = (Bp == 0) ? 0ULL : ((uint64_t)p - (uint64_t)Bp);
-                                int64_t rh = (int64_t)gnfs_mulmod64(negB, invA, (uint64_t)p);
-                                int64_t st = (rh + (int64_t)I_q) % p;
-                                if (st < 0) st += p;
+                                uint32_t invA = gnfs_invmod_u32((uint32_t)Ap, p32);
+                                uint32_t negB = (Bp == 0) ? 0U : (p32 - (uint32_t)Bp);
+                                uint32_t rh = (uint32_t)(((uint64_t)negB * (uint64_t)invA) % (uint64_t)p32);
+                                int32_t st = (int32_t)(((uint64_t)rh + (uint64_t)I_q) % (uint64_t)p32);
                                 rhop[i] = (int32_t)rh;
-                                offp[i] = (int32_t)st;
+                                offp[i] = st;
                             }
                         }
 
-                        /* Tier 2 (p >= W): Franke-Kleinjung bucket push */
+                        /* Tier 2 (p >= W): Franke-Kleinjung bucket push using flat write pointers */
+                        uint32_t *wp[512], *wend[512];
+                        for (int rg = 0; rg < n_reg; ++rg) {
+                            if (bkt[rg].cap < 4096) sq_bucket_grow(&bkt[rg]);
+                            wp[rg] = bkt[rg].items;
+                            wend[rg] = bkt[rg].items + bkt[rg].cap;
+                        }
                         for (int k = sp_i; k < bk_e; ++k) {
-                            int64_t p = (int64_t)sd->sieve_fb[k].p;
-                            int64_t r = (int64_t)sd->sieve_fb[k].r;
+                            uint32_t p32 = sd_p[k];
+                            uint32_t r32 = sd_r[k];
+                            int64_t p64 = (int64_t)p32;
                             int64_t Ap, Bp;
-                            if (r == p) { Ap = v0 % p; Bp = v1 % p; }
-                            else { Ap = (u0 - r * v0) % p; Bp = (u1 - r * v1) % p; }
-                            if (Ap < 0) Ap += p;
-                            if (Bp < 0) Bp += p;
+                            if (r32 == p32) { Ap = v0 % p64; Bp = v1 % p64; }
+                            else { Ap = (u0 - (int64_t)r32 * v0) % p64; Bp = (u1 - (int64_t)r32 * v1) % p64; }
+                            if (Ap < 0) Ap += p64;
+                            if (Bp < 0) Bp += p64;
                             if (Ap == 0) {
                                 if (Bp == 0) {
                                     if (*n_alw < 256) alw[(*n_alw)++] = (int32_t)k;
                                     else tier2_overflow_setup = 1;
-                                } else if (p <= (int64_t)J_q) {
+                                } else if (p64 <= (int64_t)J_q) {
                                     if (*n_dvj < 256) dvj[(*n_dvj)++] = (int32_t)k;
                                     else tier2_overflow_setup = 1;
                                 }
                                 continue;
                             }
-                            uint64_t invA = gnfs_invmod_p((uint64_t)Ap, (uint64_t)p);
-                            uint64_t negB = (Bp == 0) ? 0ULL : ((uint64_t)p - (uint64_t)Bp);
-                            int32_t rh = (int32_t)gnfs_mulmod64(negB, invA, (uint64_t)p);
+                            uint32_t invA = gnfs_invmod_u32((uint32_t)Ap, p32);
+                            uint32_t negB = (Bp == 0) ? 0U : (p32 - (uint32_t)Bp);
+                            int32_t rh = (int32_t)(((uint64_t)negB * (uint64_t)invA) % (uint64_t)p32);
                             uint32_t hi_k = ((uint32_t)k) << 15;
 
                             if (rh == 0) {
@@ -3845,35 +4791,58 @@ static int run_gnfs_core(
                                     int32_t jm = j - 1;
                                     int reg = jm >> logR;
                                     uint32_t pos = (((uint32_t)(jm & (R_ROWS - 1))) << logW) | (uint32_t)I_q;
-                                    sq_bucket_push(&bkt[reg], hi_k | pos);
+                                    if (__builtin_expect(wp[reg] >= wend[reg], 0)) {
+                                        bkt[reg].len = (int)(wp[reg] - bkt[reg].items);
+                                        sq_bucket_grow(&bkt[reg]);
+                                        wp[reg] = bkt[reg].items + bkt[reg].len;
+                                        wend[reg] = bkt[reg].items + bkt[reg].cap;
+                                        if (wp[reg] >= wend[reg]) continue;
+                                    }
+                                    *(wp[reg]++) = hi_k | pos;
                                 }
                             } else {
                                 int32_t a0, b0, a1, b1;
-                                fk_compute_basis((int32_t)p, rh, W, &a0, &b0, &a1, &b1);
+                                fk_compute_basis((int32_t)p32, rh, W, &a0, &b0, &a1, &b1);
                                 int32_t limA = W - a0, limB = -a1, a2 = a0 + a1, b2 = b0 + b1;
                                 int32_t x = (int32_t)I_q, j = 0;
                                 while (1) {
-                                    if (x < limA) { x += a0; j += b0; }
-                                    else if (x >= limB) { x += a1; j += b1; }
-                                    else { x += a2; j += b2; }
+                                    int32_t dx = (x < limA) ? a0 : ((x >= limB) ? a1 : a2);
+                                    int32_t dj = (x < limA) ? b0 : ((x >= limB) ? b1 : b2);
+                                    x += dx;
+                                    j += dj;
                                     if (j > J_q) break;
                                     int32_t jm = j - 1;
                                     int reg = jm >> logR;
                                     uint32_t pos = (((uint32_t)(jm & (R_ROWS - 1))) << logW) | (uint32_t)x;
-                                    sq_bucket_push(&bkt[reg], hi_k | pos);
+                                    if (__builtin_expect(wp[reg] >= wend[reg], 0)) {
+                                        bkt[reg].len = (int)(wp[reg] - bkt[reg].items);
+                                        sq_bucket_grow(&bkt[reg]);
+                                        wp[reg] = bkt[reg].items + bkt[reg].len;
+                                        wend[reg] = bkt[reg].items + bkt[reg].cap;
+                                        if (wp[reg] >= wend[reg]) continue;
+                                    }
+                                    *(wp[reg]++) = hi_k | pos;
                                 }
                             }
                         }
+                        for (int rg = 0; rg < n_reg; ++rg) {
+                            bkt[rg].len = (int)(wp[rg] - bkt[rg].items);
+                        }
+                    }
+                    if (do_profile) {
+                        loc_sq_setup += (omp_get_wtime() - tp_a) * 1000.0;
+                        loc_sq_cnt++;
                     }
 
-                    double log2_q = log2((double)my_sq.q);
+                    double log2_q = fast_log2_pos((double)my_sq.q);
                     for (int reg = 0; reg < n_reg && !stop_flag && omp_get_wtime() < deadline; ++reg) {
                         int j0 = reg * R_ROWS + 1;
                         int rows = J_q - j0 + 1;
                         if (rows > R_ROWS) rows = R_ROWS;
                         int reg_cells = rows * W;
 
-                        /* 1. Initialize region threshold bytes via pure-double norm estimator */
+                        /* ---------- SIDE 0 L1d-RESIDENT PASS ---------- */
+                        double tp0 = do_profile ? omp_get_wtime() : 0.0;
                         for (int jr = 0; jr < rows; ++jr) {
                             int j = j0 + jr;
                             int rbase = jr * W;
@@ -3885,32 +4854,26 @@ static int run_gnfs_core(
                                 int64_t bL = v0 * iL + v1 * (int64_t)j;
                                 int64_t aR = u0 * iR + u1 * (int64_t)j;
                                 int64_t bR = v0 * iR + v1 * (int64_t)j;
-
                                 double ml0 = estimate_max_log2_homog_fast(&side0, aL, aR, bL, bR);
-                                double ml1 = estimate_max_log2_homog_fast(alg_sd, aL, aR, bL, bR) - log2_q;
                                 int th0 = (int)llround(ml0 - fudge0);
-                                int th1 = (int)llround(ml1 - f_alg);
                                 if (th0 < 1) th0 = 1;
                                 if (th0 > 120) th0 = 120;
-                                if (th1 < 1) th1 = 1;
-                                if (th1 > 120) th1 = 120;
                                 memset(buf0 + rbase + seg, (uint8_t)(128 - th0), (size_t)sl);
-                                memset(buf1 + rbase + seg, (uint8_t)(128 - th1), (size_t)sl);
                             }
                         }
+                        if (do_profile) {
+                            double tp1 = omp_get_wtime();
+                            loc_norm += (tp1 - tp0) * 1000.0;
+                            tp0 = tp1;
+                        }
 
-                        /* 2. Rare Ap==0 hits in Tier 2 */
                         for (int hi = 0; hi < n_always0; ++hi) {
                             uint8_t lp = side0.sieve_logp[always0[hi]];
                             for (int p = 0; p < reg_cells; ++p) buf0[p] += lp;
                         }
-                        for (int hi = 0; hi < n_always1; ++hi) {
-                            uint8_t lp = alg_sd->sieve_logp[always1[hi]];
-                            for (int p = 0; p < reg_cells; ++p) buf1[p] += lp;
-                        }
                         for (int hi = 0; hi < n_divj0; ++hi) {
                             int32_t k = divj0[hi];
-                            int32_t p = (int32_t)side0.sieve_fb[k].p;
+                            int32_t p = (int32_t)side0.sieve_p[k];
                             uint8_t lp = side0.sieve_logp[k];
                             for (int jr = 0; jr < rows; ++jr) {
                                 if (((j0 + jr) % p) == 0) {
@@ -3919,9 +4882,102 @@ static int run_gnfs_core(
                                 }
                             }
                         }
+
+                        memcpy(off_reg0, off0, (size_t)split_idx0 * sizeof(int32_t));
+                        {
+                            const uint32_t * __restrict sp_p0 = side0.sieve_p;
+                            const uint8_t * __restrict lpp0 = side0.sieve_logp;
+                            for (int k = 0; k < split_idx0; ++k) {
+                                int32_t rh = rho0[k];
+                                int32_t p = (int32_t)sp_p0[k];
+                                uint8_t lp = lpp0[k];
+                                if (rh < 0) {
+                                    if (rh == -2) {
+                                        for (int ppos = 0; ppos < reg_cells; ++ppos) buf0[ppos] += lp;
+                                    } else if (rh == -3) {
+                                        for (int jr = 0; jr < rows; ++jr) {
+                                            if (((j0 + jr) % p) == 0) {
+                                                uint8_t *rp = buf0 + jr * W;
+                                                for (int pos = 0; pos < W; ++pos) rp[pos] += lp;
+                                            }
+                                        }
+                                    }
+                                    continue;
+                                }
+                                int32_t off = off0[k];
+                                int32_t p2 = p + p, p3 = p2 + p, p4 = p2 + p2;
+                                int32_t lim4 = W - p4;
+                                for (int jr = 0; jr < rows; ++jr) {
+                                    uint8_t * __restrict rp = buf0 + jr * W;
+                                    int32_t pos = off;
+                                    while (pos <= lim4) {
+                                        rp[pos] += lp;
+                                        rp[pos + p] += lp;
+                                        rp[pos + p2] += lp;
+                                        rp[pos + p3] += lp;
+                                        pos += p4;
+                                    }
+                                    while (pos < W) {
+                                        rp[pos] += lp;
+                                        pos += p;
+                                    }
+                                    off += rh;
+                                    if (off >= p) off -= p;
+                                }
+                                off0[k] = off;
+                            }
+                        }
+                        if (do_profile) {
+                            double tp1 = omp_get_wtime();
+                            loc_t1 += (tp1 - tp0) * 1000.0;
+                            tp0 = tp1;
+                        }
+                        {
+                            const uint32_t * __restrict bk0 = bkt0[reg].items;
+                            int nb0 = bkt0[reg].len;
+                            const uint8_t * __restrict lp0 = side0.sieve_logp;
+                            for (int bi = 0; bi < nb0; ++bi) {
+                                uint32_t e = bk0[bi];
+                                buf0[e & 0x7FFFU] += lp0[e >> 15];
+                            }
+                        }
+                        if (do_profile) {
+                            loc_t2 += (omp_get_wtime() - tp0) * 1000.0;
+                        }
+
+                        /* ---------- SIDE 1 L1d-RESIDENT PASS ---------- */
+                        tp0 = do_profile ? omp_get_wtime() : 0.0;
+                        for (int jr = 0; jr < rows; ++jr) {
+                            int j = j0 + jr;
+                            int rbase = jr * W;
+                            for (int seg = 0; seg < W; seg += 256) {
+                                int sl = (seg + 256 <= W) ? 256 : (W - seg);
+                                int64_t iL = (int64_t)seg - (int64_t)I_q;
+                                int64_t iR = iL + (int64_t)(sl - 1);
+                                int64_t aL = u0 * iL + u1 * (int64_t)j;
+                                int64_t bL = v0 * iL + v1 * (int64_t)j;
+                                int64_t aR = u0 * iR + u1 * (int64_t)j;
+                                int64_t bR = v0 * iR + v1 * (int64_t)j;
+                                double ml1 = estimate_max_log2_homog_fast(alg_sd, aL, aR, bL, bR) - log2_q;
+                                int th1 = (int)llround(ml1 - f_alg);
+                                if (th1 < 1) th1 = 1;
+                                if (th1 > 120) th1 = 120;
+                                memset(buf1 + rbase + seg, (uint8_t)(128 - th1), (size_t)sl);
+                            }
+                        }
+                        if (do_profile) {
+                            double tp1 = omp_get_wtime();
+                            loc_norm += (tp1 - tp0) * 1000.0;
+                            tp0 = tp1;
+                        }
+
+                        for (int hi = 0; hi < n_always1; ++hi) {
+                            uint8_t lp = alg_sd->sieve_logp[always1[hi]];
+                            for (int p = 0; p < reg_cells; ++p) buf1[p] += lp;
+                        }
                         for (int hi = 0; hi < n_divj1; ++hi) {
                             int32_t k = divj1[hi];
-                            int32_t p = (int32_t)alg_sd->sieve_fb[k].p;
+                            int32_t p = (int32_t)alg_sd->sieve_p[k];
                             uint8_t lp = alg_sd->sieve_logp[k];
                             for (int jr = 0; jr < rows; ++jr) {
                                 if (((j0 + jr) % p) == 0) {
@@ -3931,60 +4987,105 @@ static int run_gnfs_core(
                             }
                         }
 
-                        /* 3. Tier 1 row-by-row sieve (p < W) */
-                        for (int jr = 0; jr < rows; ++jr) {
-                            int j = j0 + jr;
-                            int rbase = jr * W;
-                            for (int pass_s = 0; pass_s < 2; ++pass_s) {
-                                const GNFSSide *sd = (pass_s == 0) ? &side0 : alg_sd;
-                                int sp_i = (pass_s == 0) ? split_idx0 : alg_split;
-                                uint8_t *bf = (pass_s == 0) ? (buf0 + rbase) : (buf1 + rbase);
-                                int32_t *rhop = (pass_s == 0) ? rho0 : rho1;
-                                int32_t *offp = (pass_s == 0) ? off0 : off1;
-                                const uint8_t *lpp = sd->sieve_logp;
-                                for (int k = 0; k < sp_i; ++k) {
-                                    int32_t rh = rhop[k];
-                                    int32_t p = (int32_t)sd->sieve_fb[k].p;
-                                    uint8_t lp = lpp[k];
-                                    if (rh < 0) {
-                                        if (rh == -2 || (rh == -3 && (j % p) == 0)) {
-                                            for (int pos = 0; pos < W; ++pos) bf[pos] += lp;
+                        memcpy(off_reg1, off1, (size_t)alg_split * sizeof(int32_t));
+                        {
+                            const uint32_t * __restrict sp_p1 = alg_sd->sieve_p;
+                            const uint8_t * __restrict lpp1 = alg_sd->sieve_logp;
+                            for (int k = 0; k < alg_split; ++k) {
+                                int32_t rh = rho1[k];
+                                int32_t p = (int32_t)sp_p1[k];
+                                uint8_t lp = lpp1[k];
+                                if (rh < 0) {
+                                    if (rh == -2) {
+                                        for (int ppos = 0; ppos < reg_cells; ++ppos) buf1[ppos] += lp;
+                                    } else if (rh == -3) {
+                                        for (int jr = 0; jr < rows; ++jr) {
+                                            if (((j0 + jr) % p) == 0) {
+                                                uint8_t *rp = buf1 + jr * W;
+                                                for (int pos = 0; pos < W; ++pos) rp[pos] += lp;
+                                            }
                                         }
-                                        continue;
                                     }
-                                    int pos = offp[k];
+                                    continue;
+                                }
+                                int32_t off = off1[k];
+                                int32_t p2 = p + p, p3 = p2 + p, p4 = p2 + p2;
+                                int32_t lim4 = W - p4;
+                                for (int jr = 0; jr < rows; ++jr) {
+                                    uint8_t * __restrict rp = buf1 + jr * W;
+                                    int32_t pos = off;
+                                    while (pos <= lim4) {
+                                        rp[pos] += lp;
+                                        rp[pos + p] += lp;
+                                        rp[pos + p2] += lp;
+                                        rp[pos + p3] += lp;
+                                        pos += p4;
+                                    }
                                     while (pos < W) {
-                                        bf[pos] += lp;
+                                        rp[pos] += lp;
                                         pos += p;
                                     }
-                                    int nxt = offp[k] + rh;
-                                    if (nxt >= p) nxt -= p;
-                                    offp[k] = nxt;
+                                    off += rh;
+                                    if (off >= p) off -= p;
                                 }
+                                off1[k] = off;
                             }
                         }
-
-                        /* 4. Apply Tier-2 Franke-Kleinjung buckets into 32KB L1d region */
+                        if (do_profile) {
+                            double tp1 = omp_get_wtime();
+                            loc_t1 += (tp1 - tp0) * 1000.0;
+                            tp0 = tp1;
+                        }
                         {
-                            const uint32_t *bk0 = bkt0[reg].items;
-                            int nb0 = bkt0[reg].len;
-                            const uint8_t *lp0 = side0.sieve_logp;
-                            for (int bi = 0; bi < nb0; ++bi) {
-                                uint32_t e = bk0[bi];
-                                buf0[e & 0x7FFFU] += lp0[e >> 15];
-                            }
-                            const uint32_t *bk1 = bkt1[reg].items;
+                            const uint32_t * __restrict bk1 = bkt1[reg].items;
                             int nb1 = bkt1[reg].len;
-                            const uint8_t *lp1 = alg_sd->sieve_logp;
+                            const uint8_t * __restrict lp1 = alg_sd->sieve_logp;
                             for (int bi = 0; bi < nb1; ++bi) {
                                 uint32_t e = bk1[bi];
                                 buf1[e & 0x7FFFU] += lp1[e >> 15];
                             }
                         }
+                        if (do_profile) {
+                            double tp1 = omp_get_wtime();
+                            loc_t2 += (tp1 - tp0) * 1000.0;
+                            tp0 = tp1;
+                        }
 
-                        /* 5. Collect joint survivors via 64-bit SWAR + 4KB L1d bitset */
+                        /* 5. Collect joint survivors via AVX2 (or SWAR fallback) + 4KB L1d bitset */
                         int n_surv = 0;
-                        for (int pos = 0; pos < reg_cells; pos += 8) {
+                        int pos = 0;
+                        #ifdef __AVX2__
+                        for (; pos + 32 <= reg_cells; pos += 32) {
+                            __m256i v0 = _mm256_loadu_si256((const __m256i *)(buf0 + pos));
+                            __m256i v1 = _mm256_loadu_si256((const __m256i *)(buf1 + pos));
+                            uint32_t m = (uint32_t)_mm256_movemask_epi8(_mm256_and_si256(v0, v1));
+                            while (m != 0U) {
+                                int b_idx = __builtin_ctz(m);
+                                int ppos = pos + b_idx;
+                                m &= (m - 1U);
+                                if (n_surv >= cap_surv) {
+                                    int nc = cap_surv * 2;
+                                    surv_pos = (int32_t *)realloc(surv_pos, (size_t)nc * sizeof(int32_t));
+                                    surv_hits0 = (int32_t *)realloc(surv_hits0, (size_t)nc * 32ULL * sizeof(int32_t));
+                                    surv_hits1 = (int32_t *)realloc(surv_hits1, (size_t)nc * 32ULL * sizeof(int32_t));
+                                    surv_cnt0 = (uint8_t *)realloc(surv_cnt0, (size_t)nc);
+                                    surv_cnt1 = (uint8_t *)realloc(surv_cnt1, (size_t)nc);
+                                    surv_ovf0 = (uint8_t *)realloc(surv_ovf0, (size_t)nc);
+                                    surv_ovf1 = (uint8_t *)realloc(surv_ovf1, (size_t)nc);
+                                    cap_surv = nc;
+                                }
+                                int si = n_surv++;
+                                surv_pos[si] = ppos;
+                                surv_cnt0[si] = 0;
+                                surv_cnt1[si] = 0;
+                                surv_ovf0[si] = (uint8_t)tier2_overflow_setup;
+                                surv_ovf1[si] = (uint8_t)tier2_overflow_setup;
+                                pos_to_surv[ppos] = si;
+                                surv_bits[(uint32_t)ppos >> 6] |= (1ULL << ((uint32_t)ppos & 63U));
+                            }
+                        }
+                        #endif
+                        for (; pos + 8 <= reg_cells; pos += 8) {
                             uint64_t w0, w1;
                             memcpy(&w0, buf0 + pos, 8);
                             memcpy(&w1, buf1 + pos, 8);
@@ -4013,6 +5114,10 @@ static int run_gnfs_core(
                                 pos_to_surv[ppos] = si;
                                 surv_bits[(uint32_t)ppos >> 6] |= (1ULL << ((uint32_t)ppos & 63U));
                             }
+                        }
+                        if (do_profile) {
+                            loc_scan += (omp_get_wtime() - tp0) * 1000.0;
+                            loc_surv += n_surv;
                         }
 
                         if (n_surv == 0) continue;
@@ -4056,7 +5161,7 @@ static int run_gnfs_core(
                             }
                         }
 
-                        /* 7. Two-phase survivor verification (defer Brent Rho & quad chars until BOTH sides pass) */
+                        /* 7. Two-phase survivor verification (zero-div Tier-1 TD + defer Brent Rho & quad chars until BOTH sides pass) */
                         for (int si = 0; si < n_surv; ++si) {
                             int ppos = surv_pos[si];
                             int jr = ppos >> logW;
@@ -4078,28 +5183,45 @@ static int run_gnfs_core(
                             uint8_t full0 = 1, full1 = 1;
                             uint64_t rem0 = 0ULL, rem1 = 0ULL;
 
+                            double td_t0 = do_profile ? omp_get_wtime() : 0.0;
                             int p0 = trial_divide_side_bucket_phase_a(
-                                &side0, 0, a, b, j, 0ULL, 0ULL,
+                                &side0, 0, a, b, j, (int32_t)x, (int32_t)jr, (int32_t)R_ROWS, rho0, off_reg0,
+                                0ULL, 0ULL,
                                 split_idx0, bucket_end0, always0, n_always0, divj0, n_divj0,
                                 surv_hits0 + (size_t)si * 32ULL, (int)surv_cnt0[si], (int)surv_ovf0[si],
                                 val0, t1, t2, use_2lp, &td_cols, &n_c_tot, &td_cap, lps0, &n_lp0, &full0, &rem0
                             );
+                            if (do_profile) {
+                                double td_t1 = omp_get_wtime();
+                                loc_td0 += (td_t1 - td_t0) * 1000.0;
+                                td_t0 = td_t1;
+                            }
                             if (p0 != 1) continue;
+                            if (do_profile) loc_p0++;
 
                             int p1 = trial_divide_side_bucket_phase_a(
-                                alg_sd, (int)my_sq.field_id, a, b, j, my_sq.q, my_sq.r_q,
+                                alg_sd, (int)my_sq.field_id, a, b, j, (int32_t)x, (int32_t)jr, (int32_t)R_ROWS, rho1, off_reg1,
+                                my_sq.q, my_sq.r_q,
                                 alg_split, alg_bk_end, always1, n_always1, divj1, n_divj1,
                                 surv_hits1 + (size_t)si * 32ULL, (int)surv_cnt1[si], (int)surv_ovf1[si],
                                 val1, t1, t2, use_2lp, &td_cols, &n_c_tot, &td_cap, lps1, &n_lp1, &full1, &rem1
                             );
+                            if (do_profile) {
+                                double td_t1 = omp_get_wtime();
+                                loc_td1 += (td_t1 - td_t0) * 1000.0;
+                                td_t0 = td_t1;
+                            }
                             if (p1 != 1) continue;
+                            if (do_profile) loc_p1++;
 
-                            if (finalize_side_cofactor_and_chars(
-                                    &side0, 0, a, b, rem0, 0ULL, use_2lp,
-                                    &td_cols, &n_c_tot, &td_cap, lps0, &n_lp0, &full0) == 1 &&
-                                finalize_side_cofactor_and_chars(
-                                    alg_sd, (int)my_sq.field_id, a, b, rem1, my_sq.q, use_2lp,
-                                    &td_cols, &n_c_tot, &td_cap, lps1, &n_lp1, &full1) == 1) {
+                            int fc_ok = (finalize_side_cofactor_and_chars(
+                                             &side0, 0, a, b, rem0, 0ULL, use_2lp,
+                                             &td_cols, &n_c_tot, &td_cap, lps0, &n_lp0, &full0) == 1 &&
+                                         finalize_side_cofactor_and_chars(
+                                             alg_sd, (int)my_sq.field_id, a, b, rem1, my_sq.q, use_2lp,
+                                             &td_cols, &n_c_tot, &td_cap, lps1, &n_lp1, &full1) == 1);
+                            if (do_profile) loc_cofac += (omp_get_wtime() - td_t0) * 1000.0;
+                            if (fc_ok) {
                                 if (n_loc >= cap_loc) {
                                     cap_loc *= 2;
                                     loc = (LocalRel *)realloc(loc, (size_t)cap_loc * sizeof(LocalRel));
@@ -4163,9 +5285,16 @@ static int run_gnfs_core(
                                 stop_flag = 1;
                             } else {
                                 int gap = target_excess - cur_excess;
-                                int step = (n_rels > 16000) ? (n_rels / 16) : ((gap > 256) ? 256 : 96);
-                                if (gap < 256 && step > 512) step = 512;
-                                if (step < 96) step = 96;
+                                int step;
+                                if (gap < 3000) {
+                                    step = gap / 2;
+                                    if (step > 1024) step = 1024;
+                                    if (step < 128) step = 128;
+                                } else {
+                                    step = n_rels / 16;
+                                    if (step > 2048) step = 2048;
+                                    if (step < 512) step = 512;
+                                }
                                 next_check_rels = n_rels + step;
                             }
                         }
@@ -4210,6 +5339,24 @@ static int run_gnfs_core(
                 }
             }
 
+            if (do_profile) {
+                #pragma omp critical(gnfs_prof_reduce)
+                {
+                    prof_sq_setup_ms += loc_sq_setup;
+                    prof_norm_ms += loc_norm;
+                    prof_t1_ms += loc_t1;
+                    prof_t2_ms += loc_t2;
+                    prof_scan_ms += loc_scan;
+                    prof_td0_ms += loc_td0;
+                    prof_td1_ms += loc_td1;
+                    prof_cofac_ms += loc_cofac;
+                    prof_sq_done += loc_sq_cnt;
+                    prof_surv += loc_surv;
+                    prof_pass0 += loc_p0;
+                    prof_pass1 += loc_p1;
+                }
+            }
+
             if (use_special_q && bkt0 && bkt1) {
                 for (int r = 0; r < n_reg; ++r) { free(bkt0[r].items); free(bkt1[r].items); }
             }
@@ -4219,7 +5366,8 @@ static int run_gnfs_core(
             free(surv_cnt0); free(surv_cnt1); free(surv_ovf0); free(surv_ovf1);
             free(loc);
             free(buf0); free(buf1); free(buf2); free(td_cols);
-            free(rho0); free(off0); free(rho1); free(off1);
+            free(rho0); free(off0); free(off_reg0);
+            free(rho1); free(off1); free(off_reg1);
             mpz_clear(val0); mpz_clear(val1); mpz_clear(val2); mpz_clear(t1); mpz_clear(t2);
         }
 
@@ -4230,7 +5378,7 @@ static int run_gnfs_core(
             continue;
         }
 
-        /* Pre-Lanczos singleton pruning: strip degree-1 LP columns before building compact CSC matrix */
+        /* Quick O(n_rels) LP singleton peel -> CSC matrix -> Cavallar 2/3/4-way filter -> Block Lanczos */
         int32_t *lp_deg = (int32_t *)calloc((size_t)(next_lp_id > 0 ? next_lp_id : 1), sizeof(int32_t));
         int32_t *lp_xor = (int32_t *)calloc((size_t)(next_lp_id > 0 ? next_lp_id : 1), sizeof(int32_t));
         uint8_t *act_rel = (uint8_t *)malloc((size_t)n_rels);
@@ -4312,35 +5460,83 @@ static int run_gnfs_core(
         free(lp_remap);
 
         GF2Stats gst;
-        double tla0 = omp_get_wtime();
+        memset(&gst, 0, sizeof(gst));
+        int m_filt = tot_rows, n_filt = n_act_rels, n_m_filt = 0;
+        double tf_ms = 0.0, tla_ms = 0.0;
         int nv = (n_act_rels > tot_rows)
-            ? gf2_lanczos_solve(tot_rows, n_act_rels, col_ptr, col_rows, thr, deps_out, &gst)
+            ? gnfs_filter_and_solve(tot_rows, n_act_rels, col_ptr, col_rows, thr, deps_out, &gst, &m_filt, &n_filt, &n_m_filt, &tf_ms, &tla_ms)
             : 0;
-        total_linalg_ms += (omp_get_wtime() - tla0) * 1000.0;
-        last_m_act = (n_act_rels > tot_rows) ? gst.m_act : tot_rows;
-        last_n_act = (n_act_rels > tot_rows) ? gst.n_act : n_act_rels;
+        total_linalg_ms += tf_ms + tla_ms;
+        prof_filter_ms += tf_ms;
+        last_m_act = (gst.m_act > 0 && gst.m_act < m_filt) ? gst.m_act : m_filt;
+        last_n_act = (gst.n_act > 0 && gst.n_act < n_filt) ? gst.n_act : n_filt;
         free(col_ptr);
         free(col_rows);
 
         if (nv > 0) {
-            int *chosen = (int *)malloc((size_t)n_act_rels * sizeof(int));
-            double tsq0 = omp_get_wtime();
-            for (int vi = 0; vi < nv && vi < 24 && omp_get_wtime() < deadline; ++vi) {
+            FiltColWt ord[64];
+            for (int vi = 0; vi < nv; ++vi) {
                 uint64_t vm = 1ULL << vi;
-                int nc = 0;
+                int32_t w = 0;
                 for (int j = 0; j < n_act_rels; ++j) {
-                    if (deps_out[j] & vm) chosen[nc++] = act_rel_idx[j];
+                    if (deps_out[j] & vm) ++w;
                 }
-                int f_rc = extract_gnfs_factor_from_rel_subset(
-                    N, m_root, &side0, &side1, has_field2 ? &side2 : NULL, rels, chosen, nc, use_mont_sqrt, factor_out
-                );
-                if (f_rc == 1) {
-                    solved = 1;
-                    break;
+                ord[vi] = (FiltColWt){vi, w};
+            }
+            /* Sort ascending by Hamming weight (try lightest dependencies first) */
+            for (int a = 0; a < nv; ++a) {
+                for (int b = a + 1; b < nv; ++b) {
+                    if (ord[b].wt < ord[a].wt) {
+                        FiltColWt t = ord[a]; ord[a] = ord[b]; ord[b] = t;
+                    }
                 }
             }
+            int n_try = (nv < 16) ? nv : 16;
+            int sqrt_thr = (thr < 8) ? thr : 8;
+            if (sqrt_thr > n_try) sqrt_thr = n_try;
+            if (sqrt_thr < 1) sqrt_thr = 1;
+            volatile int sqrt_found = 0;
+
+            double tsq0 = omp_get_wtime();
+            #pragma omp parallel num_threads(sqrt_thr) if(n_try > 1 && sqrt_thr > 1)
+            {
+                mpz_t loc_fac;
+                mpz_init(loc_fac);
+                int *chosen = (int *)malloc((size_t)n_act_rels * sizeof(int));
+                #pragma omp for schedule(dynamic, 1)
+                for (int oi = 0; oi < n_try; ++oi) {
+                    int done = 0;
+                    #pragma omp atomic read
+                    done = sqrt_found;
+                    if (done || omp_get_wtime() >= deadline || !chosen) continue;
+                    int vi = ord[oi].col;
+                    uint64_t vm = 1ULL << vi;
+                    int nc = 0;
+                    for (int j = 0; j < n_act_rels; ++j) {
+                        if (deps_out[j] & vm) chosen[nc++] = act_rel_idx[j];
+                    }
+                    int f_rc = extract_gnfs_factor_from_rel_subset(
+                        N, m_root, &side0, &side1, has_field2 ? &side2 : NULL, rels, chosen, nc, use_mont_sqrt, loc_fac
+                    );
+                    if (f_rc == 1) {
+                        #pragma omp critical(gnfs_sqrt_win)
+                        {
+                            int already = 0;
+                            #pragma omp atomic read
+                            already = sqrt_found;
+                            if (!already) {
+                                mpz_set(factor_out, loc_fac);
+                                #pragma omp atomic write
+                                sqrt_found = 1;
+                            }
+                        }
+                    }
+                }
+                free(chosen);
+                mpz_clear(loc_fac);
+            }
+            if (sqrt_found) solved = 1;
             total_sqrt_ms += (omp_get_wtime() - tsq0) * 1000.0;
-            free(chosen);
         }
         free(deps_out);
         free(act_rel_idx);
@@ -4352,6 +5548,19 @@ static int run_gnfs_core(
     }
 
     double t_end = omp_get_wtime();
+    if (do_profile) {
+        fprintf(
+            stderr,
+            "[GNFS_PROFILE] thr=%d sq=%lld rels=%d(f=%lld,1=%lld,2=%lld) mat=%dx%d | "
+            "cpu_ms: sq_setup=%.1f norm=%.1f t1=%.1f t2=%.1f scan=%.1f td0=%.1f td1=%.1f cofac=%.1f | "
+            "wall_ms: filter=%.1f la=%.1f sqrt=%.1f | surv=%lld pass0=%lld pass1=%lld\n",
+            thr, prof_sq_done, n_rels, (long long)cnt_full, (long long)cnt_1lp, (long long)cnt_2lp,
+            last_m_act, last_n_act,
+            prof_sq_setup_ms, prof_norm_ms, prof_t1_ms, prof_t2_ms, prof_scan_ms, prof_td0_ms, prof_td1_ms, prof_cofac_ms,
+            prof_filter_ms, total_linalg_ms - prof_filter_ms, total_sqrt_ms,
+            prof_surv, prof_pass0, prof_pass1
+        );
+    }
     if (stats_out) {
         stats_out[0] = (double)side0.n_fb_cols;
         stats_out[1] = (double)(side1.n_fb_cols + (has_field2 ? side2.n_fb_cols : 0));

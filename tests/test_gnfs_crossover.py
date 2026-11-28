@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 import pytest
-from sympy import integer_nthroot, nextprime
+from sympy import integer_nthroot, isprime, nextprime
 
 from research.factoring.classical_titans_lab import _make_primitive, exact_poly_resultant, gnfs_base_m_poly
 from research.factoring.gnfs_engine import (
@@ -19,7 +19,9 @@ from research.factoring.gnfs_engine import (
     kleinjung_deg4_evolved,
     montgomery_two_quadratics_evolved,
     test_alg_sqrt_standalone_c as run_alg_sqrt_standalone_c,
+    test_filter_c as run_filter_c,
     test_fk_enum_c as run_fk_enum_c,
+    test_mr64_c as run_mr64_c,
 )
 from research.factoring.math_utils import generate_balanced_semiprime, verify_factorization
 
@@ -29,14 +31,14 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_fk_lattice_enum_parity_200_cases():
     rng = random.Random(202611)
     cases: list[tuple[int, int, int, int]] = []
-    for i_q, j_q in ((512, 64), (1024, 192), (2048, 256)):
+    for i_q, j_q in ((512, 64), (1024, 192), (2048, 384), (4096, 512)):
         w = 2 * i_q
         for p in (int(nextprime(w)), int(nextprime(w + 73)), int(nextprime(45000))):
             for rh in (0, 1, p // 2, p - 1):
                 cases.append((p, rh, i_q, j_q))
-    while len(cases) < 220:
-        i_q = rng.choice((512, 1024, 2048))
-        j_q = rng.choice((64, 128, 256))
+    while len(cases) < 236:
+        i_q = rng.choice((512, 1024, 2048, 4096))
+        j_q = rng.choice((64, 128, 384, 512))
         p = int(nextprime(rng.randint(2 * i_q, 180000)))
         rh = rng.randrange(0, p)
         cases.append((p, rh, i_q, j_q))
@@ -50,6 +52,73 @@ def test_fk_lattice_enum_parity_200_cases():
             for x in range(x0, w, p):
                 exp.add((x, j))
         assert got == exp, f"FK parity mismatch for p={p}, rh={rh}, I_q={i_q}, J_q={j_q}"
+
+
+def test_mr64_montgomery_exact_parity():
+    rng = random.Random(20261128)
+    candidates: list[int] = list(range(0, 64))
+    candidates.extend([
+        2047, 1373653, 25326001, 3215031751, 2152302898747,
+        3474749660383, 341550071728321, 3825123056546413051,
+        (1 << 32) - 5, (1 << 32) - 1, (1 << 32) + 15,
+        (1 << 48) - 59, (1 << 63) - 25, (1 << 63) + 29, (1 << 64) - 59,
+    ])
+    for bits in (16, 31, 32, 33, 48, 63, 64):
+        lo = 1 << (bits - 1)
+        hi = (1 << bits) - 1
+        for _ in range(30):
+            v = rng.randint(lo, hi) | 1
+            candidates.append(v)
+            if v < (1 << 63):
+                p = int(nextprime(rng.randint(1 << max(4, bits // 2 - 2), 1 << (bits // 2))))
+                q = int(nextprime(rng.randint(1 << max(4, bits // 2 - 2), 1 << (bits // 2))))
+                if p * q < (1 << 64):
+                    candidates.append(p * q)
+
+    for v in candidates:
+        assert run_mr64_c(v) == bool(isprime(v)), f"gnfs_mr64 parity mismatch at {v}"
+
+
+def test_cavallar_filter_and_merge_exact_nullspace():
+    rng = random.Random(20260404)
+    n_base = 80
+    # Base core dense-ish sparse GF(2) columns with dependent closure
+    base_cols: list[list[int]] = []
+    for _ in range(210):
+        rows = sorted(rng.sample(range(n_base), 6))
+        base_cols.append(rows)
+
+    # Inject 2-LP, 3-LP, and 4-LP chain groups sharing LP rows >= n_base
+    lp_row = n_base
+    cols: list[list[int]] = list(base_cols)
+    # 2-way chains: pairs sharing a single LP row
+    for _ in range(35):
+        r = lp_row
+        lp_row += 1
+        c1 = sorted(rng.sample(range(n_base), 4)) + [r]
+        c2 = sorted(rng.sample(range(n_base), 4)) + [r]
+        cols.extend([c1, c2])
+    # 3-way and 4-way clique merges via weight-3 / weight-4 LP rows
+    for mult in (3, 4):
+        for _ in range(20):
+            r = lp_row
+            lp_row += 1
+            hub = sorted(rng.sample(range(n_base), 3)) + [r]
+            cols.append(hub)
+            for _ in range(mult - 1):
+                c_k = sorted(rng.sample(range(n_base), 4)) + [r]
+                cols.append(c_k)
+    # Singleton dead-end LP rows that Cavallar singleton removal must prune safely
+    for _ in range(25):
+        r = lp_row
+        lp_row += 1
+        cols.append(sorted(rng.sample(range(n_base), 4)) + [r])
+
+    res = run_filter_c(lp_row, cols)
+    assert res["n_merges"] > 0
+    assert 0 < res["m_act"] < len(cols)
+    assert res["n_vecs"] >= 8
+    assert res["verified_vecs"] == res["n_vecs"]
 
 
 @pytest.mark.parametrize("bits", [128, 160, 224, 256])
@@ -133,8 +202,12 @@ def test_gnfs_crossover_json_and_report_integrity():
     assert poly_rows[-1]["kleinjung_14"]["skewed_log2_norm_sum"] < poly_rows[-1]["montgomery_22"]["skewed_log2_norm_sum"]
 
     xover = data["siqs_vs_gnfs_crossover"]
+    ca = xover["crossover_analysis"]
     k14_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq"] if r["solve_rate"] > 0.0]
-    assert max(r["bits"] for r in k14_solved) >= 256
+    assert max(r["bits"] for r in k14_solved) >= 280
+    assert ca["live_crossover_observed"] is True
+    assert float(ca["min_gnfs_to_siqs_ratio"]) < 1.0
+    assert int(ca["highest_k14_solved_bits"]) >= 280
 
     html = rpath.read_text()
     assert "<svg" in html

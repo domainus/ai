@@ -198,6 +198,24 @@ def _ensure_compiled() -> ctypes.CDLL | None:
         ]
         f_fk.restype = ctypes.c_int
 
+        f_mr = lib.gnfs_test_mr64_c
+        f_mr.argtypes = [ctypes.c_uint64]
+        f_mr.restype = ctypes.c_int
+
+        f_flt = lib.gnfs_test_filter_c
+        f_flt.argtypes = [
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_int32),
+            ctypes.POINTER(ctypes.c_int32),
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_int),
+        ]
+        f_flt.restype = ctypes.c_int
+
         _LIB = lib
     except Exception as exc:
         _COMPILE_ERROR = str(exc)
@@ -246,6 +264,56 @@ def test_fk_enum_c(p: int, rh: int, i_q: int, j_q: int, max_out: int = 16384) ->
     if cnt < 0:
         raise RuntimeError(f"gnfs_test_fk_enum_c returned {cnt} for p={p}, rh={rh}, I_q={i_q}, J_q={j_q}")
     return [(int(ox[k]), int(oj[k])) for k in range(cnt)]
+
+
+def test_mr64_c(n: int) -> bool:
+    """Invoke C99 CIOS Montgomery Miller-Rabin 64-bit primality test."""
+    lib = _ensure_compiled()
+    if lib is None:
+        raise RuntimeError(f"GNFS engine unavailable: {_COMPILE_ERROR}")
+    return bool(int(lib.gnfs_test_mr64_c(ctypes.c_uint64(int(n)))))
+
+
+def test_filter_c(n_rows: int, cols: list[list[int]]) -> dict[str, int]:
+    """Invoke C99 Cavallar 2/3/4-way filter + Block Lanczos solver and verify GF(2) nullspace vectors."""
+    lib = _ensure_compiled()
+    if lib is None:
+        raise RuntimeError(f"GNFS engine unavailable: {_COMPILE_ERROR}")
+    n_cols = len(cols)
+    flat: list[int] = []
+    ptr = [0]
+    for col in cols:
+        flat.extend(int(r) for r in col)
+        ptr.append(len(flat))
+    c_ptr = (ctypes.c_int32 * (n_cols + 1))(*ptr)
+    c_rows = (ctypes.c_int32 * (len(flat) if flat else 1))(*(flat if flat else [0]))
+    m_out = ctypes.c_int(0)
+    n_out = ctypes.c_int(0)
+    merges_out = ctypes.c_int(0)
+    vecs_out = ctypes.c_int(0)
+    ver_out = ctypes.c_int(0)
+    rc = int(
+        lib.gnfs_test_filter_c(
+            ctypes.c_int(int(n_rows)),
+            ctypes.c_int(int(n_cols)),
+            c_ptr,
+            c_rows,
+            ctypes.byref(m_out),
+            ctypes.byref(n_out),
+            ctypes.byref(merges_out),
+            ctypes.byref(vecs_out),
+            ctypes.byref(ver_out),
+        )
+    )
+    if rc != 0:
+        raise RuntimeError(f"gnfs_test_filter_c failed with {rc}")
+    return {
+        "m_act": int(m_out.value),
+        "n_act": int(n_out.value),
+        "n_merges": int(merges_out.value),
+        "n_vecs": int(vecs_out.value),
+        "verified_vecs": int(ver_out.value),
+    }
 
 
 def test_alg_sqrt_standalone_c(
@@ -681,17 +749,17 @@ def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
             128: (2100, 3400, 2048, 320),
             144: (3100, 5200, 2048, 384),
             160: (4500, 7500, 2048, 384),
-            176: (7500, 12500, 2048, 512),
-            192: (12000, 20000, 2048, 768),
-            208: (45000, 72000, 2048, 1024),
-            224: (75000, 120000, 2048, 1024),
-            240: (110000, 180000, 2048, 1024),
-            256: (150000, 240000, 2048, 1024),
-            264: (200000, 320000, 2048, 1024),
-            272: (225000, 360000, 2048, 1024),
-            280: (250000, 400000, 2048, 1024),
-            288: (275000, 440000, 2048, 1024),
-            300: (300000, 480000, 2048, 1024),
+            176: (7500, 12500, 2048, 384),
+            192: (12000, 20000, 2048, 384),
+            208: (45000, 72000, 2048, 384),
+            224: (75000, 120000, 2048, 384),
+            240: (110000, 180000, 2048, 384),
+            256: (150000, 240000, 2048, 384),
+            264: (175000, 285000, 2048, 384),
+            272: (210000, 340000, 2048, 384),
+            280: (230000, 370000, 2048, 512),
+            288: (230000, 360000, 2048, 512),
+            300: (260000, 420000, 2048, 512),
         }
     elif mode in ("evolved_13_sq_1lp", "evolved_13_sq_2lp", "mnfs_v2"):
         table = {
