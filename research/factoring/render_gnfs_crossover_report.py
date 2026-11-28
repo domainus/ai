@@ -387,7 +387,7 @@ def _build_stage_breakdown_svg(xover: dict[str, Any]) -> str:
 
     lines.append(
         f'<text x="{pad_l + pw / 2:.1f}" y="{H - 4}" text-anchor="middle" '
-        f'fill="var(--muted-foreground)" font-size="8.0">GNFS (1,4) Stage Time Share Across Modulus Bits</text>'
+        f'fill="var(--muted-foreground)" font-size="8.0">GNFS v6 (1,4) Stage Time Share Across Modulus Bits</text>'
     )
     lines.append("</svg>")
     return "\n".join(lines)
@@ -597,6 +597,9 @@ def build_html(data: dict[str, Any]) -> str:
     top_poly = poly_ladder["rows"][-1]
     top_poly_bits = int(top_poly["bits"])
     k_top = top_poly["kleinjung_14"]["skewed_log2_norm_sum"]
+    k5_top_v = top_poly.get("kleinjung_15", {}).get("skewed_log2_norm_sum")
+    a_top_v = top_poly.get("kleinjung_auto", {}).get("skewed_log2_norm_sum")
+    a_top_deg = int(top_poly.get("kleinjung_auto", {}).get("chosen_degree", 4))
     m_top = top_poly["montgomery_22"]["skewed_log2_norm_sum"]
     b_top = top_poly["base_m_13"]["skewed_log2_norm_sum"]
     low_poly_bits = int(poly_ladder["rows"][0]["bits"])
@@ -666,13 +669,17 @@ def build_html(data: dict[str, Any]) -> str:
     g_288 = gpu_by_b.get(288)
     g_300 = gpu_by_b.get(300)
     g_320 = gpu_by_b.get(320)
+    g_332 = gpu_by_b.get(332)
     b39_ref = ca.get("baseline_39dccd0_ref") or {}
     b2f_ref = ca.get("baseline_2f20bef_ref") or {}
     bb9_ref = ca.get("baseline_b91ceab_ref") or {}
+    b08_ref = ca.get("baseline_080bd9c_ref") or {}
     b39_272 = (b39_ref.get("wall_ms_by_bits") or {}).get("272")
     b2f_272 = (b2f_ref.get("wall_ms_by_bits") or {}).get("272")
     b2f_280 = (b2f_ref.get("wall_ms_by_bits") or {}).get("280")
     bb9_288 = (bb9_ref.get("wall_ms_by_bits") or {}).get("288")
+    b08_288 = (b08_ref.get("wall_ms_by_bits") or {}).get("288")
+    b08_320 = (b08_ref.get("wall_ms_by_bits") or {}).get("320")
     sieve_opt_note = ""
     if k_272 and b39_272 and k_272.get("solve_rate", 0.0) > 0.0:
         sp272_39 = float(b39_272) / max(1.0, float(k_272["wall_ms"]))
@@ -688,29 +695,37 @@ def build_html(data: dict[str, Any]) -> str:
             else ""
         )
         w300_part = (
-            f"; new 300b CPU frontier {_fmt_ms(float(k_300['wall_ms']))}"
+            f"; 300b CPU {_fmt_ms(float(k_300['wall_ms']))}"
             if (k_300 and k_300.get("solve_rate", 0.0) > 0.0)
             else ""
         )
         sieve_opt_note = (
-            f"<li><strong>Non-monic Kleinjung polyselect (<code>l1&gt;1</code>, K=128) + AVX2 lattice sieve:</strong> "
-            f"Eliminating K=24 quadrature aliasing and allowing non-monic <code>l1&gt;1</code> roots unlocked higher-yield polys: "
+            f"<li><strong>Non-monic Kleinjung polyselect (Pool A2/A3 <code>l1&gt;1</code>, K=128) + AVX2 sieve:</strong> "
             f"272b {_fmt_ms(float(b39_272))} (<code>39dccd0</code>){v3_part} &rarr; {_fmt_ms(float(k_272['wall_ms']))} "
             f"({sp272_39:.2f}x){w280_part}{w288_part}{w300_part}.</li>"
         )
     gpu_opt_note = ""
     if top_gpu:
         g_parts: list[str] = []
-        if g_288 and k_288 and g_288.get("solve_rate", 0.0) > 0.0 and k_288.get("solve_rate", 0.0) > 0.0:
+        if g_288 and b08_288 and g_288.get("solve_rate", 0.0) > 0.0:
+            sp288_08 = float(b08_288) / max(1.0, float(g_288["wall_ms"]))
+            g_parts.append(f"288b {_fmt_ms(float(b08_288))} (<code>080bd9c</code>) &rarr; {_fmt_ms(float(g_288['wall_ms']))} ({sp288_08:.2f}x)")
+        elif g_288 and k_288 and g_288.get("solve_rate", 0.0) > 0.0 and k_288.get("solve_rate", 0.0) > 0.0:
             g_parts.append(f"288b in {_fmt_ms(float(g_288['wall_ms']))} ({float(k_288['wall_ms'])/float(g_288['wall_ms']):.2f}x vs CPU)")
-        if g_300 and k_300 and g_300.get("solve_rate", 0.0) > 0.0 and k_300.get("solve_rate", 0.0) > 0.0:
-            g_parts.append(f"300b in {_fmt_ms(float(g_300['wall_ms']))} ({float(k_300['wall_ms'])/float(g_300['wall_ms']):.2f}x vs CPU)")
-        if g_320 and g_320.get("solve_rate", 0.0) > 0.0:
-            g_parts.append(f"320b (97d) in {_fmt_ms(float(g_320['wall_ms']))}")
+        if g_320 and b08_320 and g_320.get("solve_rate", 0.0) > 0.0:
+            sp320_08 = float(b08_320) / max(1.0, float(g_320["wall_ms"]))
+            la08 = float(b08_ref.get("t_linalg_ms_320b", 48510.0))
+            g_parts.append(
+                f"320b {_fmt_ms(float(b08_320))} &rarr; {_fmt_ms(float(g_320['wall_ms']))} ({sp320_08:.2f}x, LA {_fmt_ms(la08)} &rarr; {_fmt_ms(float(g_320['t_linalg_ms']))})"
+            )
+        if g_332 and g_332.get("solve_rate", 0.0) > 0.0:
+            g_parts.append(
+                f"<strong>332b (100 decimal digits)</strong> in {_fmt_ms(float(g_332['wall_ms']))} ({int(g_332['n_rels']):,} rels, {g_332['m_act']//1000}k&times;{g_332['n_act']//1000}k mat)"
+            )
         detail_g = "; ".join(g_parts) if g_parts else f"{top_gpu['bits']}b in {_fmt_ms(float(top_gpu['wall_ms']))}"
         gpu_opt_note = (
-            f"<li><strong>RTX 5080 NVRTC 2-pass shared-memory Special-Q sieve:</strong> "
-            f"Dynamic CUDA kernel compilation with packed <code>u32</code> FB hits achieves &gt;99.7% CPU survivor parity: {detail_g}.</li>"
+            f"<li><strong>GPU Side-0 <code>u128</code> filter + CUDA GF(2) Block Lanczos &amp; weight-6/7 Cavallar (v6):</strong> "
+            f"In-kernel <code>kernel_filter_side0</code> (~14x&ndash;16.5x PCIe reduction) and 6-kernel GPU Block Lanczos drove RTX 5080 speedups: {detail_g}.</li>"
         )
     poly_me_note = ""
     if "kleinjung_15" in top_poly and "murphy_e" in top_poly["kleinjung_14"] and "murphy_e" in top_poly["kleinjung_15"]:
@@ -718,28 +733,43 @@ def build_html(data: dict[str, Any]) -> str:
         me5 = float(top_poly["kleinjung_15"]["murphy_e"])
         k5_top = top_poly["kleinjung_15"]["skewed_log2_norm_sum"]
         l1_top = int(top_poly["kleinjung_14"].get("l1", 1))
-        me_cmp = f"out-yields ({me4 / max(1e-30, me5):.2f}x)" if me4 >= me5 else f"trails ({me4 / max(1e-30, me5):.2f}x)"
+        me_cmp = f"leads ({me4 / max(1e-30, me5):.2f}x)" if me4 >= me5 else f"crosses over to deg-5 ({me5 / max(1e-30, me4):.2f}x E)"
         poly_me_note = (
-            f"<li><strong>K=128 Dickman-&rho; Murphy-&Epsilon; polynomial ranking through {top_poly_bits}b:</strong> Non-monic deg-4 "
-            f"(<code>kleinjung_14</code>, <code>l1={l1_top}</code>: {k_top:.1f}b norm, Murphy-&Epsilon; {me4:.2e}) {me_cmp} monic deg-5 "
-            f"(<code>kleinjung_15</code>: {k5_top:.1f}b norm, Murphy-&Epsilon; {me5:.2e}) at {top_poly_bits}b.</li>"
+            f"<li><strong>Kleinjung-2008 Pool A3 (<code>l1=p1&middot;p2&middot;p3</code>) + deg-5 quadratic rotation (160b&ndash;{top_poly_bits}b):</strong> "
+            f"At {top_poly_bits}b, non-monic deg-4 (<code>l1={l1_top:,}</code>: {k_top:.1f}b norm, Murphy-&Epsilon; {me4:.2e}) {me_cmp} "
+            f"(<code>kleinjung_15</code>: {k5_top:.1f}b norm, Murphy-&Epsilon; {me5:.2e}; <code>kleinjung_auto</code> selects deg-{a_top_deg}).</li>"
         )
     all_xover_bits = all_table_bits
     min_xb, max_xb = min(all_xover_bits), max(all_xover_bits)
 
-    peak_lbl = f"{top_gpu['bits']}b GPU / {top_k14['bits']}b CPU" if top_gpu else f"{top_k14['bits']}b in {_fmt_ms(float(top_k14['wall_ms']))}"
+    peak_lbl = (
+        f"{top_gpu['bits']}b (100d) GPU"
+        if (top_gpu and int(top_gpu["bits"]) >= 332)
+        else (f"{top_gpu['bits']}b GPU / {top_k14['bits']}b CPU" if top_gpu else f"{top_k14['bits']}b CPU")
+    )
     peak_sub = (
-        f"RTX 5080 {_fmt_ms(float(top_gpu['wall_ms']))} &middot; CPU {_fmt_ms(float(top_k14['wall_ms']))}"
+        f"RTX 5080 {_fmt_ms(float(top_gpu['wall_ms']))} &middot; {top_k14['bits']}b CPU {_fmt_ms(float(top_k14['wall_ms']))}"
         if top_gpu
         else f"K14 (1,4) &middot; LA {_fmt_ms(float(top_k14['t_linalg_ms']))} &middot; Sqrt {_fmt_ms(float(top_k14['t_sqrt_ms']))}"
     )
     conv_sub = f"{cross_lbl} &middot; GPU {min_gpu_ratio:.2f}x" if min_gpu_ratio is not None else f"{cross_lbl} (L[1/3] vs L[1/2])"
 
+    poly_kpi_val = (
+        f"{a_top_v:.1f}b d{a_top_deg} vs {k_top:.1f}b"
+        if (a_top_v is not None and a_top_deg == 5)
+        else (f"{k_top:.1f}b vs {m_top:.1f}b")
+    )
+    poly_kpi_sub = (
+        f"auto d5 vs d4 ({b_top:.1f}b base-m)"
+        if (a_top_v is not None and a_top_deg == 5)
+        else f"l1&gt;1 (1,4) vs (2,2) ({b_top:.1f}b base-m)"
+    )
+
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>GNFS v5 Polyselect, 300b CPU &amp; RTX 5080 GPU Scaling Report</title>
+<title>GNFS v6: GPU Side-0 Filter, CUDA Lanczos &amp; 100-Digit Frontier</title>
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
@@ -789,7 +819,7 @@ def build_html(data: dict[str, Any]) -> str:
       <div class="kpi-sub">{_esc(_fmt_ms(base_sqrt_ms))} &rarr; {_esc(_fmt_ms(new_sqrt_160_ms))} real dep</div>
     </div>
     <div class="kpi">
-      <div class="kpi-lbl">Peak GNFS v5 Solved</div>
+      <div class="kpi-lbl">Peak GNFS v6 Solved</div>
       <div class="kpi-val" style="color:var(--chart-2)">{_esc(peak_lbl)}</div>
       <div class="kpi-sub">{peak_sub}</div>
     </div>
@@ -800,13 +830,13 @@ def build_html(data: dict[str, Any]) -> str:
     </div>
     <div class="kpi">
       <div class="kpi-lbl">{top_poly_bits}b Poly Norm Sum</div>
-      <div class="kpi-val" style="color:var(--chart-3)">{k_top:.1f}b vs {m_top:.1f}b</div>
-      <div class="kpi-sub">l1&gt;1 (1,4) vs (2,2) ({b_top:.1f}b base-m)</div>
+      <div class="kpi-val" style="color:var(--chart-3)">{poly_kpi_val}</div>
+      <div class="kpi-sub">{poly_kpi_sub}</div>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-title">SIQS Turbo v2 vs GNFS v5 CPU &amp; RTX 5080 Scaling ({min_xb}b&ndash;{max_xb}b)</div>
+    <div class="card-title">SIQS Turbo v2 vs GNFS v6 CPU &amp; RTX 5080 Scaling ({min_xb}b&ndash;{max_xb}b)</div>
     <div class="card-sub">Left: Verified wall-clock times (log10 ms) on identical balanced semiprimes. Right: GNFS CPU &amp; RTX 5080 / SIQS Turbo v2 {(f"runtime ratios below 1.0x parity from {ca['live_crossover_bits']}b onward." if ca.get('live_crossover_bits') is not None else "runtime ratios closing toward parity.")}</div>
     <div class="grid-2">
       <div>{svg_xover}</div>
@@ -815,7 +845,7 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">GNFS v5 CPU Stage Breakdown &amp; Algebraic Square-Root Ablation</div>
+    <div class="card-title">GNFS v6 CPU Stage Breakdown &amp; Algebraic Square-Root Ablation</div>
     <div class="card-sub">Left: Sieve, Block Lanczos, Rational+Hensel Sqrt, and Setup+Poly time share. Right: Signed binary product tree fix vs buggy 580caf6 leaf-mod and Montgomery ideal-LLL.</div>
     <div class="grid-2">
       <div>{svg_stages}</div>
@@ -824,8 +854,8 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">Polynomial Norm Ladder ({low_poly_bits}b&ndash;{top_poly_bits}b): Non-Monic Kleinjung (1,4) &amp; (1,5) vs Montgomery (2,2)</div>
-    <div class="card-sub">K=128 Dickman-&rho; Murphy-&Epsilon; + 2D root-sieve compares non-monic degree-4 (<code>l1&gt;1</code>) vs monic degree-5 norms through {top_poly_bits} bits.</div>
+    <div class="card-title">Polynomial Norm Ladder ({low_poly_bits}b&ndash;{top_poly_bits}b): Kleinjung-2008 Pool A3 &amp; Degree-5 Auto-Crossover</div>
+    <div class="card-sub">K=128 Dickman-&rho; Murphy-&Epsilon; + 2D/3D root-sieve compares non-monic degree-4 (<code>l1=p1&middot;p2(&middot;p3)</code>) vs quadratically rotated degree-5 through {top_poly_bits}b.</div>
     <div>{svg_poly}</div>
   </div>
 

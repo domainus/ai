@@ -23,6 +23,7 @@ from research.factoring.gnfs_engine import (
     dickman_rho,
     gnfs_factor,
     gnfs_gpu_available,
+    kleinjung_auto_evolved,
     kleinjung_deg4_evolved,
     kleinjung_deg5_evolved,
     kleinjung_polyselect_c,
@@ -31,6 +32,7 @@ from research.factoring.gnfs_engine import (
     test_filter_c as run_filter_c,
     test_fk_avx2_c as run_fk_avx2_c,
     test_fk_enum_c as run_fk_enum_c,
+    test_gpu_lanczos_parity_c as run_gpu_lanczos_parity_c,
     test_gpu_sieve_parity_c as run_gpu_sieve_parity_c,
     test_mr64_c as run_mr64_c,
     test_safegcd_rh_c as run_safegcd_rh_c,
@@ -344,9 +346,10 @@ def test_gnfs_crossover_json_and_report_integrity():
     assert any(r["bits"] == 160 and not r["use_mont_sqrt"] and r["solved"] and r["t_sqrt_ms"] < 250.0 for r in ab["real_dependency_ablation"])
 
     poly_rows = data["poly_ladder"]["rows"]
-    assert len(poly_rows) >= 11 and poly_rows[-1]["bits"] == 332
+    assert len(poly_rows) >= 11 and poly_rows[-1]["bits"] == 384
     assert poly_rows[-1]["kleinjung_14"]["skewed_log2_norm_sum"] < poly_rows[-1]["montgomery_22"]["skewed_log2_norm_sum"]
     assert "kleinjung_15" in poly_rows[-1]
+    assert "kleinjung_auto" in poly_rows[-1]
     assert int(poly_rows[-1]["kleinjung_14"].get("l1", 1)) >= 1
     assert float(poly_rows[-1]["kleinjung_14"]["murphy_e"]) > 0.0
     assert float(poly_rows[-1]["kleinjung_15"]["murphy_e"]) > 0.0
@@ -356,13 +359,14 @@ def test_gnfs_crossover_json_and_report_integrity():
     k14_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq"] if r["solve_rate"] > 0.0]
     gpu_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq_gpu"] if r["solve_rate"] > 0.0]
     assert max(r["bits"] for r in k14_solved) >= 300
-    assert max(r["bits"] for r in gpu_solved) >= 320
+    assert max(r["bits"] for r in gpu_solved) >= 332
     assert ca["live_crossover_observed"] is True
     assert float(ca["min_gnfs_to_siqs_ratio"]) < 0.55
     assert int(ca["highest_k14_solved_bits"]) >= 300
-    assert int(ca["highest_k14_gpu_solved_bits"]) >= 320
+    assert int(ca["highest_k14_gpu_solved_bits"]) >= 332
     assert "baseline_2f20bef_ref" in ca
     assert "baseline_b91ceab_ref" in ca
+    assert "baseline_080bd9c_ref" in ca
 
     html = rpath.read_text()
     assert "<svg" in html
@@ -415,4 +419,51 @@ def test_gpu_sieve_parity_and_e2e_cuda():
     n128, _, _ = generate_balanced_semiprime(128, random.Random(9478))
     res = gnfs_factor(n128, mode="kleinjung_14_sq", timeout_s=25.0, use_gpu=True)
     assert res.solved, "GPU kleinjung_14_sq failed at 128b"
+    assert verify_factorization(n128, res.factors)
+
+
+def test_gpu_lanczos_parity_and_vram_hygiene():
+    assert gnfs_gpu_available(), "CUDA/NVRTC GPU unavailable"
+    for m_rows, n_cols, seed in ((10000, 10200, 9488), (20000, 20200, 9489)):
+        res = run_gpu_lanczos_parity_c(m_rows, n_cols, seed=seed)
+        assert res["n_vecs"] >= 32, f"Insufficient nullspace vectors for {m_rows}x{n_cols}: {res}"
+        assert res["bad_rows"] == 0, f"GF(2) B*x != 0 for {m_rows}x{n_cols}: {res}"
+        assert res["vram_leak_kb"] < 64.0, f"VRAM leak detected: {res}"
+
+
+def test_kleinjung_2008_pool_a3_and_auto_dispatch():
+    for bits in (288, 332):
+        n, _, _ = generate_balanced_semiprime(bits, random.Random(9460 + bits))
+        for deg in (4, 5):
+            poly = kleinjung_polyselect_c(n, degree=deg)
+            assert poly is not None, f"kleinjung_polyselect_c returned None at {bits}b deg={deg}"
+            f = _make_primitive(poly["f"])
+            g = _make_primitive(poly["g"])
+            assert len(f) == deg + 1 and f[deg] != 0 and len(g) == 2
+            assert _is_irreducible_over_q_small(f)
+            assert abs(exact_poly_resultant(g, f)) == n
+            b0_p, b1_p, a_lim_p, b_lim_p = _select_gnfs_params(bits, f"kleinjung_1{deg}_sq")
+            me_py = compute_murphy_e(
+                g,
+                f,
+                skew=float(poly["skew"]),
+                b0=float(max(500, b0_p)),
+                b1=float(max(700, b1_p)),
+                area=float(max(200000, 2 * a_lim_p * b_lim_p)),
+                q_avg=float(max(b1_p * 3.0, 20000.0)),
+                alpha_f=float(poly["alpha"]),
+                n_samples=128,
+            )
+            assert abs(me_py - float(poly["murphy_e"])) / max(1e-30, me_py) < 1e-4
+
+    n352, _, _ = generate_balanced_semiprime(352, random.Random(9499))
+    auto_p = kleinjung_auto_evolved(n352)
+    assert auto_p["chosen_degree"] in (4, 5)
+    assert auto_p["murphy_e_deg4"] is not None and auto_p["murphy_e_deg5"] is not None
+    exp_deg = 5 if auto_p["murphy_e_deg5"] > auto_p["murphy_e_deg4"] else 4
+    assert auto_p["chosen_degree"] == exp_deg
+
+    n128, _, _ = generate_balanced_semiprime(128, random.Random(9480))
+    res = gnfs_factor(n128, mode="kleinjung_auto_sq", timeout_s=25.0, use_gpu=True)
+    assert res.solved, "GPU kleinjung_auto_sq failed at 128b"
     assert verify_factorization(n128, res.factors)

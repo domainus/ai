@@ -1,9 +1,9 @@
 /*
  * C99 + GMP + OpenMP Non-Monic Kleinjung & Wide-Monic GNFS Polynomial Selection
  * Combines:
- *   Pool A: Kleinjung (2006) non-monic l1 = p1*p2 collision search (bits >= 180)
+ *   Pool A: Kleinjung (2006) l1 = p1*p2 & Kleinjung (2008) l1 = p1*p2*p3 search
  *   Pool B: Wide 23-smooth a_d monic search (l1 = 1)
- *   Stage 2: 2D projective root-sieve f(x) + (u*x + v)*(l1*x - l0) + exact Murphy-alpha + Dickman-rho Murphy-E
+ *   Stage 2: 2D/3D projective root-sieve f(x) + (w*x^2 + u*x + v)*(l1*x - l0) + Murphy-alpha + Murphy-E
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,9 +33,9 @@ typedef struct {
 typedef struct {
     double score;
     uint32_t ad;
-    uint64_t p1;
-    uint64_t p2;
-    uint64_t rcrt;
+    uint64_t l1;
+    int64_t e_or_rcrt;
+    int is_e_direct;
 } NMHit;
 
 typedef struct {
@@ -49,6 +49,7 @@ typedef struct {
     int cand_idx;
     int u;
     int v;
+    int w;
 } RotHit;
 
 static double g_rho_tab[PS_DICKMAN_STEPS + 1];
@@ -569,6 +570,75 @@ static int ps_build_nonmonic_cand(const mpz_t N, int deg, uint32_t ad, uint64_t 
     return ok;
 }
 
+static int ps_build_nonmonic_from_E(const mpz_t N, int deg, uint32_t ad, uint64_t l1, int64_t E_int, mpz_t f[PS_MAX_COEFF], mpz_t l0_out) {
+    uint64_t M = (uint64_t)deg * (uint64_t)ad;
+    uint64_t inv_l1 = ps_invmod64(l1 % M, M);
+    if (inv_l1 == 0ULL) return 0;
+    int64_t rem_M = E_int % (int64_t)M;
+    if (rem_M < 0) rem_M += (int64_t)M;
+    uint64_t a_u = ps_mulmod64((uint64_t)rem_M, inv_l1, M);
+    int64_t a_dm1 = (a_u > (M >> 1)) ? ((int64_t)a_u - (int64_t)M) : (int64_t)a_u;
+    __int128 num = (__int128)E_int - (__int128)a_dm1 * (__int128)l1;
+    if ((num % (__int128)M) != 0) return 0;
+    int64_t shift_l0 = (int64_t)(num / (__int128)M);
+
+    mpz_t l1z, l1s, mh, l0, R, Tcur, pow_l0, tmp, gn;
+    mpz_init(l1z); mpz_init(l1s); mpz_init(mh); mpz_init(l0);
+    mpz_init(R); mpz_init(Tcur); mpz_init(pow_l0); mpz_init(tmp); mpz_init(gn);
+
+    mpz_set_ui(l1z, (unsigned long)l1);
+    mpz_mul(l1s, l1z, l1z);
+    mpz_tdiv_q_ui(mh, N, (unsigned long)ad);
+    mpz_root(mh, mh, (unsigned long)deg);
+    if (shift_l0 >= 0) mpz_add_ui(l0, mh, (unsigned long)shift_l0);
+    else mpz_sub_ui(l0, mh, (unsigned long)(-shift_l0));
+
+    mpz_gcd(tmp, l0, l1z);
+    mpz_gcd(gn, l1z, N);
+    if (mpz_sgn(l0) <= 0 || mpz_cmp_ui(tmp, 1UL) != 0 || mpz_cmp_ui(gn, 1UL) != 0) {
+        mpz_clear(l1z); mpz_clear(l1s); mpz_clear(mh); mpz_clear(l0);
+        mpz_clear(R); mpz_clear(Tcur); mpz_clear(pow_l0); mpz_clear(tmp); mpz_clear(gn);
+        return 0;
+    }
+
+    mpz_pow_ui(pow_l0, l0, (unsigned long)deg);
+    mpz_mul_ui(tmp, pow_l0, (unsigned long)ad);
+    mpz_sub(R, N, tmp);
+    mpz_pow_ui(pow_l0, l0, (unsigned long)(deg - 1));
+    mpz_mul_si(tmp, pow_l0, (long)a_dm1);
+    mpz_mul(tmp, tmp, l1z);
+    mpz_sub(R, R, tmp);
+    if (!mpz_divisible_p(R, l1s)) {
+        mpz_clear(l1z); mpz_clear(l1s); mpz_clear(mh); mpz_clear(l0);
+        mpz_clear(R); mpz_clear(Tcur); mpz_clear(pow_l0); mpz_clear(tmp); mpz_clear(gn);
+        return 0;
+    }
+    mpz_divexact(Tcur, R, l1s);
+
+    mpz_set_ui(f[deg], (unsigned long)ad);
+    mpz_set_si(f[deg - 1], (long)a_dm1);
+    uint64_t l0p = mpz_fdiv_ui(l0, (unsigned long)l1);
+    for (int i = deg - 2; i >= 1; --i) {
+        mpz_pow_ui(pow_l0, l0, (unsigned long)i);
+        ps_nearest_coeff_mod_l1(Tcur, pow_l0, l1, l0p, i, f[i]);
+        mpz_mul(tmp, f[i], pow_l0);
+        mpz_sub(Tcur, Tcur, tmp);
+        if (!mpz_divisible_p(Tcur, l1z)) {
+            mpz_clear(l1z); mpz_clear(l1s); mpz_clear(mh); mpz_clear(l0);
+            mpz_clear(R); mpz_clear(Tcur); mpz_clear(pow_l0); mpz_clear(tmp); mpz_clear(gn);
+            return 0;
+        }
+        mpz_divexact(Tcur, Tcur, l1z);
+    }
+    mpz_set(f[0], Tcur);
+    mpz_set(l0_out, l0);
+    int ok = (mpz_sgn(f[deg]) > 0 && mpz_sgn(f[0]) != 0);
+
+    mpz_clear(l1z); mpz_clear(l1s); mpz_clear(mh); mpz_clear(l0);
+    mpz_clear(R); mpz_clear(Tcur); mpz_clear(pow_l0); mpz_clear(tmp); mpz_clear(gn);
+    return ok;
+}
+
 static int ps_sieve_primes_up_to(int lim, int *out_p, double *out_logp) {
     uint8_t is_c[512];
     memset(is_c, 0, sizeof(is_c));
@@ -747,9 +817,10 @@ int gnfs_polyselect_c(
     }
     qsort(mon_hits, (size_t)n_ads, sizeof(MonHit), cmp_monhit_asc);
 
-    /* 3. Pool A: Non-Monic Kleinjung (2006) l1 = p1*p2 collision search (bits >= 180) */
-    int n_nm_keep = 0;
+    /* 3. Pool A2: Kleinjung (2006) l1 = p1*p2 (bits >= 180) + Pool A3: Kleinjung (2008) l1 = p1*p2*p3 (bits >= 260) */
+    int n_nm_keep = 0, n_nm3_keep = 0;
     NMHit *nm_top = (NMHit *)calloc(320, sizeof(NMHit));
+    NMHit *nm3_top = (bits >= 260) ? (NMHit *)calloc(220, sizeof(NMHit)) : NULL;
     if (bits >= 180 && nm_top) {
         int nm_primes[512], n_nmp = 0;
         for (int p = 31; p < 8500 && n_nmp < 460; p += 2) {
@@ -853,7 +924,7 @@ int gnfs_polyselect_c(
                                 double sc = fe * pow((double)ad, 0.15);
                                 if (n_loc < 64 || sc < loc[63].score) {
                                     int pos = (n_loc < 64) ? n_loc++ : 63;
-                                    loc[pos] = (NMHit){sc, ad, p1, p2, rcrt};
+                                    loc[pos] = (NMHit){sc, ad, l1, (int64_t)rcrt, 0};
                                     for (int k = pos; k > 0 && loc[k].score < loc[k - 1].score; --k) {
                                         NMHit t = loc[k]; loc[k] = loc[k - 1]; loc[k - 1] = t;
                                     }
@@ -879,12 +950,161 @@ int gnfs_polyselect_c(
             mpz_clear(q); mpz_clear(rem);
         }
         qsort(nm_top, (size_t)n_nm_keep, sizeof(NMHit), cmp_nmhit_asc);
+
+        if (bits >= 260 && nm3_top) {
+            int a3_primes[256], n_a3p = 0;
+            for (int p = 11; p < 3500 && n_a3p < 256; p += 2) {
+                if ((p % degree) != 1) continue;
+                int is_p = 1;
+                for (int d = 3; d * d <= p; d += 2) if ((p % d) == 0) { is_p = 0; break; }
+                if (is_p) a3_primes[n_a3p++] = p;
+            }
+            const int64_t B_DELTA = 1048576LL;
+            const size_t N_WIN = (size_t)(2 * B_DELTA + 1);
+            const uint64_t l1_lo_a3 = 4000ULL, l1_hi_a3 = 30000000ULL;
+
+            #pragma omp parallel
+            {
+                uint8_t *cnt = (uint8_t *)malloc(N_WIN);
+                NMHit loc3[64];
+                int n_loc3 = 0;
+                for (int i = 0; i < 64; ++i) loc3[i].score = 1e9;
+                mpz_t q, rem;
+                mpz_init(q); mpz_init(rem);
+
+                #pragma omp for schedule(dynamic, 2)
+                for (int ai = 0; ai < n_sad; ++ai) {
+                    if (!cnt) continue;
+                    uint32_t ad = small_ads[ai];
+                    mpz_tdiv_q_ui(q, N, (unsigned long)ad);
+                    mpz_root(q, q, (unsigned long)degree);
+                    mpz_pow_ui(rem, q, (unsigned long)degree);
+                    mpz_mul_ui(rem, rem, (unsigned long)ad);
+                    mpz_sub(rem, N, rem);
+                    double qd = mpz_get_d(q);
+                    double den_e = (double)degree * (double)ad * pow(qd, (double)(degree - 1));
+                    double e0 = (den_e > 1.0) ? (mpz_get_d(rem) / den_e) : 0.0;
+                    double e_real = (double)degree * (double)ad * e0;
+                    int64_t E_center = (int64_t)llround(e_real);
+                    if (E_center < 0) E_center = 0;
+
+                    memset(cnt, 0, N_WIN);
+                    uint64_t rmat3[256][5];
+                    uint64_t base_pos[256][5];
+                    uint64_t p2_arr[256];
+                    int rcnt3[256];
+                    int act_pi[256], n_act = 0;
+                    double ad_pen = pow((double)ad, 0.15);
+
+                    for (int pi = 0; pi < n_a3p; ++pi) {
+                        uint64_t p = (uint64_t)a3_primes[pi];
+                        rcnt3[pi] = 0;
+                        if ((ad % p) == 0ULL) continue;
+                        int nr = (degree == 4)
+                            ? ps_roots4_mod_p2(ad, N, p, rmat3[pi])
+                            : ps_roots5_mod_p2(ad, N, p, rmat3[pi]);
+                        if (nr > 0) {
+                            uint64_t p2 = p * p;
+                            p2_arr[pi] = p2;
+                            rcnt3[pi] = nr;
+                            uint64_t mh_p2 = mpz_fdiv_ui(q, (unsigned long)p2);
+                            uint64_t ec_mod = (uint64_t)E_center % p2;
+                            act_pi[n_act++] = pi;
+                            for (int rj = 0; rj < nr; ++rj) {
+                                uint64_t r = rmat3[pi][rj];
+                                uint64_t diff = (r >= mh_p2) ? (r - mh_p2) : (p2 - (mh_p2 - r));
+                                uint64_t e_mod = (uint64_t)(((__uint128_t)((uint64_t)degree * (uint64_t)ad) * (__uint128_t)diff) % (__uint128_t)p2);
+                                uint64_t dmod = (e_mod >= ec_mod) ? (e_mod - ec_mod) : (p2 - (ec_mod - e_mod));
+                                uint64_t start = ((uint64_t)B_DELTA + dmod) % p2;
+                                base_pos[pi][rj] = start;
+                                for (uint64_t pos = start; pos < (uint64_t)N_WIN; pos += p2) {
+                                    if (cnt[pos] < 255) cnt[pos]++;
+                                }
+                            }
+                        }
+                    }
+
+                    size_t n_u64 = N_WIN / 8;
+                    for (size_t ui = 0; ui <= n_u64; ++ui) {
+                        size_t bpos = ui * 8;
+                        size_t lim = 8;
+                        if (ui < n_u64) {
+                            uint64_t w;
+                            memcpy(&w, cnt + bpos, 8);
+                            uint64_t mask3 = (w & 0xFCFCFCFCFCFCFCFCULL) | ((w & 0x0101010101010101ULL) & ((w >> 1) & 0x0101010101010101ULL));
+                            if (!mask3) continue;
+                        } else {
+                            lim = N_WIN - bpos;
+                        }
+                        for (size_t off = 0; off < lim; ++off) {
+                            size_t pos = bpos + off;
+                            if (cnt[pos] < 3) continue;
+                            uint64_t hits[16];
+                            int nh = 0;
+                            for (int ai_p = 0; ai_p < n_act; ++ai_p) {
+                                int pi = act_pi[ai_p];
+                                uint64_t p2 = p2_arr[pi];
+                                uint64_t rem_p = (uint64_t)pos % p2;
+                                int nr = rcnt3[pi];
+                                int matched = 0;
+                                for (int rj = 0; rj < nr; ++rj) {
+                                    if (rem_p == base_pos[pi][rj]) { matched = 1; break; }
+                                }
+                                if (matched) {
+                                    hits[nh++] = (uint64_t)a3_primes[pi];
+                                    if (nh >= 16) break;
+                                }
+                            }
+                            if (nh < 3) continue;
+                            int64_t Delta = (int64_t)pos - B_DELTA;
+                            int64_t E_int = E_center + Delta;
+                            double de = fabs((double)Delta + ((double)E_center - e_real));
+                            for (int a = 0; a < nh; ++a) {
+                                for (int b = a + 1; b < nh; ++b) {
+                                    uint64_t l12 = hits[a] * hits[b];
+                                    if (l12 > l1_hi_a3) continue;
+                                    for (int c = b + 1; c < nh; ++c) {
+                                        uint64_t l1 = l12 * hits[c];
+                                        if (l1 < l1_lo_a3 || l1 > l1_hi_a3) continue;
+                                        double fe = de / ((double)l1 * (double)l1);
+                                        double sc = fe * ad_pen;
+                                        if (n_loc3 < 64 || sc < loc3[63].score) {
+                                            int lpos = (n_loc3 < 64) ? n_loc3++ : 63;
+                                            loc3[lpos] = (NMHit){sc, ad, l1, E_int, 1};
+                                            for (int k = lpos; k > 0 && loc3[k].score < loc3[k - 1].score; --k) {
+                                                NMHit t = loc3[k]; loc3[k] = loc3[k - 1]; loc3[k - 1] = t;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                #pragma omp critical(ps_nm3_merge)
+                {
+                    for (int i = 0; i < n_loc3; ++i) {
+                        if (n_nm3_keep < 220 || loc3[i].score < nm3_top[219].score) {
+                            int pos = (n_nm3_keep < 220) ? n_nm3_keep++ : 219;
+                            nm3_top[pos] = loc3[i];
+                            for (int k = pos; k > 0 && nm3_top[k].score < nm3_top[k - 1].score; --k) {
+                                NMHit t = nm3_top[k]; nm3_top[k] = nm3_top[k - 1]; nm3_top[k - 1] = t;
+                            }
+                        }
+                    }
+                }
+                free(cnt);
+                mpz_clear(q); mpz_clear(rem);
+            }
+            qsort(nm3_top, (size_t)n_nm3_keep, sizeof(NMHit), cmp_nmhit_asc);
+        }
     }
 
-    /* 4. Build concrete Stage-1 candidates from Pool B (top 220) + Pool A (top 260), rank by quick Murphy-E */
-    int cap_s1 = 480;
+    /* 4. Build concrete Stage-1 candidates from Pool B (220) + Pool A2 (220) + Pool A3 (220), rank by quick Murphy-E */
+    int cap_s1 = 660;
     PSCand *s1 = (PSCand *)calloc((size_t)cap_s1, sizeof(PSCand));
-    if (!s1) { free(nm_top); for (int i = 0; i < n_ads; ++i) mpz_clear(mon_hits[i].m); free(mon_hits); free(ads); mpz_clear(N); return -2; }
+    if (!s1) { free(nm_top); free(nm3_top); for (int i = 0; i < n_ads; ++i) mpz_clear(mon_hits[i].m); free(mon_hits); free(ads); mpz_clear(N); return -2; }
     for (int i = 0; i < cap_s1; ++i) {
         s1[i].deg = degree;
         mpz_init(s1[i].l0);
@@ -900,14 +1120,14 @@ int gnfs_polyselect_c(
             ++n_s1;
         }
     }
-    int n_nm_take = (n_nm_keep < 260) ? n_nm_keep : 260;
+    int n_nm_take = (n_nm_keep < 220) ? n_nm_keep : 220;
     #pragma omp parallel for schedule(dynamic, 8)
     for (int i = 0; i < n_nm_take; ++i) {
         mpz_t f_loc[PS_MAX_COEFF], l0_loc;
         mpz_init(l0_loc);
         for (int c = 0; c < PS_MAX_COEFF; ++c) mpz_init(f_loc[c]);
-        uint64_t l1 = nm_top[i].p1 * nm_top[i].p2;
-        if (ps_build_nonmonic_cand(N, degree, nm_top[i].ad, l1, nm_top[i].rcrt, f_loc, l0_loc)) {
+        uint64_t l1 = nm_top[i].l1;
+        if (ps_build_nonmonic_cand(N, degree, nm_top[i].ad, l1, (uint64_t)nm_top[i].e_or_rcrt, f_loc, l0_loc)) {
             int slot = -1;
             #pragma omp critical(ps_s1_add)
             {
@@ -922,7 +1142,32 @@ int gnfs_polyselect_c(
         mpz_clear(l0_loc);
         for (int c = 0; c < PS_MAX_COEFF; ++c) mpz_clear(f_loc[c]);
     }
+    int n_nm3_take = (n_nm3_keep < 220) ? n_nm3_keep : 220;
+    if (nm3_top && n_nm3_take > 0) {
+        #pragma omp parallel for schedule(dynamic, 8)
+        for (int i = 0; i < n_nm3_take; ++i) {
+            mpz_t f_loc[PS_MAX_COEFF], l0_loc;
+            mpz_init(l0_loc);
+            for (int c = 0; c < PS_MAX_COEFF; ++c) mpz_init(f_loc[c]);
+            uint64_t l1 = nm3_top[i].l1;
+            if (ps_build_nonmonic_from_E(N, degree, nm3_top[i].ad, l1, nm3_top[i].e_or_rcrt, f_loc, l0_loc)) {
+                int slot = -1;
+                #pragma omp critical(ps_s1_add)
+                {
+                    if (n_s1 < cap_s1) slot = n_s1++;
+                }
+                if (slot >= 0) {
+                    for (int c = 0; c <= degree; ++c) mpz_set(s1[slot].c[c], f_loc[c]);
+                    mpz_set(s1[slot].l0, l0_loc);
+                    s1[slot].l1 = l1;
+                }
+            }
+            mpz_clear(l0_loc);
+            for (int c = 0; c < PS_MAX_COEFF; ++c) mpz_clear(f_loc[c]);
+        }
+    }
     free(nm_top);
+    free(nm3_top);
     for (int i = 0; i < n_ads; ++i) mpz_clear(mon_hits[i].m);
     free(mon_hits);
     free(ads);
@@ -962,116 +1207,185 @@ int gnfs_polyselect_c(
         if (bi != i) { int t = ord1[i]; ord1[i] = ord1[bi]; ord1[bi] = t; }
     }
 
-    /* 5. Stage 2: Native C99 + OpenMP 2D Root-Sieve across top K Stage-1 candidates */
-    int n_s2 = (bits <= 180) ? 28 : 52;
+    /* 5. Stage 2: Native C99 + OpenMP 2D/3D Root-Sieve across top K Stage-1 candidates */
+    int n_s2 = (bits <= 180) ? 28 : ((bits >= 280) ? 64 : 52);
     if (n_s2 > n_s1) n_s2 = n_s1;
-    int U_MAX = (bits <= 180) ? 16 : 24;
-    int V_MAX = (bits <= 180) ? 128 : 512;
+    int U_MAX = (bits <= 180) ? 16 : ((bits >= 280) ? 36 : 24);
+    int V_MAX = (bits <= 180) ? 128 : ((bits >= 280) ? 768 : 512);
     int NU = 2 * U_MAX + 1;
     int NV = 2 * V_MAX + 1;
     int n_peaks = (bits <= 180) ? 16 : 24;
+    int w_slots = (degree == 5) ? 3 : 1;
 
-    RotHit *rot_pool = (RotHit *)malloc((size_t)(n_s2 * (n_peaks + 1) + 4) * sizeof(RotHit));
+    RotHit *rot_pool = (RotHit *)malloc((size_t)(n_s2 * w_slots * (n_peaks + 1) + 16) * sizeof(RotHit));
     int n_rot_pool = 0;
 
     #pragma omp parallel
     {
         float *grid = (float *)malloc((size_t)(NU * NV) * sizeof(float));
+        mpz_t g[2], f_base[PS_MAX_COEFF], f_rot[PS_MAX_COEFF], t1, t2, g_c;
+        mpz_init(g[0]); mpz_init(g[1]); mpz_init(t1); mpz_init(t2); mpz_init(g_c);
+        for (int c = 0; c < PS_MAX_COEFF; ++c) { mpz_init(f_base[c]); mpz_init(f_rot[c]); }
+
         #pragma omp for schedule(dynamic, 1)
         for (int si = 0; si < n_s2; ++si) {
-            if (!grid) continue;
+            if (!grid || !rot_pool) continue;
             int idx = ord1[si];
             const PSCand *pc = &s1[idx];
-            memset(grid, 0, (size_t)(NU * NV) * sizeof(float));
-
-            for (int pi = 0; pi < n_ap_sieve; ++pi) {
-                int p = alpha_primes[pi];
-                float wp = (float)((double)p * alpha_logp[pi] / ((double)p * (double)p - 1.0));
-                uint32_t l0p = (uint32_t)mpz_fdiv_ui(pc->l0, (unsigned long)p);
-                uint32_t l1p = (uint32_t)(pc->l1 % (uint64_t)p);
-                uint32_t cp[PS_MAX_COEFF];
-                for (int c = 0; c <= degree; ++c) cp[c] = (uint32_t)mpz_fdiv_ui(pc->c[c], (unsigned long)p);
-                int v_mod_off = (V_MAX % p);
-
-                for (int r = 0; r < p; ++r) {
-                    uint32_t gp = (uint32_t)(((uint64_t)l1p * (uint64_t)r + (uint64_t)p - (uint64_t)l0p) % (uint64_t)p);
-                    if (gp == 0U) continue;
-                    uint64_t fv = cp[degree];
-                    for (int c = degree - 1; c >= 0; --c) fv = (fv * (uint64_t)r + cp[c]) % (uint64_t)p;
-                    uint64_t invg = ps_invmod64((uint64_t)gp, (uint64_t)p);
-                    uint32_t cr = (uint32_t)(((uint64_t)p - (fv % (uint64_t)p)) * invg % (uint64_t)p);
-                    int u_mod = ((-U_MAX) % p + p) % p;
-                    for (int ui = 0; ui < NU; ++ui) {
-                        int v0 = (int)(((int64_t)cr - (int64_t)u_mod * (int64_t)r + (int64_t)v_mod_off) % (int64_t)p);
-                        if (v0 < 0) v0 += p;
-                        float *row = grid + ui * NV;
-                        for (int vi = v0; vi < NV; vi += p) row[vi] += wp;
-                        ++u_mod;
-                        if (u_mod == p) u_mod = 0;
-                    }
-                }
-            }
-
-            /* Pick top n_peaks + (0, 0) using tiny fixed heap, then exact Murphy-E(400) */
-            RotHit topk[32];
-            int nt = 0;
-            for (int ui = 0; ui < NU; ++ui) {
-                for (int vi = 0; vi < NV; ++vi) {
-                    double val = (double)grid[ui * NV + vi];
-                    if (nt < n_peaks || val > topk[nt - 1].e_val) {
-                        int pos = (nt < n_peaks) ? nt++ : (n_peaks - 1);
-                        topk[pos] = (RotHit){val, idx, ui - U_MAX, vi - V_MAX};
-                        for (int k = pos; k > 0 && topk[k].e_val > topk[k - 1].e_val; --k) {
-                            RotHit t = topk[k]; topk[k] = topk[k - 1]; topk[k - 1] = t;
-                        }
-                    }
-                }
-            }
-            int has00 = 0;
-            for (int k = 0; k < nt; ++k) if (topk[k].u == 0 && topk[k].v == 0) has00 = 1;
-            if (!has00) topk[nt++] = (RotHit){0.0, idx, 0, 0};
-
-            mpz_t g[2], f_rot[PS_MAX_COEFF], t1, t2, g_c;
-            mpz_init(g[0]); mpz_init(g[1]); mpz_init(t1); mpz_init(t2); mpz_init(g_c);
-            for (int c = 0; c < PS_MAX_COEFF; ++c) mpz_init(f_rot[c]);
             mpz_neg(g[0], pc->l0);
             mpz_set_ui(g[1], (unsigned long)pc->l1);
 
-            for (int k = 0; k < nt; ++k) {
-                int u = topk[k].u, v = topk[k].v;
-                for (int c = 0; c <= degree; ++c) mpz_set(f_rot[c], pc->c[c]);
-                /* + (u*x + v)*(l1*x - l0) = (u*l1) x^2 + (v*l1 - u*l0) x - v*l0 */
-                mpz_mul_si(t1, pc->l0, (long)v);
-                mpz_sub(f_rot[0], f_rot[0], t1);
-                mpz_set_ui(t1, (unsigned long)pc->l1);
-                mpz_mul_si(t1, t1, (long)v);
-                mpz_mul_si(t2, pc->l0, (long)u);
-                mpz_sub(t1, t1, t2);
-                mpz_add(f_rot[1], f_rot[1], t1);
-                mpz_set_ui(t1, (unsigned long)pc->l1);
-                mpz_mul_si(t1, t1, (long)u);
-                mpz_add(f_rot[2], f_rot[2], t1);
-
-                /* Ensure content gcd(f_rot) == 1 so |Res(g, f_rot)| == N */
-                mpz_abs(g_c, f_rot[0]);
-                for (int c = 1; c <= degree && mpz_cmp_ui(g_c, 1UL) > 0; ++c) {
-                    mpz_gcd(g_c, g_c, f_rot[c]);
+            int w_list[3] = {0, 0, 0};
+            int n_w = 1;
+            if (degree == 5) {
+                double w_scores[3] = {-1.0, -1.0, -1.0};
+                int w_best[3] = {0, 0, 0};
+                int n_wb = 0;
+                double lsc_g = 0.0, sg[2];
+                ps_scale_poly(g, 1, &lsc_g, sg);
+                double max_sk_w = fmax(2048.0, fmin(160000.0, 0.14 * q_avg));
+                for (int w = -8; w <= 8; ++w) {
+                    for (int c = 0; c <= degree; ++c) mpz_set(f_base[c], pc->c[c]);
+                    if (w != 0) {
+                        mpz_mul_si(t1, pc->l0, (long)w);
+                        mpz_sub(f_base[2], f_base[2], t1);
+                        mpz_set_ui(t1, (unsigned long)pc->l1);
+                        mpz_mul_si(t1, t1, (long)w);
+                        mpz_add(f_base[3], f_base[3], t1);
+                    }
+                    mpz_abs(g_c, f_base[0]);
+                    for (int c = 1; c <= degree && mpz_cmp_ui(g_c, 1UL) > 0; ++c) mpz_gcd(g_c, g_c, f_base[c]);
+                    if (mpz_cmp_ui(g_c, 1UL) != 0) continue;
+                    double alq = ps_murphy_alpha(f_base, degree, alpha_primes, n_ap_quick, alpha_logp);
+                    double sk0 = (w == 0) ? pc->skew : ps_initial_skew_est(f_base, degree);
+                    double lsc_f = 0.0, sf[PS_MAX_COEFF];
+                    ps_scale_poly(f_base, degree, &lsc_f, sf);
+                    double best_ew = -1.0;
+                    const double mults_w[3] = {0.65, 1.0, 1.5};
+                    for (int m = 0; m < 3; ++m) {
+                        double st = fmax(1.0, fmin(max_sk_w, sk0 * mults_w[m]));
+                        double ev = ps_murphy_e_scaled(lsc_g, sg, lsc_f, sf, degree, st, b0, b1, area, q_avg, alq);
+                        if (ev > best_ew) best_ew = ev;
+                    }
+                    if (n_wb < 3 || best_ew > w_scores[2]) {
+                        int pos = (n_wb < 3) ? n_wb++ : 2;
+                        w_scores[pos] = best_ew;
+                        w_best[pos] = w;
+                        for (int k = pos; k > 0 && w_scores[k] > w_scores[k - 1]; --k) {
+                            double ts = w_scores[k]; w_scores[k] = w_scores[k - 1]; w_scores[k - 1] = ts;
+                            int tw = w_best[k]; w_best[k] = w_best[k - 1]; w_best[k - 1] = tw;
+                        }
+                    }
                 }
-                if (mpz_cmp_ui(g_c, 1UL) != 0) continue;
-
-                double al = ps_murphy_alpha(f_rot, degree, alpha_primes, n_ap_full, alpha_logp);
-                double sk0 = (u == 0 && v == 0) ? pc->skew : ps_initial_skew_est(f_rot, degree);
-                double opt_e = 0.0;
-                (void)ps_optimize_joint_skew(g, f_rot, degree, b0, b1, area, q_avg, al, sk0, &opt_e);
-
-                #pragma omp critical(ps_rot_add)
-                {
-                    rot_pool[n_rot_pool++] = (RotHit){opt_e, idx, u, v};
+                if (n_wb > 0) {
+                    n_w = n_wb;
+                    int has_w0 = 0;
+                    for (int i = 0; i < n_w; ++i) {
+                        w_list[i] = w_best[i];
+                        if (w_list[i] == 0) has_w0 = 1;
+                    }
+                    if (!has_w0) {
+                        if (n_w < 3) w_list[n_w++] = 0;
+                        else w_list[2] = 0;
+                    }
                 }
             }
-            mpz_clear(g[0]); mpz_clear(g[1]); mpz_clear(t1); mpz_clear(t2); mpz_clear(g_c);
-            for (int c = 0; c < PS_MAX_COEFF; ++c) mpz_clear(f_rot[c]);
+
+            for (int wi = 0; wi < n_w; ++wi) {
+                int w = w_list[wi];
+                for (int c = 0; c <= degree; ++c) mpz_set(f_base[c], pc->c[c]);
+                if (w != 0) {
+                    mpz_mul_si(t1, pc->l0, (long)w);
+                    mpz_sub(f_base[2], f_base[2], t1);
+                    mpz_set_ui(t1, (unsigned long)pc->l1);
+                    mpz_mul_si(t1, t1, (long)w);
+                    mpz_add(f_base[3], f_base[3], t1);
+                }
+
+                memset(grid, 0, (size_t)(NU * NV) * sizeof(float));
+                for (int pi = 0; pi < n_ap_sieve; ++pi) {
+                    int p = alpha_primes[pi];
+                    float wp = (float)((double)p * alpha_logp[pi] / ((double)p * (double)p - 1.0));
+                    uint32_t l0p = (uint32_t)mpz_fdiv_ui(pc->l0, (unsigned long)p);
+                    uint32_t l1p = (uint32_t)(pc->l1 % (uint64_t)p);
+                    uint32_t cp[PS_MAX_COEFF];
+                    for (int c = 0; c <= degree; ++c) cp[c] = (uint32_t)mpz_fdiv_ui(f_base[c], (unsigned long)p);
+                    int v_mod_off = (V_MAX % p);
+
+                    for (int r = 0; r < p; ++r) {
+                        uint32_t gp = (uint32_t)(((uint64_t)l1p * (uint64_t)r + (uint64_t)p - (uint64_t)l0p) % (uint64_t)p);
+                        if (gp == 0U) continue;
+                        uint64_t fv = cp[degree];
+                        for (int c = degree - 1; c >= 0; --c) fv = (fv * (uint64_t)r + cp[c]) % (uint64_t)p;
+                        uint64_t invg = ps_invmod64((uint64_t)gp, (uint64_t)p);
+                        uint32_t cr = (uint32_t)(((uint64_t)p - (fv % (uint64_t)p)) * invg % (uint64_t)p);
+                        int u_mod = ((-U_MAX) % p + p) % p;
+                        for (int ui = 0; ui < NU; ++ui) {
+                            int v0 = (int)(((int64_t)cr - (int64_t)u_mod * (int64_t)r + (int64_t)v_mod_off) % (int64_t)p);
+                            if (v0 < 0) v0 += p;
+                            float *row = grid + ui * NV;
+                            for (int vi = v0; vi < NV; vi += p) row[vi] += wp;
+                            ++u_mod;
+                            if (u_mod == p) u_mod = 0;
+                        }
+                    }
+                }
+
+                /* Pick top n_peaks + (0, 0) using tiny fixed heap, then exact Murphy-E(400) */
+                RotHit topk[32];
+                int nt = 0;
+                for (int ui = 0; ui < NU; ++ui) {
+                    for (int vi = 0; vi < NV; ++vi) {
+                        double val = (double)grid[ui * NV + vi];
+                        if (nt < n_peaks || val > topk[nt - 1].e_val) {
+                            int pos = (nt < n_peaks) ? nt++ : (n_peaks - 1);
+                            topk[pos] = (RotHit){val, idx, ui - U_MAX, vi - V_MAX, w};
+                            for (int k = pos; k > 0 && topk[k].e_val > topk[k - 1].e_val; --k) {
+                                RotHit t = topk[k]; topk[k] = topk[k - 1]; topk[k - 1] = t;
+                            }
+                        }
+                    }
+                }
+                int has00 = 0;
+                for (int k = 0; k < nt; ++k) if (topk[k].u == 0 && topk[k].v == 0) has00 = 1;
+                if (!has00) topk[nt++] = (RotHit){0.0, idx, 0, 0, w};
+
+                for (int k = 0; k < nt; ++k) {
+                    int u = topk[k].u, v = topk[k].v;
+                    for (int c = 0; c <= degree; ++c) mpz_set(f_rot[c], f_base[c]);
+                    /* + (u*x + v)*(l1*x - l0) = (u*l1) x^2 + (v*l1 - u*l0) x - v*l0 */
+                    mpz_mul_si(t1, pc->l0, (long)v);
+                    mpz_sub(f_rot[0], f_rot[0], t1);
+                    mpz_set_ui(t1, (unsigned long)pc->l1);
+                    mpz_mul_si(t1, t1, (long)v);
+                    mpz_mul_si(t2, pc->l0, (long)u);
+                    mpz_sub(t1, t1, t2);
+                    mpz_add(f_rot[1], f_rot[1], t1);
+                    mpz_set_ui(t1, (unsigned long)pc->l1);
+                    mpz_mul_si(t1, t1, (long)u);
+                    mpz_add(f_rot[2], f_rot[2], t1);
+
+                    /* Ensure content gcd(f_rot) == 1 so |Res(g, f_rot)| == N */
+                    mpz_abs(g_c, f_rot[0]);
+                    for (int c = 1; c <= degree && mpz_cmp_ui(g_c, 1UL) > 0; ++c) {
+                        mpz_gcd(g_c, g_c, f_rot[c]);
+                    }
+                    if (mpz_cmp_ui(g_c, 1UL) != 0) continue;
+
+                    double al = ps_murphy_alpha(f_rot, degree, alpha_primes, n_ap_full, alpha_logp);
+                    double sk0 = (u == 0 && v == 0 && w == 0) ? pc->skew : ps_initial_skew_est(f_rot, degree);
+                    double opt_e = 0.0;
+                    (void)ps_optimize_joint_skew(g, f_rot, degree, b0, b1, area, q_avg, al, sk0, &opt_e);
+
+                    #pragma omp critical(ps_rot_add)
+                    {
+                        rot_pool[n_rot_pool++] = (RotHit){opt_e, idx, u, v, w};
+                    }
+                }
+            }
         }
+        mpz_clear(g[0]); mpz_clear(g[1]); mpz_clear(t1); mpz_clear(t2); mpz_clear(g_c);
+        for (int c = 0; c < PS_MAX_COEFF; ++c) { mpz_clear(f_base[c]); mpz_clear(f_rot[c]); }
         free(grid);
     }
 
@@ -1082,13 +1396,13 @@ int gnfs_polyselect_c(
     size_t pos = 0;
     out_buf[0] = '\0';
     int emitted = 0;
-    mpz_t g_f[2], fr[PS_MAX_COEFF], t1, t2;
-    mpz_init(g_f[0]); mpz_init(g_f[1]); mpz_init(t1); mpz_init(t2);
+    mpz_t g_f[2], fr[PS_MAX_COEFF], t1, t2, g_c;
+    mpz_init(g_f[0]); mpz_init(g_f[1]); mpz_init(t1); mpz_init(t2); mpz_init(g_c);
     for (int c = 0; c < PS_MAX_COEFF; ++c) mpz_init(fr[c]);
 
     for (int ri = 0; ri < n_rot_pool && emitted < max_out; ++ri) {
         const PSCand *pc = &s1[rot_pool[ri].cand_idx];
-        int u = rot_pool[ri].u, v = rot_pool[ri].v;
+        int u = rot_pool[ri].u, v = rot_pool[ri].v, w = rot_pool[ri].w;
         for (int c = 0; c <= degree; ++c) mpz_set(fr[c], pc->c[c]);
         mpz_mul_si(t1, pc->l0, (long)v); mpz_sub(fr[0], fr[0], t1);
         mpz_set_ui(t1, (unsigned long)pc->l1); mpz_mul_si(t1, t1, (long)v);
@@ -1096,11 +1410,20 @@ int gnfs_polyselect_c(
         mpz_add(fr[1], fr[1], t1);
         mpz_set_ui(t1, (unsigned long)pc->l1); mpz_mul_si(t1, t1, (long)u);
         mpz_add(fr[2], fr[2], t1);
+        if (w != 0 && degree >= 5) {
+            mpz_mul_si(t1, pc->l0, (long)w); mpz_sub(fr[2], fr[2], t1);
+            mpz_set_ui(t1, (unsigned long)pc->l1); mpz_mul_si(t1, t1, (long)w);
+            mpz_add(fr[3], fr[3], t1);
+        }
+        mpz_abs(g_c, fr[0]);
+        for (int c = 1; c <= degree && mpz_cmp_ui(g_c, 1UL) > 0; ++c) mpz_gcd(g_c, g_c, fr[c]);
+        if (mpz_cmp_ui(g_c, 1UL) != 0) continue;
+
         mpz_neg(g_f[0], pc->l0);
         mpz_set_ui(g_f[1], (unsigned long)pc->l1);
 
         double al = ps_murphy_alpha(fr, degree, alpha_primes, n_ap_full, alpha_logp);
-        double sk0 = (u == 0 && v == 0) ? pc->skew : ps_initial_skew_est(fr, degree);
+        double sk0 = (u == 0 && v == 0 && w == 0) ? pc->skew : ps_initial_skew_est(fr, degree);
         double opt_e = 0.0;
         double opt_sk = ps_optimize_joint_skew(g_f, fr, degree, b0, b1, area, q_avg, al, sk0, &opt_e);
 
@@ -1117,7 +1440,7 @@ int gnfs_polyselect_c(
         char *g1s = mpz_get_str(NULL, 16, g_f[1]);
         char *l0s = mpz_get_str(NULL, 16, pc->l0);
         int nch = snprintf(
-            line + lp, sizeof(line) - lp, "%s,%s|%s|%llx|%.6f|%.6f|%.10e\n",
+            line + lp, sizeof(line) - lp, "%s,%s|%s|%llx|%.17g|%.17g|%.17g\n",
             g0s, g1s, l0s, (unsigned long long)pc->l1, opt_sk, al, opt_e
         );
         free(g0s); free(g1s); free(l0s);
@@ -1129,7 +1452,7 @@ int gnfs_polyselect_c(
         }
     }
 
-    mpz_clear(g_f[0]); mpz_clear(g_f[1]); mpz_clear(t1); mpz_clear(t2);
+    mpz_clear(g_f[0]); mpz_clear(g_f[1]); mpz_clear(t1); mpz_clear(t2); mpz_clear(g_c);
     for (int c = 0; c < PS_MAX_COEFF; ++c) mpz_clear(fr[c]);
     free(rot_pool);
     free(ord1);

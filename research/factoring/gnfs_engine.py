@@ -45,6 +45,7 @@ _DIR = Path(__file__).resolve().parent
 _SRC = _DIR / "c_gnfs_engine.c"
 _HDR = _DIR / "c_gf2_lanczos.h"
 _CUDA_HDR = _DIR / "c_gnfs_cuda.h"
+_CUDA_LA_HDR = _DIR / "c_gnfs_cuda_la.h"
 _LIB_PATH = _DIR / "_c_gnfs_engine.so"
 
 _LIB: ctypes.CDLL | None = None
@@ -137,10 +138,10 @@ def _ensure_compiled() -> ctypes.CDLL | None:
     global _LIB, _COMPILE_ERROR
     if _LIB is not None:
         return _LIB
-    if not _SRC.exists() or not _HDR.exists() or not _CUDA_HDR.exists():
-        _COMPILE_ERROR = f"Missing {_SRC}, {_HDR}, or {_CUDA_HDR}"
+    if not _SRC.exists() or not _HDR.exists() or not _CUDA_HDR.exists() or not _CUDA_LA_HDR.exists():
+        _COMPILE_ERROR = f"Missing {_SRC}, {_HDR}, {_CUDA_HDR}, or {_CUDA_LA_HDR}"
         return None
-    src_mtime = max(_SRC.stat().st_mtime, _HDR.stat().st_mtime, _CUDA_HDR.stat().st_mtime)
+    src_mtime = max(_SRC.stat().st_mtime, _HDR.stat().st_mtime, _CUDA_HDR.stat().st_mtime, _CUDA_LA_HDR.stat().st_mtime)
     needs_compile = (not _LIB_PATH.exists()) or (src_mtime > _LIB_PATH.stat().st_mtime)
     if needs_compile:
         cmd = [
@@ -378,6 +379,17 @@ def _ensure_compiled() -> ctypes.CDLL | None:
             ctypes.POINTER(ctypes.c_int),
         ]
         f_gpu_par.restype = ctypes.c_int
+
+        f_gpu_la_par = lib.gnfs_test_gpu_lanczos_parity_c
+        f_gpu_la_par.argtypes = [
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_uint64,
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_double),
+        ]
+        f_gpu_la_par.restype = ctypes.c_int
 
         nvrtc_cand = _find_nvrtc_lib_path()
         if nvrtc_cand:
@@ -1188,6 +1200,28 @@ def kleinjung_deg5_evolved(n: int, b_alpha: int = 400) -> dict[str, Any]:
     return _kleinjung_deg_evolved_core(n, degree=5, b_alpha=b_alpha)
 
 
+def kleinjung_auto_evolved(n: int, b_alpha: int = 400) -> dict[str, Any]:
+    """Automatically choose degree-4 or degree-5 Kleinjung polynomial maximizing joint Murphy-E."""
+    p4 = kleinjung_deg4_evolved(n, b_alpha=b_alpha)
+    if n.bit_length() < 280:
+        return {
+            **p4,
+            "chosen_degree": 4,
+            "murphy_e_deg4": float(p4["murphy_e"]),
+            "murphy_e_deg5": None,
+        }
+    p5 = kleinjung_deg5_evolved(n, b_alpha=b_alpha)
+    e4 = float(p4["murphy_e"])
+    e5 = float(p5["murphy_e"])
+    best = p5 if e5 > e4 else p4
+    return {
+        **best,
+        "chosen_degree": int(best["degree_f"]),
+        "murphy_e_deg4": e4,
+        "murphy_e_deg5": e5,
+    }
+
+
 def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
     """Return calibrated (B0, B1, A_lim, B_lim) for a given modulus bit-length and GNFS mode."""
     if mode == "montgomery_22_sq":
@@ -1209,45 +1243,43 @@ def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
             288: (175000, 175000, 2048, 1024),
             300: (210000, 210000, 2048, 1024),
         }
-    elif mode == "kleinjung_14_sq":
-        table = {
-            80: (650, 950, 1536, 256),
-            96: (900, 1400, 2048, 256),
-            112: (1400, 2200, 2048, 320),
-            128: (2100, 3400, 2048, 320),
-            144: (3100, 5200, 2048, 384),
-            160: (4500, 7500, 2048, 384),
-            176: (7500, 12500, 2048, 384),
-            192: (12000, 20000, 2048, 384),
-            208: (45000, 72000, 2048, 384),
-            224: (75000, 120000, 2048, 384),
-            240: (110000, 180000, 2048, 384),
-            256: (150000, 240000, 2048, 384),
-            264: (175000, 285000, 2048, 384),
-            272: (210000, 340000, 2048, 384),
-            280: (230000, 370000, 2048, 512),
-            288: (230000, 360000, 2048, 512),
-            300: (260000, 420000, 2048, 512),
-            312: (285000, 460000, 2048, 512),
-            320: (300000, 480000, 2048, 512),
-            332: (340000, 540000, 2048, 1024),
-        }
-    elif mode == "kleinjung_15_sq":
-        table = {
-            80: (3200, 5000, 1536, 256),
-            96: (4000, 6000, 2048, 256),
-            112: (4500, 7500, 2048, 320),
-            128: (5000, 8500, 2048, 320),
-            160: (8000, 14000, 2048, 384),
-            192: (16000, 28000, 2048, 384),
-            224: (75000, 120000, 2048, 384),
-            256: (150000, 240000, 2048, 384),
-            280: (230000, 370000, 2048, 512),
-            300: (260000, 420000, 2048, 512),
-            312: (285000, 460000, 2048, 512),
-            320: (300000, 480000, 2048, 512),
-            332: (340000, 540000, 2048, 1024),
-        }
+    elif mode in ("kleinjung_14_sq", "kleinjung_15_sq", "kleinjung_auto_sq"):
+        if mode == "kleinjung_15_sq" and bits <= 192:
+            table = {
+                80: (3200, 5000, 1536, 256),
+                96: (4000, 6000, 2048, 256),
+                112: (4500, 7500, 2048, 320),
+                128: (5000, 8500, 2048, 320),
+                160: (8000, 14000, 2048, 384),
+                192: (16000, 28000, 2048, 384),
+            }
+        else:
+            table = {
+                80: (650, 950, 1536, 256),
+                96: (900, 1400, 2048, 256),
+                112: (1400, 2200, 2048, 320),
+                128: (2100, 3400, 2048, 320),
+                144: (3100, 5200, 2048, 384),
+                160: (4500, 7500, 2048, 384),
+                176: (7500, 12500, 2048, 384),
+                192: (12000, 20000, 2048, 384),
+                208: (45000, 72000, 2048, 384),
+                224: (75000, 120000, 2048, 384),
+                240: (110000, 180000, 2048, 384),
+                256: (150000, 240000, 2048, 384),
+                264: (175000, 285000, 2048, 384),
+                272: (210000, 340000, 2048, 384),
+                280: (230000, 370000, 2048, 512),
+                288: (230000, 360000, 2048, 512),
+                300: (260000, 420000, 2048, 512),
+                312: (285000, 460000, 2048, 512),
+                320: (300000, 480000, 2048, 512),
+                332: (360000, 580000, 2048, 512),
+                344: (400000, 640000, 2048, 768),
+                352: (440000, 700000, 2048, 768),
+                368: (480000, 760000, 2048, 768),
+                384: (520000, 820000, 2048, 1024),
+            }
     elif mode in ("evolved_13_sq_1lp", "evolved_13_sq_2lp", "mnfs_v2"):
         table = {
             80: (650, 900, 1536, 320),
@@ -1337,6 +1369,37 @@ def test_gpu_sieve_parity_c(
     }
 
 
+def test_gpu_lanczos_parity_c(
+    m_rows: int = 10000,
+    n_cols: int = 10200,
+    seed: int = 9488,
+) -> dict[str, Any]:
+    """Compare RTX 5080 GPU GF(2) Block Lanczos nullspace against exact B*x == 0 and VRAM hygiene."""
+    lib = _ensure_compiled()
+    if lib is None:
+        raise RuntimeError(f"GNFS engine unavailable: {_COMPILE_ERROR}")
+    c_nv = ctypes.c_int(0)
+    c_bad = ctypes.c_int(0)
+    c_leak = ctypes.c_double(0.0)
+    rc = int(
+        lib.gnfs_test_gpu_lanczos_parity_c(
+            ctypes.c_int(int(m_rows)),
+            ctypes.c_int(int(n_cols)),
+            ctypes.c_uint64(int(seed)),
+            ctypes.byref(c_nv),
+            ctypes.byref(c_bad),
+            ctypes.byref(c_leak),
+        )
+    )
+    if rc != 0:
+        raise RuntimeError(f"gnfs_test_gpu_lanczos_parity_c failed with {rc}")
+    return {
+        "n_vecs": int(c_nv.value),
+        "bad_rows": int(c_bad.value),
+        "vram_leak_kb": float(c_leak.value),
+    }
+
+
 def _split_gnfs(
     n: int,
     mode: str = "montgomery_22_sq",
@@ -1400,6 +1463,9 @@ def _split_gnfs(
         elif mode == "kleinjung_15_sq":
             poly = kleinjung_deg5_evolved(n)
             use_sq, use_2lp, skew_hint = 1, 1, float(poly.get("skew", 1.0))
+        elif mode == "kleinjung_auto_sq":
+            poly = kleinjung_auto_evolved(n)
+            use_sq, use_2lp, skew_hint = 1, 1, float(poly.get("skew", 1.0))
         else:
             raise ValueError(f"Unknown GNFS mode: {mode}")
 
@@ -1448,6 +1514,9 @@ def _split_gnfs(
         "m_act": int(stats_arr[10]),
         "n_act": int(stats_arr[11]),
     }
+    if mode != "mnfs_v2":
+        stats["poly_degree"] = int(poly.get("degree_f", len(poly.get("f", [])) - 1))
+        stats["poly_l1"] = int(poly.get("l1", 1))
     if rc == 1:
         fs = out_buf.value.decode("ascii").strip()
         if fs:
