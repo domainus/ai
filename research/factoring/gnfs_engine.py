@@ -216,6 +216,29 @@ def _ensure_compiled() -> ctypes.CDLL | None:
         ]
         f_flt.restype = ctypes.c_int
 
+        f_sgcd = lib.gnfs_test_safegcd_rh_c
+        f_sgcd.argtypes = [
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_uint32),
+            ctypes.POINTER(ctypes.c_uint32),
+            ctypes.POINTER(ctypes.c_uint32),
+            ctypes.POINTER(ctypes.c_uint32),
+        ]
+        f_sgcd.restype = ctypes.c_int
+
+        f_fkv = lib.gnfs_test_fk_avx2_c
+        f_fkv.argtypes = [
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_uint32),
+            ctypes.POINTER(ctypes.c_uint32),
+            ctypes.c_int32,
+            ctypes.POINTER(ctypes.c_int32),
+            ctypes.POINTER(ctypes.c_int32),
+            ctypes.POINTER(ctypes.c_int32),
+            ctypes.POINTER(ctypes.c_int32),
+        ]
+        f_fkv.restype = ctypes.c_int
+
         _LIB = lib
     except Exception as exc:
         _COMPILE_ERROR = str(exc)
@@ -272,6 +295,48 @@ def test_mr64_c(n: int) -> bool:
     if lib is None:
         raise RuntimeError(f"GNFS engine unavailable: {_COMPILE_ERROR}")
     return bool(int(lib.gnfs_test_mr64_c(ctypes.c_uint64(int(n)))))
+
+
+def test_safegcd_rh_c(ps: list[int], aps: list[int], negbs: list[int]) -> list[int]:
+    """Invoke C99 AVX2 Bernstein-Yang 8-wide safegcd computing rh = (negB * inv(Ap)) mod p."""
+    lib = _ensure_compiled()
+    if lib is None:
+        raise RuntimeError(f"GNFS engine unavailable: {_COMPILE_ERROR}")
+    n = len(ps)
+    if len(aps) != n or len(negbs) != n:
+        raise ValueError("ps, aps, negbs must have equal length")
+    if n == 0:
+        return []
+    c_p = (ctypes.c_uint32 * n)(*(int(x) for x in ps))
+    c_ap = (ctypes.c_uint32 * n)(*(int(x) for x in aps))
+    c_nb = (ctypes.c_uint32 * n)(*(int(x) for x in negbs))
+    c_out = (ctypes.c_uint32 * n)()
+    rc = int(lib.gnfs_test_safegcd_rh_c(ctypes.c_int(n), c_p, c_ap, c_nb, c_out))
+    if rc != 0:
+        raise RuntimeError(f"gnfs_test_safegcd_rh_c failed with {rc}")
+    return [int(c_out[i]) for i in range(n)]
+
+
+def test_fk_avx2_c(ps: list[int], rhs: list[int], w: int) -> list[tuple[int, int, int, int]]:
+    """Invoke C99 AVX2 8-wide Franke-Kleinjung 2D lattice basis reduction."""
+    lib = _ensure_compiled()
+    if lib is None:
+        raise RuntimeError(f"GNFS engine unavailable: {_COMPILE_ERROR}")
+    n = len(ps)
+    if len(rhs) != n:
+        raise ValueError("ps and rhs must have equal length")
+    if n == 0:
+        return []
+    c_p = (ctypes.c_uint32 * n)(*(int(x) for x in ps))
+    c_rh = (ctypes.c_uint32 * n)(*(int(x) for x in rhs))
+    c_a0 = (ctypes.c_int32 * n)()
+    c_b0 = (ctypes.c_int32 * n)()
+    c_a1 = (ctypes.c_int32 * n)()
+    c_b1 = (ctypes.c_int32 * n)()
+    rc = int(lib.gnfs_test_fk_avx2_c(ctypes.c_int(n), c_p, c_rh, ctypes.c_int32(int(w)), c_a0, c_b0, c_a1, c_b1))
+    if rc != 0:
+        raise RuntimeError(f"gnfs_test_fk_avx2_c failed with {rc}")
+    return [(int(c_a0[i]), int(c_b0[i]), int(c_a1[i]), int(c_b1[i])) for i in range(n)]
 
 
 def test_filter_c(n_rows: int, cols: list[list[int]]) -> dict[str, int]:
@@ -585,129 +650,290 @@ def _gen_smooth_ads(limit: int, base_mult: int = 60) -> list[int]:
     return sorted(v * base_mult for v in vals if v * base_mult <= limit)
 
 
-def kleinjung_deg4_evolved(n: int, b_alpha: int = 150) -> dict[str, Any]:
-    """Select an irreducible degree-4 Kleinjung (1, 4) GNFS polynomial via 2-stage smooth-a_d search + joint skew optimization."""
+def _build_dickman_rho_table(max_u: float = 14.0, step: float = 0.01) -> list[float]:
+    """Precompute Dickman's rho(u) on [0, max_u] via positive trapezoid integral u*rho(u) = int_{u-1}^{u} rho(t) dt."""
+    n_steps = int(round(max_u / step))
+    tab = [1.0] * (n_steps + 1)
+    i1 = int(round(1.0 / step))
+    i2 = int(round(2.0 / step))
+    for i in range(i1 + 1, min(i2, n_steps) + 1):
+        tab[i] = 1.0 - math.log(i * step)
+    for i in range(i2 + 1, n_steps + 1):
+        u = i * step
+        s = 0.5 * tab[i - i1] + sum(tab[i - i1 + 1 : i])
+        tab[i] = (s * step) / (u - 0.5 * step)
+    return tab
+
+
+_DICKMAN_STEP = 0.01
+_DICKMAN_MAX_U = 14.0
+_DICKMAN_RHO_TAB = _build_dickman_rho_table(_DICKMAN_MAX_U, _DICKMAN_STEP)
+
+
+def dickman_rho(u: float) -> float:
+    """Return Dickman's smoothness density rho(u) via linearly interpolated ODE table."""
+    if u <= 1.0:
+        return 1.0
+    if u <= 2.0:
+        return 1.0 - math.log(u)
+    pos = u / _DICKMAN_STEP
+    idx = int(pos)
+    if idx >= len(_DICKMAN_RHO_TAB) - 1:
+        return _DICKMAN_RHO_TAB[-1]
+    frac = pos - idx
+    return _DICKMAN_RHO_TAB[idx] * (1.0 - frac) + _DICKMAN_RHO_TAB[idx + 1] * frac
+
+
+def _scale_poly_for_eval(coeffs: list[int]) -> tuple[float, list[float]]:
+    max_abs = max((abs(ci) for ci in coeffs), default=1)
+    if max_abs <= 1:
+        return 0.0, [float(ci) for ci in coeffs]
+    nb = max_abs.bit_length()
+    if nb <= 900:
+        return math.log(float(max_abs)), [ci / float(max_abs) for ci in coeffs]
+    shift = nb - 400
+    shifted = [float(ci >> shift) for ci in coeffs]
+    m2 = max((abs(v) for v in shifted), default=1.0)
+    if m2 <= 0.0:
+        m2 = 1.0
+    return math.log(m2) + shift * math.log(2.0), [v / m2 for v in shifted]
+
+
+def compute_murphy_e(
+    g: list[int],
+    f: list[int],
+    skew: float,
+    b0: float,
+    b1: float,
+    area: float,
+    q_avg: float,
+    alpha_f: float,
+    alpha_g: float = 0.0,
+) -> float:
+    """Estimate Murphy's E(F, g, s) by K=24 quadrature over the Special-Q sieve ellipse."""
+    if skew <= 0.0 or b0 <= 2.0 or b1 <= 2.0 or area <= 0.0 or q_avg <= 1.0:
+        return 0.0
+    R = math.sqrt(area * q_avg)
+    ln_b0 = math.log(b0)
+    ln_b1 = math.log(b1)
+    ln_q = math.log(q_avg)
+    df = len(f) - 1
+    if df <= 0 or len(g) < 2:
+        return 0.0
+    lf_sc, sf = _scale_poly_for_eval(f)
+    lg_sc, sg = _scale_poly_for_eval(g)
+    sx = math.sqrt(skew)
+    sy = 1.0 / sx
+    k_pts = 24
+    tot = 0.0
+    for k in range(k_pts):
+        th = (k + 0.5) * math.pi / k_pts
+        x = R * sx * math.cos(th)
+        y = R * sy * math.sin(th)
+        vf = 0.0
+        for i, ci in enumerate(sf):
+            if ci != 0.0:
+                vf += ci * (x ** i) * (y ** (df - i))
+        vg = sg[1] * x + sg[0] * y
+        ln_f = lf_sc + math.log(max(1e-300, abs(vf))) - ln_q + alpha_f
+        ln_g = lg_sc + math.log(max(1e-300, abs(vg))) + alpha_g
+        ug = max(1.0, ln_g / ln_b0)
+        uf = max(1.0, ln_f / ln_b1)
+        tot += dickman_rho(ug) * dickman_rho(uf)
+    return tot / k_pts
+
+
+def _optimize_joint_murphy_skew(
+    g: list[int],
+    f: list[int],
+    b0: float,
+    b1: float,
+    area: float,
+    q_avg: float,
+    alpha_f: float,
+    sk_seed: float,
+) -> tuple[float, float]:
+    """16-step golden-section search maximizing compute_murphy_e(g, f, s) over [sk_seed/16, 5e5]."""
+    lo_s = max(1.0, sk_seed / 16.0)
+    hi_s = min(500000.0, max(sk_seed * 16.0, 4096.0))
+    if hi_s <= lo_s * 1.05:
+        return sk_seed, compute_murphy_e(g, f, sk_seed, b0, b1, area, q_avg, alpha_f)
+    lo = math.log(lo_s)
+    hi = math.log(hi_s)
+    phi = (math.sqrt(5.0) - 1.0) / 2.0
+    x1 = hi - phi * (hi - lo)
+    x2 = lo + phi * (hi - lo)
+    e1 = compute_murphy_e(g, f, math.exp(x1), b0, b1, area, q_avg, alpha_f)
+    e2 = compute_murphy_e(g, f, math.exp(x2), b0, b1, area, q_avg, alpha_f)
+    for _ in range(16):
+        if e1 > e2:
+            hi, x2, e2 = x2, x1, e1
+            x1 = hi - phi * (hi - lo)
+            e1 = compute_murphy_e(g, f, math.exp(x1), b0, b1, area, q_avg, alpha_f)
+        else:
+            lo, x1, e1 = x1, x2, e2
+            x2 = lo + phi * (hi - lo)
+            e2 = compute_murphy_e(g, f, math.exp(x2), b0, b1, area, q_avg, alpha_f)
+    best_s = math.exp(0.5 * (lo + hi))
+    best_e = compute_murphy_e(g, f, best_s, b0, b1, area, q_avg, alpha_f)
+    if e1 > best_e:
+        best_e, best_s = e1, math.exp(x1)
+    if e2 > best_e:
+        best_e, best_s = e2, math.exp(x2)
+    return best_s, best_e
+
+
+def _kleinjung_deg_evolved_core(n: int, degree: int, b_alpha: int = 400) -> dict[str, Any]:
+    """Select an irreducible deg-4 or deg-5 Kleinjung (1, d) GNFS polynomial optimizing exact Murphy-E."""
     bits = n.bit_length()
     if bits <= 150:
-        ad_max = min(12000, max(1200, int(2.0 ** (bits / 10.5))))
+        ad_max_small = min(12000, max(1200, int(2.0 ** (bits / 10.5))))
+        ad_max_ext = ad_max_small
+    elif degree == 4:
+        ad_max_small = min(1 << 24, max(60000, int(2.0 ** (bits / 10.5))))
+        ad_max_ext = min(1 << 26, max(ad_max_small, int(2.0 ** (bits / 9.5))))
     else:
-        ad_max = min(1 << 24, max(60000, int(2.0 ** (bits / 10.5))))
+        ad_max_small = min(1 << 20, max(24000, int(2.0 ** (bits / 12.5))))
+        ad_max_ext = min(1 << 22, max(ad_max_small, int(2.0 ** (bits / 11.5))))
 
-    ads = _gen_smooth_ads(ad_max, base_mult=60)
+    b0_p, b1_p, a_lim_p, b_lim_p = _select_gnfs_params(bits, f"kleinjung_1{degree}_sq")
+    b0_f = float(max(500, b0_p))
+    b1_f = float(max(700, b1_p))
+    area_f = float(max(200000, 2 * a_lim_p * b_lim_p))
+    q_avg_f = float(max(b1_p * 3.0, 20000.0))
+
+    ads = _gen_smooth_ads(ad_max_ext, base_mult=60)
     ads_set = set(ads)
     for fallback_ad in (1, 12, 24, 30, 36, 48, 60):
         if fallback_ad not in ads_set:
             ads.append(fallback_ad)
-    ads = [ad for ad in sorted(set(ads)) if pow(ad, 6) < n]
+    ads = [ad for ad in sorted(set(ads)) if pow(ad, degree + 2) < n]
 
-    pre: list[tuple[float, int, list[int]]] = []
+    pre_small: list[tuple[float, int, list[int]]] = []
+    pre_ext: list[tuple[float, int, list[int]]] = []
     for ad in ads:
-        m_est = _integer_kth_root(n // ad, 4)
+        m_est = _integer_kth_root(n // ad, degree)
         best_m = m_est
-        best_err = abs(n - ad * pow(m_est, 4))
+        best_err = abs(n - ad * pow(m_est, degree))
         for dm in (-1, 1, 2):
             mc = m_est + dm
             if mc >= 4:
-                err = abs(n - ad * pow(mc, 4))
+                err = abs(n - ad * pow(mc, degree))
                 if err < best_err:
                     best_m, best_err = mc, err
-        if ad * 5 >= max(8, best_m // 2):
+        if ad * (degree + 1) >= max(8, best_m // 2):
             continue
-        f = _balanced_base_m_coeffs(n, best_m, 4, target_ad=ad)
-        if len(f) != 5 or f[4] == 0:
+        f = _balanced_base_m_coeffs(n, best_m, degree, target_ad=ad)
+        if len(f) != degree + 1 or f[degree] == 0:
             continue
         c0 = max(1, abs(f[0]))
-        c2 = max(1, abs(f[2]))
-        c4 = max(1, abs(f[4]))
-        s1 = (c0 / c4) ** 0.25
-        s2 = math.sqrt(c2 / c4)
+        c_mid = max(1, abs(f[degree - 2]))
+        cd = max(1, abs(f[degree]))
+        s1 = (c0 / cd) ** (1.0 / degree)
+        s2 = math.sqrt(c_mid / cd)
         sk = max(1.0, min(5e5, max(s1, s2)))
-        ln_f = math.log(max(c4 * sk * sk, abs(f[3]) * sk, c2, abs(f[1]) / sk, c0 / (sk * sk)))
+        ln_f = max(math.log(max(1, abs(f[i]))) + (i - 0.5 * degree) * math.log(sk) for i in range(degree + 1))
         ln_g = math.log(max(math.sqrt(sk), best_m / math.sqrt(sk)))
-        pre.append((ln_f + ln_g, best_m, f))
+        rec = (ln_f + ln_g, best_m, f)
+        pre_ext.append(rec)
+        if ad <= ad_max_small:
+            pre_small.append(rec)
 
-    if not pre:
-        base = gnfs_root_sieve_evolved_poly(n, degree=4, ad_pool=(1, 12, 24, 30, 60), u_max=16, v_max=64, b_alpha=b_alpha)
+    if not pre_ext:
+        base = gnfs_root_sieve_evolved_poly(n, degree=degree, ad_pool=(1, 12, 24, 30, 60), u_max=16, v_max=64, b_alpha=min(b_alpha, 150))
         m = int(base["m"])
         f = _make_primitive(base["f"])
         g = _make_primitive(base["g"])
+        best_skew, best_me = optimize_skewness(f)[0], 0.0
+        al = compute_murphy_alpha(f, b_alpha=min(b_alpha, 400))
+        best_skew, best_me = _optimize_joint_murphy_skew(g, f, b0_f, b1_f, area_f, q_avg_f, al, best_skew)
     else:
-        pre.sort(key=lambda x: x[0])
-        scored: list[tuple[float, int, list[int], list[int], float]] = []
-        for _, m_c, f_c in pre[:80]:
+        pre_small.sort(key=lambda x: x[0])
+        pre_ext.sort(key=lambda x: x[0])
+        n_s2_half = 24 if bits <= 180 else 60
+        seen_s1: set[tuple[int, int]] = set()
+        stage1_list: list[tuple[float, int, list[int]]] = []
+        for rec in pre_small[:n_s2_half] + pre_ext[:n_s2_half]:
+            key = (rec[2][degree], rec[1])
+            if key not in seen_s1:
+                seen_s1.add(key)
+                stage1_list.append(rec)
+
+        stage2: list[tuple[float, int, list[int], list[int], float]] = []
+        for _, m_c, f_c in stage1_list:
             g_c = [-m_c, 1]
-            sk_c, lf_c = optimize_skewness(f_c)
-            sc0 = lf_c + compute_skewed_log_norm(g_c, sk_c)
-            scored.append((sc0, m_c, f_c, g_c, sk_c))
-        scored.sort(key=lambda x: x[0])
+            sk_c, _ = optimize_skewness(f_c)
+            al_q = compute_murphy_alpha(f_c, b_alpha=80)
+            best_s2_sk = sk_c
+            best_s2_me = compute_murphy_e(g_c, f_c, sk_c, b0_f, b1_f, area_f, q_avg_f, al_q)
+            for sk_try in (max(1.0, sk_c * 0.45), min(500000.0, sk_c * 2.5)):
+                me_try = compute_murphy_e(g_c, f_c, sk_try, b0_f, b1_f, area_f, q_avg_f, al_q)
+                if me_try > best_s2_me:
+                    best_s2_me, best_s2_sk = me_try, sk_try
+            stage2.append((best_s2_me, m_c, f_c, g_c, best_s2_sk))
+        stage2.sort(key=lambda x: x[0], reverse=True)
 
-        best_cand: tuple[float, int, list[int], list[int], float, float] | None = None
-        for sc0, m_c, f0, g_c, sk0 in scored[:10]:
-            f0_p = _make_primitive(f0)
-            if len(f0_p) == 5 and f0_p[4] != 0 and _is_irreducible_over_q_small(f0_p) and abs(exact_poly_resultant(g_c, f0_p)) == n:
-                al0 = compute_murphy_alpha(f0_p, b_alpha=b_alpha)
-                tot0 = sc0 + al0
-                if best_cand is None or tot0 < best_cand[0]:
-                    best_cand = (tot0, m_c, f0_p, g_c, sk0, al0)
+        n_s3 = 5 if bits <= 180 else 10
+        u_max = 12 if bits <= 180 else 20
+        v_max = 40 if bits <= 180 else 96
+        p_bnd = 53 if bits <= 180 else 73
+        n_peaks = 12 if bits <= 180 else 20
+        b_alpha_full = min(b_alpha, 400)
 
-            peaks = _score_rotations_root_sieve(f0, m_c, u_max=16, v_max=64, p_bound=59)
-            for _, u, v in peaks[:20]:
-                f_rot = f0[:]
-                while len(f_rot) < 5:
-                    f_rot.append(0)
-                f_rot[0] -= v * m_c
-                f_rot[1] += v - u * m_c
-                f_rot[2] += u
-                sk_r, lf_r = optimize_skewness(f_rot) if u != 0 else (sk0, compute_skewed_log_norm(f_rot, sk0))
-                sc_r = lf_r + compute_skewed_log_norm(g_c, sk_r)
-                if best_cand is not None and sc_r > best_cand[0] + 5.0:
-                    continue
+        pre_s3: list[tuple[float, int, list[int], list[int], float, float]] = []
+        for _, m_c, f0, g_c, sk0 in stage2[:n_s3]:
+            cands = [(0, 0)]
+            peaks = _score_rotations_root_sieve(f0, m_c, u_max=u_max, v_max=v_max, p_bound=p_bnd)
+            cands.extend((u, v) for _, u, v in peaks[:n_peaks])
+            for idx_r, (u, v) in enumerate(cands):
+                if u == 0 and v == 0:
+                    f_rot = f0[:]
+                else:
+                    f_rot = f0[:]
+                    while len(f_rot) < degree + 1:
+                        f_rot.append(0)
+                    f_rot[0] -= v * m_c
+                    f_rot[1] += v - u * m_c
+                    f_rot[2] += u
                 f_rot_p = _make_primitive(f_rot)
-                if len(f_rot_p) != 5 or f_rot_p[4] == 0:
+                if len(f_rot_p) != degree + 1 or f_rot_p[degree] == 0:
                     continue
                 if not _is_irreducible_over_q_small(f_rot_p):
                     continue
                 if abs(exact_poly_resultant(g_c, f_rot_p)) != n:
                     continue
-                al_r = compute_murphy_alpha(f_rot_p, b_alpha=b_alpha)
-                tot_r = sc_r + al_r
-                if best_cand is None or tot_r < best_cand[0]:
-                    best_cand = (tot_r, m_c, f_rot_p, g_c, sk_r, al_r)
+                sk_r, _ = optimize_skewness(f_rot_p) if (u != 0 or idx_r == 0) else (sk0, 0.0)
+                al_r = compute_murphy_alpha(f_rot_p, b_alpha=b_alpha_full)
+                me_r = compute_murphy_e(g_c, f_rot_p, sk_r, b0_f, b1_f, area_f, q_avg_f, al_r)
+                pre_s3.append((me_r, m_c, f_rot_p, g_c, sk_r, al_r))
 
-        if best_cand is None:
-            fb_poly = gnfs_base_m_poly(n, degree=4, b_alpha=b_alpha)
+        if not pre_s3:
+            fb_poly = gnfs_base_m_poly(n, degree=degree, b_alpha=b_alpha_full)
             m = int(fb_poly["m"])
             g = _make_primitive(fb_poly["g"])
             f = _make_primitive(fb_poly["f"])
+            sk_seed, _ = optimize_skewness(f)
+            al = compute_murphy_alpha(f, b_alpha=b_alpha_full)
+            best_skew, best_me = _optimize_joint_murphy_skew(g, f, b0_f, b1_f, area_f, q_avg_f, al, sk_seed)
         else:
-            _, m, f, g, _, _ = best_cand
+            pre_s3.sort(key=lambda x: x[0], reverse=True)
+            n_refine = 10 if bits <= 180 else 24
+            best_refined: tuple[float, int, list[int], list[int], float, float] | None = None
+            for _, m_c, f_cand, g_cand, sk_cand, al_cand in pre_s3[:n_refine]:
+                opt_sk, opt_me = _optimize_joint_murphy_skew(g_cand, f_cand, b0_f, b1_f, area_f, q_avg_f, al_cand, sk_cand)
+                if best_refined is None or opt_me > best_refined[0]:
+                    best_refined = (opt_me, m_c, f_cand, g_cand, opt_sk, al_cand)
+            assert best_refined is not None
+            best_me, m, f, g, best_skew, al = best_refined
 
-    def _joint_norm(log_s: float) -> float:
-        sk = math.exp(log_s)
-        return compute_skewed_log_norm(f, sk) + compute_skewed_log_norm(g, sk)
-
-    sk_seed, _ = optimize_skewness(f)
-    lo = math.log(max(1.0, sk_seed / 4.0))
-    hi = math.log(max(2.0, min(2e5, sk_seed * 4.0)))
-    phi = (math.sqrt(5.0) - 1.0) / 2.0
-    for _ in range(20):
-        c_pt = hi - phi * (hi - lo)
-        d_pt = lo + phi * (hi - lo)
-        if _joint_norm(c_pt) < _joint_norm(d_pt):
-            hi = d_pt
-        else:
-            lo = c_pt
-    best_ls = 0.5 * (lo + hi)
-    best_skew = math.exp(best_ls)
     lf_out = compute_skewed_log_norm(f, best_skew)
     lg_out = compute_skewed_log_norm(g, best_skew)
-    al = compute_murphy_alpha(f, b_alpha=b_alpha)
     sc = lf_out + lg_out + al
 
     return {
-        "method": "kleinjung_1_4",
+        "method": f"kleinjung_1_{degree}",
         "degree_g": 1,
-        "degree_f": 4,
+        "degree_f": degree,
         "m": m,
         "g": g,
         "f": f,
@@ -715,9 +941,20 @@ def kleinjung_deg4_evolved(n: int, b_alpha: int = 150) -> dict[str, Any]:
         "log_norm_f": float(lf_out),
         "log_norm_g": float(lg_out),
         "alpha": float(al),
+        "murphy_e": float(best_me),
         "score": float(sc),
         "max_coeff_bits": max(abs(c).bit_length() for c in f + g),
     }
+
+
+def kleinjung_deg4_evolved(n: int, b_alpha: int = 400) -> dict[str, Any]:
+    """Select an irreducible degree-4 Kleinjung (1, 4) GNFS polynomial maximizing joint Murphy-E."""
+    return _kleinjung_deg_evolved_core(n, degree=4, b_alpha=b_alpha)
+
+
+def kleinjung_deg5_evolved(n: int, b_alpha: int = 400) -> dict[str, Any]:
+    """Select an irreducible degree-5 Kleinjung (1, 5) GNFS polynomial maximizing joint Murphy-E."""
+    return _kleinjung_deg_evolved_core(n, degree=5, b_alpha=b_alpha)
 
 
 def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
@@ -760,6 +997,21 @@ def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
             280: (230000, 370000, 2048, 512),
             288: (230000, 360000, 2048, 512),
             300: (260000, 420000, 2048, 512),
+            320: (300000, 480000, 2048, 512),
+        }
+    elif mode == "kleinjung_15_sq":
+        table = {
+            80: (3200, 5000, 1536, 256),
+            96: (4000, 6000, 2048, 256),
+            112: (4500, 7500, 2048, 320),
+            128: (5000, 8500, 2048, 320),
+            160: (8000, 14000, 2048, 384),
+            192: (16000, 28000, 2048, 384),
+            224: (75000, 120000, 2048, 384),
+            256: (150000, 240000, 2048, 384),
+            280: (230000, 370000, 2048, 512),
+            300: (260000, 420000, 2048, 512),
+            320: (300000, 480000, 2048, 512),
         }
     elif mode in ("evolved_13_sq_1lp", "evolved_13_sq_2lp", "mnfs_v2"):
         table = {
@@ -849,6 +1101,9 @@ def _split_gnfs(
             use_sq, use_2lp, skew_hint = 1, 1, float(poly.get("skew", 1.0))
         elif mode == "kleinjung_14_sq":
             poly = kleinjung_deg4_evolved(n)
+            use_sq, use_2lp, skew_hint = 1, 1, float(poly.get("skew", 1.0))
+        elif mode == "kleinjung_15_sq":
+            poly = kleinjung_deg5_evolved(n)
             use_sq, use_2lp, skew_hint = 1, 1, float(poly.get("skew", 1.0))
         else:
             raise ValueError(f"Unknown GNFS mode: {mode}")

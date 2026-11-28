@@ -1,4 +1,4 @@
-"""Benchmark suite: GNFS Sqrt Ablation, 160b-300b Poly Ladder, and Live SIQS Turbo v2 vs GNFS v2 Crossover."""
+"""Benchmark suite: GNFS Sqrt Ablation, 160b-320b Poly Ladder, and Live SIQS Turbo v2 vs GNFS v2 Crossover."""
 
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ from research.factoring.gnfs_engine import (
     bench_alg_sqrt_ablation_c,
     gnfs_factor,
     kleinjung_deg4_evolved,
+    kleinjung_deg5_evolved,
     montgomery_two_quadratics_evolved,
 )
 from research.factoring.math_utils import generate_balanced_semiprime, verify_factorization
@@ -55,6 +56,17 @@ BASELINE_39DCCD0_REF = {
         "272": 152575.4,
     },
     "m_act_272b": 110524,
+}
+
+BASELINE_2F20BEF_REF = {
+    "commit": "2f20bef",
+    "mode": "kleinjung_14_sq",
+    "wall_ms_by_bits": {
+        "264": 46859.4,
+        "272": 88089.0,
+        "280": 111782.0,
+    },
+    "m_act_272b": 89605,
 }
 
 
@@ -145,10 +157,10 @@ def run_sqrt_ablation() -> dict[str, Any]:
 
 
 def run_poly_ladder(
-    bits_list: tuple[int, ...] = (160, 192, 224, 240, 256, 264, 280, 288, 300),
+    bits_list: tuple[int, ...] = (160, 192, 224, 240, 256, 264, 280, 288, 300, 320),
     n_seeds: int = 3,
 ) -> dict[str, Any]:
-    """Compare polynomial log-norms, skew, and Murphy alpha from 160b to 300b."""
+    """Compare polynomial log-norms, skew, Murphy alpha, and Murphy-E from 160b to 320b."""
     rows: list[dict[str, Any]] = []
     inv_ln2 = 1.0 / math.log(2.0)
 
@@ -159,6 +171,8 @@ def run_poly_ladder(
             "montgomery_22": [],
             "kleinjung_14": [],
         }
+        if bits >= 224:
+            per_m["kleinjung_15"] = []
         for s_idx in range(n_seeds):
             n, _, _ = generate_balanced_semiprime(bits, random.Random(9700 + bits * 10 + s_idx))
 
@@ -178,29 +192,39 @@ def run_poly_ladder(
             pk = kleinjung_deg4_evolved(n)
             dtk = (time.perf_counter() - t0) * 1000.0
 
-            for mkey, pdict, dt_ms in (
+            cand_list: list[tuple[str, dict[str, Any], float]] = [
                 ("base_m_13", pb, dtb),
                 ("evolved_13", pe, dte),
                 ("montgomery_22", pm, dtm),
                 ("kleinjung_14", pk, dtk),
-            ):
+            ]
+            if bits >= 224:
+                t0 = time.perf_counter()
+                pk5 = kleinjung_deg5_evolved(n)
+                dtk5 = (time.perf_counter() - t0) * 1000.0
+                cand_list.append(("kleinjung_15", pk5, dtk5))
+
+            for mkey, pdict, dt_ms in cand_list:
                 sk = max(1e-3, float(pdict.get("skew", 1.0)))
                 f_p = _make_primitive(pdict["f"])
                 g_p = _make_primitive(pdict["g"])
                 ln_sum_nats = compute_skewed_log_norm(f_p, sk) + compute_skewed_log_norm(g_p, sk)
                 al = float(pdict.get("alpha", 0.0))
-                per_m[mkey].append({
+                rec: dict[str, float] = {
                     "skewed_log2_norm_sum": ln_sum_nats * inv_ln2,
                     "score": ln_sum_nats + al,
                     "skew": sk,
                     "alpha": al,
                     "max_coeff_bits": float(max(abs(c).bit_length() for c in f_p + g_p)),
                     "poly_ms": dt_ms,
-                })
+                }
+                if "murphy_e" in pdict:
+                    rec["murphy_e"] = float(pdict["murphy_e"])
+                per_m[mkey].append(rec)
 
         summary: dict[str, Any] = {"bits": bits, "n_seeds": n_seeds}
         for mkey, vals in per_m.items():
-            summary[mkey] = {
+            entry: dict[str, Any] = {
                 "skewed_log2_norm_sum": round(statistics.median(v["skewed_log2_norm_sum"] for v in vals), 2),
                 "score": round(statistics.median(v["score"] for v in vals), 2),
                 "skew": round(statistics.median(v["skew"] for v in vals), 1),
@@ -208,6 +232,9 @@ def run_poly_ladder(
                 "max_coeff_bits": round(statistics.median(v["max_coeff_bits"] for v in vals), 1),
                 "poly_ms": round(statistics.median(v["poly_ms"] for v in vals), 1),
             }
+            if "murphy_e" in vals[0]:
+                entry["murphy_e"] = float(f"{statistics.median(v['murphy_e'] for v in vals):.4e}")
+            summary[mkey] = entry
         rows.append(summary)
     return {"bits_list": list(bits_list), "n_seeds": n_seeds, "rows": rows}
 
@@ -227,7 +254,7 @@ def _fit_line(xs: list[float], ys: list[float]) -> tuple[float, float] | None:
 
 
 def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
-    """Run apples-to-apples SIQS Turbo v2 vs GNFS v2 (2,2) and (1,4) from 160b through 280b."""
+    """Run apples-to-apples SIQS Turbo v2 vs GNFS v2 (2,2) and (1,4) from 160b through 288b."""
     specs = {
         "apex_siqs_turbo": [
             (160, 2, 30.0),
@@ -238,6 +265,7 @@ def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
             (264, 1, 160.0),
             (272, 1, 200.0),
             (280, 1, 360.0),
+            (288, 1, 360.0),
         ],
         "gnfs_montgomery_22_sq": [
             (160, 2, 30.0),
@@ -253,6 +281,7 @@ def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
             (264, 1, 160.0),
             (272, 1, 200.0),
             (280, 1, 200.0),
+            (288, 1, 260.0),
         ],
     }
 
@@ -389,12 +418,13 @@ def run_siqs_vs_gnfs_crossover() -> dict[str, Any]:
             "highest_k14_solved_bits": max((r["bits"] for r in k14_solved), default=None),
             "highest_siqs_solved_bits": max((r["bits"] for r in siqs_solved), default=None),
             "baseline_39dccd0_ref": BASELINE_39DCCD0_REF,
+            "baseline_2f20bef_ref": BASELINE_2F20BEF_REF,
         },
     }
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="GNFS Sqrt Ablation, Poly Ladder (160b-300b), and SIQS vs GNFS Crossover.")
+    parser = argparse.ArgumentParser(description="GNFS Sqrt Ablation, Poly Ladder (160b-320b), and SIQS vs GNFS Crossover.")
     parser.add_argument("--only", choices=["all", "sqrt", "poly", "crossover"], default="all")
     args = parser.parse_args()
 
@@ -402,7 +432,7 @@ def main() -> None:
     out["meta"] = {
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "cpu_count": os.cpu_count(),
-        "description": "GNFS Sqrt Ablation, 160b-300b Poly Norm Ladder, and SIQS Turbo v2 vs GNFS v2 Crossover",
+        "description": "GNFS Sqrt Ablation, 160b-320b Poly Norm Ladder, and SIQS Turbo v2 vs GNFS v4 Crossover",
     }
 
     if args.only in ("all", "sqrt"):
@@ -412,13 +442,13 @@ def main() -> None:
         print(f"      Done in {time.perf_counter() - t0:.2f}s", flush=True)
 
     if args.only in ("all", "poly"):
-        print("[2/3] Running 160b-300b Polynomial Norm Ladder (base_m, evolved_13, montgomery_22, kleinjung_14)...", flush=True)
+        print("[2/3] Running 160b-320b Polynomial Norm Ladder (base_m, evolved_13, montgomery_22, kleinjung_14, kleinjung_15)...", flush=True)
         t0 = time.perf_counter()
         out["poly_ladder"] = run_poly_ladder()
         print(f"      Done in {time.perf_counter() - t0:.2f}s", flush=True)
 
     if args.only in ("all", "crossover"):
-        print("[3/3] Running Apples-to-Apples SIQS Turbo v2 vs GNFS v2 Crossover Ladder (160b->272b)...", flush=True)
+        print("[3/3] Running Apples-to-Apples SIQS Turbo v2 vs GNFS v4 Crossover Ladder (160b->288b)...", flush=True)
         t0 = time.perf_counter()
         out["siqs_vs_gnfs_crossover"] = run_siqs_vs_gnfs_crossover()
         print(f"      Done in {time.perf_counter() - t0:.2f}s", flush=True)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import json
 import math
 import random
@@ -13,15 +14,22 @@ from sympy import integer_nthroot, isprime, nextprime
 
 from research.factoring.classical_titans_lab import _make_primitive, exact_poly_resultant, gnfs_base_m_poly
 from research.factoring.gnfs_engine import (
+    _ensure_compiled,
     _is_irreducible_over_q_small,
+    _poly_hex_array,
     bench_alg_sqrt_ablation_c,
+    compute_murphy_e,
+    dickman_rho,
     gnfs_factor,
     kleinjung_deg4_evolved,
+    kleinjung_deg5_evolved,
     montgomery_two_quadratics_evolved,
     test_alg_sqrt_standalone_c as run_alg_sqrt_standalone_c,
     test_filter_c as run_filter_c,
+    test_fk_avx2_c as run_fk_avx2_c,
     test_fk_enum_c as run_fk_enum_c,
     test_mr64_c as run_mr64_c,
+    test_safegcd_rh_c as run_safegcd_rh_c,
 )
 from research.factoring.math_utils import generate_balanced_semiprime, verify_factorization
 
@@ -98,8 +106,8 @@ def test_cavallar_filter_and_merge_exact_nullspace():
         c1 = sorted(rng.sample(range(n_base), 4)) + [r]
         c2 = sorted(rng.sample(range(n_base), 4)) + [r]
         cols.extend([c1, c2])
-    # 3-way and 4-way clique merges via weight-3 / weight-4 LP rows
-    for mult in (3, 4):
+    # 3-way, 4-way, and 5-way clique merges via weight-3/4/5 LP rows
+    for mult in (3, 4, 5):
         for _ in range(20):
             r = lp_row
             lp_row += 1
@@ -182,6 +190,140 @@ def test_gnfs_v2_end_to_end_mont_and_kleinjung_96b_128b(bits: int):
         assert verify_factorization(n, res.factors)
 
 
+def test_avx2_safegcd_rh_exact_parity():
+    rng = random.Random(20260501)
+    edge_primes = [3, 5, 7, 11, 1021, 65521, 524287, int(nextprime(1 << 21))]
+    ps: list[int] = []
+    aps: list[int] = []
+    negbs: list[int] = []
+    for p in edge_primes:
+        for ap in (1, 2, p - 1):
+            for nb in (0, 1, p - 1):
+                ps.append(p)
+                aps.append(ap % p or 1)
+                negbs.append(nb % p)
+    while len(ps) < 515:
+        p = int(nextprime(rng.randint(3, (1 << 22) - 10)))
+        ap = rng.randint(1, p - 1)
+        nb = rng.randint(0, p - 1)
+        ps.append(p)
+        aps.append(ap)
+        negbs.append(nb)
+
+    # Check both non-multiple-of-8 slice sizes (13 and 515)
+    for n_sub in (13, len(ps)):
+        got = run_safegcd_rh_c(ps[:n_sub], aps[:n_sub], negbs[:n_sub])
+        assert len(got) == n_sub
+        for i in range(n_sub):
+            p, ap, nb = ps[i], aps[i], negbs[i]
+            exp = (nb * pow(ap, -1, p)) % p
+            assert got[i] == exp, f"safegcd mismatch at idx={i}: p={p}, ap={ap}, nb={nb}, got={got[i]}, exp={exp}"
+
+
+def test_fk_avx2_basis_exact_parity():
+    rng = random.Random(20260502)
+    for w in (1024, 2048, 4096, 8192):
+        ps: list[int] = []
+        rhs: list[int] = []
+        for p in (int(nextprime(w + 1)), int(nextprime(w + 97)), int(nextprime(50000))):
+            for rh in (1, 2, p // 2, p - 2, p - 1):
+                ps.append(p)
+                rhs.append(rh)
+        while len(ps) < 133:
+            p = int(nextprime(rng.randint(w + 1, 450000)))
+            ps.append(p)
+            rhs.append(rng.randint(1, p - 1))
+        bases = run_fk_avx2_c(ps, rhs, w)
+        assert len(bases) == len(ps)
+        for p, rh, (a0, b0, a1, b1) in zip(ps, rhs, bases):
+            assert 0 <= a0 < w, f"a0={a0} out of [0, {w})"
+            assert 0 < -a1 < w, f"-a1={-a1} out of (0, {w})"
+            assert a0 - a1 >= w, f"a0-a1={a0-a1} < {w}"
+            assert a0 * b1 - a1 * b0 == p, f"det={a0*b1 - a1*b0} != {p}"
+            assert (a0 - rh * b0) % p == 0, f"(a0 - rh*b0) % p != 0 for p={p}, rh={rh}"
+            assert (a1 - rh * b1) % p == 0, f"(a1 - rh*b1) % p != 0 for p={p}, rh={rh}"
+
+
+def test_murphy_e_and_kleinjung_deg4_deg5_e2e():
+    assert dickman_rho(1.0) == 1.0
+    assert abs(dickman_rho(2.0) - (1.0 - math.log(2.0))) < 1e-4
+    rho_vals = [dickman_rho(float(u)) for u in range(1, 9)]
+    assert all(rho_vals[i] > rho_vals[i + 1] > 0.0 for i in range(len(rho_vals) - 1))
+
+    n256, _, _ = generate_balanced_semiprime(256, random.Random(9311))
+    p4 = kleinjung_deg4_evolved(n256)
+    p5 = kleinjung_deg5_evolved(n256)
+    assert math.isfinite(p4["murphy_e"]) and p4["murphy_e"] > 0.0
+    me_direct = compute_murphy_e(
+        _make_primitive(p4["g"]),
+        _make_primitive(p4["f"]),
+        p4["skew"],
+        b0=150000.0,
+        b1=240000.0,
+        area=4096.0 * 384.0,
+        q_avg=350000.0,
+        alpha_f=p4["alpha"],
+    )
+    assert math.isfinite(me_direct) and me_direct > 0.0
+
+    f5 = _make_primitive(p5["f"])
+    g5 = _make_primitive(p5["g"])
+    assert len(f5) == 6 and f5[5] != 0 and len(g5) == 2
+    assert _is_irreducible_over_q_small(f5)
+    assert abs(exact_poly_resultant(g5, f5)) == n256
+    assert math.isfinite(p5["murphy_e"]) and p5["murphy_e"] > 0.0
+
+    for bits in (96, 128):
+        n_b, _, _ = generate_balanced_semiprime(bits, random.Random(9450 + bits))
+        res = gnfs_factor(n_b, mode="kleinjung_15_sq", timeout_s=25.0)
+        assert res.solved, f"Failed {bits}b kleinjung_15_sq"
+        assert verify_factorization(n_b, res.factors)
+
+
+def test_two_level_bucket_sieve_e2e():
+    lib = _ensure_compiled()
+    assert lib is not None
+    n, _, _ = generate_balanced_semiprime(112, random.Random(9477))
+    poly = kleinjung_deg4_evolved(n)
+    f0 = _make_primitive(poly["g"])
+    f1 = _make_primitive(poly["f"])
+    f0_arr, _k0 = _poly_hex_array(f0)
+    f1_arr, _k1 = _poly_hex_array(f1)
+    n_hex = format(int(n), "x").encode("ascii")
+    m_hex = format(int(poly["m"]), "x").encode("ascii")
+
+    # Both (2048, 768) => n_reg=96 and (4096, 512) => n_reg=128 trigger use_2level (n_reg > 64)
+    for a_lim, b_lim in ((2048, 768), (4096, 512)):
+        out_buf = ctypes.create_string_buffer(2048)
+        stats_arr = (ctypes.c_double * 12)()
+        rc = int(
+            lib.gnfs_factor_v2_c(
+                n_hex,
+                ctypes.c_int(len(f0) - 1),
+                f0_arr,
+                ctypes.c_int(len(f1) - 1),
+                f1_arr,
+                m_hex,
+                ctypes.c_int(1400),
+                ctypes.c_int(2200),
+                ctypes.c_int(1),
+                ctypes.c_int(1),
+                ctypes.c_int(a_lim),
+                ctypes.c_int(b_lim),
+                ctypes.c_double(float(poly.get("skew", 1.0))),
+                ctypes.c_int(0),
+                ctypes.c_int(0),
+                ctypes.c_double(20.0),
+                out_buf,
+                ctypes.c_size_t(len(out_buf)),
+                stats_arr,
+            )
+        )
+        assert rc == 1, f"2-level bucket sieve failed for A_lim={a_lim}, B_lim={b_lim}"
+        fac = int(out_buf.value.decode("ascii").strip(), 16)
+        assert 1 < fac < n and n % fac == 0
+
+
 def test_gnfs_crossover_json_and_report_integrity():
     jpath = ROOT / "results" / "factoring_gnfs_crossover.json"
     rpath = ROOT / "reports" / "factoring_gnfs_crossover_report.html"
@@ -198,16 +340,20 @@ def test_gnfs_crossover_json_and_report_integrity():
     assert any(r["bits"] == 160 and not r["use_mont_sqrt"] and r["solved"] and r["t_sqrt_ms"] < 250.0 for r in ab["real_dependency_ablation"])
 
     poly_rows = data["poly_ladder"]["rows"]
-    assert len(poly_rows) >= 8 and poly_rows[-1]["bits"] == 300
+    assert len(poly_rows) >= 10 and poly_rows[-1]["bits"] == 320
     assert poly_rows[-1]["kleinjung_14"]["skewed_log2_norm_sum"] < poly_rows[-1]["montgomery_22"]["skewed_log2_norm_sum"]
+    assert "kleinjung_15" in poly_rows[-1]
+    assert float(poly_rows[-1]["kleinjung_14"]["murphy_e"]) > 0.0
+    assert float(poly_rows[-1]["kleinjung_15"]["murphy_e"]) > 0.0
 
     xover = data["siqs_vs_gnfs_crossover"]
     ca = xover["crossover_analysis"]
     k14_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq"] if r["solve_rate"] > 0.0]
-    assert max(r["bits"] for r in k14_solved) >= 280
+    assert max(r["bits"] for r in k14_solved) >= 288
     assert ca["live_crossover_observed"] is True
-    assert float(ca["min_gnfs_to_siqs_ratio"]) < 1.0
-    assert int(ca["highest_k14_solved_bits"]) >= 280
+    assert float(ca["min_gnfs_to_siqs_ratio"]) < 0.55
+    assert int(ca["highest_k14_solved_bits"]) >= 288
+    assert "baseline_2f20bef_ref" in ca
 
     html = rpath.read_text()
     assert "<svg" in html

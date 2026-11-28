@@ -64,14 +64,21 @@ def _build_crossover_curve_svg(xover: dict[str, Any]) -> str:
             f'fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">{lbl}</text>'
         )
 
-    ticks = sorted({r["bits"] for r in solvers["apex_siqs_turbo"]})
-    for b_tick in ticks:
+    ticks = sorted({int(r["bits"]) for r in solvers.get("apex_siqs_turbo", [])} | {int(r["bits"]) for r in solvers.get("gnfs_kleinjung_14_sq", [])})
+    x_last = xp(float(ticks[-1])) if ticks else 0.0
+    last_lbl_x = -1e9
+    for idx, b_tick in enumerate(ticks):
         xx = xp(float(b_tick))
         lines.append(
             f'<line x1="{xx:.1f}" y1="{pad_t}" x2="{xx:.1f}" y2="{H - pad_b}" stroke="var(--border)" opacity="0.25"/>'
-            f'<text x="{xx:.1f}" y="{H - pad_b + 13}" text-anchor="middle" '
-            f'fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">{b_tick}</text>'
         )
+        show_lbl = (idx == 0) or (idx == len(ticks) - 1) or ((xx - last_lbl_x) >= 15.5 and (x_last - xx) >= 15.5)
+        if show_lbl:
+            last_lbl_x = xx
+            lines.append(
+                f'<text x="{xx:.1f}" y="{H - pad_b + 13}" text-anchor="middle" '
+                f'fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">{b_tick}</text>'
+            )
 
     # Legend (top horizontal row cleanly separated from plot)
     for li, (_, label, col, dash) in enumerate(series_specs):
@@ -200,13 +207,20 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
                 f'font-size="8.0" font-family="var(--font-mono)">{tick_lbl}</text>'
             )
 
-    for r in k14_rows:
+    x_last = xp(float(k14_rows[-1]["bits"])) if k14_rows else 0.0
+    last_lbl_x = -1e9
+    for idx, r in enumerate(k14_rows):
         xx = xp(float(r["bits"]))
         lines.append(
             f'<line x1="{xx:.1f}" y1="{pad_t}" x2="{xx:.1f}" y2="{H - pad_b}" stroke="var(--border)" opacity="0.25"/>'
-            f'<text x="{xx:.1f}" y="{H - pad_b + 13}" text-anchor="middle" '
-            f'fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">{r["bits"]}</text>'
         )
+        show_lbl = (idx == 0) or (idx == len(k14_rows) - 1) or ((xx - last_lbl_x) >= 15.5 and (x_last - xx) >= 15.5)
+        if show_lbl:
+            last_lbl_x = xx
+            lines.append(
+                f'<text x="{xx:.1f}" y="{H - pad_b + 13}" text-anchor="middle" '
+                f'fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">{r["bits"]}</text>'
+            )
 
     lines.append(
         f'<line x1="{pad_l}" y1="11" x2="{pad_l + 14}" y2="11" stroke="var(--chart-2)" stroke-width="2.1"/>'
@@ -240,13 +254,13 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
         elif idx == n_k - 1:
             dx, dy, anchor = 5.0, 3.0, "start"
         elif idx == n_k - 2:
-            dx, dy, anchor = 2.0, -11.0, "start"
+            dx, dy, anchor = 6.0, -5.0, "start"
         elif idx == n_k - 3:
-            dx, dy, anchor = -2.0, 11.5, "end"
+            dx, dy, anchor = -6.0, 4.0, "end"
         elif idx == n_k - 4:
-            dx, dy, anchor = -2.0, -7.5, "end"
+            dx, dy, anchor = -5.0, 12.0, "end"
         elif idx == n_k - 5 and n_k >= 6:
-            dx, dy, anchor = -3.0, 11.0, "end"
+            dx, dy, anchor = 0.0, -8.0, "middle"
         else:
             dx, dy, anchor = 0.0, -7.0, "middle"
         lines.append(
@@ -297,6 +311,8 @@ def _build_stage_breakdown_svg(xover: dict[str, Any]) -> str:
     n_b = max(1, len(rows))
     slot_w = pw / n_b
     bar_w = min(28.0, slot_w * 0.62)
+    top_fs = "6.2" if n_b >= 9 else "7.2"
+    bot_fs = "6.8" if n_b >= 9 else "7.6"
 
     for idx, r in enumerate(rows):
         tot = max(1.0, float(r["wall_ms"]))
@@ -323,11 +339,12 @@ def _build_stage_breakdown_svg(xover: dict[str, Any]) -> str:
                     f'<title>{r["bits"]}b {_esc(lbl)}: {fr*100:.1f}% ({parts[fi]:.0f}ms)</title></rect>'
                 )
             cur_y = ny
+        top_txt = f"{tot / 1000.0:.0f}s" if tot >= 100000.0 else (f"{tot / 1000.0:.1f}s" if tot >= 1000.0 else f"{tot:.0f}ms")
         lines.append(
             f'<text x="{cx:.1f}" y="{pad_t - 5}" text-anchor="middle" '
-            f'fill="var(--foreground)" font-size="7.2" font-family="var(--font-mono)">{_esc(_fmt_ms(tot))}</text>'
+            f'fill="var(--foreground)" font-size="{top_fs}" font-family="var(--font-mono)">{_esc(top_txt)}</text>'
             f'<text x="{cx:.1f}" y="{H - pad_b + 13}" text-anchor="middle" '
-            f'fill="var(--muted-foreground)" font-size="7.6" font-family="var(--font-mono)">{r["bits"]}b</text>'
+            f'fill="var(--muted-foreground)" font-size="{bot_fs}" font-family="var(--font-mono)">{r["bits"]}b</text>'
         )
 
     lines.append(
@@ -405,22 +422,25 @@ def _build_sqrt_ablation_svg(sqrt_ab: dict[str, Any]) -> str:
 
 
 def _build_poly_ladder_svg(poly_ladder: dict[str, Any]) -> str:
-    """Plot 160b-300b skewed log2(|F0|*|F1|) norm sum comparing 4 polynomial families."""
+    """Plot 160b-320b skewed log2(|F0|*|F1|) norm sum comparing polynomial families."""
     rows = poly_ladder["rows"]
     W, H = 700, 212
     pad_l, pad_r, pad_t, pad_b = 48, 92, 34, 30
     pw = W - pad_l - pad_r
     ph = H - pad_t - pad_b
 
-    specs = [
+    has_k15 = any("kleinjung_15" in r for r in rows)
+    specs: list[tuple[str, str, str, str]] = [
         ("base_m_13", "Base-m (1,3)", "var(--muted-foreground)", "3,3"),
         ("evolved_13", "RootSieve (1,3)", "var(--chart-4)", "5,2"),
         ("montgomery_22", "Montgomery (2,2)", "var(--chart-3)", ""),
         ("kleinjung_14", "Kleinjung (1,4)", "var(--chart-2)", ""),
     ]
+    if has_k15:
+        specs.append(("kleinjung_15", "Kleinjung (1,5)", "var(--chart-5)", "2,2"))
 
     all_b = [int(r["bits"]) for r in rows]
-    all_v = [float(r[k]["skewed_log2_norm_sum"]) for r in rows for k, _, _, _ in specs]
+    all_v = [float(r[k]["skewed_log2_norm_sum"]) for r in rows for k, _, _, _ in specs if k in r]
     x_min = float(min(all_b) - 4)
     x_max = float(max(all_b) + 4)
     y_min = math.floor(min(all_v) / 10.0) * 10.0
@@ -442,30 +462,43 @@ def _build_poly_ladder_svg(poly_ladder: dict[str, Any]) -> str:
             f'fill="var(--muted-foreground)" font-size="8.2" font-family="var(--font-mono)">{yt}b</text>'
         )
 
-    for r in rows:
+    x_last = xp(float(rows[-1]["bits"])) if rows else 0.0
+    last_lbl_x = -1e9
+    for idx, r in enumerate(rows):
         xx = xp(float(r["bits"]))
         lines.append(
             f'<line x1="{xx:.1f}" y1="{pad_t}" x2="{xx:.1f}" y2="{H - pad_b}" stroke="var(--border)" opacity="0.25"/>'
-            f'<text x="{xx:.1f}" y="{H - pad_b + 13}" text-anchor="middle" '
-            f'fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">{r["bits"]}b</text>'
         )
+        show_lbl = (idx == 0) or (idx == len(rows) - 1) or ((xx - last_lbl_x) >= 22.0 and (x_last - xx) >= 22.0)
+        if show_lbl:
+            last_lbl_x = xx
+            lines.append(
+                f'<text x="{xx:.1f}" y="{H - pad_b + 13}" text-anchor="middle" '
+                f'fill="var(--muted-foreground)" font-size="7.2" font-family="var(--font-mono)">{r["bits"]}b</text>'
+            )
 
+    leg_step = 116 if len(specs) >= 5 else 136
+    leg_fs = "7.5" if len(specs) >= 5 else "8.2"
     for li, (k, lbl, col, dash) in enumerate(specs):
-        lx = pad_l + li * 136
+        lx = pad_l + li * leg_step
         da = f' stroke-dasharray="{dash}"' if dash else ""
         lines.append(
-            f'<line x1="{lx}" y1="11" x2="{lx + 16}" y2="11" stroke="{col}" stroke-width="2.2"{da}/>'
-            f'<text x="{lx + 20}" y="14" fill="var(--muted-foreground)" font-size="8.2">{_esc(lbl)}</text>'
+            f'<line x1="{lx}" y1="11" x2="{lx + 15}" y2="11" stroke="{col}" stroke-width="2.2"{da}/>'
+            f'<text x="{lx + 19}" y="14" fill="var(--muted-foreground)" font-size="{leg_fs}">{_esc(lbl)}</text>'
         )
 
     end_labels: list[tuple[float, str, str]] = []
     for k, lbl, col, dash in specs:
-        pts = [(xp(float(r["bits"])), yp(float(r[k]["skewed_log2_norm_sum"]))) for r in rows]
+        k_rows = [r for r in rows if k in r]
+        if not k_rows:
+            continue
+        pts = [(xp(float(r["bits"])), yp(float(r[k]["skewed_log2_norm_sum"]))) for r in k_rows]
         da = f' stroke-dasharray="{dash}"' if dash else ""
-        lines.append(f'<polyline fill="none" stroke="{col}" stroke-width="2.1"{da} points="{_polyline(pts)}"/>')
+        if len(pts) >= 2:
+            lines.append(f'<polyline fill="none" stroke="{col}" stroke-width="2.1"{da} points="{_polyline(pts)}"/>')
         for xx, yy in pts:
             lines.append(f'<circle cx="{xx:.1f}" cy="{yy:.1f}" r="2.6" fill="{col}"/>')
-        top_v = float(rows[-1][k]["skewed_log2_norm_sum"])
+        top_v = float(k_rows[-1][k]["skewed_log2_norm_sum"])
         end_labels.append((pts[-1][1], f"{top_v:.1f}b", col))
 
     # Avoid right-edge overlap by de-colliding end labels cleanly
@@ -516,10 +549,12 @@ def build_html(data: dict[str, Any]) -> str:
     est_cross = ca.get("live_crossover_bits") or ca.get("l_notation_crossover_bits") or ca.get("log_linear_crossover_bits_ge192")
     cross_lbl = f"Live {ca['live_crossover_bits']}b" if ca.get("live_crossover_observed") else (f"Est ~{est_cross:.0f}b" if est_cross else "Converging")
 
-    p300 = poly_ladder["rows"][-1]
-    k300 = p300["kleinjung_14"]["skewed_log2_norm_sum"]
-    m300 = p300["montgomery_22"]["skewed_log2_norm_sum"]
-    b300 = p300["base_m_13"]["skewed_log2_norm_sum"]
+    top_poly = poly_ladder["rows"][-1]
+    top_poly_bits = int(top_poly["bits"])
+    k_top = top_poly["kleinjung_14"]["skewed_log2_norm_sum"]
+    m_top = top_poly["montgomery_22"]["skewed_log2_norm_sum"]
+    b_top = top_poly["base_m_13"]["skewed_log2_norm_sum"]
+    low_poly_bits = int(poly_ladder["rows"][0]["bits"])
 
     siqs_by_b = {r["bits"]: r for r in xover["solvers"]["apex_siqs_turbo"]}
     m22_by_b = {r["bits"]: r for r in xover["solvers"]["gnfs_montgomery_22_sq"]}
@@ -558,24 +593,46 @@ def build_html(data: dict[str, Any]) -> str:
     l_cross = ca.get("l_notation_crossover_bits")
     ll_cross = ca.get("log_linear_crossover_bits_ge192")
     k_272 = k14_by_b.get(272)
+    k_280 = k14_by_b.get(280)
     b39_ref = ca.get("baseline_39dccd0_ref") or {}
+    b2f_ref = ca.get("baseline_2f20bef_ref") or {}
     b39_272 = (b39_ref.get("wall_ms_by_bits") or {}).get("272")
-    b39_m272 = b39_ref.get("m_act_272b")
+    b2f_272 = (b2f_ref.get("wall_ms_by_bits") or {}).get("272")
+    b2f_280 = (b2f_ref.get("wall_ms_by_bits") or {}).get("280")
     sieve_opt_note = ""
     if k_272 and b39_272 and k_272.get("solve_rate", 0.0) > 0.0:
-        sp272 = float(b39_272) / max(1.0, float(k_272["wall_ms"]))
-        mat_note = f" (active matrix {b39_m272:,} &rarr; {k_272['m_act']:,} via Cavallar 2/3/4-LP merging)" if b39_m272 else ""
-        sieve_opt_note = (
-            f"<li><strong>Special-Q lattice + Cavallar merge speedup:</strong> 32-bit <code>invmod</code>, L1-DTLB-sized <code>J_q&le;512</code> sublattices, "
-            f"AVX2 survivor scan, and Cavallar merging cut 272b GNFS from {_fmt_ms(float(b39_272))} (<code>39dccd0</code>) to "
-            f"{_fmt_ms(float(k_272['wall_ms']))} ({sp272:.2f}x faster){mat_note}.</li>"
+        sp272_39 = float(b39_272) / max(1.0, float(k_272["wall_ms"]))
+        v3_part = f" &rarr; {_fmt_ms(float(b2f_272))} (<code>2f20bef</code>)" if b2f_272 else ""
+        w280_part = (
+            f"; 280b {_fmt_ms(float(b2f_280))} &rarr; {_fmt_ms(float(k_280['wall_ms']))}"
+            if (b2f_280 and k_280 and k_280.get("solve_rate", 0.0) > 0.0)
+            else ""
         )
+        sieve_opt_note = (
+            f"<li><strong>AVX2 lattice sieve + Cavallar weight-5 speedup:</strong> AVX2 8-wide <code>safegcd</code> &amp; FK basis reduction, "
+            f"3-band Tier-1 / monotone-<code>logp</code> Tier-2 sieve, adaptive 2-level bucket transpose (<code>n_reg&gt;64</code>), and weight-5 Cavallar merge "
+            f"cut 272b from {_fmt_ms(float(b39_272))} (<code>39dccd0</code>){v3_part} to {_fmt_ms(float(k_272['wall_ms']))} "
+            f"({sp272_39:.2f}x total){w280_part}.</li>"
+        )
+    poly_me_note = ""
+    if "kleinjung_15" in top_poly and "murphy_e" in top_poly["kleinjung_14"] and "murphy_e" in top_poly["kleinjung_15"]:
+        me4 = float(top_poly["kleinjung_14"]["murphy_e"])
+        me5 = float(top_poly["kleinjung_15"]["murphy_e"])
+        k5_top = top_poly["kleinjung_15"]["skewed_log2_norm_sum"]
+        me_cmp = f"out-yields ({me4 / max(1e-30, me5):.2f}x)" if me4 >= me5 else f"trails ({me4 / max(1e-30, me5):.2f}x)"
+        poly_me_note = (
+            f"<li><strong>Dickman-&rho; Murphy-&Epsilon; polynomial ranking through {top_poly_bits}b:</strong> Joint Special-Q ellipse scoring shows monic deg-4 "
+            f"(<code>kleinjung_14</code>: {k_top:.1f}b norm, Murphy-&Epsilon; {me4:.2e}) {me_cmp} monic deg-5 "
+            f"(<code>kleinjung_15</code>: {k5_top:.1f}b norm, Murphy-&Epsilon; {me5:.2e}) at {top_poly_bits}b.</li>"
+        )
+    all_xover_bits = [int(r["bits"]) for r in xover["solvers"]["gnfs_kleinjung_14_sq"]]
+    min_xb, max_xb = min(all_xover_bits), max(all_xover_bits)
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>GNFS v2 Sqrt Fix, Kleinjung (1,4), and SIQS Turbo v2 Crossover</title>
+<title>GNFS v4 AVX2 Lattice Sieve, Murphy-E Polys, and SIQS Crossover</title>
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
@@ -625,7 +682,7 @@ def build_html(data: dict[str, Any]) -> str:
       <div class="kpi-sub">{_esc(_fmt_ms(base_sqrt_ms))} &rarr; {_esc(_fmt_ms(new_sqrt_160_ms))} real dep</div>
     </div>
     <div class="kpi">
-      <div class="kpi-lbl">Peak GNFS v2 Solved</div>
+      <div class="kpi-lbl">Peak GNFS v4 Solved</div>
       <div class="kpi-val" style="color:var(--chart-2)">{top_k14['bits']}b in {_esc(_fmt_ms(float(top_k14['wall_ms'])))}</div>
       <div class="kpi-sub">K14 (1,4) &middot; LA {_esc(_fmt_ms(float(top_k14['t_linalg_ms'])))} &middot; Sqrt {_esc(_fmt_ms(float(top_k14['t_sqrt_ms'])))}</div>
     </div>
@@ -635,15 +692,15 @@ def build_html(data: dict[str, Any]) -> str:
       <div class="kpi-sub">{_esc(cross_lbl)} (L[1/3] vs L[1/2])</div>
     </div>
     <div class="kpi">
-      <div class="kpi-lbl">300b Poly Norm Sum</div>
-      <div class="kpi-val" style="color:var(--chart-3)">{k300:.1f}b vs {m300:.1f}b</div>
-      <div class="kpi-sub">(1,4) 6.8k-a4 vs (2,2) ({b300:.1f}b base-m)</div>
+      <div class="kpi-lbl">{top_poly_bits}b Poly Norm Sum</div>
+      <div class="kpi-val" style="color:var(--chart-3)">{k_top:.1f}b vs {m_top:.1f}b</div>
+      <div class="kpi-sub">(1,4) Murphy-&Epsilon; vs (2,2) ({b_top:.1f}b base-m)</div>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-title">SIQS Turbo v2 vs GNFS v2 Scaling &amp; Ratio Convergence ({xover['solvers']['apex_siqs_turbo'][0]['bits']}b&ndash;{xover['solvers']['apex_siqs_turbo'][-1]['bits']}b)</div>
-    <div class="card-sub">Left: Verified wall-clock times (log10 ms) on identical balanced semiprimes. Right: GNFS (1,4) / SIQS Turbo v2 runtime ratio closing toward parity.</div>
+    <div class="card-title">SIQS Turbo v2 vs GNFS v4 Scaling &amp; Ratio Convergence ({min_xb}b&ndash;{max_xb}b)</div>
+    <div class="card-sub">Left: Verified wall-clock times (log10 ms) on identical balanced semiprimes. Right: GNFS (1,4) / SIQS Turbo v2 {(f"runtime ratio below 1.0x parity from {ca['live_crossover_bits']}b onward." if ca.get('live_crossover_bits') is not None else "runtime ratio closing toward parity.")}</div>
     <div class="grid-2">
       <div>{svg_xover}</div>
       <div>{svg_ratio}</div>
@@ -651,7 +708,7 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">GNFS v2 Stage Breakdown &amp; Algebraic Square-Root Ablation</div>
+    <div class="card-title">GNFS v4 Stage Breakdown &amp; Algebraic Square-Root Ablation</div>
     <div class="card-sub">Left: Sieve, Block Lanczos, Rational+Hensel Sqrt, and Setup+Poly time share. Right: Signed binary product tree fix vs buggy 580caf6 leaf-mod and Montgomery ideal-LLL.</div>
     <div class="grid-2">
       <div>{svg_stages}</div>
@@ -660,8 +717,8 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">Polynomial Norm Ladder (160b&ndash;300b): Analytic 23-Smooth a4 Search vs Montgomery (2,2) &amp; Cubic</div>
-    <div class="card-sub">Two-stage smooth-a4 screening + 2D root-sieve keeps c2 small and skewness well-balanced up to 300 bits.</div>
+    <div class="card-title">Polynomial Norm Ladder ({low_poly_bits}b&ndash;{top_poly_bits}b): Murphy-&Epsilon; Kleinjung (1,4) &amp; (1,5) vs Montgomery (2,2) &amp; Cubic</div>
+    <div class="card-sub">Dickman-&rho; Special-Q Murphy-&Epsilon; + 2D root-sieve compares degree-4 vs degree-5 Kleinjung norms up to {top_poly_bits} bits.</div>
     <div>{svg_poly}</div>
   </div>
 
@@ -672,8 +729,9 @@ def build_html(data: dict[str, Any]) -> str:
       <tbody>{''.join(table_rows_html)}</tbody>
     </table>
     <ul class="findings">
-      <li><strong>Sqrt bottleneck eliminated:</strong> Removing premature per-leaf <code>mod M</code> in <code>zpoly_product_tree</code> and indexing rational FB columns cut 160b sqrt from 14,526 ms to {new_sqrt_160_ms:.1f} ms and held 240b&ndash;280b deg-4 sqrt fast enough for end-to-end solves.</li>
+      <li><strong>Sqrt bottleneck eliminated:</strong> Removing premature per-leaf <code>mod M</code> in <code>zpoly_product_tree</code> and indexing rational FB columns cut 160b sqrt from 14,526 ms to {new_sqrt_160_ms:.1f} ms and held 240b&ndash;{top_k14['bits']}b deg-4 sqrt fast enough for end-to-end solves.</li>
       {sieve_opt_note}
+      {poly_me_note}
       <li><strong>Empirical crossover achieved:</strong> <code>apex_siqs_turbo</code> ({_esc(siqs_fv)}) vs <code>gnfs_kleinjung_14_sq</code> ({_esc(k14_fv)}); {_esc(cross_lbl)}, L-notation cross ~{(f"{l_cross:.0f}b" if l_cross else "—")} (log-linear &ge;192b ~{(f"{ll_cross:.0f}b" if ll_cross else "—")}).</li>
     </ul>
   </div>

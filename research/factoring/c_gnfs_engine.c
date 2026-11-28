@@ -35,6 +35,84 @@ static inline uint32_t gnfs_invmod_u32(uint32_t a, uint32_t p) {
     return (uint32_t)t;
 }
 
+static inline uint32_t barrett_mod_s64(int64_t val, uint32_t p, uint64_t mu) {
+    uint64_t u = (val >= 0) ? (uint64_t)val : (uint64_t)(-val);
+    uint64_t q = (uint64_t)(((__uint128_t)u * (__uint128_t)mu) >> 64);
+    uint64_t r = u - q * (uint64_t)p;
+    if (r >= (uint64_t)p) r -= (uint64_t)p;
+    if (val < 0 && r != 0ULL) r = (uint64_t)p - r;
+    return (uint32_t)r;
+}
+
+#ifdef __AVX2__
+/* 8-wide Bernstein-Yang safegcd directly computing rh = (negB * inv(Ap)) mod p for odd p < 2^23 */
+static inline void avx2_safegcd_rh8(
+    const uint32_t *p_arr,
+    const uint32_t *Ap_arr,
+    const uint32_t *negB_arr,
+    uint32_t *rh_out
+) {
+    __m256i vp = _mm256_loadu_si256((const __m256i *)p_arr);
+    __m256i vf = vp;
+    __m256i vg = _mm256_loadu_si256((const __m256i *)Ap_arr);
+    __m256i vzero = _mm256_setzero_si256();
+    __m256i vone = _mm256_set1_epi32(1);
+    __m256i vpm1 = _mm256_sub_epi32(vp, vone);
+    __m256i vdelta = vone;
+    __m256i vu = vzero;
+    __m256i vv = _mm256_loadu_si256((const __m256i *)negB_arr);
+
+    for (int step = 0; step < 72; ++step) {
+        if ((step & 7) == 0 && step >= 24) {
+            if (_mm256_testz_si256(vg, vg)) break;
+        }
+        __m256i g_odd = _mm256_sub_epi32(vzero, _mm256_and_si256(vg, vone));
+        __m256i d_pos = _mm256_cmpgt_epi32(vdelta, vzero);
+        __m256i swap  = _mm256_and_si256(d_pos, g_odd);
+
+        vdelta = _mm256_sub_epi32(_mm256_add_epi32(_mm256_xor_si256(vdelta, swap), vone), swap);
+
+        __m256i f_add = _mm256_and_si256(g_odd, vf);
+        __m256i f_sgn = _mm256_sub_epi32(_mm256_xor_si256(f_add, swap), swap);
+        __m256i new_g = _mm256_srai_epi32(_mm256_add_epi32(vg, f_sgn), 1);
+        __m256i new_f = _mm256_blendv_epi8(vf, vg, swap);
+
+        __m256i u_add  = _mm256_and_si256(g_odd, vu);
+        __m256i p_m_u  = _mm256_sub_epi32(vp, vu);
+        __m256i u_term = _mm256_blendv_epi8(u_add, p_m_u, swap);
+        __m256i d      = _mm256_add_epi32(vv, u_term);
+        __m256i ge_p   = _mm256_cmpgt_epi32(d, vpm1);
+        d              = _mm256_sub_epi32(d, _mm256_and_si256(ge_p, vp));
+        __m256i d_odd  = _mm256_sub_epi32(vzero, _mm256_and_si256(d, vone));
+        __m256i new_v  = _mm256_srli_epi32(_mm256_add_epi32(d, _mm256_and_si256(d_odd, vp)), 1);
+        __m256i new_u  = _mm256_blendv_epi8(vu, vv, swap);
+
+        vf = new_f;
+        vg = new_g;
+        vu = new_u;
+        vv = new_v;
+    }
+    __m256i f_neg = _mm256_cmpgt_epi32(vzero, vf);
+    __m256i u_nz  = _mm256_cmpgt_epi32(vu, vzero);
+    __m256i flip  = _mm256_and_si256(f_neg, u_nz);
+    __m256i res   = _mm256_blendv_epi8(vu, _mm256_sub_epi32(vp, vu), flip);
+    _mm256_storeu_si256((__m256i *)rh_out, res);
+}
+#else
+static inline void avx2_safegcd_rh8(
+    const uint32_t *p_arr,
+    const uint32_t *Ap_arr,
+    const uint32_t *negB_arr,
+    uint32_t *rh_out
+) {
+    for (int u = 0; u < 8; ++u) {
+        uint32_t p32 = p_arr[u];
+        uint32_t invA = gnfs_invmod_u32(Ap_arr[u], p32);
+        rh_out[u] = (uint32_t)(((uint64_t)negB_arr[u] * (uint64_t)invA) % (uint64_t)p32);
+    }
+}
+#endif
+
 static inline uint64_t gnfs_mulmod64(uint64_t a, uint64_t b, uint64_t m) {
     if (m < (1ULL << 32) && a < m && b < m) {
         return (a * b) % m;
@@ -2184,6 +2262,7 @@ typedef struct {
     uint32_t *sieve_r;
     uint32_t *sieve_inv32;
     uint32_t *sieve_maxq32;
+    uint64_t *sieve_mu64;
     int32_t *sieve_col;
     int n_sieve;
     int n_fb_cols;
@@ -2227,6 +2306,7 @@ static void side_clear(GNFSSide *s) {
     free(s->sieve_r);
     free(s->sieve_inv32);
     free(s->sieve_maxq32);
+    free(s->sieve_mu64);
     free(s->sieve_col);
 }
 
@@ -2297,8 +2377,9 @@ static int side_init(
     s->sieve_r = (uint32_t *)malloc((size_t)cap_fb * sizeof(uint32_t));
     s->sieve_inv32 = (uint32_t *)malloc((size_t)cap_fb * sizeof(uint32_t));
     s->sieve_maxq32 = (uint32_t *)malloc((size_t)cap_fb * sizeof(uint32_t));
+    s->sieve_mu64 = (uint64_t *)malloc((size_t)cap_fb * sizeof(uint64_t));
     s->sieve_col = (int32_t *)malloc((size_t)cap_fb * sizeof(int32_t));
-    if (!s->small_fb || !s->sieve_fb || !s->sieve_logp || !s->sieve_p || !s->sieve_r || !s->sieve_inv32 || !s->sieve_maxq32 || !s->sieve_col) return -1;
+    if (!s->small_fb || !s->sieve_fb || !s->sieve_logp || !s->sieve_p || !s->sieve_r || !s->sieve_inv32 || !s->sieve_maxq32 || !s->sieve_mu64 || !s->sieve_col) return -1;
 
     int fb_cid = 0;
     s->skip_bits = 0.6;
@@ -2313,6 +2394,7 @@ static int side_init(
         uint32_t inv32 = p;
         for (int nt = 0; nt < 4; ++nt) inv32 *= 2U - p * inv32;
         uint32_t maxq32 = UINT32_MAX / p;
+        uint64_t mu64 = (uint64_t)(((__uint128_t)1 << 64) / (uint64_t)p);
 
         int is_proj = (mpz_divisible_ui_p(s->c_d, p) != 0);
         uint64_t roots[6];
@@ -2331,6 +2413,7 @@ static int side_init(
                 s->sieve_r[idx] = it.r;
                 s->sieve_inv32[idx] = inv32;
                 s->sieve_maxq32[idx] = maxq32;
+                s->sieve_mu64[idx] = mu64;
                 s->sieve_col[idx] = it.col_id;
                 s->sieve_fb[idx] = it;
             }
@@ -2348,6 +2431,7 @@ static int side_init(
                 s->sieve_r[idx] = it.r;
                 s->sieve_inv32[idx] = inv32;
                 s->sieve_maxq32[idx] = maxq32;
+                s->sieve_mu64[idx] = mu64;
                 s->sieve_col[idx] = it.col_id;
                 s->sieve_fb[idx] = it;
             }
@@ -2369,7 +2453,11 @@ static int side_init(
         uint64_t mult;
         uint64_t lp1_cap;
         int lp2_bits;
-        if (B_eff >= 355000ULL) {
+        if (B_eff >= 410000ULL) {
+            mult = 15ULL;
+            lp1_cap = 6800000ULL;
+            lp2_bits = 45;
+        } else if (B_eff >= 355000ULL) {
             mult = 16ULL;
             lp1_cap = 5200000ULL;
             lp2_bits = 44;
@@ -3264,6 +3352,164 @@ int gnfs_test_fk_enum_c(
     return cnt;
 }
 
+#ifdef __AVX2__
+/* 8-wide Franke-Kleinjung 2D lattice basis reduction for odd p in [W, 2^23) and 0 < rh < p */
+static inline void fk_avx2_8(
+    const uint32_t *p_arr,
+    const uint32_t *rh_arr,
+    int32_t W,
+    int32_t *a0_out,
+    int32_t *b0_out,
+    int32_t *a1_out,
+    int32_t *b1_out
+) {
+    __m256i vx = _mm256_loadu_si256((const __m256i *)p_arr);
+    __m256i vrh = _mm256_loadu_si256((const __m256i *)rh_arr);
+    __m256i vy = _mm256_sub_epi32(vx, vrh);
+    __m256i vb0 = _mm256_setzero_si256();
+    __m256i vb1 = _mm256_set1_epi32(1);
+    __m256i vW = _mm256_set1_epi32(W);
+    __m256i vWm1 = _mm256_set1_epi32(W - 1);
+    __m256i vone = _mm256_set1_epi32(1);
+    __m256i vzero = _mm256_setzero_si256();
+
+    for (int it = 0; it < 32; ++it) {
+        __m256i both = _mm256_and_si256(_mm256_cmpgt_epi32(vx, vWm1), _mm256_cmpgt_epi32(vy, vWm1));
+        if (_mm256_testz_si256(both, both)) break;
+        __m256i xgey = _mm256_cmpgt_epi32(vx, _mm256_sub_epi32(vy, vone));
+        __m256i m_x = _mm256_and_si256(both, xgey);
+        __m256i m_y = _mm256_andnot_si256(xgey, both);
+        __m256i num = _mm256_blendv_epi8(vy, vx, xgey);
+        __m256i den = _mm256_max_epi32(_mm256_blendv_epi8(vx, vy, xgey), vone);
+        __m256i vq = _mm256_cvttps_epi32(_mm256_div_ps(_mm256_cvtepi32_ps(num), _mm256_cvtepi32_ps(den)));
+        __m256i vrem = _mm256_sub_epi32(num, _mm256_mullo_epi32(vq, den));
+        __m256i neg_r = _mm256_cmpgt_epi32(vzero, vrem);
+        vq = _mm256_add_epi32(vq, neg_r);
+        vrem = _mm256_add_epi32(vrem, _mm256_and_si256(neg_r, den));
+        __m256i ge_d = _mm256_cmpgt_epi32(vrem, _mm256_sub_epi32(den, vone));
+        vq = _mm256_sub_epi32(vq, ge_d);
+        vrem = _mm256_sub_epi32(vrem, _mm256_and_si256(ge_d, den));
+        vx  = _mm256_blendv_epi8(vx, vrem, m_x);
+        vy  = _mm256_blendv_epi8(vy, vrem, m_y);
+        vb0 = _mm256_blendv_epi8(vb0, _mm256_add_epi32(vb0, _mm256_mullo_epi32(vq, vb1)), m_x);
+        vb1 = _mm256_blendv_epi8(vb1, _mm256_add_epi32(vb1, _mm256_mullo_epi32(vq, vb0)), m_y);
+    }
+    __m256i xgeW = _mm256_cmpgt_epi32(vx, vWm1);
+    __m256i ygeW = _mm256_cmpgt_epi32(vy, vWm1);
+    __m256i anyW = _mm256_or_si256(xgeW, ygeW);
+    if (!_mm256_testz_si256(anyW, anyW)) {
+        __m256i num = _mm256_sub_epi32(_mm256_blendv_epi8(vy, vx, xgeW), vW);
+        __m256i den = _mm256_max_epi32(_mm256_blendv_epi8(vx, vy, xgeW), vone);
+        __m256i vq = _mm256_cvttps_epi32(_mm256_div_ps(_mm256_cvtepi32_ps(num), _mm256_cvtepi32_ps(den)));
+        __m256i vrem = _mm256_sub_epi32(num, _mm256_mullo_epi32(vq, den));
+        __m256i neg_r = _mm256_cmpgt_epi32(vzero, vrem);
+        vq = _mm256_add_epi32(vq, neg_r);
+        vrem = _mm256_add_epi32(vrem, _mm256_and_si256(neg_r, den));
+        __m256i ge_d = _mm256_cmpgt_epi32(vrem, _mm256_sub_epi32(den, vone));
+        vq = _mm256_sub_epi32(vq, ge_d);
+        __m256i vk = _mm256_add_epi32(vq, vone);
+        vx  = _mm256_blendv_epi8(vx,  _mm256_sub_epi32(vx, _mm256_mullo_epi32(vk, vy)), xgeW);
+        vb0 = _mm256_blendv_epi8(vb0, _mm256_add_epi32(vb0, _mm256_mullo_epi32(vk, vb1)), xgeW);
+        vy  = _mm256_blendv_epi8(vy,  _mm256_sub_epi32(vy, _mm256_mullo_epi32(vk, vx)), ygeW);
+        vb1 = _mm256_blendv_epi8(vb1, _mm256_add_epi32(vb1, _mm256_mullo_epi32(vk, vb0)), ygeW);
+    }
+    _mm256_storeu_si256((__m256i *)a0_out, vx);
+    _mm256_storeu_si256((__m256i *)b0_out, vb0);
+    _mm256_storeu_si256((__m256i *)a1_out, _mm256_sub_epi32(vzero, vy));
+    _mm256_storeu_si256((__m256i *)b1_out, vb1);
+}
+#else
+static inline void fk_avx2_8(
+    const uint32_t *p_arr,
+    const uint32_t *rh_arr,
+    int32_t W,
+    int32_t *a0_out,
+    int32_t *b0_out,
+    int32_t *a1_out,
+    int32_t *b1_out
+) {
+    for (int u = 0; u < 8; ++u) {
+        fk_compute_basis((int32_t)p_arr[u], (int32_t)rh_arr[u], W, &a0_out[u], &b0_out[u], &a1_out[u], &b1_out[u]);
+    }
+}
+#endif
+
+/* Unit test hook verifying 8-wide AVX2 Bernstein-Yang safegcd rh = (negB * inv(Ap)) mod p */
+int gnfs_test_safegcd_rh_c(
+    int n,
+    const uint32_t *p_arr,
+    const uint32_t *ap_arr,
+    const uint32_t *negb_arr,
+    uint32_t *rh_out
+) {
+    if (n < 0 || !p_arr || !ap_arr || !negb_arr || !rh_out) return -1;
+    int i = 0;
+    for (; i + 8 <= n; i += 8) {
+        uint32_t p8[8], ap8[8], nb8[8];
+        int simd_ok = 1;
+        for (int u = 0; u < 8; ++u) {
+            uint32_t p32 = p_arr[i + u];
+            uint32_t ap = (p32 > 0U) ? (ap_arr[i + u] % p32) : 0U;
+            uint32_t nb = (p32 > 0U) ? (negb_arr[i + u] % p32) : 0U;
+            p8[u] = p32;
+            ap8[u] = ap;
+            nb8[u] = nb;
+            if ((p32 & 1U) == 0U || p32 < 3U || p32 >= (1U << 23) || ap == 0U) simd_ok = 0;
+        }
+        if (simd_ok) {
+            avx2_safegcd_rh8(p8, ap8, nb8, rh_out + i);
+        } else {
+            for (int u = 0; u < 8; ++u) {
+                uint32_t p32 = p8[u];
+                uint32_t invA = (p32 > 1U && ap8[u] > 0U) ? gnfs_invmod_u32(ap8[u], p32) : 0U;
+                rh_out[i + u] = (p32 > 1U && invA > 0U)
+                    ? (uint32_t)(((uint64_t)nb8[u] * (uint64_t)invA) % (uint64_t)p32) : 0U;
+            }
+        }
+    }
+    for (; i < n; ++i) {
+        uint32_t p32 = p_arr[i];
+        uint32_t invA = (p32 > 1U) ? gnfs_invmod_u32(ap_arr[i] % p32, p32) : 0U;
+        rh_out[i] = (p32 > 1U && invA > 0U)
+            ? (uint32_t)(((uint64_t)(negb_arr[i] % p32) * (uint64_t)invA) % (uint64_t)p32) : 0U;
+    }
+    return 0;
+}
+
+/* Unit test hook verifying 8-wide AVX2 Franke-Kleinjung lattice basis reduction */
+int gnfs_test_fk_avx2_c(
+    int n,
+    const uint32_t *p_arr,
+    const uint32_t *rh_arr,
+    int32_t W,
+    int32_t *a0_out,
+    int32_t *b0_out,
+    int32_t *a1_out,
+    int32_t *b1_out
+) {
+    if (n < 0 || W < 2 || !p_arr || !rh_arr || !a0_out || !b0_out || !a1_out || !b1_out) return -1;
+    int i = 0;
+    for (; i + 8 <= n; i += 8) {
+        int simd_ok = 1;
+        for (int u = 0; u < 8; ++u) {
+            uint32_t p32 = p_arr[i + u], rh = rh_arr[i + u];
+            if ((int32_t)p32 < W || p32 >= (1U << 23) || rh == 0U || rh >= p32) { simd_ok = 0; break; }
+        }
+        if (simd_ok) {
+            fk_avx2_8(p_arr + i, rh_arr + i, W, a0_out + i, b0_out + i, a1_out + i, b1_out + i);
+        } else {
+            for (int u = 0; u < 8; ++u) {
+                fk_compute_basis((int32_t)p_arr[i + u], (int32_t)rh_arr[i + u], W,
+                                 &a0_out[i + u], &b0_out[i + u], &a1_out[i + u], &b1_out[i + u]);
+            }
+        }
+    }
+    for (; i < n; ++i) {
+        fk_compute_basis((int32_t)p_arr[i], (int32_t)rh_arr[i], W, &a0_out[i], &b0_out[i], &a1_out[i], &b1_out[i]);
+    }
+    return 0;
+}
+
 static int run_alg_sqrt_auto(
     const mpz_t N,
     int deg,
@@ -3630,7 +3876,7 @@ typedef struct {
 } SQBucket;
 
 static void __attribute__((noinline)) sq_bucket_grow(SQBucket *b) {
-    int nc = (b->cap < 4096) ? 4096 : (b->cap * 2);
+    int nc = (b->cap < 4096) ? 4096 : ((b->cap < 8192) ? 8192 : (b->cap + 4096));
     uint32_t *ni = (uint32_t *)realloc(b->items, (size_t)nc * sizeof(uint32_t));
     if (!ni) return;
     b->items = ni;
@@ -3643,6 +3889,909 @@ static inline void sq_bucket_push(SQBucket *b, uint32_t v) {
         if (b->len >= b->cap) return;
     }
     b->items[b->len++] = v;
+}
+
+typedef struct {
+    uint64_t *items;
+    int len;
+    int cap;
+} SQSuperBucket;
+
+static void __attribute__((noinline)) sq_sbucket_grow(SQSuperBucket *b) {
+    int nc = (b->cap < 8192) ? 8192 : (b->cap + 8192);
+    uint64_t *ni = (uint64_t *)realloc(b->items, (size_t)nc * sizeof(uint64_t));
+    if (!ni) return;
+    b->items = ni;
+    b->cap = nc;
+}
+
+#define GNFS_LP_MIN 9
+#define GNFS_LP_MAX 25
+#define GNFS_LP_STRIDE 26
+
+static inline void fk_push_basis_linear_2level(
+    int32_t a0,
+    int32_t b0,
+    int32_t a1,
+    int32_t b1,
+    int k,
+    uint8_t lp_c,
+    int32_t W,
+    int32_t I_q,
+    int32_t J_q,
+    int32_t logW,
+    int32_t c_lim,
+    const uint8_t *reg_to_sb,
+    SQSuperBucket *sbkt,
+    uint64_t **swp,
+    uint64_t **swend
+) {
+    int32_t b0c = (b0 > J_q + 2) ? (J_q + 2) : b0;
+    int32_t b1c = (b1 > J_q + 2) ? (J_q + 2) : b1;
+    int32_t limA = W - a0, limB = -a1;
+    int32_t s0 = (b0c << logW) + a0;
+    int32_t s1 = (b1c << logW) + a1;
+    int32_t s2 = s0 + s1;
+    int32_t wm1 = W - 1;
+    int32_t c = I_q - W;
+    int32_t x = I_q;
+    uint64_t hi_klp = (((uint64_t)lp_c) << 56) | (((uint64_t)k) << 24);
+    while (1) {
+        int32_t sc = (x < limA) ? s0 : ((x >= limB) ? s1 : s2);
+        c += sc;
+        if (c >= c_lim) break;
+        x = c & wm1;
+        int sb = (int)reg_to_sb[c >> 15];
+        if (__builtin_expect(swp[sb] >= swend[sb], 0)) {
+            sbkt[sb].len = (int)(swp[sb] - sbkt[sb].items);
+            sq_sbucket_grow(&sbkt[sb]);
+            swp[sb] = sbkt[sb].items + sbkt[sb].len;
+            swend[sb] = sbkt[sb].items + sbkt[sb].cap;
+            if (swp[sb] >= swend[sb]) continue;
+        }
+        *(swp[sb]++) = hi_klp | ((uint64_t)c & 0xFFFFFFULL);
+    }
+}
+
+static inline void fk_push_avx2_8_sbkt(
+    const int32_t *a0,
+    const int32_t *b0,
+    const int32_t *a1,
+    const int32_t *b1,
+    int kbase,
+    uint8_t lp_c,
+    int32_t W,
+    int32_t I_q,
+    int32_t J_q,
+    int32_t logW,
+    int32_t c_lim,
+    const uint8_t *reg_to_sb,
+    SQSuperBucket *sbkt,
+    uint64_t **swp,
+    uint64_t **swend
+) {
+#ifdef __AVX2__
+    __m256i vW = _mm256_set1_epi32(W);
+    __m256i vwm1 = _mm256_set1_epi32(W - 1);
+    __m256i vone = _mm256_set1_epi32(1);
+    __m256i vjcap = _mm256_set1_epi32(J_q + 2);
+    __m256i vclim = _mm256_set1_epi32(c_lim);
+    __m256i va0 = _mm256_loadu_si256((const __m256i *)a0);
+    __m256i vb0 = _mm256_min_epi32(_mm256_loadu_si256((const __m256i *)b0), vjcap);
+    __m256i va1 = _mm256_loadu_si256((const __m256i *)a1);
+    __m256i vb1 = _mm256_min_epi32(_mm256_loadu_si256((const __m256i *)b1), vjcap);
+    __m256i vlimA = _mm256_sub_epi32(vW, va0);
+    __m256i vlimBm1 = _mm256_sub_epi32(_mm256_sub_epi32(_mm256_setzero_si256(), va1), vone);
+    __m256i vs0 = _mm256_add_epi32(_mm256_slli_epi32(vb0, logW), va0);
+    __m256i vs1 = _mm256_add_epi32(_mm256_slli_epi32(vb1, logW), va1);
+    __m256i vs2 = _mm256_add_epi32(vs0, vs1);
+    __m256i vc = _mm256_set1_epi32(I_q - W);
+    __m256i vx = _mm256_set1_epi32(I_q);
+    uint64_t hik[8];
+    for (int u = 0; u < 8; ++u) hik[u] = (((uint64_t)lp_c) << 56) | (((uint64_t)(kbase + u)) << 24);
+    int32_t cbuf[8];
+    while (1) {
+        __m256i ltA = _mm256_cmpgt_epi32(vlimA, vx);
+        __m256i geB = _mm256_cmpgt_epi32(vx, vlimBm1);
+        __m256i vsc = _mm256_blendv_epi8(_mm256_blendv_epi8(vs2, vs1, geB), vs0, ltA);
+        vc = _mm256_add_epi32(vc, vsc);
+        __m256i act = _mm256_cmpgt_epi32(vclim, vc);
+        uint32_t mask = (uint32_t)_mm256_movemask_ps(_mm256_castsi256_ps(act));
+        if (mask == 0U) break;
+        vx = _mm256_and_si256(vc, vwm1);
+        _mm256_storeu_si256((__m256i *)cbuf, vc);
+        while (mask) {
+            int u = __builtin_ctz(mask);
+            mask &= mask - 1U;
+            uint32_t cv = (uint32_t)cbuf[u];
+            int sb = (int)reg_to_sb[cv >> 15];
+            if (__builtin_expect(swp[sb] >= swend[sb], 0)) {
+                sbkt[sb].len = (int)(swp[sb] - sbkt[sb].items);
+                sq_sbucket_grow(&sbkt[sb]);
+                swp[sb] = sbkt[sb].items + sbkt[sb].len;
+                swend[sb] = sbkt[sb].items + sbkt[sb].cap;
+                if (swp[sb] >= swend[sb]) continue;
+            }
+            *(swp[sb]++) = hik[u] | ((uint64_t)cv & 0xFFFFFFULL);
+        }
+    }
+#else
+    for (int u = 0; u < 8; ++u) {
+        fk_push_basis_linear_2level(
+            a0[u], b0[u], a1[u], b1[u], kbase + u, lp_c, W, I_q, J_q, logW, c_lim,
+            reg_to_sb, sbkt, swp, swend
+        );
+    }
+#endif
+}
+
+static void gnfs_scatter_super_bucket(
+    const SQSuperBucket *sbkt,
+    const uint8_t *reg_to_local,
+    int n_local,
+    SQBucket *bkt,
+    int32_t *lp_end
+) {
+    uint32_t *wp[64], *wend[64];
+    for (int lr = 0; lr < n_local; ++lr) {
+        if (bkt[lr].cap < 4096) sq_bucket_grow(&bkt[lr]);
+        wp[lr] = bkt[lr].items;
+        wend[lr] = bkt[lr].items + bkt[lr].cap;
+    }
+    memset(lp_end, 0, (size_t)n_local * GNFS_LP_STRIDE * sizeof(int32_t));
+    int n = sbkt->len;
+    if (n <= 0) {
+        for (int lr = 0; lr < n_local; ++lr) bkt[lr].len = 0;
+        return;
+    }
+    const uint64_t *items = sbkt->items;
+    int cur_lp = (int)(items[0] >> 56);
+    if (cur_lp < GNFS_LP_MIN) cur_lp = GNFS_LP_MIN;
+    if (cur_lp > GNFS_LP_MAX) cur_lp = GNFS_LP_MAX;
+
+    for (int i = 0; i < n; ++i) {
+        uint64_t e = items[i];
+        int lc = (int)(e >> 56);
+        if (__builtin_expect(lc != cur_lp, 0)) {
+            if (lc < GNFS_LP_MIN) lc = GNFS_LP_MIN;
+            if (lc > GNFS_LP_MAX) lc = GNFS_LP_MAX;
+            for (int lr = 0; lr < n_local; ++lr) {
+                lp_end[lr * GNFS_LP_STRIDE + cur_lp] = (int32_t)(wp[lr] - bkt[lr].items);
+            }
+            cur_lp = lc;
+        }
+        uint32_t c = (uint32_t)(e & 0xFFFFFFULL);
+        int lr = (int)reg_to_local[c >> 15];
+        if (__builtin_expect(wp[lr] >= wend[lr], 0)) {
+            bkt[lr].len = (int)(wp[lr] - bkt[lr].items);
+            sq_bucket_grow(&bkt[lr]);
+            wp[lr] = bkt[lr].items + bkt[lr].len;
+            wend[lr] = bkt[lr].items + bkt[lr].cap;
+            if (wp[lr] >= wend[lr]) continue;
+        }
+        uint32_t k = (uint32_t)((e >> 24) & 0xFFFFFFFFULL);
+        *(wp[lr]++) = (k << 15) | (c & 0x7FFFU);
+    }
+
+    for (int lr = 0; lr < n_local; ++lr) {
+        int bl = (int)(wp[lr] - bkt[lr].items);
+        bkt[lr].len = bl;
+        lp_end[lr * GNFS_LP_STRIDE + cur_lp] = bl;
+        int32_t prev = 0;
+        for (int l = GNFS_LP_MIN; l <= GNFS_LP_MAX; ++l) {
+            int32_t v = lp_end[lr * GNFS_LP_STRIDE + l];
+            if (v < prev) lp_end[lr * GNFS_LP_STRIDE + l] = prev;
+            else prev = v;
+        }
+    }
+}
+
+static inline void fk_push_basis_linear(
+    int32_t a0,
+    int32_t b0,
+    int32_t a1,
+    int32_t b1,
+    int k,
+    int32_t W,
+    int32_t I_q,
+    int32_t J_q,
+    int32_t logW,
+    int32_t c_lim,
+    SQBucket *bkt,
+    uint32_t **wp,
+    uint32_t **wend
+) {
+    int32_t b0c = (b0 > J_q + 2) ? (J_q + 2) : b0;
+    int32_t b1c = (b1 > J_q + 2) ? (J_q + 2) : b1;
+    int32_t limA = W - a0, limB = -a1;
+    int32_t s0 = (b0c << logW) + a0;
+    int32_t s1 = (b1c << logW) + a1;
+    int32_t s2 = s0 + s1;
+    int32_t wm1 = W - 1;
+    int32_t c = I_q - W;
+    int32_t x = I_q;
+    uint32_t hi_k = ((uint32_t)k) << 15;
+    while (1) {
+        int32_t sc = (x < limA) ? s0 : ((x >= limB) ? s1 : s2);
+        c += sc;
+        if (c >= c_lim) break;
+        x = c & wm1;
+        int reg = c >> 15;
+        if (__builtin_expect(wp[reg] >= wend[reg], 0)) {
+            bkt[reg].len = (int)(wp[reg] - bkt[reg].items);
+            sq_bucket_grow(&bkt[reg]);
+            wp[reg] = bkt[reg].items + bkt[reg].len;
+            wend[reg] = bkt[reg].items + bkt[reg].cap;
+            if (wp[reg] >= wend[reg]) continue;
+        }
+        *(wp[reg]++) = hi_k | ((uint32_t)c & 0x7FFFU);
+    }
+}
+
+static inline void fk_push_avx2_8_bkt(
+    const int32_t *a0,
+    const int32_t *b0,
+    const int32_t *a1,
+    const int32_t *b1,
+    int kbase,
+    int32_t W,
+    int32_t I_q,
+    int32_t J_q,
+    int32_t logW,
+    int32_t c_lim,
+    SQBucket *bkt,
+    uint32_t **wp,
+    uint32_t **wend
+) {
+#ifdef __AVX2__
+    __m256i vW = _mm256_set1_epi32(W);
+    __m256i vwm1 = _mm256_set1_epi32(W - 1);
+    __m256i vone = _mm256_set1_epi32(1);
+    __m256i vjcap = _mm256_set1_epi32(J_q + 2);
+    __m256i vclim = _mm256_set1_epi32(c_lim);
+    __m256i va0 = _mm256_loadu_si256((const __m256i *)a0);
+    __m256i vb0 = _mm256_min_epi32(_mm256_loadu_si256((const __m256i *)b0), vjcap);
+    __m256i va1 = _mm256_loadu_si256((const __m256i *)a1);
+    __m256i vb1 = _mm256_min_epi32(_mm256_loadu_si256((const __m256i *)b1), vjcap);
+    __m256i vlimA = _mm256_sub_epi32(vW, va0);
+    __m256i vlimBm1 = _mm256_sub_epi32(_mm256_sub_epi32(_mm256_setzero_si256(), va1), vone);
+    __m256i vs0 = _mm256_add_epi32(_mm256_slli_epi32(vb0, logW), va0);
+    __m256i vs1 = _mm256_add_epi32(_mm256_slli_epi32(vb1, logW), va1);
+    __m256i vs2 = _mm256_add_epi32(vs0, vs1);
+    __m256i vc = _mm256_set1_epi32(I_q - W);
+    __m256i vx = _mm256_set1_epi32(I_q);
+    uint32_t hik[8];
+    for (int u = 0; u < 8; ++u) hik[u] = ((uint32_t)(kbase + u)) << 15;
+    int32_t cbuf[8];
+    while (1) {
+        __m256i ltA = _mm256_cmpgt_epi32(vlimA, vx);
+        __m256i geB = _mm256_cmpgt_epi32(vx, vlimBm1);
+        __m256i vsc = _mm256_blendv_epi8(_mm256_blendv_epi8(vs2, vs1, geB), vs0, ltA);
+        vc = _mm256_add_epi32(vc, vsc);
+        __m256i act = _mm256_cmpgt_epi32(vclim, vc);
+        uint32_t mask = (uint32_t)_mm256_movemask_ps(_mm256_castsi256_ps(act));
+        if (mask == 0U) break;
+        vx = _mm256_and_si256(vc, vwm1);
+        _mm256_storeu_si256((__m256i *)cbuf, vc);
+        while (mask) {
+            int u = __builtin_ctz(mask);
+            mask &= mask - 1U;
+            int32_t cv = cbuf[u];
+            int rg = cv >> 15;
+            if (__builtin_expect(wp[rg] >= wend[rg], 0)) {
+                bkt[rg].len = (int)(wp[rg] - bkt[rg].items);
+                sq_bucket_grow(&bkt[rg]);
+                wp[rg] = bkt[rg].items + bkt[rg].len;
+                wend[rg] = bkt[rg].items + bkt[rg].cap;
+                if (wp[rg] >= wend[rg]) continue;
+            }
+            *(wp[rg]++) = hik[u] | ((uint32_t)cv & 0x7FFFU);
+        }
+    }
+#else
+    for (int u = 0; u < 8; ++u) {
+        fk_push_basis_linear(a0[u], b0[u], a1[u], b1[u], kbase + u, W, I_q, J_q, logW, c_lim, bkt, wp, wend);
+    }
+#endif
+}
+
+static inline int gnfs_clamp_lp(uint8_t lp) {
+    int v = (int)lp;
+    if (v < GNFS_LP_MIN) v = GNFS_LP_MIN;
+    if (v > GNFS_LP_MAX) v = GNFS_LP_MAX;
+    return v;
+}
+
+static void gnfs_sq_setup_tier1(
+    const GNFSSide *sd,
+    int sp_i,
+    int64_t u0,
+    int64_t v0,
+    int64_t u1,
+    int64_t v1,
+    int32_t I_q,
+    int32_t *rhop,
+    int32_t *offp,
+    int32_t *t1_alw,
+    int *n_t1_alw,
+    int32_t *t1_divj,
+    int *n_t1_divj
+) {
+    const uint32_t *sd_p = sd->sieve_p;
+    const uint32_t *sd_r = sd->sieve_r;
+    const uint64_t *sd_mu = sd->sieve_mu64;
+
+    *n_t1_alw = 0;
+    *n_t1_divj = 0;
+
+    int b_idx[8];
+    uint32_t bp[8], bap[8], bnb[8], brh[8];
+    uint64_t bmu[8];
+    int nb = 0;
+
+    for (int i = 0; i < sp_i; ++i) {
+        uint32_t p32 = sd_p[i];
+        uint32_t r32 = sd_r[i];
+        uint64_t mu = sd_mu[i];
+        uint32_t Ap, Bp;
+        if (r32 == p32) {
+            Ap = barrett_mod_s64(v0, p32, mu);
+            Bp = barrett_mod_s64(v1, p32, mu);
+        } else {
+            Ap = barrett_mod_s64(u0 - (int64_t)r32 * v0, p32, mu);
+            Bp = barrett_mod_s64(u1 - (int64_t)r32 * v1, p32, mu);
+        }
+        if (Ap == 0U) {
+            if (Bp == 0U) {
+                rhop[i] = -2;
+                offp[i] = 0;
+                if (*n_t1_alw < 256) t1_alw[(*n_t1_alw)++] = (int32_t)i;
+            } else {
+                rhop[i] = -3;
+                offp[i] = -1;
+                if (*n_t1_divj < 256) t1_divj[(*n_t1_divj)++] = (int32_t)i;
+            }
+            continue;
+        }
+        uint32_t negB = (Bp == 0U) ? 0U : (p32 - Bp);
+        if (__builtin_expect((p32 & 1U) == 0U || p32 >= (1U << 23), 0)) {
+            uint32_t invA = gnfs_invmod_u32(Ap, p32);
+            uint32_t rh = (uint32_t)(((uint64_t)negB * (uint64_t)invA) % (uint64_t)p32);
+            int32_t st = (int32_t)barrett_mod_s64((int64_t)rh + (int64_t)I_q, p32, mu);
+            rhop[i] = (int32_t)rh;
+            offp[i] = st;
+            continue;
+        }
+        b_idx[nb] = i;
+        bp[nb] = p32;
+        bap[nb] = Ap;
+        bnb[nb] = negB;
+        bmu[nb] = mu;
+        nb++;
+        if (nb == 8) {
+            avx2_safegcd_rh8(bp, bap, bnb, brh);
+            for (int u = 0; u < 8; ++u) {
+                uint32_t rh = brh[u];
+                int32_t st = (int32_t)barrett_mod_s64((int64_t)rh + (int64_t)I_q, bp[u], bmu[u]);
+                rhop[b_idx[u]] = (int32_t)rh;
+                offp[b_idx[u]] = st;
+            }
+            nb = 0;
+        }
+    }
+    for (int u = 0; u < nb; ++u) {
+        uint32_t p32 = bp[u];
+        uint32_t invA = gnfs_invmod_u32(bap[u], p32);
+        uint32_t rh = (uint32_t)(((uint64_t)bnb[u] * (uint64_t)invA) % (uint64_t)p32);
+        int32_t st = (int32_t)barrett_mod_s64((int64_t)rh + (int64_t)I_q, p32, bmu[u]);
+        rhop[b_idx[u]] = (int32_t)rh;
+        offp[b_idx[u]] = st;
+    }
+}
+
+static void gnfs_sq_setup_side_2level(
+    const GNFSSide *sd,
+    int sp_i,
+    int bk_e,
+    int64_t u0,
+    int64_t v0,
+    int64_t u1,
+    int64_t v1,
+    int32_t W,
+    int32_t I_q,
+    int32_t J_q,
+    int32_t logW,
+    int n_sb,
+    const uint8_t *reg_to_sb,
+    int32_t *rhop,
+    int32_t *offp,
+    int32_t *t1_alw,
+    int *n_t1_alw,
+    int32_t *t1_divj,
+    int *n_t1_divj,
+    int32_t *alw,
+    int *n_alw,
+    int32_t *dvj,
+    int *n_dvj,
+    int *tier2_overflow_setup,
+    SQSuperBucket *sbkt
+) {
+    gnfs_sq_setup_tier1(
+        sd, sp_i, u0, v0, u1, v1, I_q,
+        rhop, offp, t1_alw, n_t1_alw, t1_divj, n_t1_divj
+    );
+
+    const uint32_t *sd_p = sd->sieve_p;
+    const uint32_t *sd_r = sd->sieve_r;
+    const uint64_t *sd_mu = sd->sieve_mu64;
+    const uint8_t *sd_lp = sd->sieve_logp;
+
+    uint64_t *swp[8], *swend[8];
+    for (int sb = 0; sb < n_sb; ++sb) {
+        if (sbkt[sb].cap < 8192) sq_sbucket_grow(&sbkt[sb]);
+        swp[sb] = sbkt[sb].items;
+        swend[sb] = sbkt[sb].items + sbkt[sb].cap;
+    }
+    int32_t c_lim = J_q << logW;
+    int k = sp_i;
+    for (; k + 8 <= bk_e && sd_p[k + 7] < (1U << 23); k += 8) {
+        uint32_t Ap8[8], negB8[8], rh8[8];
+        uint32_t zmask = 0U;
+        for (int u = 0; u < 8; ++u) {
+            int ku = k + u;
+            uint32_t p32 = sd_p[ku];
+            uint32_t r32 = sd_r[ku];
+            uint64_t mu = sd_mu[ku];
+            uint32_t Ap, Bp;
+            if (r32 == p32) {
+                Ap = barrett_mod_s64(v0, p32, mu);
+                Bp = barrett_mod_s64(v1, p32, mu);
+            } else {
+                Ap = barrett_mod_s64(u0 - (int64_t)r32 * v0, p32, mu);
+                Bp = barrett_mod_s64(u1 - (int64_t)r32 * v1, p32, mu);
+            }
+            if (Ap == 0U) { zmask |= (1U << u); Ap8[u] = 1U; }
+            else { Ap8[u] = Ap; }
+            negB8[u] = (Bp == 0U) ? 0U : (p32 - Bp);
+        }
+        avx2_safegcd_rh8(sd_p + k, Ap8, negB8, rh8);
+
+        if (__builtin_expect(zmask == 0U, 1)) {
+            uint32_t rh_zero_mask = 0U;
+            for (int u = 0; u < 8; ++u) if (rh8[u] == 0U) rh_zero_mask |= (1U << u);
+            if (__builtin_expect(rh_zero_mask == 0U && sd_lp[k] == sd_lp[k + 7], 1)) {
+                int32_t a0[8], b0[8], a1[8], b1[8];
+                fk_avx2_8(sd_p + k, rh8, W, a0, b0, a1, b1);
+                fk_push_avx2_8_sbkt(
+                    a0, b0, a1, b1, k, (uint8_t)gnfs_clamp_lp(sd_lp[k]),
+                    W, I_q, J_q, logW, c_lim, reg_to_sb, sbkt, swp, swend
+                );
+                continue;
+            }
+        }
+        uint32_t rh_safe[8];
+        for (int u = 0; u < 8; ++u) rh_safe[u] = ((zmask & (1U << u)) || rh8[u] == 0U) ? 1U : rh8[u];
+        int32_t a0[8], b0[8], a1[8], b1[8];
+        fk_avx2_8(sd_p + k, rh_safe, W, a0, b0, a1, b1);
+        for (int u = 0; u < 8; ++u) {
+            int ku = k + u;
+            uint8_t lc = (uint8_t)gnfs_clamp_lp(sd_lp[ku]);
+            if (zmask & (1U << u)) {
+                if (negB8[u] == 0U) {
+                    if (*n_alw < 256) alw[(*n_alw)++] = (int32_t)ku;
+                    else *tier2_overflow_setup = 1;
+                } else if (sd_p[ku] <= (uint32_t)J_q) {
+                    if (*n_dvj < 256) dvj[(*n_dvj)++] = (int32_t)ku;
+                    else *tier2_overflow_setup = 1;
+                }
+                continue;
+            }
+            if (rh8[u] == 0U) {
+                uint64_t hi_klp = (((uint64_t)lc) << 56) | (((uint64_t)ku) << 24);
+                int32_t c = I_q;
+                for (int32_t j = 1; j <= J_q; ++j, c += W) {
+                    int sb = (int)reg_to_sb[c >> 15];
+                    if (__builtin_expect(swp[sb] >= swend[sb], 0)) {
+                        sbkt[sb].len = (int)(swp[sb] - sbkt[sb].items);
+                        sq_sbucket_grow(&sbkt[sb]);
+                        swp[sb] = sbkt[sb].items + sbkt[sb].len;
+                        swend[sb] = sbkt[sb].items + sbkt[sb].cap;
+                        if (swp[sb] >= swend[sb]) continue;
+                    }
+                    *(swp[sb]++) = hi_klp | ((uint64_t)c & 0xFFFFFFULL);
+                }
+            } else {
+                fk_push_basis_linear_2level(
+                    a0[u], b0[u], a1[u], b1[u], ku, lc, W, I_q, J_q, logW, c_lim,
+                    reg_to_sb, sbkt, swp, swend
+                );
+            }
+        }
+    }
+    for (; k < bk_e; ++k) {
+        uint32_t p32 = sd_p[k], r32 = sd_r[k];
+        uint64_t mu = sd_mu[k];
+        uint8_t lc = (uint8_t)gnfs_clamp_lp(sd_lp[k]);
+        uint32_t Ap, Bp;
+        if (r32 == p32) { Ap = barrett_mod_s64(v0, p32, mu); Bp = barrett_mod_s64(v1, p32, mu); }
+        else { Ap = barrett_mod_s64(u0 - (int64_t)r32 * v0, p32, mu); Bp = barrett_mod_s64(u1 - (int64_t)r32 * v1, p32, mu); }
+        if (Ap == 0U) {
+            if (Bp == 0U) { if (*n_alw < 256) alw[(*n_alw)++] = (int32_t)k; else *tier2_overflow_setup = 1; }
+            else if (p32 <= (uint32_t)J_q) { if (*n_dvj < 256) dvj[(*n_dvj)++] = (int32_t)k; else *tier2_overflow_setup = 1; }
+            continue;
+        }
+        uint32_t invA = gnfs_invmod_u32(Ap, p32);
+        uint32_t negB = (Bp == 0U) ? 0U : (p32 - Bp);
+        int32_t rh = (int32_t)(((uint64_t)negB * (uint64_t)invA) % (uint64_t)p32);
+        if (rh == 0) {
+            uint64_t hi_klp = (((uint64_t)lc) << 56) | (((uint64_t)k) << 24);
+            int32_t c = I_q;
+            for (int32_t j = 1; j <= J_q; ++j, c += W) {
+                int sb = (int)reg_to_sb[c >> 15];
+                if (__builtin_expect(swp[sb] >= swend[sb], 0)) {
+                    sbkt[sb].len = (int)(swp[sb] - sbkt[sb].items);
+                    sq_sbucket_grow(&sbkt[sb]);
+                    swp[sb] = sbkt[sb].items + sbkt[sb].len;
+                    swend[sb] = sbkt[sb].items + sbkt[sb].cap;
+                    if (swp[sb] >= swend[sb]) continue;
+                }
+                *(swp[sb]++) = hi_klp | ((uint64_t)c & 0xFFFFFFULL);
+            }
+        } else {
+            int32_t a0, b0, a1, b1;
+            fk_compute_basis((int32_t)p32, rh, W, &a0, &b0, &a1, &b1);
+            fk_push_basis_linear_2level(
+                a0, b0, a1, b1, k, lc, W, I_q, J_q, logW, c_lim, reg_to_sb, sbkt, swp, swend
+            );
+        }
+    }
+    for (int sb = 0; sb < n_sb; ++sb) sbkt[sb].len = (int)(swp[sb] - sbkt[sb].items);
+}
+
+static void gnfs_sq_setup_side(
+    const GNFSSide *sd,
+    int sp_i,
+    int bk_e,
+    int64_t u0,
+    int64_t v0,
+    int64_t u1,
+    int64_t v1,
+    int32_t W,
+    int32_t I_q,
+    int32_t J_q,
+    int32_t logW,
+    int n_reg,
+    int32_t *rhop,
+    int32_t *offp,
+    int32_t *t1_alw,
+    int *n_t1_alw,
+    int32_t *t1_divj,
+    int *n_t1_divj,
+    int32_t *alw,
+    int *n_alw,
+    int32_t *dvj,
+    int *n_dvj,
+    int *tier2_overflow_setup,
+    SQBucket *bkt,
+    int32_t *lp_end
+) {
+    const uint32_t *sd_p = sd->sieve_p;
+    const uint32_t *sd_r = sd->sieve_r;
+    const uint64_t *sd_mu = sd->sieve_mu64;
+    const uint8_t *sd_lp = sd->sieve_logp;
+
+    gnfs_sq_setup_tier1(
+        sd, sp_i, u0, v0, u1, v1, I_q,
+        rhop, offp, t1_alw, n_t1_alw, t1_divj, n_t1_divj
+    );
+
+    /* Tier 2 (p >= W): Barrett + AVX2 safegcd + AVX2 FK basis + linear-c bucket push */
+    uint32_t *wp[512], *wend[512];
+    for (int rg = 0; rg < n_reg; ++rg) {
+        if (bkt[rg].cap < 4096) sq_bucket_grow(&bkt[rg]);
+        wp[rg] = bkt[rg].items;
+        wend[rg] = bkt[rg].items + bkt[rg].cap;
+    }
+    memset(lp_end, 0, (size_t)n_reg * GNFS_LP_STRIDE * sizeof(int32_t));
+    int cur_lp = (sp_i < bk_e) ? gnfs_clamp_lp(sd_lp[sp_i]) : GNFS_LP_MIN;
+    int32_t c_lim = J_q << logW;
+
+    int k = sp_i;
+    for (; k + 8 <= bk_e && sd_p[k + 7] < (1U << 23); k += 8) {
+        uint32_t Ap8[8], negB8[8], rh8[8];
+        uint32_t zmask = 0U;
+        for (int u = 0; u < 8; ++u) {
+            int ku = k + u;
+            uint32_t p32 = sd_p[ku];
+            uint32_t r32 = sd_r[ku];
+            uint64_t mu = sd_mu[ku];
+            uint32_t Ap, Bp;
+            if (r32 == p32) {
+                Ap = barrett_mod_s64(v0, p32, mu);
+                Bp = barrett_mod_s64(v1, p32, mu);
+            } else {
+                Ap = barrett_mod_s64(u0 - (int64_t)r32 * v0, p32, mu);
+                Bp = barrett_mod_s64(u1 - (int64_t)r32 * v1, p32, mu);
+            }
+            if (Ap == 0U) {
+                zmask |= (1U << u);
+                Ap8[u] = 1U;
+            } else {
+                Ap8[u] = Ap;
+            }
+            negB8[u] = (Bp == 0U) ? 0U : (p32 - Bp);
+        }
+        avx2_safegcd_rh8(sd_p + k, Ap8, negB8, rh8);
+
+        int same_lp = (sd_lp[k] == sd_lp[k + 7]);
+        uint32_t rh_zero_mask = 0U;
+        if (__builtin_expect(zmask == 0U, 1)) {
+            for (int u = 0; u < 8; ++u) {
+                if (rh8[u] == 0U) rh_zero_mask |= (1U << u);
+            }
+            if (__builtin_expect(rh_zero_mask == 0U, 1)) {
+                int32_t a0[8], b0[8], a1[8], b1[8];
+                fk_avx2_8(sd_p + k, rh8, W, a0, b0, a1, b1);
+                if (__builtin_expect(same_lp, 1)) {
+                    int lc = gnfs_clamp_lp(sd_lp[k]);
+                    if (__builtin_expect(lc != cur_lp, 0)) {
+                        for (int rg = 0; rg < n_reg; ++rg) {
+                            lp_end[rg * GNFS_LP_STRIDE + cur_lp] = (int32_t)(wp[rg] - bkt[rg].items);
+                        }
+                        cur_lp = lc;
+                    }
+                    fk_push_avx2_8_bkt(a0, b0, a1, b1, k, W, I_q, J_q, logW, c_lim, bkt, wp, wend);
+                } else {
+                    for (int u = 0; u < 8; ++u) {
+                        int ku = k + u;
+                        int lc = gnfs_clamp_lp(sd_lp[ku]);
+                        if (lc != cur_lp) {
+                            for (int rg = 0; rg < n_reg; ++rg) {
+                                lp_end[rg * GNFS_LP_STRIDE + cur_lp] = (int32_t)(wp[rg] - bkt[rg].items);
+                            }
+                            cur_lp = lc;
+                        }
+                        fk_push_basis_linear(a0[u], b0[u], a1[u], b1[u], ku, W, I_q, J_q, logW, c_lim, bkt, wp, wend);
+                    }
+                }
+                continue;
+            }
+        }
+
+        /* Rare slow lane: at least one Ap==0 or rh==0 */
+        uint32_t rh_safe[8];
+        for (int u = 0; u < 8; ++u) {
+            rh_safe[u] = ((zmask & (1U << u)) || rh8[u] == 0U) ? 1U : rh8[u];
+        }
+        int32_t a0[8], b0[8], a1[8], b1[8];
+        fk_avx2_8(sd_p + k, rh_safe, W, a0, b0, a1, b1);
+        for (int u = 0; u < 8; ++u) {
+            int ku = k + u;
+            int lc = gnfs_clamp_lp(sd_lp[ku]);
+            if (lc != cur_lp) {
+                for (int rg = 0; rg < n_reg; ++rg) {
+                    lp_end[rg * GNFS_LP_STRIDE + cur_lp] = (int32_t)(wp[rg] - bkt[rg].items);
+                }
+                cur_lp = lc;
+            }
+            if (zmask & (1U << u)) {
+                if (negB8[u] == 0U) {
+                    if (*n_alw < 256) alw[(*n_alw)++] = (int32_t)ku;
+                    else *tier2_overflow_setup = 1;
+                } else if (sd_p[ku] <= (uint32_t)J_q) {
+                    if (*n_dvj < 256) dvj[(*n_dvj)++] = (int32_t)ku;
+                    else *tier2_overflow_setup = 1;
+                }
+                continue;
+            }
+            if (rh8[u] == 0U) {
+                uint32_t hi_k = ((uint32_t)ku) << 15;
+                int32_t c = I_q;
+                for (int32_t j = 1; j <= J_q; ++j, c += W) {
+                    int reg = c >> 15;
+                    if (__builtin_expect(wp[reg] >= wend[reg], 0)) {
+                        bkt[reg].len = (int)(wp[reg] - bkt[reg].items);
+                        sq_bucket_grow(&bkt[reg]);
+                        wp[reg] = bkt[reg].items + bkt[reg].len;
+                        wend[reg] = bkt[reg].items + bkt[reg].cap;
+                        if (wp[reg] >= wend[reg]) continue;
+                    }
+                    *(wp[reg]++) = hi_k | ((uint32_t)c & 0x7FFFU);
+                }
+            } else {
+                fk_push_basis_linear(a0[u], b0[u], a1[u], b1[u], ku, W, I_q, J_q, logW, c_lim, bkt, wp, wend);
+            }
+        }
+    }
+
+    for (; k < bk_e; ++k) {
+        int lc = gnfs_clamp_lp(sd_lp[k]);
+        if (lc != cur_lp) {
+            for (int rg = 0; rg < n_reg; ++rg) {
+                lp_end[rg * GNFS_LP_STRIDE + cur_lp] = (int32_t)(wp[rg] - bkt[rg].items);
+            }
+            cur_lp = lc;
+        }
+        uint32_t p32 = sd_p[k];
+        uint32_t r32 = sd_r[k];
+        uint64_t mu = sd_mu[k];
+        uint32_t Ap, Bp;
+        if (r32 == p32) {
+            Ap = barrett_mod_s64(v0, p32, mu);
+            Bp = barrett_mod_s64(v1, p32, mu);
+        } else {
+            Ap = barrett_mod_s64(u0 - (int64_t)r32 * v0, p32, mu);
+            Bp = barrett_mod_s64(u1 - (int64_t)r32 * v1, p32, mu);
+        }
+        if (Ap == 0U) {
+            if (Bp == 0U) {
+                if (*n_alw < 256) alw[(*n_alw)++] = (int32_t)k;
+                else *tier2_overflow_setup = 1;
+            } else if (p32 <= (uint32_t)J_q) {
+                if (*n_dvj < 256) dvj[(*n_dvj)++] = (int32_t)k;
+                else *tier2_overflow_setup = 1;
+            }
+            continue;
+        }
+        uint32_t invA = gnfs_invmod_u32(Ap, p32);
+        uint32_t negB = (Bp == 0U) ? 0U : (p32 - Bp);
+        int32_t rh = (int32_t)(((uint64_t)negB * (uint64_t)invA) % (uint64_t)p32);
+        if (rh == 0) {
+            uint32_t hi_k = ((uint32_t)k) << 15;
+            int32_t c = I_q;
+            for (int32_t j = 1; j <= J_q; ++j, c += W) {
+                int reg = c >> 15;
+                if (__builtin_expect(wp[reg] >= wend[reg], 0)) {
+                    bkt[reg].len = (int)(wp[reg] - bkt[reg].items);
+                    sq_bucket_grow(&bkt[reg]);
+                    wp[reg] = bkt[reg].items + bkt[reg].len;
+                    wend[reg] = bkt[reg].items + bkt[reg].cap;
+                    if (wp[reg] >= wend[reg]) continue;
+                }
+                *(wp[reg]++) = hi_k | ((uint32_t)c & 0x7FFFU);
+            }
+        } else {
+            int32_t a0, b0, a1, b1;
+            fk_compute_basis((int32_t)p32, rh, W, &a0, &b0, &a1, &b1);
+            fk_push_basis_linear(a0, b0, a1, b1, k, W, I_q, J_q, logW, c_lim, bkt, wp, wend);
+        }
+    }
+
+    for (int rg = 0; rg < n_reg; ++rg) {
+        int bl = (int)(wp[rg] - bkt[rg].items);
+        bkt[rg].len = bl;
+        lp_end[rg * GNFS_LP_STRIDE + cur_lp] = bl;
+        int32_t prev = 0;
+        for (int l = GNFS_LP_MIN; l <= GNFS_LP_MAX; ++l) {
+            int32_t v = lp_end[rg * GNFS_LP_STRIDE + l];
+            if (v < prev) lp_end[rg * GNFS_LP_STRIDE + l] = prev;
+            else prev = v;
+        }
+    }
+}
+
+static void gnfs_t1_sieve_region(
+    const GNFSSide *sd,
+    uint8_t * __restrict buf,
+    int sp_q1,
+    int sp_q2,
+    int sp_i,
+    int W,
+    int rows,
+    int j0,
+    int reg_cells,
+    const int32_t * __restrict rho,
+    int32_t * __restrict off_arr,
+    const int32_t *t1_alw,
+    int n_t1_alw,
+    const int32_t *t1_divj,
+    int n_t1_divj
+) {
+    const uint32_t * __restrict sp_p = sd->sieve_p;
+    const uint8_t * __restrict lpp = sd->sieve_logp;
+
+    for (int hi = 0; hi < n_t1_alw; ++hi) {
+        uint8_t lp = lpp[t1_alw[hi]];
+        for (int ppos = 0; ppos < reg_cells; ++ppos) buf[ppos] += lp;
+    }
+    for (int hi = 0; hi < n_t1_divj; ++hi) {
+        int32_t k = t1_divj[hi];
+        int32_t p = (int32_t)sp_p[k];
+        uint8_t lp = lpp[k];
+        for (int jr = 0; jr < rows; ++jr) {
+            if (((j0 + jr) % p) == 0) {
+                uint8_t *rp = buf + jr * W;
+                for (int pos = 0; pos < W; ++pos) rp[pos] += lp;
+            }
+        }
+    }
+
+    for (int k = 0; k < sp_q1; ++k) {
+        int32_t rh = rho[k];
+        if (__builtin_expect(rh < 0, 0)) continue;
+        int32_t p = (int32_t)sp_p[k];
+        uint8_t lp = lpp[k];
+        int32_t off = off_arr[k];
+        int32_t p2 = p + p, p3 = p2 + p, p4 = p2 + p2;
+        int32_t lim4 = W - p4;
+        for (int jr = 0; jr < rows; ++jr) {
+            uint8_t * __restrict rp = buf + jr * W;
+            int32_t pos = off;
+            while (pos <= lim4) {
+                rp[pos] += lp;
+                rp[pos + p] += lp;
+                rp[pos + p2] += lp;
+                rp[pos + p3] += lp;
+                pos += p4;
+            }
+            while (pos < W) {
+                rp[pos] += lp;
+                pos += p;
+            }
+            off += rh;
+            if (off >= p) off -= p;
+        }
+        off_arr[k] = off;
+    }
+
+    for (int k = sp_q1; k < sp_q2; ++k) {
+        int32_t rh = rho[k];
+        if (__builtin_expect(rh < 0, 0)) continue;
+        int32_t p = (int32_t)sp_p[k];
+        int32_t p2 = p + p;
+        uint8_t lp = lpp[k];
+        int32_t off = off_arr[k];
+        for (int jr = 0; jr < rows; ++jr) {
+            uint8_t * __restrict rp = buf + jr * W;
+            rp[off] += lp;
+            rp[off + p] += lp;
+            int32_t pos = off + p2;
+            if (pos < W) {
+                rp[pos] += lp;
+                if (pos + p < W) rp[pos + p] += lp;
+            }
+            off += rh;
+            if (off >= p) off -= p;
+        }
+        off_arr[k] = off;
+    }
+
+    for (int k = sp_q2; k < sp_i; ++k) {
+        int32_t rh = rho[k];
+        if (__builtin_expect(rh < 0, 0)) continue;
+        int32_t p = (int32_t)sp_p[k];
+        uint8_t lp = lpp[k];
+        int32_t off = off_arr[k];
+        for (int jr = 0; jr < rows; ++jr) {
+            uint8_t * __restrict rp = buf + jr * W;
+            rp[off] += lp;
+            if (off + p < W) rp[off + p] += lp;
+            off += rh;
+            if (off >= p) off -= p;
+        }
+        off_arr[k] = off;
+    }
+}
+
+static inline void gnfs_t2_apply_region(
+    uint8_t * __restrict buf,
+    const uint32_t * __restrict bk,
+    const int32_t * __restrict lp_end_reg
+) {
+    int bi = 0;
+    for (int lp = GNFS_LP_MIN; lp <= GNFS_LP_MAX; ++lp) {
+        int end = lp_end_reg[lp];
+        uint8_t lv = (uint8_t)lp;
+        for (; bi + 4 <= end; bi += 4) {
+            buf[bk[bi]     & 0x7FFFU] += lv;
+            buf[bk[bi + 1] & 0x7FFFU] += lv;
+            buf[bk[bi + 2] & 0x7FFFU] += lv;
+            buf[bk[bi + 3] & 0x7FFFU] += lv;
+        }
+        for (; bi < end; ++bi) {
+            buf[bk[bi] & 0x7FFFU] += lv;
+        }
+    }
 }
 
 /* ========================================================================= */
@@ -3828,7 +4977,7 @@ static int gnfs_filter_and_solve(
     int32_t *rdeg = (int32_t *)calloc((size_t)n_rows, sizeof(int32_t));
     int32_t *rxor = (int32_t *)calloc((size_t)n_rows, sizeof(int32_t));
     int32_t *s_queue = (int32_t *)malloc((size_t)n_rows * sizeof(int32_t));
-    int32_t *w_cols = (int32_t *)malloc((size_t)n_rows * 4ULL * sizeof(int32_t));
+    int32_t *w_cols = (int32_t *)malloc((size_t)n_rows * 5ULL * sizeof(int32_t));
     uint8_t *w_cnt = (uint8_t *)malloc((size_t)n_rows);
     int32_t *w_rows = (int32_t *)malloc((size_t)n_rows * sizeof(int32_t));
     FiltColWt *cw_buf = (FiltColWt *)malloc((size_t)n_cols * sizeof(FiltColWt));
@@ -3896,7 +5045,7 @@ static int gnfs_filter_and_solve(
         }
         filt_drain_singletons(n_cols, cols, c_act, rdeg, rxor, s_queue, &sq_head, &sq_tail);
 
-        int max_wt_cap = (n_rows > 12000) ? 220 : 120;
+        int max_wt_cap = (n_rows > 60000) ? 260 : ((n_rows > 12000) ? 220 : 120);
         for (int outer = 0; outer < 14 && !alloc_err; ++outer) {
             int progress = 0;
 
@@ -3911,7 +5060,7 @@ static int gnfs_filter_and_solve(
                         if (rdeg[r] == 2) {
                             uint8_t c = w_cnt[r];
                             if (c < 2U) {
-                                w_cols[(size_t)r * 4ULL + c] = j;
+                                w_cols[(size_t)r * 5ULL + c] = j;
                                 w_cnt[r] = (uint8_t)(c + 1U);
                                 if (c == 1U) w_rows[n_w++] = r;
                             }
@@ -3924,8 +5073,8 @@ static int gnfs_filter_and_solve(
                 for (int wi = 0; wi < n_w; ++wi) {
                     int32_t r = w_rows[wi];
                     if (rdeg[r] != 2 || w_cnt[r] != 2U) continue;
-                    int32_t c1 = w_cols[(size_t)r * 4ULL];
-                    int32_t c2 = w_cols[(size_t)r * 4ULL + 1ULL];
+                    int32_t c1 = w_cols[(size_t)r * 5ULL];
+                    int32_t c2 = w_cols[(size_t)r * 5ULL + 1ULL];
                     if (!c_act[c1] || !c_act[c2] || c1 == c2) continue;
                     if (col_touched[c1] || col_touched[c2]) continue;
                     if (cols[c1].len + cols[c2].len > max_wt_cap) continue;
@@ -4004,10 +5153,11 @@ static int gnfs_filter_and_solve(
 
             if (m_act <= 2500) break;
             double avg_wt = (n_act > 0) ? ((double)tot_nnz / (double)n_act) : 999.0;
-            if (avg_wt >= 115.0) break;
+            if (avg_wt >= 125.0) break;
 
-            /* Pass C: Bounded weight-3 and (if sparser) weight-4 Cavallar merges */
-            int max_target_w = (m_act > 6000 && avg_wt < 95.0 && outer >= 1) ? 4 : 3;
+            /* Pass C: Bounded weight-3, weight-4, and (large-matrix) weight-5 Cavallar merges */
+            int max_target_w = (m_act > 40000 && avg_wt < 105.0 && outer >= 2) ? 5
+                             : ((m_act > 6000 && avg_wt < 95.0 && outer >= 1) ? 4 : 3);
             for (int target_w = 3; target_w <= max_target_w && !alloc_err; ++target_w) {
                 memset(w_cnt, 0, (size_t)n_rows);
                 int n_w = 0;
@@ -4018,7 +5168,7 @@ static int gnfs_filter_and_solve(
                         if (rdeg[r] == target_w) {
                             uint8_t c = w_cnt[r];
                             if ((int)c < target_w) {
-                                w_cols[(size_t)r * 4ULL + c] = j;
+                                w_cols[(size_t)r * 5ULL + c] = j;
                                 w_cnt[r] = (uint8_t)(c + 1U);
                                 if ((int)c + 1 == target_w) w_rows[n_w++] = r;
                             }
@@ -4026,17 +5176,17 @@ static int gnfs_filter_and_solve(
                     }
                 }
                 if (n_w == 0) continue;
-                int max_piv_wt = (target_w == 3) ? 65 : 42;
+                int max_piv_wt = (target_w == 3) ? 65 : ((target_w == 4) ? 42 : 26);
                 int budget_cols = (n_cols > 10000) ? (n_cols / 3) : n_cols;
                 int merged_k = 0;
                 memset(col_touched, 0, (size_t)n_cols);
                 for (int wi = 0; wi < n_w && merged_k < budget_cols; ++wi) {
                     int32_t r = w_rows[wi];
                     if (rdeg[r] != target_w || (int)w_cnt[r] != target_w) continue;
-                    int32_t g[4];
+                    int32_t g[5];
                     int ok = 1;
                     for (int u = 0; u < target_w; ++u) {
-                        g[u] = w_cols[(size_t)r * 4ULL + (size_t)u];
+                        g[u] = w_cols[(size_t)r * 5ULL + (size_t)u];
                         if (!c_act[g[u]] || col_touched[g[u]]) { ok = 0; break; }
                         for (int v = 0; v < u; ++v) {
                             if (g[v] == g[u]) { ok = 0; break; }
@@ -4322,14 +5472,14 @@ static int run_gnfs_core(
     SQItem *sq_list = NULL;
     int n_sq = 0;
     if (use_special_q) {
-        int cap_sq = 262144;
+        int cap_sq = 524288;
         sq_list = (SQItem *)malloc((size_t)cap_sq * sizeof(SQItem));
         if (!sq_list) {
             side_clear(&side0); side_clear(&side1); if (has_field2) side_clear(&side2);
             return -1;
         }
         uint64_t q_max = (uint64_t)B1 * 32ULL + 200000ULL;
-        uint64_t q_cap = (B1 >= 250000) ? 16000000ULL : ((B1 >= 150000) ? 12000000ULL : 6000000ULL);
+        uint64_t q_cap = (B1 >= 350000) ? 24000000ULL : ((B1 >= 250000) ? 16000000ULL : ((B1 >= 150000) ? 12000000ULL : 6000000ULL));
         if (q_max > q_cap) q_max = q_cap;
         uint32_t *sq_primes = NULL;
         int n_sq_p = gnfs_sieve_primes_upto((int)q_max, &sq_primes);
@@ -4440,8 +5590,10 @@ static int run_gnfs_core(
 
     if (use_special_q && use_2lp) {
         double extra_f = 0.0;
-        if (B1 >= 355000) {
-            extra_f = 5.0;
+        if (B1 >= 410000) {
+            extra_f = 10.5;
+        } else if (B1 >= 355000) {
+            extra_f = 7.5;
         } else if (B1 >= 310000) {
             extra_f = 5.2;
         } else if (B1 >= 260000) {
@@ -4462,21 +5614,43 @@ static int run_gnfs_core(
     if (J_q < 64) J_q = 64;
     const int REG_SIZE = 32768;
     int R_ROWS = REG_SIZE / W; /* 4 when W=8192, 8 when W=4096, 16 when W=2048, 32 when W=1024 */
-    int logR = (R_ROWS == 4) ? 2 : ((R_ROWS == 8) ? 3 : ((R_ROWS == 16) ? 4 : 5));
     int n_reg = (J_q + R_ROWS - 1) / R_ROWS;
+    int use_2level = (use_special_q && n_reg > 64);
+    int n_sb = 8;
+    int super_span = use_2level ? ((n_reg + n_sb - 1) / n_sb) : n_reg;
+    int n_fine_bkt = use_2level ? super_span : n_reg;
+    uint8_t reg_to_sb[512], reg_to_local[512];
+    memset(reg_to_sb, 0, sizeof(reg_to_sb));
+    memset(reg_to_local, 0, sizeof(reg_to_local));
+    for (int rg = 0; rg < n_reg && rg < 512; ++rg) {
+        int sb = use_2level ? (rg / super_span) : 0;
+        reg_to_sb[rg] = (uint8_t)sb;
+        reg_to_local[rg] = (uint8_t)(use_2level ? (rg - sb * super_span) : rg);
+    }
 
     int split_idx0 = 0;
     while (split_idx0 < side0.n_sieve && (int)side0.sieve_fb[split_idx0].p < W) ++split_idx0;
     int bucket_end0 = (side0.n_sieve < 131072) ? side0.n_sieve : 131072;
+    int sp_q1_0 = 0;
+    while (sp_q1_0 < split_idx0 && (int)side0.sieve_p[sp_q1_0] < (W >> 2)) ++sp_q1_0;
+    int sp_q2_0 = sp_q1_0;
+    while (sp_q2_0 < split_idx0 && (int)side0.sieve_p[sp_q2_0] < (W >> 1)) ++sp_q2_0;
 
     int split_idx1 = 0;
     while (split_idx1 < side1.n_sieve && (int)side1.sieve_fb[split_idx1].p < W) ++split_idx1;
     int bucket_end1 = (side1.n_sieve < 131072) ? side1.n_sieve : 131072;
+    int sp_q1_1 = 0;
+    while (sp_q1_1 < split_idx1 && (int)side1.sieve_p[sp_q1_1] < (W >> 2)) ++sp_q1_1;
+    int sp_q2_1 = sp_q1_1;
+    while (sp_q2_1 < split_idx1 && (int)side1.sieve_p[sp_q2_1] < (W >> 1)) ++sp_q2_1;
 
-    int split_idx2 = 0, bucket_end2 = 0;
+    int split_idx2 = 0, bucket_end2 = 0, sp_q1_2 = 0, sp_q2_2 = 0;
     if (has_field2) {
         while (split_idx2 < side2.n_sieve && (int)side2.sieve_fb[split_idx2].p < W) ++split_idx2;
         bucket_end2 = (side2.n_sieve < 131072) ? side2.n_sieve : 131072;
+        while (sp_q1_2 < split_idx2 && (int)side2.sieve_p[sp_q1_2] < (W >> 2)) ++sp_q1_2;
+        sp_q2_2 = sp_q1_2;
+        while (sp_q2_2 < split_idx2 && (int)side2.sieve_p[sp_q2_2] < (W >> 1)) ++sp_q2_2;
     }
 
     int solved = 0;
@@ -4526,8 +5700,12 @@ static int run_gnfs_core(
             double loc_scan = 0.0, loc_td0 = 0.0, loc_td1 = 0.0, loc_cofac = 0.0;
             long long loc_sq_cnt = 0, loc_surv = 0, loc_p0 = 0, loc_p1 = 0;
 
-            SQBucket *bkt0 = use_special_q ? (SQBucket *)calloc((size_t)n_reg, sizeof(SQBucket)) : NULL;
-            SQBucket *bkt1 = use_special_q ? (SQBucket *)calloc((size_t)n_reg, sizeof(SQBucket)) : NULL;
+            SQBucket *bkt0 = use_special_q ? (SQBucket *)calloc((size_t)n_fine_bkt, sizeof(SQBucket)) : NULL;
+            SQBucket *bkt1 = use_special_q ? (SQBucket *)calloc((size_t)n_fine_bkt, sizeof(SQBucket)) : NULL;
+            SQSuperBucket *sbkt0 = use_2level ? (SQSuperBucket *)calloc((size_t)n_sb, sizeof(SQSuperBucket)) : NULL;
+            SQSuperBucket *sbkt1 = use_2level ? (SQSuperBucket *)calloc((size_t)n_sb, sizeof(SQSuperBucket)) : NULL;
+            int32_t *lp_end0 = use_special_q ? (int32_t *)malloc((size_t)n_fine_bkt * GNFS_LP_STRIDE * sizeof(int32_t)) : NULL;
+            int32_t *lp_end1 = use_special_q ? (int32_t *)malloc((size_t)n_fine_bkt * GNFS_LP_STRIDE * sizeof(int32_t)) : NULL;
 
             uint64_t surv_bits[512];
             memset(surv_bits, 0, sizeof(surv_bits));
@@ -4542,6 +5720,7 @@ static int run_gnfs_core(
             uint8_t *surv_ovf1 = use_special_q ? (uint8_t *)malloc((size_t)cap_surv) : NULL;
 
             int32_t always0[256], always1[256], divj0[256], divj1[256];
+            int32_t t1_alw0[256], t1_alw1[256], t1_divj0[256], t1_divj1[256];
 
             LocalRel *loc = (LocalRel *)malloc(128 * sizeof(LocalRel));
             int n_loc = 0, cap_loc = 128;
@@ -4708,126 +5887,48 @@ static int run_gnfs_core(
                     const GNFSSide *alg_sd = (my_sq.field_id == 1U) ? &side1 : &side2;
                     double f_alg = (my_sq.field_id == 1U) ? fudge1 : fudge2;
                     int alg_split = (my_sq.field_id == 1U) ? split_idx1 : split_idx2;
+                    int alg_q1 = (my_sq.field_id == 1U) ? sp_q1_1 : sp_q1_2;
+                    int alg_q2 = (my_sq.field_id == 1U) ? sp_q2_1 : sp_q2_2;
                     int alg_bk_end = (my_sq.field_id == 1U) ? bucket_end1 : bucket_end2;
 
                     double tp_a = do_profile ? omp_get_wtime() : 0.0;
                     int64_t u0, v0, u1, v1;
                     gauss_reduce_special_q_skewed((int64_t)my_sq.q, (int64_t)my_sq.r_q, skew_hint, &u0, &v0, &u1, &v1);
 
-                    for (int r = 0; r < n_reg; ++r) { bkt0[r].len = 0; bkt1[r].len = 0; }
                     int n_always0 = 0, n_always1 = 0, n_divj0 = 0, n_divj1 = 0;
+                    int n_t1_alw0 = 0, n_t1_alw1 = 0, n_t1_divj0 = 0, n_t1_divj1 = 0;
                     int tier2_overflow_setup = 0;
 
-                    for (int pass_s = 0; pass_s < 2; ++pass_s) {
-                        const GNFSSide *sd = (pass_s == 0) ? &side0 : alg_sd;
-                        int sp_i = (pass_s == 0) ? split_idx0 : alg_split;
-                        int bk_e = (pass_s == 0) ? bucket_end0 : alg_bk_end;
-                        int32_t *rhop = (pass_s == 0) ? rho0 : rho1;
-                        int32_t *offp = (pass_s == 0) ? off0 : off1;
-                        SQBucket *bkt = (pass_s == 0) ? bkt0 : bkt1;
-                        int32_t *alw = (pass_s == 0) ? always0 : always1;
-                        int *n_alw = (pass_s == 0) ? &n_always0 : &n_always1;
-                        int32_t *dvj = (pass_s == 0) ? divj0 : divj1;
-                        int *n_dvj = (pass_s == 0) ? &n_divj0 : &n_divj1;
-                        const uint32_t *sd_p = sd->sieve_p;
-                        const uint32_t *sd_r = sd->sieve_r;
-
-                        /* Tier 1 (p < W) using zero-__udivti3 32-bit invmod */
-                        for (int i = 0; i < sp_i; ++i) {
-                            uint32_t p32 = sd_p[i];
-                            uint32_t r32 = sd_r[i];
-                            int64_t p64 = (int64_t)p32;
-                            int64_t Ap, Bp;
-                            if (r32 == p32) { Ap = v0 % p64; Bp = v1 % p64; }
-                            else { Ap = (u0 - (int64_t)r32 * v0) % p64; Bp = (u1 - (int64_t)r32 * v1) % p64; }
-                            if (Ap < 0) Ap += p64;
-                            if (Bp < 0) Bp += p64;
-                            if (Ap == 0) {
-                                rhop[i] = (Bp == 0) ? -2 : -3;
-                                offp[i] = (Bp == 0) ? 0 : -1;
-                            } else {
-                                uint32_t invA = gnfs_invmod_u32((uint32_t)Ap, p32);
-                                uint32_t negB = (Bp == 0) ? 0U : (p32 - (uint32_t)Bp);
-                                uint32_t rh = (uint32_t)(((uint64_t)negB * (uint64_t)invA) % (uint64_t)p32);
-                                int32_t st = (int32_t)(((uint64_t)rh + (uint64_t)I_q) % (uint64_t)p32);
-                                rhop[i] = (int32_t)rh;
-                                offp[i] = st;
-                            }
-                        }
-
-                        /* Tier 2 (p >= W): Franke-Kleinjung bucket push using flat write pointers */
-                        uint32_t *wp[512], *wend[512];
-                        for (int rg = 0; rg < n_reg; ++rg) {
-                            if (bkt[rg].cap < 4096) sq_bucket_grow(&bkt[rg]);
-                            wp[rg] = bkt[rg].items;
-                            wend[rg] = bkt[rg].items + bkt[rg].cap;
-                        }
-                        for (int k = sp_i; k < bk_e; ++k) {
-                            uint32_t p32 = sd_p[k];
-                            uint32_t r32 = sd_r[k];
-                            int64_t p64 = (int64_t)p32;
-                            int64_t Ap, Bp;
-                            if (r32 == p32) { Ap = v0 % p64; Bp = v1 % p64; }
-                            else { Ap = (u0 - (int64_t)r32 * v0) % p64; Bp = (u1 - (int64_t)r32 * v1) % p64; }
-                            if (Ap < 0) Ap += p64;
-                            if (Bp < 0) Bp += p64;
-                            if (Ap == 0) {
-                                if (Bp == 0) {
-                                    if (*n_alw < 256) alw[(*n_alw)++] = (int32_t)k;
-                                    else tier2_overflow_setup = 1;
-                                } else if (p64 <= (int64_t)J_q) {
-                                    if (*n_dvj < 256) dvj[(*n_dvj)++] = (int32_t)k;
-                                    else tier2_overflow_setup = 1;
-                                }
-                                continue;
-                            }
-                            uint32_t invA = gnfs_invmod_u32((uint32_t)Ap, p32);
-                            uint32_t negB = (Bp == 0) ? 0U : (p32 - (uint32_t)Bp);
-                            int32_t rh = (int32_t)(((uint64_t)negB * (uint64_t)invA) % (uint64_t)p32);
-                            uint32_t hi_k = ((uint32_t)k) << 15;
-
-                            if (rh == 0) {
-                                for (int32_t j = 1; j <= J_q; ++j) {
-                                    int32_t jm = j - 1;
-                                    int reg = jm >> logR;
-                                    uint32_t pos = (((uint32_t)(jm & (R_ROWS - 1))) << logW) | (uint32_t)I_q;
-                                    if (__builtin_expect(wp[reg] >= wend[reg], 0)) {
-                                        bkt[reg].len = (int)(wp[reg] - bkt[reg].items);
-                                        sq_bucket_grow(&bkt[reg]);
-                                        wp[reg] = bkt[reg].items + bkt[reg].len;
-                                        wend[reg] = bkt[reg].items + bkt[reg].cap;
-                                        if (wp[reg] >= wend[reg]) continue;
-                                    }
-                                    *(wp[reg]++) = hi_k | pos;
-                                }
-                            } else {
-                                int32_t a0, b0, a1, b1;
-                                fk_compute_basis((int32_t)p32, rh, W, &a0, &b0, &a1, &b1);
-                                int32_t limA = W - a0, limB = -a1, a2 = a0 + a1, b2 = b0 + b1;
-                                int32_t x = (int32_t)I_q, j = 0;
-                                while (1) {
-                                    int32_t dx = (x < limA) ? a0 : ((x >= limB) ? a1 : a2);
-                                    int32_t dj = (x < limA) ? b0 : ((x >= limB) ? b1 : b2);
-                                    x += dx;
-                                    j += dj;
-                                    if (j > J_q) break;
-                                    int32_t jm = j - 1;
-                                    int reg = jm >> logR;
-                                    uint32_t pos = (((uint32_t)(jm & (R_ROWS - 1))) << logW) | (uint32_t)x;
-                                    if (__builtin_expect(wp[reg] >= wend[reg], 0)) {
-                                        bkt[reg].len = (int)(wp[reg] - bkt[reg].items);
-                                        sq_bucket_grow(&bkt[reg]);
-                                        wp[reg] = bkt[reg].items + bkt[reg].len;
-                                        wend[reg] = bkt[reg].items + bkt[reg].cap;
-                                        if (wp[reg] >= wend[reg]) continue;
-                                    }
-                                    *(wp[reg]++) = hi_k | pos;
-                                }
-                            }
-                        }
-                        for (int rg = 0; rg < n_reg; ++rg) {
-                            bkt[rg].len = (int)(wp[rg] - bkt[rg].items);
-                        }
+                    if (use_2level) {
+                        gnfs_sq_setup_side_2level(
+                            &side0, split_idx0, bucket_end0, u0, v0, u1, v1,
+                            W, I_q, J_q, logW, n_sb, reg_to_sb,
+                            rho0, off0, t1_alw0, &n_t1_alw0, t1_divj0, &n_t1_divj0,
+                            always0, &n_always0, divj0, &n_divj0, &tier2_overflow_setup,
+                            sbkt0
+                        );
+                        gnfs_sq_setup_side_2level(
+                            alg_sd, alg_split, alg_bk_end, u0, v0, u1, v1,
+                            W, I_q, J_q, logW, n_sb, reg_to_sb,
+                            rho1, off1, t1_alw1, &n_t1_alw1, t1_divj1, &n_t1_divj1,
+                            always1, &n_always1, divj1, &n_divj1, &tier2_overflow_setup,
+                            sbkt1
+                        );
+                    } else {
+                        gnfs_sq_setup_side(
+                            &side0, split_idx0, bucket_end0, u0, v0, u1, v1,
+                            W, I_q, J_q, logW, n_reg,
+                            rho0, off0, t1_alw0, &n_t1_alw0, t1_divj0, &n_t1_divj0,
+                            always0, &n_always0, divj0, &n_divj0, &tier2_overflow_setup,
+                            bkt0, lp_end0
+                        );
+                        gnfs_sq_setup_side(
+                            alg_sd, alg_split, alg_bk_end, u0, v0, u1, v1,
+                            W, I_q, J_q, logW, n_reg,
+                            rho1, off1, t1_alw1, &n_t1_alw1, t1_divj1, &n_t1_divj1,
+                            always1, &n_always1, divj1, &n_divj1, &tier2_overflow_setup,
+                            bkt1, lp_end1
+                        );
                     }
                     if (do_profile) {
                         loc_sq_setup += (omp_get_wtime() - tp_a) * 1000.0;
@@ -4835,8 +5936,21 @@ static int run_gnfs_core(
                     }
 
                     double log2_q = fast_log2_pos((double)my_sq.q);
-                    for (int reg = 0; reg < n_reg && !stop_flag && omp_get_wtime() < deadline; ++reg) {
-                        int j0 = reg * R_ROWS + 1;
+                    int n_outer_sb = use_2level ? n_sb : 1;
+                    for (int sb = 0; sb < n_outer_sb && !stop_flag && omp_get_wtime() < deadline; ++sb) {
+                        int reg_base = use_2level ? (sb * super_span) : 0;
+                        int reg_cnt = use_2level ? (n_reg - reg_base) : n_reg;
+                        if (use_2level && reg_cnt > super_span) reg_cnt = super_span;
+                        if (reg_cnt <= 0) break;
+                        if (use_2level) {
+                            double tp_sc0 = do_profile ? omp_get_wtime() : 0.0;
+                            gnfs_scatter_super_bucket(&sbkt0[sb], reg_to_local, reg_cnt, bkt0, lp_end0);
+                            gnfs_scatter_super_bucket(&sbkt1[sb], reg_to_local, reg_cnt, bkt1, lp_end1);
+                            if (do_profile) loc_sq_setup += (omp_get_wtime() - tp_sc0) * 1000.0;
+                        }
+                        for (int lr = 0; lr < reg_cnt && !stop_flag && omp_get_wtime() < deadline; ++lr) {
+                            int reg = reg_base + lr;
+                            int j0 = reg * R_ROWS + 1;
                         int rows = J_q - j0 + 1;
                         if (rows > R_ROWS) rows = R_ROWS;
                         int reg_cells = rows * W;
@@ -4884,63 +5998,16 @@ static int run_gnfs_core(
                         }
 
                         memcpy(off_reg0, off0, (size_t)split_idx0 * sizeof(int32_t));
-                        {
-                            const uint32_t * __restrict sp_p0 = side0.sieve_p;
-                            const uint8_t * __restrict lpp0 = side0.sieve_logp;
-                            for (int k = 0; k < split_idx0; ++k) {
-                                int32_t rh = rho0[k];
-                                int32_t p = (int32_t)sp_p0[k];
-                                uint8_t lp = lpp0[k];
-                                if (rh < 0) {
-                                    if (rh == -2) {
-                                        for (int ppos = 0; ppos < reg_cells; ++ppos) buf0[ppos] += lp;
-                                    } else if (rh == -3) {
-                                        for (int jr = 0; jr < rows; ++jr) {
-                                            if (((j0 + jr) % p) == 0) {
-                                                uint8_t *rp = buf0 + jr * W;
-                                                for (int pos = 0; pos < W; ++pos) rp[pos] += lp;
-                                            }
-                                        }
-                                    }
-                                    continue;
-                                }
-                                int32_t off = off0[k];
-                                int32_t p2 = p + p, p3 = p2 + p, p4 = p2 + p2;
-                                int32_t lim4 = W - p4;
-                                for (int jr = 0; jr < rows; ++jr) {
-                                    uint8_t * __restrict rp = buf0 + jr * W;
-                                    int32_t pos = off;
-                                    while (pos <= lim4) {
-                                        rp[pos] += lp;
-                                        rp[pos + p] += lp;
-                                        rp[pos + p2] += lp;
-                                        rp[pos + p3] += lp;
-                                        pos += p4;
-                                    }
-                                    while (pos < W) {
-                                        rp[pos] += lp;
-                                        pos += p;
-                                    }
-                                    off += rh;
-                                    if (off >= p) off -= p;
-                                }
-                                off0[k] = off;
-                            }
-                        }
+                        gnfs_t1_sieve_region(
+                            &side0, buf0, sp_q1_0, sp_q2_0, split_idx0, W, rows, j0, reg_cells,
+                            rho0, off0, t1_alw0, n_t1_alw0, t1_divj0, n_t1_divj0
+                        );
                         if (do_profile) {
                             double tp1 = omp_get_wtime();
                             loc_t1 += (tp1 - tp0) * 1000.0;
                             tp0 = tp1;
                         }
-                        {
-                            const uint32_t * __restrict bk0 = bkt0[reg].items;
-                            int nb0 = bkt0[reg].len;
-                            const uint8_t * __restrict lp0 = side0.sieve_logp;
-                            for (int bi = 0; bi < nb0; ++bi) {
-                                uint32_t e = bk0[bi];
-                                buf0[e & 0x7FFFU] += lp0[e >> 15];
-                            }
-                        }
+                        gnfs_t2_apply_region(buf0, bkt0[lr].items, lp_end0 + (size_t)lr * GNFS_LP_STRIDE);
                         if (do_profile) {
                             loc_t2 += (omp_get_wtime() - tp0) * 1000.0;
                         }
@@ -4988,63 +6055,16 @@ static int run_gnfs_core(
                         }
 
                         memcpy(off_reg1, off1, (size_t)alg_split * sizeof(int32_t));
-                        {
-                            const uint32_t * __restrict sp_p1 = alg_sd->sieve_p;
-                            const uint8_t * __restrict lpp1 = alg_sd->sieve_logp;
-                            for (int k = 0; k < alg_split; ++k) {
-                                int32_t rh = rho1[k];
-                                int32_t p = (int32_t)sp_p1[k];
-                                uint8_t lp = lpp1[k];
-                                if (rh < 0) {
-                                    if (rh == -2) {
-                                        for (int ppos = 0; ppos < reg_cells; ++ppos) buf1[ppos] += lp;
-                                    } else if (rh == -3) {
-                                        for (int jr = 0; jr < rows; ++jr) {
-                                            if (((j0 + jr) % p) == 0) {
-                                                uint8_t *rp = buf1 + jr * W;
-                                                for (int pos = 0; pos < W; ++pos) rp[pos] += lp;
-                                            }
-                                        }
-                                    }
-                                    continue;
-                                }
-                                int32_t off = off1[k];
-                                int32_t p2 = p + p, p3 = p2 + p, p4 = p2 + p2;
-                                int32_t lim4 = W - p4;
-                                for (int jr = 0; jr < rows; ++jr) {
-                                    uint8_t * __restrict rp = buf1 + jr * W;
-                                    int32_t pos = off;
-                                    while (pos <= lim4) {
-                                        rp[pos] += lp;
-                                        rp[pos + p] += lp;
-                                        rp[pos + p2] += lp;
-                                        rp[pos + p3] += lp;
-                                        pos += p4;
-                                    }
-                                    while (pos < W) {
-                                        rp[pos] += lp;
-                                        pos += p;
-                                    }
-                                    off += rh;
-                                    if (off >= p) off -= p;
-                                }
-                                off1[k] = off;
-                            }
-                        }
+                        gnfs_t1_sieve_region(
+                            alg_sd, buf1, alg_q1, alg_q2, alg_split, W, rows, j0, reg_cells,
+                            rho1, off1, t1_alw1, n_t1_alw1, t1_divj1, n_t1_divj1
+                        );
                         if (do_profile) {
                             double tp1 = omp_get_wtime();
                             loc_t1 += (tp1 - tp0) * 1000.0;
                             tp0 = tp1;
                         }
-                        {
-                            const uint32_t * __restrict bk1 = bkt1[reg].items;
-                            int nb1 = bkt1[reg].len;
-                            const uint8_t * __restrict lp1 = alg_sd->sieve_logp;
-                            for (int bi = 0; bi < nb1; ++bi) {
-                                uint32_t e = bk1[bi];
-                                buf1[e & 0x7FFFU] += lp1[e >> 15];
-                            }
-                        }
+                        gnfs_t2_apply_region(buf1, bkt1[lr].items, lp_end1 + (size_t)lr * GNFS_LP_STRIDE);
                         if (do_profile) {
                             double tp1 = omp_get_wtime();
                             loc_t2 += (tp1 - tp0) * 1000.0;
@@ -5124,8 +6144,8 @@ static int run_gnfs_core(
 
                         /* 6. Recover Tier-2 FB hits in ONE linear pass over buckets via 4KB surv_bits */
                         {
-                            const uint32_t *bk0 = bkt0[reg].items;
-                            int nb0 = bkt0[reg].len;
+                            const uint32_t *bk0 = bkt0[lr].items;
+                            int nb0 = bkt0[lr].len;
                             for (int bi = 0; bi < nb0; ++bi) {
                                 uint32_t e = bk0[bi];
                                 uint32_t ppos = e & 0x7FFFU;
@@ -5140,8 +6160,8 @@ static int run_gnfs_core(
                                     }
                                 }
                             }
-                            const uint32_t *bk1 = bkt1[reg].items;
-                            int nb1 = bkt1[reg].len;
+                            const uint32_t *bk1 = bkt1[lr].items;
+                            int nb1 = bkt1[lr].len;
                             for (int bi = 0; bi < nb1; ++bi) {
                                 uint32_t e = bk1[bi];
                                 uint32_t ppos = e & 0x7FFFU;
@@ -5236,6 +6256,7 @@ static int run_gnfs_core(
                                 for (int u = 0; u < n_lp1; ++u) lr->lps[n_lp0 + u] = lps1[u];
                                 lr->is_full = (uint8_t)(full0 && full1);
                             }
+                        }
                         }
                     }
                 }
@@ -5358,9 +6379,14 @@ static int run_gnfs_core(
             }
 
             if (use_special_q && bkt0 && bkt1) {
-                for (int r = 0; r < n_reg; ++r) { free(bkt0[r].items); free(bkt1[r].items); }
+                for (int r = 0; r < n_fine_bkt; ++r) { free(bkt0[r].items); free(bkt1[r].items); }
+            }
+            if (use_2level && sbkt0 && sbkt1) {
+                for (int s = 0; s < n_sb; ++s) { free(sbkt0[s].items); free(sbkt1[s].items); }
             }
             free(bkt0); free(bkt1);
+            free(sbkt0); free(sbkt1);
+            free(lp_end0); free(lp_end1);
             free(pos_to_surv); free(surv_pos);
             free(surv_hits0); free(surv_hits1);
             free(surv_cnt0); free(surv_cnt1); free(surv_ovf0); free(surv_ovf1);
