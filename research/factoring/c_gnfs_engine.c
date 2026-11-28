@@ -146,6 +146,71 @@ static uint64_t gnfs_brent64(uint64_t n, int max_steps) {
     return 0ULL;
 }
 
+/* Fast 64-bit CIOS Montgomery Pollard-Rho (Brent) for odd n < 2^63 */
+static inline uint64_t mont_ninv64(uint64_t n) {
+    uint64_t inv = n;
+    for (int i = 0; i < 5; ++i) inv *= 2ULL - n * inv;
+    return ~inv + 1ULL; /* -n^(-1) mod 2^64 */
+}
+
+static inline uint64_t mont_mul64(uint64_t a, uint64_t b, uint64_t n, uint64_t ninv) {
+    __uint128_t t = (__uint128_t)a * (__uint128_t)b;
+    uint64_t m = (uint64_t)t * ninv;
+    __uint128_t u = t + (__uint128_t)m * (__uint128_t)n;
+    uint64_t hi = (uint64_t)(u >> 64);
+    return (hi >= n) ? (hi - n) : hi;
+}
+
+static uint64_t gnfs_brent64_mont(uint64_t n, int max_steps) {
+    if ((n & 1ULL) == 0ULL) return 2ULL;
+    if (n >= (1ULL << 62)) return gnfs_brent64(n, max_steps);
+    uint64_t ninv = mont_ninv64(n);
+    uint64_t R1 = (uint64_t)((((__uint128_t)1ULL) << 64) % (__uint128_t)n);
+    uint64_t R2 = (uint64_t)(((__uint128_t)R1 * (__uint128_t)R1) % (__uint128_t)n);
+    static const uint64_t cvals[4] = {1ULL, 3ULL, 5ULL, 7ULL};
+    for (int ci = 0; ci < 4; ++ci) {
+        uint64_t cm = mont_mul64(cvals[ci] % n, R2, n, ninv);
+        uint64_t y = mont_mul64((cvals[ci] + 1ULL) % n, R2, n, ninv);
+        uint64_t r = 1ULL, q = R1, g = 1ULL, x = y, ys = y;
+        int steps = 0;
+        while (g == 1ULL && steps < max_steps) {
+            x = y;
+            for (uint64_t k = 0; k < r; ++k) {
+                y = mont_mul64(y, y, n, ninv) + cm;
+                if (y >= n) y -= n;
+            }
+            uint64_t k = 0;
+            while (k < r && g == 1ULL && steps < max_steps) {
+                ys = y;
+                uint64_t lim = r - k;
+                if (lim > 64ULL) lim = 64ULL;
+                if (lim > (uint64_t)(max_steps - steps)) lim = (uint64_t)(max_steps - steps);
+                for (uint64_t j = 0; j < lim; ++j) {
+                    y = mont_mul64(y, y, n, ninv) + cm;
+                    if (y >= n) y -= n;
+                    uint64_t diff = (x >= y) ? (x - y) : (y - x);
+                    q = mont_mul64(q, diff, n, ninv);
+                }
+                steps += (int)lim;
+                g = gnfs_gcd64(q, n);
+                k += lim;
+            }
+            r <<= 1ULL;
+        }
+        if (g == n) {
+            for (int guard = 0; guard < max_steps + 128; ++guard) {
+                ys = mont_mul64(ys, ys, n, ninv) + cm;
+                if (ys >= n) ys -= n;
+                uint64_t diff = (x >= ys) ? (x - ys) : (ys - x);
+                g = gnfs_gcd64(diff, n);
+                if (g > 1ULL) break;
+            }
+        }
+        if (1ULL < g && g < n) return g;
+    }
+    return 0ULL;
+}
+
 static int gnfs_sieve_primes_upto(int limit, uint32_t **out_primes) {
     if (limit < 2) limit = 2;
     uint8_t *comp = (uint8_t *)calloc((size_t)(limit + 1), 1);
@@ -173,12 +238,15 @@ static int gnfs_sieve_primes_upto(int limit, uint32_t **out_primes) {
 }
 
 /* ========================================================================= */
-/* Small Polynomial Algebra over F_p (degree <= 6 for Cantor-Zassenhaus)     */
+/* Small Polynomial Algebra over F_p (degree <= 5 for Cantor-Zassenhaus)     */
 /* ========================================================================= */
+
+#define MAX_DEG 5
+#define MAX_COEFFS 6
 
 typedef struct {
     int deg;
-    uint64_t c[8];
+    uint64_t c[12];
 } PolyFp;
 
 static void polyfp_trim(PolyFp *a, uint64_t p) {
@@ -258,10 +326,10 @@ static void polyfp_pow_mod(const PolyFp *base, uint64_t exp, const PolyFp *mod_p
     *out = res;
 }
 
-/* Return distinct affine roots in [0, p) of deg <= 3 polynomial mod prime p. */
+/* Return distinct affine roots in [0, p) of deg <= 5 polynomial mod prime p. */
 static int poly_roots_mod_p_u64(const mpz_t *f_coeffs, int deg, uint64_t p, uint64_t *roots_out) {
-    uint64_t c[4] = {0, 0, 0, 0};
-    for (int i = 0; i <= deg && i < 4; ++i) {
+    uint64_t c[6] = {0, 0, 0, 0, 0, 0};
+    for (int i = 0; i <= deg && i < 6; ++i) {
         c[i] = (uint64_t)mpz_fdiv_ui(f_coeffs[i], p);
     }
     int d = deg;
@@ -346,7 +414,7 @@ static int poly_roots_mod_p_u64(const mpz_t *f_coeffs, int deg, uint64_t p, uint
     polyfp_trim(&xp_x, p);
     polyfp_gcd(f, xp_x, p, &g);
 
-    PolyFp stack[4];
+    PolyFp stack[8];
     int sp = 0;
     if (g.deg >= 1) stack[sp++] = g;
     uint64_t rng_s = p ^ 0x5A5A9E37ULL;
@@ -417,6 +485,36 @@ sort_roots:
     return uniq;
 }
 
+/* Exact Rabin irreducibility test for monic f_hat (deg in [2..5]) over F_p. */
+static int polyfp_is_irreducible(const mpz_t *f_hat, int d, uint64_t p) {
+    if (d <= 1) return (d == 1);
+    PolyFp f, xpoly, g, xcur, h, gres;
+    memset(&f, 0, sizeof(f));
+    f.deg = d;
+    for (int i = 0; i <= d; ++i) f.c[i] = (uint64_t)mpz_fdiv_ui(f_hat[i], p);
+    if (f.c[d] == 0ULL) return 0;
+    if (f.c[d] != 1ULL) {
+        uint64_t inv = gnfs_invmod_p(f.c[d], p);
+        for (int i = 0; i <= d; ++i) f.c[i] = gnfs_mulmod64(f.c[i], inv, p);
+    }
+    memset(&xpoly, 0, sizeof(xpoly));
+    xpoly.deg = 1;
+    xpoly.c[1] = 1ULL;
+    xcur = xpoly;
+    for (int k = 1; k <= (d >> 1); ++k) {
+        polyfp_pow_mod(&xcur, p, &f, p, &h);
+        xcur = h;
+        g = xcur;
+        if (g.deg < 1) { g.c[1] = 0ULL; g.deg = 1; }
+        g.c[1] = (g.c[1] >= 1ULL) ? (g.c[1] - 1ULL) : (p - 1ULL);
+        polyfp_trim(&g, p);
+        if (g.deg < 0) return 0;
+        polyfp_gcd(f, g, p, &gres);
+        if (gres.deg >= 1) return 0;
+    }
+    return 1;
+}
+
 /* Evaluate F(a, b) = sum c_i a^i b^(d-i) exactly into res_out (temp workspace w1, w2). */
 static void eval_homog_mpz(const mpz_t *coeffs, int deg, int64_t a, int64_t b, mpz_t res, mpz_t bpow, mpz_t term) {
     mpz_set_ui(res, 0UL);
@@ -447,7 +545,7 @@ static int find_real_roots_approx(const mpz_t *f_coeffs, int deg, double *roots_
         return 1;
     }
     int max_e = 0;
-    double sc[4] = {0, 0, 0, 0};
+    double sc[6] = {0, 0, 0, 0, 0, 0};
     for (int i = 0; i <= deg; ++i) {
         int b = (int)mpz_sizeinbase(f_coeffs[i], 2);
         if (b > max_e) max_e = b;
@@ -477,56 +575,135 @@ static int find_real_roots_approx(const mpz_t *f_coeffs, int deg, double *roots_
         return 2;
     }
 
-    /* deg == 3: depress x = t - b/(3a) -> t^3 + p t + q = 0 */
-    double a = sc[3], b = sc[2], c = sc[1], d = sc[0];
-    double ba = b / (3.0 * a);
-    double p = (3.0 * a * c - b * b) / (3.0 * a * a);
-    double q = (2.0 * b * b * b - 9.0 * a * b * c + 27.0 * a * a * d) / (27.0 * a * a * a);
-    double disc = (q * q) / 4.0 + (p * p * p) / 27.0;
-    if (disc > 0.0) {
-        double s = sqrt(disc);
-        double u = cbrt(-q / 2.0 + s);
-        double v = cbrt(-q / 2.0 - s);
-        roots_out[0] = (u + v) - ba;
-        return 1;
-    } else if (fabs(p) < 1e-30) {
-        roots_out[0] = -ba;
-        return 1;
-    } else {
-        double r = 2.0 * sqrt(-p / 3.0);
-        double arg = (3.0 * q) / (2.0 * p) * sqrt(-3.0 / p);
-        if (arg > 1.0) arg = 1.0;
-        if (arg < -1.0) arg = -1.0;
-        double phi = acos(arg);
-        for (int k = 0; k < 3; ++k) {
-            roots_out[k] = r * cos((phi - 2.0 * M_PI * (double)k) / 3.0) - ba;
+    if (deg == 3) {
+        /* depress x = t - b/(3a) -> t^3 + p t + q = 0 */
+        double a = sc[3], b = sc[2], c = sc[1], d = sc[0];
+        double ba = b / (3.0 * a);
+        double p = (3.0 * a * c - b * b) / (3.0 * a * a);
+        double q = (2.0 * b * b * b - 9.0 * a * b * c + 27.0 * a * a * d) / (27.0 * a * a * a);
+        double disc = (q * q) / 4.0 + (p * p * p) / 27.0;
+        if (disc > 0.0) {
+            double s = sqrt(disc);
+            double u = cbrt(-q / 2.0 + s);
+            double v = cbrt(-q / 2.0 - s);
+            roots_out[0] = (u + v) - ba;
+            return 1;
+        } else if (fabs(p) < 1e-30) {
+            roots_out[0] = -ba;
+            return 1;
+        } else {
+            double r = 2.0 * sqrt(-p / 3.0);
+            double arg = (3.0 * q) / (2.0 * p) * sqrt(-3.0 / p);
+            if (arg > 1.0) arg = 1.0;
+            if (arg < -1.0) arg = -1.0;
+            double phi = acos(arg);
+            for (int k = 0; k < 3; ++k) {
+                roots_out[k] = r * cos((phi - 2.0 * M_PI * (double)k) / 3.0) - ba;
+            }
+            for (int i = 1; i < 3; ++i) {
+                double kv = roots_out[i];
+                int j = i - 1;
+                while (j >= 0 && roots_out[j] > kv) { roots_out[j + 1] = roots_out[j]; --j; }
+                roots_out[j + 1] = kv;
+            }
+            return 3;
         }
-        for (int i = 1; i < 3; ++i) {
-            double kv = roots_out[i];
-            int j = i - 1;
-            while (j >= 0 && roots_out[j] > kv) { roots_out[j + 1] = roots_out[j]; --j; }
-            roots_out[j + 1] = kv;
-        }
-        return 3;
     }
+
+    /* deg in {4, 5}: Durand-Kerner complex root finder + real Newton polish */
+    double lc = sc[deg];
+    if (fabs(lc) < 1e-300) return 0;
+    double mc[6] = {0};
+    double max_c = 1.0;
+    for (int i = 0; i <= deg; ++i) {
+        mc[i] = sc[i] / lc;
+        if (i < deg && fabs(mc[i]) > max_c) max_c = fabs(mc[i]);
+    }
+    double R_est = 1.0 + max_c;
+    if (R_est > 1e6) {
+        R_est = 2.0;
+        for (int j = 1; j <= deg; ++j) {
+            double v = pow(fmax(1e-30, fabs(mc[deg - j])), 1.0 / (double)j) * 2.0;
+            if (v > R_est) R_est = v;
+        }
+    }
+    double zr[5], zi[5];
+    for (int k = 0; k < deg; ++k) {
+        double ang = 0.27 + 2.0 * M_PI * (double)k / (double)deg;
+        zr[k] = R_est * cos(ang);
+        zi[k] = R_est * sin(ang);
+    }
+    for (int it = 0; it < 110; ++it) {
+        for (int k = 0; k < deg; ++k) {
+            /* Evaluate monic polynomial f(z_k) */
+            double pr = 1.0, pi = 0.0;
+            for (int j = deg - 1; j >= 0; --j) {
+                double npr = pr * zr[k] - pi * zi[k] + mc[j];
+                double npi = pr * zi[k] + pi * zr[k];
+                pr = npr; pi = npi;
+            }
+            /* Product over j != k of (z_k - z_j) */
+            double dr = 1.0, di = 0.0;
+            for (int j = 0; j < deg; ++j) {
+                if (j == k) continue;
+                double xr = zr[k] - zr[j];
+                double xi = zi[k] - zi[j];
+                double ndr = dr * xr - di * xi;
+                double ndi = dr * xi + di * xr;
+                dr = ndr; di = ndi;
+            }
+            double denom = dr * dr + di * di;
+            if (denom > 1e-300) {
+                zr[k] -= (pr * dr + pi * di) / denom;
+                zi[k] -= (pi * dr - pr * di) / denom;
+            }
+        }
+    }
+    int n_real = 0;
+    for (int k = 0; k < deg; ++k) {
+        if (fabs(zi[k]) < 1e-5 * fmax(1.0, fabs(zr[k]))) {
+            double x = zr[k];
+            for (int np = 0; np < 8; ++np) {
+                double fv = mc[deg], dfv = 0.0;
+                for (int j = deg - 1; j >= 0; --j) {
+                    dfv = dfv * x + fv;
+                    fv = fv * x + mc[j];
+                }
+                if (fabs(dfv) < 1e-300) break;
+                x -= fv / dfv;
+            }
+            int dup = 0;
+            for (int j = 0; j < n_real; ++j) {
+                if (fabs(roots_out[j] - x) < 1e-7 * fmax(1.0, fabs(x))) { dup = 1; break; }
+            }
+            if (!dup) roots_out[n_real++] = x;
+        }
+    }
+    for (int i = 1; i < n_real; ++i) {
+        double kv = roots_out[i];
+        int j = i - 1;
+        while (j >= 0 && roots_out[j] > kv) { roots_out[j + 1] = roots_out[j]; --j; }
+        roots_out[j + 1] = kv;
+    }
+    return n_real;
 }
 
 /* ========================================================================= */
-/* Hensel p-adic Algebraic Square Root in Q(alpha) for deg in {2, 3}         */
+/* Fast Hensel p-adic & Montgomery Algebraic Square Root (deg in [2..5])     */
 /* ========================================================================= */
 
 typedef struct {
     int deg;
-    mpz_t c[4]; /* coefficients c[0]..c[deg-1] */
+    mpz_t c[6]; /* coefficients c[0]..c[deg-1] */
 } ZPolyMod;
 
 static void zpolymod_init(ZPolyMod *p, int deg) {
     p->deg = deg;
-    for (int i = 0; i < 4; ++i) mpz_init(p->c[i]);
+    for (int i = 0; i < 6; ++i) mpz_init(p->c[i]);
 }
 
 static void zpolymod_clear(ZPolyMod *p) {
-    for (int i = 0; i < 4; ++i) mpz_clear(p->c[i]);
+    for (int i = 0; i < 6; ++i) mpz_clear(p->c[i]);
 }
 
 static void zpolymod_mul_mod(
@@ -537,7 +714,7 @@ static void zpolymod_mul_mod(
     const mpz_t mod_M,
     ZPolyMod *out
 ) {
-    mpz_t acc[6];
+    mpz_t acc[12];
     mpz_t prod;
     for (int i = 0; i < 2 * d; ++i) mpz_init_set_ui(acc[i], 0UL);
     mpz_init(prod);
@@ -550,7 +727,6 @@ static void zpolymod_mul_mod(
             mpz_add(acc[i + j], acc[i + j], prod);
         }
     }
-    /* Reduce degree 2d-2 down to d-1 using monic f_hat */
     for (int k = 2 * d - 2; k >= d; --k) {
         mpz_mod(acc[k], acc[k], mod_M);
         if (mpz_sgn(acc[k]) == 0) continue;
@@ -561,14 +737,116 @@ static void zpolymod_mul_mod(
         }
     }
     for (int i = 0; i < d; ++i) mpz_mod(out->c[i], acc[i], mod_M);
-    for (int i = d; i < 4; ++i) mpz_set_ui(out->c[i], 0UL);
+    for (int i = d; i < 6; ++i) mpz_set_ui(out->c[i], 0UL);
     out->deg = d;
 
     mpz_clear(prod);
     for (int i = 0; i < 2 * d; ++i) mpz_clear(acc[i]);
 }
 
-/* Balanced binary product tree of linear elements (c_d * a_i - b_i * y) mod (mod_M, f_hat). */
+static void zpolymod_mul_exact_red(
+    const ZPolyMod *a,
+    const ZPolyMod *b,
+    const mpz_t *f_hat, /* monic degree d: f_hat[d] == 1 */
+    int d,
+    const mpz_t mod_M,
+    size_t mod_bits,
+    ZPolyMod *out
+) {
+    mpz_t acc[12];
+    mpz_t prod;
+    for (int i = 0; i < 2 * d; ++i) mpz_init_set_ui(acc[i], 0UL);
+    mpz_init(prod);
+
+    for (int i = 0; i < d; ++i) {
+        if (mpz_sgn(a->c[i]) == 0) continue;
+        for (int j = 0; j < d; ++j) {
+            if (mpz_sgn(b->c[j]) == 0) continue;
+            mpz_mul(prod, a->c[i], b->c[j]);
+            mpz_add(acc[i + j], acc[i + j], prod);
+        }
+    }
+    for (int k = 2 * d - 2; k >= d; --k) {
+        if (mpz_sgn(acc[k]) == 0) continue;
+        if (mpz_sizeinbase(acc[k], 2) > mod_bits) mpz_mod(acc[k], acc[k], mod_M);
+        int sh = k - d;
+        for (int j = 0; j < d; ++j) {
+            if (mpz_sgn(f_hat[j]) == 0) continue;
+            mpz_mul(prod, acc[k], f_hat[j]);
+            mpz_sub(acc[sh + j], acc[sh + j], prod);
+        }
+    }
+    for (int i = 0; i < d; ++i) {
+        if (mpz_sizeinbase(acc[i], 2) > mod_bits) mpz_mod(out->c[i], acc[i], mod_M);
+        else mpz_set(out->c[i], acc[i]);
+    }
+    for (int i = d; i < 6; ++i) mpz_set_ui(out->c[i], 0UL);
+    out->deg = d;
+
+    mpz_clear(prod);
+    for (int i = 0; i < 2 * d; ++i) mpz_clear(acc[i]);
+}
+
+/* Balanced signed binary product tree of linear elements (c_d * a_i - b_i * y) mod f_hat, keeping small leaves exact. */
+static void zpoly_product_tree_fast_rec(
+    const int64_t *a_arr,
+    const int64_t *b_arr,
+    int l,
+    int r,
+    const mpz_t c_d,
+    const mpz_t *f_hat,
+    int d,
+    const mpz_t mod_M,
+    size_t mod_bits,
+    ZPolyMod *out
+) {
+    if (l + 1 == r) {
+        mpz_mul_si(out->c[0], c_d, a_arr[l]);
+        mpz_set_si(out->c[1], -b_arr[l]);
+        for (int i = 2; i < 6; ++i) mpz_set_ui(out->c[i], 0UL);
+        out->deg = d;
+        return;
+    }
+    if (r - l <= 16) {
+        mpz_mul_si(out->c[0], c_d, a_arr[l]);
+        mpz_set_si(out->c[1], -b_arr[l]);
+        for (int i = 2; i < 6; ++i) mpz_set_ui(out->c[i], 0UL);
+        out->deg = d;
+
+        ZPolyMod elem, tmp;
+        zpolymod_init(&elem, d);
+        zpolymod_init(&tmp, d);
+        for (int idx = l + 1; idx < r; ++idx) {
+            mpz_mul_si(elem.c[0], c_d, a_arr[idx]);
+            mpz_set_si(elem.c[1], -b_arr[idx]);
+            zpolymod_mul_exact_red(out, &elem, f_hat, d, mod_M, mod_bits, &tmp);
+            for (int j = 0; j < d; ++j) mpz_swap(out->c[j], tmp.c[j]);
+        }
+        zpolymod_clear(&elem);
+        zpolymod_clear(&tmp);
+        return;
+    }
+    int mid = l + ((r - l) >> 1);
+    ZPolyMod left_p, right_p;
+    zpolymod_init(&left_p, d);
+    zpolymod_init(&right_p, d);
+    if ((r - l) >= 1024 && omp_get_level() == 0 && omp_get_max_threads() > 1) {
+        #pragma omp parallel sections num_threads(2)
+        {
+            #pragma omp section
+            zpoly_product_tree_fast_rec(a_arr, b_arr, l, mid, c_d, f_hat, d, mod_M, mod_bits, &left_p);
+            #pragma omp section
+            zpoly_product_tree_fast_rec(a_arr, b_arr, mid, r, c_d, f_hat, d, mod_M, mod_bits, &right_p);
+        }
+    } else {
+        zpoly_product_tree_fast_rec(a_arr, b_arr, l, mid, c_d, f_hat, d, mod_M, mod_bits, &left_p);
+        zpoly_product_tree_fast_rec(a_arr, b_arr, mid, r, c_d, f_hat, d, mod_M, mod_bits, &right_p);
+    }
+    zpolymod_mul_exact_red(&left_p, &right_p, f_hat, d, mod_M, mod_bits, out);
+    zpolymod_clear(&left_p);
+    zpolymod_clear(&right_p);
+}
+
 static void zpoly_product_tree(
     const int64_t *a_arr,
     const int64_t *b_arr,
@@ -580,56 +858,18 @@ static void zpoly_product_tree(
     const mpz_t mod_M,
     ZPolyMod *out
 ) {
-    if (l + 1 == r) {
-        mpz_mul_si(out->c[0], c_d, a_arr[l]);
-        mpz_mod(out->c[0], out->c[0], mod_M);
-        mpz_set_si(out->c[1], -b_arr[l]);
-        mpz_mod(out->c[1], out->c[1], mod_M);
-        for (int i = 2; i < 4; ++i) mpz_set_ui(out->c[i], 0UL);
-        out->deg = d;
-        return;
-    }
-    if (r - l <= 16) {
-        mpz_mul_si(out->c[0], c_d, a_arr[l]);
-        mpz_mod(out->c[0], out->c[0], mod_M);
-        mpz_set_si(out->c[1], -b_arr[l]);
-        mpz_mod(out->c[1], out->c[1], mod_M);
-        for (int i = 2; i < 4; ++i) mpz_set_ui(out->c[i], 0UL);
-        out->deg = d;
-
-        ZPolyMod elem, tmp;
-        zpolymod_init(&elem, d);
-        zpolymod_init(&tmp, d);
-        for (int idx = l + 1; idx < r; ++idx) {
-            mpz_mul_si(elem.c[0], c_d, a_arr[idx]);
-            mpz_mod(elem.c[0], elem.c[0], mod_M);
-            mpz_set_si(elem.c[1], -b_arr[idx]);
-            mpz_mod(elem.c[1], elem.c[1], mod_M);
-            zpolymod_mul_mod(out, &elem, f_hat, d, mod_M, &tmp);
-            for (int j = 0; j < d; ++j) mpz_swap(out->c[j], tmp.c[j]);
-        }
-        zpolymod_clear(&elem);
-        zpolymod_clear(&tmp);
-        return;
-    }
-    int mid = l + ((r - l) >> 1);
-    ZPolyMod left_p, right_p;
-    zpolymod_init(&left_p, d);
-    zpolymod_init(&right_p, d);
-    zpoly_product_tree(a_arr, b_arr, l, mid, c_d, f_hat, d, mod_M, &left_p);
-    zpoly_product_tree(a_arr, b_arr, mid, r, c_d, f_hat, d, mod_M, &right_p);
-    zpolymod_mul_mod(&left_p, &right_p, f_hat, d, mod_M, out);
-    zpolymod_clear(&left_p);
-    zpolymod_clear(&right_p);
+    size_t mod_bits = mpz_sizeinbase(mod_M, 2);
+    zpoly_product_tree_fast_rec(a_arr, b_arr, l, r, c_d, f_hat, d, mod_M, mod_bits, out);
+    for (int j = 0; j < d; ++j) mpz_mod(out->c[j], out->c[j], mod_M);
 }
 
 /* 64-bit F_{p0^d} polynomial arithmetic for fast Tonelli-Shanks base-field inverse sqrt */
 typedef struct {
-    uint64_t c[3];
+    uint64_t c[6];
 } FpExt;
 
-static FpExt fpext_mul(FpExt a, FpExt b, const uint64_t f_hat_p[3], int d, uint64_t p) {
-    uint64_t acc[6] = {0, 0, 0, 0, 0, 0};
+static FpExt fpext_mul(FpExt a, FpExt b, const uint64_t f_hat_p[6], int d, uint64_t p) {
+    uint64_t acc[12] = {0};
     for (int i = 0; i < d; ++i) {
         if (a.c[i] == 0ULL) continue;
         for (int j = 0; j < d; ++j) {
@@ -648,13 +888,16 @@ static FpExt fpext_mul(FpExt a, FpExt b, const uint64_t f_hat_p[3], int d, uint6
             acc[sh + j] = (acc[sh + j] >= sub) ? (acc[sh + j] - sub) : (acc[sh + j] + p - sub);
         }
     }
-    FpExt r = {{0ULL, 0ULL, 0ULL}};
+    FpExt r;
+    memset(&r, 0, sizeof(r));
     for (int i = 0; i < d; ++i) r.c[i] = acc[i] % p;
     return r;
 }
 
-static FpExt fpext_pow(FpExt base, uint64_t exp, const uint64_t f_hat_p[3], int d, uint64_t p) {
-    FpExt res = {{1ULL, 0ULL, 0ULL}};
+static FpExt fpext_pow(FpExt base, uint64_t exp, const uint64_t f_hat_p[6], int d, uint64_t p) {
+    FpExt res;
+    memset(&res, 0, sizeof(res));
+    res.c[0] = 1ULL;
     FpExt cur = base;
     while (exp > 0ULL) {
         if (exp & 1ULL) res = fpext_mul(res, cur, f_hat_p, d, p);
@@ -676,7 +919,7 @@ static int fpext_is_zero(FpExt a, int d) {
 }
 
 /* Compute u0 = gamma^(-1/2) in F_{p0^d}^x (p0^d < 2^63). Returns 1 on success, 0 if gamma==0 or non-square. */
-static int fpext_inv_sqrt(FpExt g_p, const uint64_t f_hat_p[3], int d, uint64_t p0, FpExt *u0_out) {
+static int fpext_inv_sqrt(FpExt g_p, const uint64_t f_hat_p[6], int d, uint64_t p0, FpExt *u0_out) {
     if (fpext_is_zero(g_p, d)) return 0;
     uint64_t Q = 1ULL;
     for (int i = 0; i < d; ++i) Q *= p0;
@@ -696,15 +939,17 @@ static int fpext_inv_sqrt(FpExt g_p, const uint64_t f_hat_p[3], int d, uint64_t 
     q >>= s;
 
     /* Find quadratic non-residue in F_{p0^d} */
-    FpExt z = {{1ULL, 1ULL, 0ULL}};
+    FpExt z;
+    memset(&z, 0, sizeof(z));
+    z.c[0] = 1ULL; z.c[1] = 1ULL;
     uint64_t tries = 1ULL;
     while (1) {
         FpExt zchk = fpext_pow(z, half_q, f_hat_p, d, p0);
         if (!fpext_is_zero(zchk, d) && !fpext_is_one(zchk, d)) break;
         ++tries;
         z.c[0] = tries % p0;
-        z.c[1] = 1ULL + (tries / p0) % p0;
-        if (d > 2) z.c[2] = (tries * 7ULL) % p0;
+        z.c[1] = (1ULL + tries / p0) % p0;
+        for (int k = 2; k < d; ++k) z.c[k] = ((tries * (uint64_t)(k * 7 + 3)) + (uint64_t)k) % p0;
     }
 
     int m = s;
@@ -736,7 +981,57 @@ static int fpext_inv_sqrt(FpExt g_p, const uint64_t f_hat_p[3], int d, uint64_t 
  * Computes Y = beta(m_hat) mod N where beta^2 = f_hat'(alpha_hat)^2 * prod_{i=0}^{n_pairs-1} (c_d * a_i - b_i * alpha_hat).
  * Returns 1 on success, 0 if no square root (not a square), -1 on alloc error.
  */
-static int gnfs_alg_sqrt_c(
+typedef struct {
+    mpz_t w0, w1, nt;
+} MontStepRec;
+
+static int zpolymod_inv_hensel(
+    const ZPolyMod *a,
+    const mpz_t *f_hat,
+    int d,
+    const mpz_t *mods,
+    int steps,
+    uint64_t p0,
+    ZPolyMod *inv_out
+) {
+    uint64_t fh_p[6] = {0};
+    for (int j = 0; j < d; ++j) fh_p[j] = (uint64_t)mpz_fdiv_ui(f_hat[j], p0);
+    FpExt ap;
+    memset(&ap, 0, sizeof(ap));
+    for (int j = 0; j < d; ++j) ap.c[j] = (uint64_t)mpz_fdiv_ui(a->c[j], p0);
+    if (fpext_is_zero(ap, d)) return 0;
+
+    uint64_t Q = 1ULL;
+    for (int i = 0; i < d; ++i) Q *= p0;
+    FpExt v0 = fpext_pow(ap, Q - 2ULL, fh_p, d, p0);
+    FpExt chk = fpext_mul(ap, v0, fh_p, d, p0);
+    if (!fpext_is_one(chk, d)) return 0;
+
+    ZPolyMod v_cur, a_k, av, two_av, tmp_v;
+    zpolymod_init(&v_cur, d); zpolymod_init(&a_k, d);
+    zpolymod_init(&av, d); zpolymod_init(&two_av, d); zpolymod_init(&tmp_v, d);
+    for (int j = 0; j < d; ++j) mpz_set_ui(v_cur.c[j], v0.c[j]);
+
+    for (int k = 0; k < steps; ++k) {
+        const mpz_t *Mk = &mods[k + 1];
+        for (int j = 0; j < d; ++j) mpz_mod(a_k.c[j], a->c[j], *Mk);
+        zpolymod_mul_mod(&a_k, &v_cur, f_hat, d, *Mk, &av);
+        for (int j = 0; j < d; ++j) {
+            mpz_neg(two_av.c[j], av.c[j]);
+            mpz_mod(two_av.c[j], two_av.c[j], *Mk);
+        }
+        mpz_add_ui(two_av.c[0], two_av.c[0], 2UL);
+        mpz_mod(two_av.c[0], two_av.c[0], *Mk);
+        zpolymod_mul_mod(&v_cur, &two_av, f_hat, d, *Mk, &tmp_v);
+        for (int j = 0; j < d; ++j) mpz_swap(v_cur.c[j], tmp_v.c[j]);
+    }
+    for (int j = 0; j < d; ++j) mpz_set(inv_out->c[j], v_cur.c[j]);
+    zpolymod_clear(&v_cur); zpolymod_clear(&a_k);
+    zpolymod_clear(&av); zpolymod_clear(&two_av); zpolymod_clear(&tmp_v);
+    return 1;
+}
+
+static int gnfs_hensel_core_c(
     const mpz_t N,
     int d,
     const mpz_t *f_coeffs,
@@ -744,22 +1039,25 @@ static int gnfs_alg_sqrt_c(
     int n_pairs,
     const int64_t *a_arr,
     const int64_t *b_arr,
+    const MontStepRec *m_steps,
+    int n_m_steps,
+    double custom_bits_needed,
     int b_alg_hint,
-    mpz_t Y_out
+    mpz_t Y_out,
+    int *peak_bits_out
 ) {
-    if (d < 2 || d > 3 || n_pairs <= 0) return 0;
+    if (d < 2 || d > MAX_DEG) return 0;
+    if (n_pairs <= 0 && n_m_steps == 0) return 0;
 
-    mpz_t c_d, f_hat[4], df_hat[3], tmp;
+    mpz_t c_d, f_hat[6], df_hat[5], tmp;
     mpz_init_set(c_d, f_coeffs[d]);
-    for (int i = 0; i < 4; ++i) mpz_init(f_hat[i]);
-    for (int i = 0; i < 3; ++i) mpz_init(df_hat[i]);
+    for (int i = 0; i < 6; ++i) mpz_init(f_hat[i]);
+    for (int i = 0; i < 5; ++i) mpz_init(df_hat[i]);
     mpz_init(tmp);
 
-    /* Ensure c_d > 0 */
     int flip = (mpz_sgn(c_d) < 0);
     if (flip) mpz_neg(c_d, c_d);
 
-    /* Monic f_hat(y) = sum_{j=0}^{d-1} (c_j * c_d^{d-1-j}) y^j + y^d */
     mpz_set_ui(f_hat[d], 1UL);
     mpz_t cd_pow;
     mpz_init_set_ui(cd_pow, 1UL);
@@ -771,47 +1069,62 @@ static int gnfs_alg_sqrt_c(
     }
     mpz_clear(cd_pow);
 
-    /* f_hat'(y) = d * y^(d-1) + sum_{j=1}^{d-1} j * f_hat[j] * y^(j-1) */
     for (int j = 1; j <= d; ++j) mpz_mul_ui(df_hat[j - 1], f_hat[j], (unsigned long)j);
 
-    /* Tight Fujiwara root bound R < 2 * max_{1<=j<=d} |f_hat[d-j]|^{1/j} */
-    double log2_r = 1.0;
-    for (int j = 1; j <= d; ++j) {
-        if (mpz_sgn(f_hat[d - j]) != 0) {
-            double lb = (double)mpz_sizeinbase(f_hat[d - j], 2) / (double)j + 1.5;
-            if (lb > log2_r) log2_r = lb;
+    double B_bits_needed = custom_bits_needed;
+    if (B_bits_needed <= 0.0) {
+        double log2_r = 1.0;
+        for (int j = 1; j <= d; ++j) {
+            if (mpz_sgn(f_hat[d - j]) != 0) {
+                double lb = (double)mpz_sizeinbase(f_hat[d - j], 2) / (double)j + 1.5;
+                if (lb > log2_r) log2_r = lb;
+            }
         }
+        double cd_bits = (double)mpz_sizeinbase(c_d, 2);
+        double sum_factor_bits = 0.0;
+        for (int i = 0; i < n_pairs; ++i) {
+            double ab = (a_arr[i] != 0) ? (cd_bits + log2((double)(a_arr[i] > 0 ? a_arr[i] : -a_arr[i])) + 1.0) : 0.0;
+            double bb = (b_arr[i] != 0) ? (log2_r + log2((double)(b_arr[i] > 0 ? b_arr[i] : -b_arr[i])) + 1.0) : 0.0;
+            double mx = (ab > bb) ? ab : bb;
+            sum_factor_bits += (mx + 2.0);
+        }
+        B_bits_needed = 0.5 * sum_factor_bits + (double)d * (log2_r + 2.0) + 256.0;
     }
-    double r_log2_bits = log2_r;
-    double cd_bits = (double)mpz_sizeinbase(c_d, 2);
 
-    double sum_factor_bits = 0.0;
-    for (int i = 0; i < n_pairs; ++i) {
-        double ab = (a_arr[i] != 0) ? (cd_bits + log2((double)(a_arr[i] > 0 ? a_arr[i] : -a_arr[i])) + 1.0) : 0.0;
-        double bb = (b_arr[i] != 0) ? (r_log2_bits + log2((double)(b_arr[i] > 0 ? b_arr[i] : -b_arr[i])) + 1.0) : 0.0;
-        double mx = (ab > bb) ? ab : bb;
-        sum_factor_bits += (mx + 2.0);
+    uint64_t p0_start, p0_end;
+    if (d <= 3) {
+        p0_start = (uint64_t)((b_alg_hint > 1000000) ? (b_alg_hint + 11) : 1000003);
+        p0_end = 1600000ULL;
+    } else if (d == 4) {
+        p0_start = 10007ULL;
+        p0_end = 45000ULL;
+    } else {
+        p0_start = 1009ULL;
+        p0_end = 4200ULL;
     }
-    double B_bits_needed = 0.5 * sum_factor_bits + (double)d * (r_log2_bits + 2.0) + 256.0;
-
-    /* Find inert prime p0 in [max(1000003, b_alg_hint+11), 2000000] where f_hat is irreducible mod p0 and gamma_p0 is nonzero square */
-    uint64_t p0_start = (uint64_t)((b_alg_hint > 1000000) ? (b_alg_hint + 11) : 1000003);
     if ((p0_start & 1ULL) == 0ULL) ++p0_start;
+
     uint64_t p0_chosen = 0ULL;
     FpExt u0_chosen;
     memset(&u0_chosen, 0, sizeof(u0_chosen));
 
-    for (uint64_t cand = p0_start; cand < 2097151ULL; cand += 2ULL) {
+    for (uint64_t cand = p0_start; cand < p0_end; cand += 2ULL) {
         if (!gnfs_mr64(cand)) continue;
         if (mpz_divisible_ui_p(c_d, cand)) continue;
-        uint64_t tmp_roots[4];
-        if (poly_roots_mod_p_u64(f_hat, d, cand, tmp_roots) != 0) continue;
+        if (!polyfp_is_irreducible(f_hat, d, cand)) continue;
 
-        /* Compute gamma mod (cand, f_hat) in pure 64-bit F_{cand^d} */
-        uint64_t fh_p[3] = {0ULL, 0ULL, 0ULL};
+        int bad_step = 0;
+        for (int si = 0; si < n_m_steps; ++si) {
+            if (mpz_divisible_ui_p(m_steps[si].nt, cand)) { bad_step = 1; break; }
+            if (mpz_divisible_ui_p(m_steps[si].w0, cand) && mpz_divisible_ui_p(m_steps[si].w1, cand)) { bad_step = 1; break; }
+        }
+        if (bad_step) continue;
+
+        uint64_t fh_p[6] = {0};
         for (int j = 0; j < d; ++j) fh_p[j] = (uint64_t)mpz_fdiv_ui(f_hat[j], cand);
         uint64_t cd_p = (uint64_t)mpz_fdiv_ui(c_d, cand);
-        FpExt df_p = {{0ULL, 0ULL, 0ULL}};
+        FpExt df_p;
+        memset(&df_p, 0, sizeof(df_p));
         for (int j = 0; j < d; ++j) df_p.c[j] = (uint64_t)mpz_fdiv_ui(df_hat[j], cand);
         FpExt g_p = fpext_mul(df_p, df_p, fh_p, d, cand);
 
@@ -820,41 +1133,60 @@ static int gnfs_alg_sqrt_c(
             if (am < 0) am += (int64_t)cand;
             int64_t bm = b_arr[i] % (int64_t)cand;
             if (bm < 0) bm += (int64_t)cand;
-            FpExt lin = {{
-                gnfs_mulmod64(cd_p, (uint64_t)am, cand),
-                (bm == 0) ? 0ULL : (cand - (uint64_t)bm),
-                0ULL
-            }};
+            FpExt lin;
+            memset(&lin, 0, sizeof(lin));
+            lin.c[0] = gnfs_mulmod64(cd_p, (uint64_t)am, cand);
+            lin.c[1] = (bm == 0) ? 0ULL : (cand - (uint64_t)bm);
             g_p = fpext_mul(g_p, lin, fh_p, d, cand);
+        }
+        if (n_m_steps > 0) {
+            uint64_t Q = 1ULL;
+            for (int i = 0; i < d; ++i) Q *= cand;
+            FpExt wp;
+            memset(&wp, 0, sizeof(wp));
+            wp.c[0] = 1ULL;
+            uint64_t dp = 1ULL;
+            for (int si = 0; si < n_m_steps; ++si) {
+                FpExt sw;
+                memset(&sw, 0, sizeof(sw));
+                sw.c[0] = (uint64_t)mpz_fdiv_ui(m_steps[si].w0, cand);
+                sw.c[1] = (uint64_t)mpz_fdiv_ui(m_steps[si].w1, cand);
+                wp = fpext_mul(wp, sw, fh_p, d, cand);
+                dp = gnfs_mulmod64(dp, (uint64_t)mpz_fdiv_ui(m_steps[si].nt, cand), cand);
+            }
+            if (fpext_is_zero(wp, d) || dp == 0ULL) continue;
+            FpExt winv = fpext_pow(wp, Q - 2ULL, fh_p, d, cand);
+            for (int j = 0; j < d; ++j) winv.c[j] = gnfs_mulmod64(winv.c[j], dp, cand);
+            FpExt scale2 = fpext_mul(winv, winv, fh_p, d, cand);
+            g_p = fpext_mul(g_p, scale2, fh_p, d, cand);
         }
         if (fpext_is_zero(g_p, d)) continue;
         if (fpext_inv_sqrt(g_p, fh_p, d, cand, &u0_chosen)) {
             p0_chosen = cand;
             break;
         }
-        /* Nonzero mod p0 yet non-square in F_{p0^d}: cannot be a global square in Z[alpha_hat] */
-        for (int i = 0; i < 4; ++i) mpz_clear(f_hat[i]);
-        for (int i = 0; i < 3; ++i) mpz_clear(df_hat[i]);
+        for (int i = 0; i < 6; ++i) mpz_clear(f_hat[i]);
+        for (int i = 0; i < 5; ++i) mpz_clear(df_hat[i]);
         mpz_clear(c_d);
         mpz_clear(tmp);
         return 0;
     }
 
     if (p0_chosen == 0ULL) {
-        for (int i = 0; i < 4; ++i) mpz_clear(f_hat[i]);
-        for (int i = 0; i < 3; ++i) mpz_clear(df_hat[i]);
+        for (int i = 0; i < 6; ++i) mpz_clear(f_hat[i]);
+        for (int i = 0; i < 5; ++i) mpz_clear(df_hat[i]);
         mpz_clear(c_d);
         mpz_clear(tmp);
         return 0;
     }
 
-    /* Choose K = 2^t so K * log2(p0) > B_bits_needed */
     double p0_bits = log2((double)p0_chosen);
     int K_steps = 1;
     while ((double)(1 << K_steps) * p0_bits < B_bits_needed) ++K_steps;
 
     int ret_ok = 0;
-    for (int extra_attempt = 0; extra_attempt < 2; ++extra_attempt) {
+    int max_attempts = (n_m_steps > 0) ? 4 : 2;
+    for (int extra_attempt = 0; extra_attempt < max_attempts; ++extra_attempt) {
         int steps_cur = K_steps + extra_attempt;
         mpz_t *mods = (mpz_t *)malloc((size_t)(steps_cur + 1) * sizeof(mpz_t));
         if (!mods) { ret_ok = -1; break; }
@@ -863,38 +1195,80 @@ static int gnfs_alg_sqrt_c(
             mpz_init(mods[k]);
             mpz_mul(mods[k], mods[k - 1], mods[k - 1]);
         }
+        if (peak_bits_out) {
+            int mb = (int)mpz_sizeinbase(mods[steps_cur], 2);
+            if (mb > *peak_bits_out) *peak_bits_out = mb;
+        }
 
-        ZPolyMod gamma, df_poly, df_sq, prod_el, u_cur, u2, gu2, thr_g, inv2, tmp_p;
-        zpolymod_init(&gamma, d);
-        zpolymod_init(&df_poly, d);
-        zpolymod_init(&df_sq, d);
-        zpolymod_init(&prod_el, d);
-        zpolymod_init(&u_cur, d);
-        zpolymod_init(&u2, d);
-        zpolymod_init(&gu2, d);
-        zpolymod_init(&thr_g, d);
-        zpolymod_init(&tmp_p, d);
-        (void)inv2;
+        ZPolyMod gamma, gamma_k, df_poly, df_sq, prod_el, u_cur, u2, gu2, thr_g, tmp_p;
+        zpolymod_init(&gamma, d); zpolymod_init(&gamma_k, d);
+        zpolymod_init(&df_poly, d); zpolymod_init(&df_sq, d);
+        zpolymod_init(&prod_el, d); zpolymod_init(&u_cur, d);
+        zpolymod_init(&u2, d); zpolymod_init(&gu2, d);
+        zpolymod_init(&thr_g, d); zpolymod_init(&tmp_p, d);
 
         for (int j = 0; j < d; ++j) mpz_mod(df_poly.c[j], df_hat[j], mods[steps_cur]);
         zpolymod_mul_mod(&df_poly, &df_poly, f_hat, d, mods[steps_cur], &df_sq);
-        zpoly_product_tree(a_arr, b_arr, 0, n_pairs, c_d, f_hat, d, mods[steps_cur], &prod_el);
+        if (n_pairs > 0) {
+            zpoly_product_tree(a_arr, b_arr, 0, n_pairs, c_d, f_hat, d, mods[steps_cur], &prod_el);
+        } else {
+            mpz_set_ui(prod_el.c[0], 1UL);
+        }
         zpolymod_mul_mod(&df_sq, &prod_el, f_hat, d, mods[steps_cur], &gamma);
+
+        if (n_m_steps > 0) {
+            ZPolyMod w_prod, w_inv, w_inv2, s_el;
+            zpolymod_init(&w_prod, d); zpolymod_init(&w_inv, d);
+            zpolymod_init(&w_inv2, d); zpolymod_init(&s_el, d);
+            mpz_set_ui(w_prod.c[0], 1UL);
+            mpz_t d_prod;
+            mpz_init_set_ui(d_prod, 1UL);
+            for (int si = 0; si < n_m_steps; ++si) {
+                mpz_mod(s_el.c[0], m_steps[si].w0, mods[steps_cur]);
+                mpz_mod(s_el.c[1], m_steps[si].w1, mods[steps_cur]);
+                zpolymod_mul_mod(&w_prod, &s_el, f_hat, d, mods[steps_cur], &tmp_p);
+                for (int j = 0; j < d; ++j) mpz_swap(w_prod.c[j], tmp_p.c[j]);
+                mpz_mul(d_prod, d_prod, m_steps[si].nt);
+                mpz_mod(d_prod, d_prod, mods[steps_cur]);
+            }
+            int inv_ok = zpolymod_inv_hensel(&w_prod, f_hat, d, mods, steps_cur, p0_chosen, &w_inv);
+            if (inv_ok) {
+                for (int j = 0; j < d; ++j) {
+                    mpz_mul(w_inv.c[j], w_inv.c[j], d_prod);
+                    mpz_mod(w_inv.c[j], w_inv.c[j], mods[steps_cur]);
+                }
+                zpolymod_mul_mod(&w_inv, &w_inv, f_hat, d, mods[steps_cur], &w_inv2);
+                zpolymod_mul_mod(&gamma, &w_inv2, f_hat, d, mods[steps_cur], &tmp_p);
+                for (int j = 0; j < d; ++j) mpz_swap(gamma.c[j], tmp_p.c[j]);
+            }
+            mpz_clear(d_prod);
+            zpolymod_clear(&w_prod); zpolymod_clear(&w_inv);
+            zpolymod_clear(&w_inv2); zpolymod_clear(&s_el);
+            if (!inv_ok) {
+                zpolymod_clear(&gamma); zpolymod_clear(&gamma_k);
+                zpolymod_clear(&df_poly); zpolymod_clear(&df_sq);
+                zpolymod_clear(&prod_el); zpolymod_clear(&u_cur);
+                zpolymod_clear(&u2); zpolymod_clear(&gu2);
+                zpolymod_clear(&thr_g); zpolymod_clear(&tmp_p);
+                for (int k = 0; k <= steps_cur; ++k) mpz_clear(mods[k]);
+                free(mods);
+                continue;
+            }
+        }
 
         for (int j = 0; j < d; ++j) mpz_set_ui(u_cur.c[j], u0_chosen.c[j]);
 
-        /* Newton-Hensel: u_{k+1} = u_k * (3 - gamma * u_k^2) / 2 mod (mods[k+1], f_hat) */
         mpz_t inv2_z, half_mod;
         mpz_init(inv2_z);
         mpz_init(half_mod);
         for (int k = 0; k < steps_cur; ++k) {
             const mpz_t *Mk = &mods[k + 1];
-            /* inv2 = (Mk + 1) / 2 */
             mpz_add_ui(inv2_z, *Mk, 1UL);
             mpz_tdiv_q_2exp(inv2_z, inv2_z, 1);
 
+            for (int j = 0; j < d; ++j) mpz_mod(gamma_k.c[j], gamma.c[j], *Mk);
             zpolymod_mul_mod(&u_cur, &u_cur, f_hat, d, *Mk, &u2);
-            zpolymod_mul_mod(&gamma, &u2, f_hat, d, *Mk, &gu2);
+            zpolymod_mul_mod(&gamma_k, &u2, f_hat, d, *Mk, &gu2);
 
             for (int j = 0; j < d; ++j) {
                 mpz_neg(thr_g.c[j], gu2.c[j]);
@@ -910,7 +1284,6 @@ static int gnfs_alg_sqrt_c(
             }
         }
 
-        /* beta = gamma * u_cur mod (mods[steps_cur], f_hat) -> center into (-M/2, M/2] */
         ZPolyMod beta, beta_sq;
         zpolymod_init(&beta, d);
         zpolymod_init(&beta_sq, d);
@@ -931,7 +1304,6 @@ static int gnfs_alg_sqrt_c(
         }
         mpz_clear(quarter_mod);
 
-        /* Verify beta^2 == gamma mod (mods[steps_cur], f_hat) */
         zpolymod_mul_mod(&beta, &beta, f_hat, d, mods[steps_cur], &beta_sq);
         int sq_ok = 1;
         for (int j = 0; j < d; ++j) {
@@ -940,7 +1312,6 @@ static int gnfs_alg_sqrt_c(
         }
 
         if (sq_ok && fits_margin) {
-            /* Evaluate Y = beta(m_hat) mod N, where m_hat = (c_d * m_root) mod N */
             mpz_t m_hat;
             mpz_init(m_hat);
             mpz_mul(m_hat, c_d, m_root);
@@ -959,7 +1330,8 @@ static int gnfs_alg_sqrt_c(
         mpz_clear(inv2_z);
         mpz_clear(half_mod);
         zpolymod_clear(&beta); zpolymod_clear(&beta_sq);
-        zpolymod_clear(&gamma); zpolymod_clear(&df_poly); zpolymod_clear(&df_sq);
+        zpolymod_clear(&gamma); zpolymod_clear(&gamma_k);
+        zpolymod_clear(&df_poly); zpolymod_clear(&df_sq);
         zpolymod_clear(&prod_el); zpolymod_clear(&u_cur); zpolymod_clear(&u2);
         zpolymod_clear(&gu2); zpolymod_clear(&thr_g); zpolymod_clear(&tmp_p);
         for (int k = 0; k <= steps_cur; ++k) mpz_clear(mods[k]);
@@ -968,11 +1340,570 @@ static int gnfs_alg_sqrt_c(
         if (ret_ok != 0) break;
     }
 
-    for (int i = 0; i < 4; ++i) mpz_clear(f_hat[i]);
-    for (int i = 0; i < 3; ++i) mpz_clear(df_hat[i]);
+    for (int i = 0; i < 6; ++i) mpz_clear(f_hat[i]);
+    for (int i = 0; i < 5; ++i) mpz_clear(df_hat[i]);
     mpz_clear(c_d);
     mpz_clear(tmp);
     return ret_ok;
+}
+
+static int gnfs_alg_sqrt_c(
+    const mpz_t N,
+    int d,
+    const mpz_t *f_coeffs,
+    const mpz_t m_root,
+    int n_pairs,
+    const int64_t *a_arr,
+    const int64_t *b_arr,
+    int b_alg_hint,
+    mpz_t Y_out
+) {
+    return gnfs_hensel_core_c(N, d, f_coeffs, m_root, n_pairs, a_arr, b_arr, NULL, 0, -1.0, b_alg_hint, Y_out, NULL);
+}
+
+typedef struct {
+    int64_t a, b;
+} MontPairAB;
+
+static int cmp_mont_pair_ab(const void *pa, const void *pb) {
+    const MontPairAB *x = (const MontPairAB *)pa;
+    const MontPairAB *y = (const MontPairAB *)pb;
+    if (x->a != y->a) return (x->a > y->a) ? 1 : -1;
+    if (x->b != y->b) return (x->b > y->b) ? 1 : -1;
+    return 0;
+}
+
+typedef struct {
+    uint64_t p, r;
+    int32_t cnt;
+} MontSplitId;
+
+static int cmp_mont_split_id(const void *pa, const void *pb) {
+    const MontSplitId *x = (const MontSplitId *)pa;
+    const MontSplitId *y = (const MontSplitId *)pb;
+    if (x->p != y->p) return (x->p > y->p) ? 1 : -1;
+    if (x->r != y->r) return (x->r > y->r) ? 1 : -1;
+    return 0;
+}
+
+static void mont_try_gauss_reduce_step(
+    mpz_t I_A,
+    mpz_t I_B,
+    const mpz_t B_h,
+    const mpz_t C_h,
+    const mpz_t G00,
+    const mpz_t G01,
+    const mpz_t G11,
+    const mpz_t N,
+    const mpz_t m_hat,
+    MontStepRec **msteps,
+    int *n_msteps,
+    int *cap_steps,
+    mpz_t red_N_num,
+    mpz_t red_N_den,
+    int *peak_bits
+) {
+    mpz_t v0_x, v0_y, v1_x, v1_y, n0, n1, dot, q_mu, n_new, nw, nt, w1_inv, b_nxt, t1, t2;
+    mpz_init_set(v0_x, I_A); mpz_init_set_ui(v0_y, 0UL);
+    mpz_init(v1_x); mpz_neg(v1_x, I_B);
+    mpz_init_set_ui(v1_y, 1UL);
+    mpz_init(n0); mpz_init(n1); mpz_init(dot); mpz_init(q_mu); mpz_init(n_new);
+    mpz_init(nw); mpz_init(nt); mpz_init(w1_inv); mpz_init(b_nxt);
+    mpz_init(t1); mpz_init(t2);
+
+    for (int gi = 0; gi < 64; ++gi) {
+        mpz_mul(t1, v0_x, v0_x); mpz_mul(n0, G00, t1);
+        mpz_mul(t1, v0_x, v0_y); mpz_addmul(n0, G01, t1);
+        mpz_mul(t1, v0_y, v0_y); mpz_addmul(n0, G11, t1);
+
+        mpz_mul(t1, v1_x, v1_x); mpz_mul(n1, G00, t1);
+        mpz_mul(t1, v1_x, v1_y); mpz_addmul(n1, G01, t1);
+        mpz_mul(t1, v1_y, v1_y); mpz_addmul(n1, G11, t1);
+
+        if (mpz_cmp(n0, n1) > 0) {
+            mpz_swap(v0_x, v1_x); mpz_swap(v0_y, v1_y);
+            mpz_swap(n0, n1);
+        }
+        if (mpz_sgn(n0) <= 0) break;
+
+        mpz_mul(t1, v0_x, v1_x); mpz_mul(dot, G00, t1); mpz_mul_ui(dot, dot, 2UL);
+        mpz_mul(t1, v0_x, v1_y); mpz_addmul(t1, v0_y, v1_x); mpz_addmul(dot, G01, t1);
+        mpz_mul(t1, v0_y, v1_y); mpz_mul(t2, G11, t1); mpz_addmul_ui(dot, t2, 2UL);
+
+        mpz_mul_ui(t2, n0, 2UL);
+        if (mpz_sgn(dot) >= 0) {
+            mpz_add(t1, dot, n0);
+            mpz_tdiv_q(q_mu, t1, t2);
+        } else {
+            mpz_sub(t1, n0, dot);
+            mpz_tdiv_q(q_mu, t1, t2);
+            mpz_neg(q_mu, q_mu);
+        }
+        if (mpz_sgn(q_mu) == 0) break;
+
+        mpz_submul(v1_x, q_mu, v0_x);
+        mpz_submul(v1_y, q_mu, v0_y);
+
+        mpz_mul(t1, v1_x, v1_x); mpz_mul(n_new, G00, t1);
+        mpz_mul(t1, v1_x, v1_y); mpz_addmul(n_new, G01, t1);
+        mpz_mul(t1, v1_y, v1_y); mpz_addmul(n_new, G11, t1);
+        if (mpz_cmp(n_new, n1) >= 0) {
+            mpz_addmul(v1_x, q_mu, v0_x);
+            mpz_addmul(v1_y, q_mu, v0_y);
+            break;
+        }
+    }
+
+    if (mpz_sgn(v0_y) != 0) {
+        mpz_mul(nw, v0_x, v0_x);
+        mpz_mul(t1, B_h, v0_x); mpz_submul(nw, t1, v0_y);
+        mpz_mul(t1, v0_y, v0_y); mpz_addmul(nw, C_h, t1);
+        mpz_abs(nw, nw);
+        if (mpz_divisible_p(nw, I_A) && mpz_cmp(nw, I_A) >= 0) {
+            mpz_divexact(nt, nw, I_A);
+            int step_ok = 0;
+            if (mpz_cmp_ui(nt, 1UL) == 0) {
+                step_ok = 1;
+                mpz_set_ui(I_A, 1UL);
+                mpz_set_ui(I_B, 0UL);
+            } else if (mpz_invert(w1_inv, v0_y, nt) != 0) {
+                mpz_set(t1, v0_x);
+                mpz_submul(t1, B_h, v0_y);
+                mpz_mul(b_nxt, t1, w1_inv);
+                mpz_mod(b_nxt, b_nxt, nt);
+                mpz_set(I_A, nt);
+                mpz_set(I_B, b_nxt);
+                step_ok = 1;
+            }
+            if (step_ok) {
+                if (*n_msteps >= *cap_steps) {
+                    *cap_steps *= 2;
+                    *msteps = (MontStepRec *)realloc(*msteps, (size_t)(*cap_steps) * sizeof(MontStepRec));
+                }
+                if (*msteps) {
+                    MontStepRec *rec = &((*msteps)[(*n_msteps)++]);
+                    mpz_init_set(rec->w0, v0_x);
+                    mpz_init_set(rec->w1, v0_y);
+                    mpz_init_set(rec->nt, nt);
+
+                    mpz_mul(t1, v0_y, m_hat);
+                    mpz_add(t1, t1, v0_x);
+                    mpz_mul(red_N_num, red_N_num, t1);
+                    mpz_mod(red_N_num, red_N_num, N);
+
+                    mpz_mul(red_N_den, red_N_den, nt);
+                    mpz_mod(red_N_den, red_N_den, N);
+
+                    int wb = (int)mpz_sizeinbase(v0_x, 2);
+                    if (wb > *peak_bits) *peak_bits = wb;
+                    int ib = (int)mpz_sizeinbase(I_A, 2);
+                    if (ib > *peak_bits) *peak_bits = ib;
+                }
+            }
+        }
+    }
+
+    mpz_clear(v0_x); mpz_clear(v0_y); mpz_clear(v1_x); mpz_clear(v1_y);
+    mpz_clear(n0); mpz_clear(n1); mpz_clear(dot); mpz_clear(q_mu); mpz_clear(n_new);
+    mpz_clear(nw); mpz_clear(nt); mpz_clear(w1_inv); mpz_clear(b_nxt);
+    mpz_clear(t1); mpz_clear(t2);
+}
+
+static int mont_compose_ideals(mpz_t I_A, mpz_t I_B, const mpz_t A2, const mpz_t B2, const mpz_t B_h, const mpz_t C_h) {
+    mpz_t d1, u1, v1, s, d, x1, w1, prod_A, new_B, t1, t2;
+    mpz_init(d1); mpz_init(u1); mpz_init(v1); mpz_init(s); mpz_init(d);
+    mpz_init(x1); mpz_init(w1); mpz_init(prod_A); mpz_init(new_B);
+    mpz_init(t1); mpz_init(t2);
+
+    mpz_gcdext(d1, u1, v1, I_A, A2);
+    mpz_add(s, I_B, B2);
+    mpz_add(s, s, B_h);
+    mpz_gcdext(d, x1, w1, d1, s);
+    if (mpz_cmp_ui(d, 1UL) != 0) {
+        mpz_clear(d1); mpz_clear(u1); mpz_clear(v1); mpz_clear(s); mpz_clear(d);
+        mpz_clear(x1); mpz_clear(w1); mpz_clear(prod_A); mpz_clear(new_B);
+        mpz_clear(t1); mpz_clear(t2);
+        return 0;
+    }
+    mpz_mul(prod_A, I_A, A2);
+    mpz_mul(t1, x1, u1); mpz_mul(t1, t1, I_A); mpz_mul(t1, t1, B2);
+    mpz_mul(t2, x1, v1); mpz_mul(t2, t2, A2); mpz_mul(t2, t2, I_B);
+    mpz_add(new_B, t1, t2);
+    mpz_mul(t1, I_B, B2); mpz_sub(t1, t1, C_h); mpz_mul(t1, t1, w1);
+    mpz_add(new_B, new_B, t1);
+    mpz_mod(new_B, new_B, prod_A);
+
+    mpz_set(I_A, prod_A);
+    mpz_set(I_B, new_B);
+
+    mpz_clear(d1); mpz_clear(u1); mpz_clear(v1); mpz_clear(s); mpz_clear(d);
+    mpz_clear(x1); mpz_clear(w1); mpz_clear(prod_A); mpz_clear(new_B);
+    mpz_clear(t1); mpz_clear(t2);
+    return 1;
+}
+
+static int gnfs_montgomery_sqrt_c(
+    const mpz_t N,
+    const mpz_t *f_coeffs,
+    const mpz_t m_root,
+    int n_pairs,
+    const int64_t *a_arr,
+    const int64_t *b_arr,
+    int b_alg_hint,
+    mpz_t Y_out,
+    int *peak_bits_out
+) {
+    if (n_pairs <= 0) return 0;
+
+    mpz_t c_d, B_h, C_h, df_hat0, df_hat1, Delta_fh, m_hat, tmp;
+    mpz_init_set(c_d, f_coeffs[2]);
+    mpz_init(B_h); mpz_init(C_h);
+    mpz_init(df_hat0); mpz_init(df_hat1); mpz_init(Delta_fh);
+    mpz_init(m_hat); mpz_init(tmp);
+
+    int flip = (mpz_sgn(c_d) < 0);
+    if (flip) mpz_neg(c_d, c_d);
+    if (flip) { mpz_neg(B_h, f_coeffs[1]); mpz_neg(C_h, f_coeffs[0]); }
+    else { mpz_set(B_h, f_coeffs[1]); mpz_set(C_h, f_coeffs[0]); }
+    mpz_mul(C_h, C_h, c_d);
+
+    mpz_set(df_hat0, B_h);
+    mpz_set_ui(df_hat1, 2UL);
+    mpz_mul(Delta_fh, B_h, B_h);
+    mpz_submul_ui(Delta_fh, C_h, 4UL);
+
+    mpz_mul(m_hat, c_d, m_root);
+    mpz_mod(m_hat, m_hat, N);
+
+    MontPairAB *pab = (MontPairAB *)malloc((size_t)n_pairs * sizeof(MontPairAB));
+    int64_t *rem_a = (int64_t *)malloc((size_t)n_pairs * sizeof(int64_t));
+    int64_t *rem_b = (int64_t *)malloc((size_t)n_pairs * sizeof(int64_t));
+    if (!pab || !rem_a || !rem_b) {
+        free(pab); free(rem_a); free(rem_b);
+        mpz_clear(c_d); mpz_clear(B_h); mpz_clear(C_h);
+        mpz_clear(df_hat0); mpz_clear(df_hat1); mpz_clear(Delta_fh);
+        mpz_clear(m_hat); mpz_clear(tmp);
+        return -1;
+    }
+    for (int i = 0; i < n_pairs; ++i) { pab[i].a = a_arr[i]; pab[i].b = b_arr[i]; }
+    qsort(pab, (size_t)n_pairs, sizeof(MontPairAB), cmp_mont_pair_ab);
+
+    mpz_t pair_N, t_b;
+    mpz_init_set_ui(pair_N, 1UL);
+    mpz_init(t_b);
+    int n_rem = 0;
+    for (int i = 0; i < n_pairs; ) {
+        if (i + 1 < n_pairs && pab[i].a == pab[i + 1].a && pab[i].b == pab[i + 1].b) {
+            mpz_mul_si(tmp, c_d, pab[i].a);
+            mpz_mul_si(t_b, m_hat, pab[i].b);
+            mpz_sub(tmp, tmp, t_b);
+            mpz_mul(pair_N, pair_N, tmp);
+            mpz_mod(pair_N, pair_N, N);
+            i += 2;
+        } else {
+            rem_a[n_rem] = pab[i].a;
+            rem_b[n_rem] = pab[i].b;
+            ++n_rem;
+            ++i;
+        }
+    }
+    mpz_clear(t_b);
+    free(pab);
+
+    int peak_bits = (int)mpz_sizeinbase(N, 2);
+    if (n_rem == 0) {
+        mpz_mul(tmp, df_hat1, m_hat);
+        mpz_add(tmp, tmp, df_hat0);
+        mpz_mul(Y_out, tmp, pair_N);
+        mpz_mod(Y_out, Y_out, N);
+        if (peak_bits_out) *peak_bits_out = peak_bits;
+        free(rem_a); free(rem_b);
+        mpz_clear(pair_N); mpz_clear(c_d); mpz_clear(B_h); mpz_clear(C_h);
+        mpz_clear(df_hat0); mpz_clear(df_hat1); mpz_clear(Delta_fh);
+        mpz_clear(m_hat); mpz_clear(tmp);
+        return 1;
+    }
+
+    mpz_t G00, G01, G11;
+    mpz_init(G00); mpz_init(G01); mpz_init(G11);
+    if (mpz_sgn(Delta_fh) < 0) {
+        mpz_set_ui(G00, 1UL);
+        mpz_neg(G01, B_h);
+        mpz_set(G11, C_h);
+    } else {
+        mpz_set_ui(G00, 2UL);
+        mpz_mul_si(G01, B_h, -2L);
+        mpz_mul(G11, B_h, B_h);
+        mpz_submul_ui(G11, C_h, 2UL);
+    }
+
+    uint32_t *sm_pr = NULL;
+    int td_lim = (b_alg_hint > 40000) ? 40000 : ((b_alg_hint < 2000) ? 2000 : b_alg_hint);
+    int n_sm = gnfs_sieve_primes_upto(td_lim, &sm_pr);
+
+    int cap_sp = n_rem * 8 + 64, n_sp = 0;
+    MontSplitId *sp_list = (MontSplitId *)malloc((size_t)cap_sp * sizeof(MontSplitId));
+
+    mpz_t f_prim[3], eval_z, t1, t2;
+    for (int i = 0; i < 3; ++i) {
+        mpz_init_set(f_prim[i], f_coeffs[i]);
+        if (flip) mpz_neg(f_prim[i], f_prim[i]);
+    }
+    mpz_init(eval_z); mpz_init(t1); mpz_init(t2);
+
+    double log2_r = 1.0;
+    for (int j = 1; j <= 2; ++j) {
+        const mpz_t *cf = (j == 1) ? &B_h : &C_h;
+        if (mpz_sgn(*cf) != 0) {
+            double lb = (double)mpz_sizeinbase(*cf, 2) / (double)j + 1.5;
+            if (lb > log2_r) log2_r = lb;
+        }
+    }
+    double cd_bits = (double)mpz_sizeinbase(c_d, 2);
+    double total_pair_bits = 0.0;
+    for (int i = 0; i < n_rem; ++i) {
+        double ab = (rem_a[i] != 0) ? (cd_bits + log2((double)(rem_a[i] > 0 ? rem_a[i] : -rem_a[i])) + 1.0) : 0.0;
+        double bb = (rem_b[i] != 0) ? (log2_r + log2((double)(rem_b[i] > 0 ? rem_b[i] : -rem_b[i])) + 1.0) : 0.0;
+        total_pair_bits += ((ab > bb ? ab : bb) + 2.0);
+    }
+
+    for (int i = 0; i < n_rem && n_sm > 0 && sp_list; ++i) {
+        int64_t a = rem_a[i], b = rem_b[i];
+        if (gnfs_gcd64((uint64_t)(a > 0 ? a : -a), (uint64_t)(b > 0 ? b : -b)) != 1ULL) continue;
+        eval_homog_mpz(f_prim, 2, a, b, eval_z, t1, t2);
+        mpz_abs(eval_z, eval_z);
+        if (mpz_cmp_ui(eval_z, 1UL) <= 0) continue;
+
+        for (int pi = 0; pi < n_sm && mpz_cmp_ui(eval_z, 1UL) > 0; ++pi) {
+            uint64_t p = (uint64_t)sm_pr[pi];
+            if (!mpz_divisible_ui_p(eval_z, (unsigned long)p)) continue;
+            int cnt = 0;
+            do { mpz_divexact_ui(eval_z, eval_z, (unsigned long)p); ++cnt; } while (mpz_divisible_ui_p(eval_z, (unsigned long)p));
+            if (mpz_divisible_ui_p(c_d, (unsigned long)p) || mpz_divisible_ui_p(Delta_fh, (unsigned long)p)) continue;
+            int64_t bm = b % (int64_t)p;
+            if (bm == 0) continue;
+            if (bm < 0) bm += (int64_t)p;
+            int64_t am = a % (int64_t)p;
+            if (am < 0) am += (int64_t)p;
+            uint64_t cdp = (uint64_t)mpz_fdiv_ui(c_d, (unsigned long)p);
+            uint64_t rp = gnfs_mulmod64(gnfs_mulmod64(cdp, (uint64_t)am, p), gnfs_invmod_p((uint64_t)bm, p), p);
+            if (n_sp >= cap_sp) {
+                cap_sp *= 2;
+                sp_list = (MontSplitId *)realloc(sp_list, (size_t)cap_sp * sizeof(MontSplitId));
+            }
+            if (sp_list) sp_list[n_sp++] = (MontSplitId){p, rp, cnt};
+        }
+
+        if (mpz_cmp_ui(eval_z, 1UL) > 0 && mpz_sizeinbase(eval_z, 2) <= 62) {
+            uint64_t st[8];
+            int ssz = 1;
+            st[0] = (uint64_t)mpz_get_ui(eval_z);
+            while (ssz > 0) {
+                uint64_t v = st[--ssz];
+                if (v <= 1ULL) continue;
+                if (gnfs_mr64(v)) {
+                    if (!mpz_divisible_ui_p(c_d, (unsigned long)v) && !mpz_divisible_ui_p(Delta_fh, (unsigned long)v)) {
+                        int64_t bm = b % (int64_t)v;
+                        if (bm != 0) {
+                            if (bm < 0) bm += (int64_t)v;
+                            int64_t am = a % (int64_t)v;
+                            if (am < 0) am += (int64_t)v;
+                            uint64_t cdv = (uint64_t)mpz_fdiv_ui(c_d, (unsigned long)v);
+                            uint64_t rv = gnfs_mulmod64(gnfs_mulmod64(cdv, (uint64_t)am, v), gnfs_invmod_p((uint64_t)bm, v), v);
+                            if (n_sp >= cap_sp) {
+                                cap_sp *= 2;
+                                sp_list = (MontSplitId *)realloc(sp_list, (size_t)cap_sp * sizeof(MontSplitId));
+                            }
+                            if (sp_list) sp_list[n_sp++] = (MontSplitId){v, rv, 1};
+                        }
+                    }
+                } else {
+                    uint64_t sp = gnfs_brent64_mont(v, 3000);
+                    if (sp > 1ULL && sp < v) {
+                        st[ssz++] = sp;
+                        st[ssz++] = v / sp;
+                    }
+                }
+            }
+        }
+    }
+    free(sm_pr);
+    for (int i = 0; i < 3; ++i) mpz_clear(f_prim[i]);
+    mpz_clear(eval_z);
+
+    qsort(sp_list, (size_t)n_sp, sizeof(MontSplitId), cmp_mont_split_id);
+    int n_u = 0;
+    for (int i = 0; i < n_sp; ++i) {
+        if (n_u > 0 && sp_list[n_u - 1].p == sp_list[i].p && sp_list[n_u - 1].r == sp_list[i].r) {
+            sp_list[n_u - 1].cnt += sp_list[i].cnt;
+        } else {
+            sp_list[n_u++] = sp_list[i];
+        }
+    }
+
+    mpz_t I_A, I_B, A_p, B_p, rat_N, red_N_num, red_N_den, ap_tmp, inv_ap;
+    mpz_init_set_ui(I_A, 1UL);
+    mpz_init_set_ui(I_B, 0UL);
+    mpz_init(A_p); mpz_init(B_p);
+    mpz_init_set(rat_N, pair_N);
+    mpz_init_set_ui(red_N_num, 1UL);
+    mpz_init_set_ui(red_N_den, 1UL);
+    mpz_init(ap_tmp); mpz_init(inv_ap);
+
+    int cap_steps = 128, n_msteps = 0;
+    MontStepRec *msteps = (MontStepRec *)malloc((size_t)cap_steps * sizeof(MontStepRec));
+
+    double extracted_half_bits = 0.0;
+    int delta_bits = (int)mpz_sizeinbase(Delta_fh, 2);
+    int red_thresh_bits = (delta_bits < 120) ? 180 : (delta_bits + 64);
+
+    if ((n_rem & 1) == 0 && msteps) {
+        mpz_t c2_split, d2_chk;
+        mpz_init_set(c2_split, c_d);
+        mpz_init(d2_chk);
+        mpz_mul_ui(d2_chk, Delta_fh, 2UL);
+        mpz_abs(d2_chk, d2_chk);
+        while (1) {
+            mpz_gcd(ap_tmp, c2_split, d2_chk);
+            if (mpz_cmp_ui(ap_tmp, 1UL) <= 0) break;
+            mpz_divexact(c2_split, c2_split, ap_tmp);
+        }
+        mpz_clear(d2_chk);
+        if (mpz_cmp_ui(c2_split, 1UL) > 0) {
+            mpz_t P_A, P_B;
+            mpz_init_set(P_A, c2_split);
+            mpz_init_set_ui(P_B, 0UL);
+            int e_rem = n_rem >> 1;
+            int e_done = 0;
+            int e_bit = 1;
+            int inf_ok = 1;
+            while (e_rem > 0 && inf_ok) {
+                if (e_rem & 1) {
+                    if (mont_compose_ideals(I_A, I_B, P_A, P_B, B_h, C_h)) {
+                        e_done += e_bit;
+                        if ((int)mpz_sizeinbase(I_A, 2) >= red_thresh_bits) {
+                            mont_try_gauss_reduce_step(I_A, I_B, B_h, C_h, G00, G01, G11, N, m_hat,
+                                &msteps, &n_msteps, &cap_steps, red_N_num, red_N_den, &peak_bits);
+                        }
+                    } else {
+                        inf_ok = 0;
+                    }
+                }
+                e_rem >>= 1;
+                e_bit <<= 1;
+                if (e_rem > 0 && inf_ok) {
+                    if (mont_compose_ideals(P_A, P_B, P_A, P_B, B_h, C_h)) {
+                        if ((int)mpz_sizeinbase(P_A, 2) > 4096) inf_ok = 0;
+                    } else {
+                        inf_ok = 0;
+                    }
+                }
+            }
+            extracted_half_bits += (double)e_done * (double)mpz_sizeinbase(c2_split, 2);
+            mpz_clear(P_A); mpz_clear(P_B);
+        }
+        mpz_clear(c2_split);
+    }
+
+    for (int idx = 0; idx < n_u && msteps; ) {
+        uint64_t p = sp_list[idx].p;
+        int i_end = idx;
+        while (i_end < n_u && sp_list[i_end].p == p) ++i_end;
+
+        if (i_end - idx == 2) {
+            int h0 = sp_list[idx].cnt >> 1;
+            int h1 = sp_list[idx + 1].cnt >> 1;
+            int mn = (h0 < h1) ? h0 : h1;
+            if (mn > 0) {
+                mpz_ui_pow_ui(ap_tmp, (unsigned long)p, (unsigned long)mn);
+                mpz_mul(rat_N, rat_N, ap_tmp);
+                mpz_mod(rat_N, rat_N, N);
+                extracted_half_bits += (double)(2 * mn) * log2((double)p);
+                sp_list[idx].cnt -= 2 * mn;
+                sp_list[idx + 1].cnt -= 2 * mn;
+            }
+        }
+
+        for (int si = idx; si < i_end; ++si) {
+            int half = sp_list[si].cnt >> 1;
+            if (half <= 0) continue;
+
+            mpz_ui_pow_ui(A_p, (unsigned long)p, (unsigned long)half);
+            mpz_set_ui(B_p, (unsigned long)(sp_list[si].r % p));
+            for (int lift = 1; lift < half; ) {
+                int nl = lift * 2;
+                if (nl > half) nl = half;
+                mpz_ui_pow_ui(ap_tmp, (unsigned long)p, (unsigned long)nl);
+                mpz_mul(t1, B_p, B_p);
+                mpz_mul(t2, B_h, B_p);
+                mpz_add(t1, t1, t2);
+                mpz_add(t1, t1, C_h);
+                mpz_mod(t1, t1, ap_tmp);
+                mpz_mul_ui(t2, B_p, 2UL);
+                mpz_add(t2, t2, B_h);
+                if (mpz_invert(inv_ap, t2, ap_tmp) == 0) { mpz_set_ui(A_p, 0UL); break; }
+                mpz_mul(t1, t1, inv_ap);
+                mpz_sub(B_p, B_p, t1);
+                mpz_mod(B_p, B_p, ap_tmp);
+                lift = nl;
+            }
+            if (mpz_cmp_ui(A_p, 1UL) <= 0) continue;
+            if (!mont_compose_ideals(I_A, I_B, A_p, B_p, B_h, C_h)) continue;
+
+            int ib = (int)mpz_sizeinbase(I_A, 2);
+            if (ib > peak_bits) peak_bits = ib;
+            extracted_half_bits += (double)half * log2((double)p);
+
+            if ((int)mpz_sizeinbase(I_A, 2) >= red_thresh_bits) {
+                mont_try_gauss_reduce_step(I_A, I_B, B_h, C_h, G00, G01, G11, N, m_hat,
+                    &msteps, &n_msteps, &cap_steps, red_N_num, red_N_den, &peak_bits);
+            }
+        }
+        idx = i_end;
+    }
+
+    double res_bits = 0.5 * total_pair_bits - extracted_half_bits + (double)mpz_sizeinbase(I_A, 2) + 2.0 * log2_r + 512.0;
+    if (res_bits < 512.0) res_bits = 512.0;
+
+    mpz_t Y_res;
+    mpz_init(Y_res);
+    int res_peak = peak_bits;
+    int hrc = gnfs_hensel_core_c(
+        N, 2, f_coeffs, m_root, n_rem, rem_a, rem_b,
+        msteps, n_msteps, res_bits, b_alg_hint, Y_res, &res_peak
+    );
+
+    if (hrc == 1) {
+        if (mpz_invert(tmp, red_N_den, N) != 0) {
+            mpz_mul(Y_out, Y_res, rat_N);
+            mpz_mod(Y_out, Y_out, N);
+            mpz_mul(Y_out, Y_out, red_N_num);
+            mpz_mod(Y_out, Y_out, N);
+            mpz_mul(Y_out, Y_out, tmp);
+            mpz_mod(Y_out, Y_out, N);
+        } else {
+            mpz_set(Y_out, Y_res);
+            hrc = 0;
+        }
+    }
+    if (peak_bits_out) *peak_bits_out = (res_peak > peak_bits) ? res_peak : peak_bits;
+
+    for (int si = 0; si < n_msteps; ++si) {
+        mpz_clear(msteps[si].w0); mpz_clear(msteps[si].w1); mpz_clear(msteps[si].nt);
+    }
+    free(msteps);
+    free(sp_list);
+    free(rem_a); free(rem_b);
+
+    mpz_clear(Y_res); mpz_clear(t1); mpz_clear(t2);
+    mpz_clear(ap_tmp); mpz_clear(inv_ap);
+    mpz_clear(I_A); mpz_clear(I_B); mpz_clear(A_p); mpz_clear(B_p);
+    mpz_clear(rat_N); mpz_clear(red_N_num); mpz_clear(red_N_den);
+    mpz_clear(G00); mpz_clear(G01); mpz_clear(G11);
+    mpz_clear(pair_N); mpz_clear(c_d); mpz_clear(B_h); mpz_clear(C_h);
+    mpz_clear(df_hat0); mpz_clear(df_hat1); mpz_clear(Delta_fh);
+    mpz_clear(m_hat); mpz_clear(tmp);
+    return hrc;
 }
 
 /* Standalone verification helper callable directly from Python unit tests */
@@ -988,18 +1919,18 @@ int gnfs_alg_sqrt_test_c(
     char *y_hex_out,
     size_t out_cap
 ) {
-    mpz_t N, m_root, f_coeffs[4], Y;
+    mpz_t N, m_root, f_coeffs[6], Y;
     mpz_init(N); mpz_init(m_root); mpz_init(Y);
-    for (int i = 0; i < 4; ++i) mpz_init(f_coeffs[i]);
+    for (int i = 0; i < 6; ++i) mpz_init(f_coeffs[i]);
     if (mpz_set_str(N, n_hex, 16) != 0 || mpz_set_str(m_root, m_hex, 16) != 0) {
         mpz_clear(N); mpz_clear(m_root); mpz_clear(Y);
-        for (int i = 0; i < 4; ++i) mpz_clear(f_coeffs[i]);
+        for (int i = 0; i < 6; ++i) mpz_clear(f_coeffs[i]);
         return -2;
     }
-    for (int i = 0; i <= deg && i < 4; ++i) {
+    for (int i = 0; i <= deg && i < 6; ++i) {
         if (mpz_set_str(f_coeffs[i], f_hex_coeffs[i], 16) != 0) {
             mpz_clear(N); mpz_clear(m_root); mpz_clear(Y);
-            for (int j = 0; j < 4; ++j) mpz_clear(f_coeffs[j]);
+            for (int j = 0; j < 6; ++j) mpz_clear(f_coeffs[j]);
             return -2;
         }
     }
@@ -1012,8 +1943,68 @@ int gnfs_alg_sqrt_test_c(
         gmp_free_fn(hs, strlen(hs) + 1);
     }
     mpz_clear(N); mpz_clear(m_root); mpz_clear(Y);
-    for (int i = 0; i < 4; ++i) mpz_clear(f_coeffs[i]);
+    for (int i = 0; i < 6; ++i) mpz_clear(f_coeffs[i]);
     return rc;
+}
+
+/* Sqrt ablation hook returning [hensel_ms, mont_ms, hensel_peak_bits, mont_peak_bits, match_ok] */
+int gnfs_sqrt_bench_c(
+    const char *n_hex,
+    int deg,
+    const char **f_hex_coeffs,
+    const char *m_hex,
+    int n_pairs,
+    const int64_t *a_arr,
+    const int64_t *b_arr,
+    int b_alg_hint,
+    double *out_stats
+) {
+    mpz_t N, m_root, f_coeffs[6], Y_h, Y_m, lhs, rhs;
+    mpz_init(N); mpz_init(m_root); mpz_init(Y_h); mpz_init(Y_m); mpz_init(lhs); mpz_init(rhs);
+    for (int i = 0; i < 6; ++i) mpz_init(f_coeffs[i]);
+    if (mpz_set_str(N, n_hex, 16) != 0 || mpz_set_str(m_root, m_hex, 16) != 0) {
+        mpz_clear(N); mpz_clear(m_root); mpz_clear(Y_h); mpz_clear(Y_m); mpz_clear(lhs); mpz_clear(rhs);
+        for (int i = 0; i < 6; ++i) mpz_clear(f_coeffs[i]);
+        return -2;
+    }
+    for (int i = 0; i <= deg && i < 6; ++i) {
+        if (mpz_set_str(f_coeffs[i], f_hex_coeffs[i], 16) != 0) {
+            mpz_clear(N); mpz_clear(m_root); mpz_clear(Y_h); mpz_clear(Y_m); mpz_clear(lhs); mpz_clear(rhs);
+            for (int j = 0; j < 6; ++j) mpz_clear(f_coeffs[j]);
+            return -2;
+        }
+    }
+
+    int h_peak = 0, m_peak = 0;
+    double th0 = omp_get_wtime();
+    int rc_h = gnfs_hensel_core_c(N, deg, f_coeffs, m_root, n_pairs, a_arr, b_arr, NULL, 0, -1.0, b_alg_hint, Y_h, &h_peak);
+    double h_ms = (omp_get_wtime() - th0) * 1000.0;
+
+    int rc_m = 0;
+    double m_ms = 0.0;
+    int match_ok = 0;
+    if (deg == 2 && rc_h == 1) {
+        double tm0 = omp_get_wtime();
+        rc_m = gnfs_montgomery_sqrt_c(N, f_coeffs, m_root, n_pairs, a_arr, b_arr, b_alg_hint, Y_m, &m_peak);
+        m_ms = (omp_get_wtime() - tm0) * 1000.0;
+        if (rc_m == 1) {
+            mpz_mul(lhs, Y_h, Y_h); mpz_mod(lhs, lhs, N);
+            mpz_mul(rhs, Y_m, Y_m); mpz_mod(rhs, rhs, N);
+            match_ok = (mpz_cmp(lhs, rhs) == 0);
+        }
+    }
+
+    if (out_stats) {
+        out_stats[0] = h_ms;
+        out_stats[1] = m_ms;
+        out_stats[2] = (double)h_peak;
+        out_stats[3] = (double)m_peak;
+        out_stats[4] = (double)match_ok;
+    }
+
+    mpz_clear(N); mpz_clear(m_root); mpz_clear(Y_h); mpz_clear(Y_m); mpz_clear(lhs); mpz_clear(rhs);
+    for (int i = 0; i < 6; ++i) mpz_clear(f_coeffs[i]);
+    return (rc_h == 1) ? 1 : 0;
 }
 
 /* ========================================================================= */
@@ -1111,11 +2102,13 @@ typedef struct {
 
 typedef struct {
     int deg;
-    mpz_t coeffs[4];
-    mpz_t c_d;       /* signed leading coeff (for deg 2,3 also used in norm) */
+    mpz_t coeffs[6];
+    mpz_t c_d;       /* signed leading coeff (for deg >= 2 also used in norm) */
     uint64_t cd_abs_bits;
     int r1;
-    double real_roots[3];
+    double real_roots[5];
+    double dcoeffs[6];
+    int dcoeffs_shift;
 
     int B_bound;
     uint64_t lp1_bound;
@@ -1124,6 +2117,7 @@ typedef struct {
     FBItem *small_fb;
     int n_small;
     FBItem *sieve_fb;
+    uint8_t *sieve_logp;
     int n_sieve;
     int n_fb_cols;
     double skip_bits;
@@ -1137,10 +2131,11 @@ typedef struct {
 } GNFSSide;
 
 static void side_clear(GNFSSide *s) {
-    for (int i = 0; i < 4; ++i) mpz_clear(s->coeffs[i]);
+    for (int i = 0; i < 6; ++i) mpz_clear(s->coeffs[i]);
     mpz_clear(s->c_d);
     free(s->small_fb);
     free(s->sieve_fb);
+    free(s->sieve_logp);
 }
 
 static int side_init(
@@ -1156,9 +2151,15 @@ static int side_init(
 ) {
     memset(s, 0, sizeof(*s));
     s->deg = deg;
-    for (int i = 0; i < 4; ++i) {
-        if (i <= deg) mpz_init_set(s->coeffs[i], coeffs[i]);
-        else mpz_init(s->coeffs[i]);
+    int max_e = 0;
+    for (int i = 0; i < 6; ++i) {
+        if (i <= deg) {
+            mpz_init_set(s->coeffs[i], coeffs[i]);
+            int eb = (int)mpz_sizeinbase(coeffs[i], 2);
+            if (eb > max_e) max_e = eb;
+        } else {
+            mpz_init(s->coeffs[i]);
+        }
     }
     mpz_init_set(s->c_d, s->coeffs[deg]);
     if (deg >= 2 && mpz_sgn(s->c_d) < 0) {
@@ -1166,6 +2167,18 @@ static int side_init(
         for (int i = 0; i <= deg; ++i) mpz_neg(s->coeffs[i], s->coeffs[i]);
         mpz_set(s->c_d, s->coeffs[deg]);
     }
+    s->dcoeffs_shift = (max_e > 400) ? (max_e - 400) : 0;
+    mpz_t tsh;
+    mpz_init(tsh);
+    for (int i = 0; i <= deg && i < 6; ++i) {
+        if (s->dcoeffs_shift > 0) {
+            mpz_tdiv_q_2exp(tsh, s->coeffs[i], (mp_bitcnt_t)s->dcoeffs_shift);
+            s->dcoeffs[i] = mpz_get_d(tsh);
+        } else {
+            s->dcoeffs[i] = mpz_get_d(s->coeffs[i]);
+        }
+    }
+    mpz_clear(tsh);
     s->B_bound = B_bound;
     s->r1 = find_real_roots_approx(s->coeffs, deg, s->real_roots);
 
@@ -1177,7 +2190,8 @@ static int side_init(
     int cap_fb = (n_all_primes * (deg + 1)) + 32;
     s->small_fb = (FBItem *)malloc((size_t)cap_fb * sizeof(FBItem));
     s->sieve_fb = (FBItem *)malloc((size_t)cap_fb * sizeof(FBItem));
-    if (!s->small_fb || !s->sieve_fb) return -1;
+    s->sieve_logp = (uint8_t *)malloc((size_t)cap_fb * sizeof(uint8_t));
+    if (!s->small_fb || !s->sieve_fb || !s->sieve_logp) return -1;
 
     int fb_cid = 0;
     s->skip_bits = 0.6;
@@ -1191,7 +2205,7 @@ static int side_init(
         uint64_t rec = (1ULL << 42) / (uint64_t)p;
 
         int is_proj = (mpz_divisible_ui_p(s->c_d, p) != 0);
-        uint64_t roots[4];
+        uint64_t roots[6];
         int nr = poly_roots_mod_p_u64(s->coeffs, deg, p, roots);
 
         for (int ri = 0; ri < nr; ++ri) {
@@ -1201,6 +2215,7 @@ static int side_init(
                 s->small_fb[s->n_small++] = it;
                 s->skip_bits += log2((double)p) / (double)(p + 1U);
             } else {
+                s->sieve_logp[s->n_sieve] = lp;
                 s->sieve_fb[s->n_sieve++] = it;
             }
         }
@@ -1211,6 +2226,7 @@ static int side_init(
                 s->small_fb[s->n_small++] = it;
                 s->skip_bits += log2((double)p) / (double)(p + 1U);
             } else {
+                s->sieve_logp[s->n_sieve] = lp;
                 s->sieve_fb[s->n_sieve++] = it;
             }
         }
@@ -1219,12 +2235,23 @@ static int side_init(
 
     uint64_t B_eff = (uint64_t)max_p;
     uint64_t b2 = B_eff * B_eff;
-    s->lp1_bound = (deg == 1) ? (B_eff * 16ULL) : (B_eff * 12ULL);
-    if (s->lp1_bound >= b2 && b2 > B_eff + 10ULL) s->lp1_bound = b2 - 1ULL;
-    if (s->lp1_bound < B_eff) s->lp1_bound = B_eff;
-    s->lp2_bound = use_2lp ? (b2 * 24ULL) : s->lp1_bound;
-    if (s->lp1_bound <= (1ULL << 30) && s->lp2_bound > s->lp1_bound * s->lp1_bound) {
-        s->lp2_bound = s->lp1_bound * s->lp1_bound;
+    if (B_eff < 4000ULL) {
+        s->lp1_bound = (deg == 1) ? (B_eff * 16ULL) : (B_eff * 12ULL);
+        if (s->lp1_bound >= b2 && b2 > B_eff + 10ULL) s->lp1_bound = b2 - 1ULL;
+        if (s->lp1_bound < B_eff) s->lp1_bound = B_eff;
+        s->lp2_bound = use_2lp ? (b2 * 24ULL) : s->lp1_bound;
+        if (s->lp1_bound <= (1ULL << 30) && s->lp2_bound > s->lp1_bound * s->lp1_bound) {
+            s->lp2_bound = s->lp1_bound * s->lp1_bound;
+        }
+    } else {
+        uint64_t mult = (B_eff >= 150000ULL) ? 10ULL
+                      : ((B_eff >= 40000ULL) ? 14ULL : ((B_eff >= 16000ULL) ? 18ULL : 24ULL));
+        s->lp1_bound = B_eff * mult;
+        uint64_t lp1_cap = (B_eff >= 150000ULL) ? 2600000ULL : (1ULL << 23);
+        if (s->lp1_bound > lp1_cap) s->lp1_bound = lp1_cap;
+        if (s->lp1_bound < B_eff * 2ULL) s->lp1_bound = B_eff * 2ULL;
+        s->lp2_bound = use_2lp ? (s->lp1_bound * s->lp1_bound) : s->lp1_bound;
+        if (s->lp2_bound > (1ULL << 42)) s->lp2_bound = (1ULL << 42);
     }
 
     s->char_col_base = s->fb_col_base + s->n_fb_cols;
@@ -1232,16 +2259,16 @@ static int side_init(
 
     if (deg >= 2) {
         /* 24 unramified quadratic character pairs (q, r_hat) -> 2^-24 spurious square rate */
-        mpz_t df[3];
+        mpz_t df[5];
         for (int j = 1; j <= deg; ++j) {
             mpz_init(df[j - 1]);
             mpz_mul_ui(df[j - 1], s->coeffs[j], (unsigned long)j);
         }
-        uint64_t q = (uint64_t)((B_bound > 50000) ? (B_bound * 3 + 101) : 50021);
+        uint64_t q = (B_bound >= 8000) ? ((uint64_t)B_bound * 32ULL + 500001ULL) : 50021ULL;
         if ((q & 1ULL) == 0ULL) ++q;
         while (s->n_chars < 24 && q < (1ULL << 31)) {
             if (gnfs_mr64(q) && !mpz_divisible_ui_p(s->c_d, q)) {
-                uint64_t roots[4];
+                uint64_t roots[6];
                 int nr = poly_roots_mod_p_u64(s->coeffs, deg, q, roots);
                 uint64_t cd_q = (uint64_t)mpz_fdiv_ui(s->c_d, q);
                 for (int ri = 0; ri < nr && s->n_chars < 24; ++ri) {
@@ -1300,6 +2327,13 @@ typedef struct {
     uint64_t p;
     uint64_t r;
 } LPEntry;
+
+static int finalize_side_cofactor_and_chars(
+    const GNFSSide *side, int side_idx, int64_t a, int64_t b,
+    uint64_t rem64, uint64_t special_q, int use_2lp,
+    int32_t **col_buf, int32_t *n_cols, int32_t *col_cap,
+    LPEntry *lp_out, int *n_lp_out, uint8_t *is_full_side
+);
 
 static int trial_divide_side(
     const GNFSSide *side,
@@ -1441,22 +2475,44 @@ static int trial_divide_side(
         if (mpz_sizeinbase(val_z, 2) <= 62) rem64 = (uint64_t)mpz_get_ui(val_z);
         else return 0;
     }
-
     if (rem64 > side->lp2_bound) return 0;
+    if (rem64 > side->lp1_bound && (!use_2lp || gnfs_mr64(rem64))) return 0;
 
+    return finalize_side_cofactor_and_chars(
+        side, side_idx, a, b, rem64, special_q, use_2lp,
+        col_buf, n_cols, col_cap, lp_out, n_lp_out, is_full_side
+    );
+}
+
+static int finalize_side_cofactor_and_chars(
+    const GNFSSide *side,
+    int side_idx,
+    int64_t a,
+    int64_t b,
+    uint64_t rem64,
+    uint64_t special_q,
+    int use_2lp,
+    int32_t **col_buf,
+    int32_t *n_cols,
+    int32_t *col_cap,
+    LPEntry *lp_out,
+    int *n_lp_out,
+    uint8_t *is_full_side
+) {
     uint64_t b2 = (uint64_t)side->B_bound * (uint64_t)side->B_bound;
+    int brent_iters = (rem64 < (1ULL << 34)) ? 400 : ((rem64 < (1ULL << 42)) ? 1600 : 3200);
     if (rem64 > 1ULL) {
         *is_full_side = 0;
         if (rem64 <= (uint64_t)side->B_bound) {
-            /* Rare case when p*p early break wasn't hit or missed? Wait: couldn't happen unless p > B; skip safely */
             return 0;
         } else if (rem64 <= side->lp1_bound) {
             if (!(rem64 < b2 || gnfs_mr64(rem64))) {
                 if (!use_2lp) return 0;
-                uint64_t sp = gnfs_brent64(rem64, 200);
+                uint64_t sp = gnfs_brent64_mont(rem64, brent_iters);
                 if (sp <= 1ULL || sp >= rem64) return 0;
                 uint64_t q1 = sp, q2 = rem64 / sp;
                 if (q1 <= (uint64_t)side->B_bound || q2 <= (uint64_t)side->B_bound) return 0;
+                if ((q1 >= b2 && !gnfs_mr64(q1)) || (q2 >= b2 && !gnfs_mr64(q2))) return 0;
                 if (q1 != q2) {
                     for (int k = 0; k < 2; ++k) {
                         uint64_t qv = (k == 0) ? q1 : q2;
@@ -1473,8 +2529,8 @@ static int trial_divide_side(
                 lp_out[(*n_lp_out)++] = (LPEntry){side_idx, rem64, rq};
             }
         } else {
-            if (!use_2lp || gnfs_mr64(rem64)) return 0;
-            uint64_t sp = gnfs_brent64(rem64, 220);
+            if (!use_2lp) return 0;
+            uint64_t sp = gnfs_brent64_mont(rem64, brent_iters);
             if (sp <= 1ULL || sp >= rem64) return 0;
             uint64_t q1 = sp, q2 = rem64 / sp;
             if (q1 <= (uint64_t)side->B_bound || q2 <= (uint64_t)side->B_bound) return 0;
@@ -1510,6 +2566,223 @@ static int trial_divide_side(
         }
     }
 
+    return 1;
+}
+
+/* Bucket-assisted Phase A trial division (no Pollard-Rho; defers cofactor split until both sides pass) */
+static int trial_divide_side_bucket_phase_a(
+    const GNFSSide *side,
+    int side_idx,
+    int64_t a,
+    int64_t b,
+    int64_t j,
+    uint64_t special_q,
+    uint64_t special_rq,
+    int split_idx,
+    int bucket_end,
+    const int32_t *always_hits,
+    int n_always,
+    const int32_t *divj_hits,
+    int n_divj,
+    const int32_t *hit_idxs,
+    int n_hits,
+    int hit_overflow,
+    mpz_t val_z,
+    mpz_t tmp1,
+    mpz_t tmp2,
+    int use_2lp,
+    int32_t **col_buf,
+    int32_t *n_cols,
+    int32_t *col_cap,
+    LPEntry *lp_out,
+    int *n_lp_out,
+    uint8_t *is_full_side,
+    uint64_t *rem64_out
+) {
+    *n_lp_out = 0;
+    *is_full_side = 1;
+    eval_homog_mpz(side->coeffs, side->deg, a, b, val_z, tmp1, tmp2);
+    if (mpz_sgn(val_z) == 0) return 0;
+
+    if (side->deg == 1) {
+        if (mpz_sgn(val_z) < 0) {
+            if (append_col(col_buf, n_cols, col_cap, side->sign_col_base) != 0) return -1;
+        }
+    } else {
+        double ratio = (double)a / (double)b;
+        for (int k = 0; k < side->r1; ++k) {
+            if (ratio < side->real_roots[k]) {
+                if (append_col(col_buf, n_cols, col_cap, side->sign_col_base + k) != 0) return -1;
+            }
+        }
+    }
+
+    mpz_abs(val_z, val_z);
+
+    if (special_q > 1ULL) {
+        if (!mpz_divisible_ui_p(val_z, (unsigned long)special_q)) return 0;
+        int cnt = 0;
+        do {
+            mpz_divexact_ui(val_z, val_z, (unsigned long)special_q);
+            ++cnt;
+        } while (mpz_divisible_ui_p(val_z, (unsigned long)special_q));
+        if (cnt & 1) {
+            lp_out[(*n_lp_out)++] = (LPEntry){side_idx, special_q, special_rq};
+            *is_full_side = 0;
+        }
+    }
+
+    for (int i = 0; i < side->n_small && mpz_cmp_ui(val_z, 1UL) > 0; ++i) {
+        const FBItem *it = &side->small_fb[i];
+        uint32_t p = it->p;
+        int64_t bm = b % (int64_t)p;
+        if (it->r == p) {
+            if (bm != 0) continue;
+        } else {
+            int64_t am = a % (int64_t)p;
+            if (am < 0) am += (int64_t)p;
+            if (((uint64_t)am) != (((uint64_t)it->r * (uint64_t)bm) % (uint64_t)p)) continue;
+        }
+        if (mpz_divisible_ui_p(val_z, p)) {
+            int cnt = 0;
+            do {
+                mpz_divexact_ui(val_z, val_z, p);
+                ++cnt;
+            } while (mpz_divisible_ui_p(val_z, p));
+            if (cnt & 1) {
+                if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1;
+            }
+        }
+    }
+
+    uint64_t rem64 = 0ULL;
+    int in_u64 = 0;
+    if (mpz_sizeinbase(val_z, 2) <= 62) {
+        rem64 = (uint64_t)mpz_get_ui(val_z);
+        in_u64 = 1;
+    }
+
+    /* Tier 1 (p < W): small sorted prefix of sieve_fb */
+    for (int i = 0; i < split_idx; ++i) {
+        if (in_u64) { if (rem64 == 1ULL) break; }
+        else { if (mpz_cmp_ui(val_z, 1UL) == 0) break; }
+        const FBItem *it = &side->sieve_fb[i];
+        uint32_t p = it->p;
+        if (in_u64 && rem64 > (uint64_t)side->B_bound && rem64 < (uint64_t)p * (uint64_t)p) {
+            *rem64_out = rem64;
+            return (rem64 <= side->lp2_bound && !(rem64 > side->lp1_bound && (!use_2lp || gnfs_mr64(rem64)))) ? 1 : 0;
+        }
+        int64_t bm = b % (int64_t)p;
+        if (it->r == p) {
+            if (bm != 0) continue;
+        } else {
+            int64_t am = a % (int64_t)p;
+            if (am < 0) am += (int64_t)p;
+            if (((uint64_t)am) != (((uint64_t)it->r * (uint64_t)bm) % (uint64_t)p)) continue;
+        }
+        if (!in_u64) {
+            if (mpz_divisible_ui_p(val_z, p)) {
+                int cnt = 0;
+                do { mpz_divexact_ui(val_z, val_z, p); ++cnt; } while (mpz_divisible_ui_p(val_z, p));
+                if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
+                if (mpz_sizeinbase(val_z, 2) <= 62) { rem64 = (uint64_t)mpz_get_ui(val_z); in_u64 = 1; }
+            }
+        } else if (rem64 % p == 0ULL) {
+            int cnt = 0;
+            do { rem64 /= p; ++cnt; } while (rem64 % p == 0ULL);
+            if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
+        }
+    }
+
+    /* Tier 2 (p >= W): divide recovered bucket hits + always_hits + matching divj_hits (or scan if overflow) */
+    if (!hit_overflow) {
+        for (int hi = 0; hi < n_always; ++hi) {
+            const FBItem *it = &side->sieve_fb[always_hits[hi]];
+            uint32_t p = it->p;
+            if (!in_u64) {
+                if (mpz_divisible_ui_p(val_z, p)) {
+                    int cnt = 0;
+                    do { mpz_divexact_ui(val_z, val_z, p); ++cnt; } while (mpz_divisible_ui_p(val_z, p));
+                    if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
+                    if (mpz_sizeinbase(val_z, 2) <= 62) { rem64 = (uint64_t)mpz_get_ui(val_z); in_u64 = 1; }
+                }
+            } else if (rem64 % p == 0ULL) {
+                int cnt = 0;
+                do { rem64 /= p; ++cnt; } while (rem64 % p == 0ULL);
+                if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
+            }
+        }
+        for (int hi = 0; hi < n_divj; ++hi) {
+            const FBItem *it = &side->sieve_fb[divj_hits[hi]];
+            uint32_t p = it->p;
+            if ((j % (int64_t)p) != 0) continue;
+            if (!in_u64) {
+                if (mpz_divisible_ui_p(val_z, p)) {
+                    int cnt = 0;
+                    do { mpz_divexact_ui(val_z, val_z, p); ++cnt; } while (mpz_divisible_ui_p(val_z, p));
+                    if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
+                    if (mpz_sizeinbase(val_z, 2) <= 62) { rem64 = (uint64_t)mpz_get_ui(val_z); in_u64 = 1; }
+                }
+            } else if (rem64 % p == 0ULL) {
+                int cnt = 0;
+                do { rem64 /= p; ++cnt; } while (rem64 % p == 0ULL);
+                if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
+            }
+        }
+        for (int hi = 0; hi < n_hits; ++hi) {
+            const FBItem *it = &side->sieve_fb[hit_idxs[hi]];
+            uint32_t p = it->p;
+            if (!in_u64) {
+                if (mpz_divisible_ui_p(val_z, p)) {
+                    int cnt = 0;
+                    do { mpz_divexact_ui(val_z, val_z, p); ++cnt; } while (mpz_divisible_ui_p(val_z, p));
+                    if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
+                    if (mpz_sizeinbase(val_z, 2) <= 62) { rem64 = (uint64_t)mpz_get_ui(val_z); in_u64 = 1; }
+                }
+            } else if (rem64 % p == 0ULL) {
+                int cnt = 0;
+                do { rem64 /= p; ++cnt; } while (rem64 % p == 0ULL);
+                if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
+            }
+        }
+    }
+
+    int rem_start = hit_overflow ? split_idx : bucket_end;
+    for (int i = rem_start; i < side->n_sieve; ++i) {
+        if (in_u64) { if (rem64 == 1ULL) break; }
+        else { if (mpz_cmp_ui(val_z, 1UL) == 0) break; }
+        const FBItem *it = &side->sieve_fb[i];
+        uint32_t p = it->p;
+        if (in_u64 && rem64 > (uint64_t)side->B_bound && rem64 < (uint64_t)p * (uint64_t)p) break;
+        int64_t bm = b % (int64_t)p;
+        if (it->r == p) {
+            if (bm != 0) continue;
+        } else {
+            int64_t am = a % (int64_t)p;
+            if (am < 0) am += (int64_t)p;
+            if (((uint64_t)am) != (((uint64_t)it->r * (uint64_t)bm) % (uint64_t)p)) continue;
+        }
+        if (!in_u64) {
+            if (mpz_divisible_ui_p(val_z, p)) {
+                int cnt = 0;
+                do { mpz_divexact_ui(val_z, val_z, p); ++cnt; } while (mpz_divisible_ui_p(val_z, p));
+                if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
+                if (mpz_sizeinbase(val_z, 2) <= 62) { rem64 = (uint64_t)mpz_get_ui(val_z); in_u64 = 1; }
+            }
+        } else if (rem64 % p == 0ULL) {
+            int cnt = 0;
+            do { rem64 /= p; ++cnt; } while (rem64 % p == 0ULL);
+            if (cnt & 1) { if (append_col(col_buf, n_cols, col_cap, it->col_id) != 0) return -1; }
+        }
+    }
+
+    if (!in_u64) {
+        if (mpz_sizeinbase(val_z, 2) <= 62) rem64 = (uint64_t)mpz_get_ui(val_z);
+        else return 0;
+    }
+    if (rem64 > side->lp2_bound) return 0;
+    if (rem64 > side->lp1_bound && (!use_2lp || gnfs_mr64(rem64))) return 0;
+    *rem64_out = rem64;
     return 1;
 }
 
@@ -1568,45 +2841,176 @@ static int compute_lp_peel_excess(
     return act_rels - (n_fixed_rows + act_lps);
 }
 
-/* Estimate log2 |F(a, b)| quickly across a 1D chunk */
-static double estimate_max_log2_homog(const mpz_t *coeffs, int deg, int64_t a0, int64_t a1, int64_t b0, int64_t b1, mpz_t val, mpz_t t1, mpz_t t2) {
+/* Pure-double scaled Horner norm estimator (hot sieve replacement for GMP coeffs) */
+static double estimate_max_log2_homog_fast(const GNFSSide *side, int64_t a0, int64_t a1, int64_t b0, int64_t b1) {
     int64_t as[3] = {a0, (a0 + a1) >> 1, a1};
     int64_t bs[3] = {b0, (b0 + b1) >> 1, b1};
     double mx = 1.0;
-    for (int k = 0; k < 3; ++k) {
-        eval_homog_mpz(coeffs, deg, as[k], bs[k], val, t1, t2);
-        mpz_abs(val, val);
-        if (mpz_cmp_ui(val, 2UL) > 0) {
-            signed long ex = 0;
-            double mn = mpz_get_d_2exp(&ex, val);
-            double l2 = (double)ex + log2(fabs(mn));
+    int deg = side->deg;
+    for (int i = 0; i < 3; ++i) {
+        double ad = (double)as[i];
+        double bd = (double)bs[i];
+        double sc = fmax(fabs(ad), fabs(bd));
+        if (sc < 1.0) continue;
+        double u = ad / sc;
+        double w = bd / sc;
+        double wp = 1.0;
+        double val = side->dcoeffs[deg];
+        for (int k = deg - 1; k >= 0; --k) {
+            wp *= w;
+            val = val * u + side->dcoeffs[k] * wp;
+        }
+        double av = fabs(val);
+        if (av > 1e-300) {
+            double l2 = (double)side->dcoeffs_shift + (double)deg * log2(sc) + log2(av);
             if (l2 > mx) mx = l2;
         }
     }
     return mx;
 }
 
-/* 2D Gauss reduction of Special-Q basis: L_q = Z*(q, 0) + Z*(r_q, 1) */
-static void gauss_reduce_special_q(int64_t q, int64_t r_q, int64_t *u0, int64_t *v0, int64_t *u1, int64_t *v1) {
+/* Skewed 2D Gauss reduction of Special-Q basis: L_q = Z*(q, 0) + Z*(r_q, 1) minimizing a^2/S + b^2*S */
+static void gauss_reduce_special_q_skewed(
+    int64_t q,
+    int64_t r_q,
+    double skew,
+    int64_t *u0,
+    int64_t *v0,
+    int64_t *u1,
+    int64_t *v1
+) {
+    long double S = (skew > 1e-4) ? ((skew < 1e7) ? (long double)skew : 1e7L) : 1.0L;
     int64_t ax0 = q, ay0 = 0;
     int64_t ax1 = (r_q <= (q >> 1)) ? r_q : (r_q - q), ay1 = 1;
-    while (1) {
-        __int128 n0 = (__int128)ax0 * ax0 + (__int128)ay0 * ay0;
-        __int128 n1 = (__int128)ax1 * ax1 + (__int128)ay1 * ay1;
-        if (n0 > n1) {
+    for (int it = 0; it < 128; ++it) {
+        long double w0 = ((long double)ax0 * (long double)ax0) / S + ((long double)ay0 * (long double)ay0) * S;
+        long double w1 = ((long double)ax1 * (long double)ax1) / S + ((long double)ay1 * (long double)ay1) * S;
+        if (w0 > w1) {
             int64_t tx = ax0, ty = ay0;
             ax0 = ax1; ay0 = ay1; ax1 = tx; ay1 = ty;
-            n0 = n1;
+            long double tw = w0; w0 = w1; w1 = tw;
         }
-        __int128 dot = (__int128)ax0 * ax1 + (__int128)ay0 * ay1;
-        int64_t mu = (dot >= 0) ? (int64_t)((2 * dot + n0) / (2 * n0)) : -(int64_t)((-2 * dot + n0) / (2 * n0));
+        if (w0 <= 0.0L) break;
+        long double dot = ((long double)ax0 * (long double)ax1) / S + ((long double)ay0 * (long double)ay1) * S;
+        long double mu_ld = roundl(dot / w0);
+        if (fabsl(mu_ld) > 2e9L) break;
+        int64_t mu = (int64_t)mu_ld;
         if (mu == 0) break;
-        ax1 -= mu * ax0;
-        ay1 -= mu * ay0;
-        __int128 n1_new = (__int128)ax1 * ax1 + (__int128)ay1 * ay1;
-        if (n1_new >= n0) break;
+        int64_t nx = ax1 - mu * ax0;
+        int64_t ny = ay1 - mu * ay0;
+        long double w_new = ((long double)nx * (long double)nx) / S + ((long double)ny * (long double)ny) * S;
+        if (w_new >= w1 * (1.0L - 1e-12L)) break;
+        ax1 = nx;
+        ay1 = ny;
+        if (w_new >= w0 * (1.0L - 1e-12L)) break;
     }
     *u0 = ax0; *v0 = ay0; *u1 = ax1; *v1 = ay1;
+}
+
+/* Franke-Kleinjung 2D lattice basis reduction for sieve width W = 2*I_q (p >= W, 0 < rh < p) */
+static void fk_compute_basis(
+    int32_t p,
+    int32_t rh,
+    int32_t W,
+    int32_t *a0_out,
+    int32_t *b0_out,
+    int32_t *a1_out,
+    int32_t *b1_out
+) {
+    int64_t a0 = (int64_t)p, b0 = 0;
+    int64_t a1 = (int64_t)rh - (int64_t)p, b1 = 1;
+    while (a0 >= (int64_t)W || -a1 >= (int64_t)W) {
+        if (a0 >= (int64_t)W && -a1 >= (int64_t)W) {
+            if (a0 >= -a1) {
+                int64_t q = a0 / (-a1);
+                a0 += q * a1;
+                b0 += q * b1;
+            } else {
+                int64_t q = (-a1) / a0;
+                a1 += q * a0;
+                b1 += q * b0;
+            }
+        } else if (a0 >= (int64_t)W) {
+            int64_t k = (a0 - (int64_t)W) / (-a1) + 1;
+            a0 += k * a1;
+            b0 += k * b1;
+            break;
+        } else {
+            int64_t k = ((-a1) - (int64_t)W) / a0 + 1;
+            a1 += k * a0;
+            b1 += k * b0;
+            break;
+        }
+    }
+    *a0_out = (int32_t)a0;
+    *b0_out = (int32_t)b0;
+    *a1_out = (int32_t)a1;
+    *b1_out = (int32_t)b1;
+}
+
+/* Unit test hook verifying Franke-Kleinjung lattice enumeration parity vs brute-force */
+int gnfs_test_fk_enum_c(
+    int32_t p,
+    int32_t rh,
+    int32_t I_q,
+    int32_t J_q,
+    int32_t *out_x,
+    int32_t *out_j,
+    int32_t max_out
+) {
+    int32_t W = 2 * I_q;
+    if (p < W || rh < 0 || rh >= p || I_q <= 0 || J_q <= 0) return -2;
+    int cnt = 0;
+    if (rh == 0) {
+        for (int32_t j = 1; j <= J_q; ++j) {
+            if (cnt >= max_out) return -1;
+            out_x[cnt] = I_q;
+            out_j[cnt] = j;
+            ++cnt;
+        }
+        return cnt;
+    }
+    int32_t a0, b0, a1, b1;
+    fk_compute_basis(p, rh, W, &a0, &b0, &a1, &b1);
+    int32_t limA = W - a0, limB = -a1, a2 = a0 + a1, b2 = b0 + b1;
+    int32_t x = I_q, j = 0;
+    while (1) {
+        if (x < limA) { x += a0; j += b0; }
+        else if (x >= limB) { x += a1; j += b1; }
+        else { x += a2; j += b2; }
+        if (j > J_q) break;
+        if (cnt >= max_out) return -1;
+        out_x[cnt] = x;
+        out_j[cnt] = j;
+        ++cnt;
+    }
+    return cnt;
+}
+
+static int run_alg_sqrt_auto(
+    const mpz_t N,
+    int deg,
+    const mpz_t *coeffs,
+    const mpz_t m_root,
+    int n_pairs,
+    const int64_t *a_arr,
+    const int64_t *b_arr,
+    int b_hint,
+    int use_mont_sqrt,
+    mpz_t S_out
+) {
+    if (use_mont_sqrt && deg == 2) {
+        if (gnfs_montgomery_sqrt_c(N, coeffs, m_root, n_pairs, a_arr, b_arr, b_hint, S_out, NULL) == 1) {
+            return 1;
+        }
+    }
+    return gnfs_alg_sqrt_c(N, deg, coeffs, m_root, n_pairs, a_arr, b_arr, b_hint, S_out);
+}
+
+static int cmp_u64_asc(const void *pa, const void *pb) {
+    uint64_t a = *(const uint64_t *)pa;
+    uint64_t b = *(const uint64_t *)pb;
+    return (a > b) ? 1 : ((a < b) ? -1 : 0);
 }
 
 /* Shared local dependency checker for GNFS (side0 + side1) OR MNFS (rat + field1 + field2) */
@@ -1619,6 +3023,7 @@ static int extract_gnfs_factor_from_rel_subset(
     const GNFSRel *rels,
     const int *chosen_idx,
     int n_chosen,
+    int use_mont_sqrt,
     mpz_t factor_out
 ) {
     mpz_t *val_eval0 = NULL;
@@ -1664,102 +3069,190 @@ static int extract_gnfs_factor_from_rel_subset(
     int ok_all = 1;
 
     if (side0->deg == 1) {
-        /* Exact rational product sqrt: side0 coeffs [c0, c1], where c1*m + c0 == 0 mod N => prod (c1 a + c0 b) = R^2 */
-        /* Note: if c1 != 1, prod(c1 a + c0 b) = c1^|S| * prod(a - bm) */
+        /* Column-guided rational product sqrt: O(n_chosen * avg_cols) + qsort on cofactors */
         mpz_t prod0, t1, t2, gtmp;
         mpz_init_set_ui(prod0, 1UL);
         mpz_init(t1); mpz_init(t2); mpz_init(gtmp);
-        /* Count prime exponents via direct exact trial division + gcd-factored cofactors of all chosen rels on side 0 */
-        /* Simpler & 100% immune to any missed LP/2LP: collect unique primes touching side0 OR factor side0 integers mod small+large! */
-        int n_fb_all = side0->n_small + side0->n_sieve;
-        exp_sum0 = (int32_t *)calloc((size_t)(n_fb_all > 0 ? n_fb_all : 1), sizeof(int32_t));
-        uint64_t *rem_lps = (uint64_t *)malloc((size_t)n_chosen * 3ULL * sizeof(uint64_t));
+
+        int base0 = side0->fb_col_base;
+        int n_fb0 = side0->n_fb_cols;
+        uint32_t *col_to_p0 = (uint32_t *)calloc((size_t)(n_fb0 > 0 ? n_fb0 : 1), sizeof(uint32_t));
+        exp_sum0 = (int32_t *)calloc((size_t)(n_fb0 > 0 ? n_fb0 : 1), sizeof(int32_t));
+        int cap_rlp = n_chosen * 4 + 64;
+        uint64_t *rem_lps = (uint64_t *)malloc((size_t)cap_rlp * sizeof(uint64_t));
+        if (!col_to_p0 || !exp_sum0 || !rem_lps) {
+            free(col_to_p0); free(exp_sum0); free(rem_lps);
+            mpz_clear(prod0); mpz_clear(t1); mpz_clear(t2); mpz_clear(gtmp);
+            free(a_sub1); free(b_sub1); free(a_sub2); free(b_sub2);
+            mpz_clear(S0); mpz_clear(S1); mpz_clear(S2);
+            mpz_clear(lhs); mpz_clear(rhs); mpz_clear(mult); mpz_clear(tmp);
+            mpz_clear(f0d_m); mpz_clear(f1d_m); mpz_clear(f2d_m);
+            return -1;
+        }
+        for (int i = 0; i < side0->n_small; ++i) {
+            int cid = side0->small_fb[i].col_id - base0;
+            if (cid >= 0 && cid < n_fb0) col_to_p0[cid] = side0->small_fb[i].p;
+        }
+        for (int i = 0; i < side0->n_sieve; ++i) {
+            int cid = side0->sieve_fb[i].col_id - base0;
+            if (cid >= 0 && cid < n_fb0) col_to_p0[cid] = side0->sieve_fb[i].p;
+        }
+
         int n_rlp = 0;
-        for (int k = 0; k < n_chosen; ++k) {
+        for (int k = 0; k < n_chosen && ok_all; ++k) {
             const GNFSRel *rr = &rels[chosen_idx[k]];
             eval_homog_mpz(side0->coeffs, 1, rr->a, rr->b, gtmp, t1, t2);
             mpz_abs(gtmp, gtmp);
+
+            for (int ci = 0; ci < rr->n_cols && mpz_cmp_ui(gtmp, 1UL) > 0; ++ci) {
+                int cid = rr->cols[ci] - base0;
+                if (cid >= 0 && cid < n_fb0) {
+                    uint32_t p = col_to_p0[cid];
+                    if (p > 0U && mpz_divisible_ui_p(gtmp, p)) {
+                        do {
+                            mpz_divexact_ui(gtmp, gtmp, p);
+                            exp_sum0[cid]++;
+                        } while (mpz_divisible_ui_p(gtmp, p));
+                    }
+                }
+            }
+            if (mpz_cmp_ui(gtmp, 1UL) == 0) continue;
+            if (mpz_perfect_square_p(gtmp)) {
+                mpz_sqrt(t1, gtmp);
+                mpz_mul(S0, S0, t1);
+                mpz_mod(S0, S0, N);
+                continue;
+            }
             for (int i = 0; i < side0->n_small && mpz_cmp_ui(gtmp, 1UL) > 0; ++i) {
                 uint32_t p = side0->small_fb[i].p;
-                while (mpz_divisible_ui_p(gtmp, p)) { mpz_divexact_ui(gtmp, gtmp, p); exp_sum0[i]++; }
-            }
-            for (int i = 0; i < side0->n_sieve && mpz_cmp_ui(gtmp, 1UL) > 0; ++i) {
-                uint32_t p = side0->sieve_fb[i].p;
-                while (mpz_divisible_ui_p(gtmp, p)) { mpz_divexact_ui(gtmp, gtmp, p); exp_sum0[side0->n_small + i]++; }
-            }
-            if (mpz_cmp_ui(gtmp, 1UL) > 0 && mpz_sizeinbase(gtmp, 2) <= 62) {
-                uint64_t r64 = (uint64_t)mpz_get_ui(gtmp);
-                if (gnfs_mr64(r64)) {
-                    rem_lps[n_rlp++] = r64;
-                } else {
-                    uint64_t sp = gnfs_brent64(r64, 240);
-                    if (sp > 1ULL && sp < r64) {
-                        rem_lps[n_rlp++] = sp;
-                        rem_lps[n_rlp++] = r64 / sp;
-                    } else ok_all = 0;
+                if (mpz_divisible_ui_p(gtmp, p)) {
+                    int cid = side0->small_fb[i].col_id - base0;
+                    do {
+                        mpz_divexact_ui(gtmp, gtmp, p);
+                        if (cid >= 0 && cid < n_fb0) exp_sum0[cid]++;
+                    } while (mpz_divisible_ui_p(gtmp, p));
                 }
-            } else if (mpz_cmp_ui(gtmp, 1UL) > 0) {
+            }
+            if (mpz_cmp_ui(gtmp, 1UL) == 0) continue;
+            if (mpz_perfect_square_p(gtmp)) {
+                mpz_sqrt(t1, gtmp);
+                mpz_mul(S0, S0, t1);
+                mpz_mod(S0, S0, N);
+                continue;
+            }
+            if (mpz_sizeinbase(gtmp, 2) > 62) {
+                for (int i = 0; i < side0->n_sieve && mpz_sizeinbase(gtmp, 2) > 62; ++i) {
+                    uint32_t p = side0->sieve_fb[i].p;
+                    if (mpz_divisible_ui_p(gtmp, p)) {
+                        int cid = side0->sieve_fb[i].col_id - base0;
+                        do {
+                            mpz_divexact_ui(gtmp, gtmp, p);
+                            if (cid >= 0 && cid < n_fb0) exp_sum0[cid]++;
+                        } while (mpz_divisible_ui_p(gtmp, p));
+                    }
+                }
+                if (mpz_cmp_ui(gtmp, 1UL) == 0) continue;
+                if (mpz_perfect_square_p(gtmp)) {
+                    mpz_sqrt(t1, gtmp);
+                    mpz_mul(S0, S0, t1);
+                    mpz_mod(S0, S0, N);
+                    continue;
+                }
+            }
+            if (mpz_sizeinbase(gtmp, 2) <= 62) {
+                uint64_t st[32];
+                int ssz = 1;
+                st[0] = (uint64_t)mpz_get_ui(gtmp);
+                while (ssz > 0 && ok_all) {
+                    uint64_t v = st[--ssz];
+                    if (v <= 1ULL) continue;
+                    while ((v & 1ULL) == 0ULL) {
+                        if (n_rlp >= cap_rlp) {
+                            cap_rlp *= 2;
+                            rem_lps = (uint64_t *)realloc(rem_lps, (size_t)cap_rlp * sizeof(uint64_t));
+                        }
+                        rem_lps[n_rlp++] = 2ULL;
+                        v >>= 1ULL;
+                    }
+                    if (v <= 1ULL) continue;
+                    if (gnfs_mr64(v)) {
+                        if (n_rlp >= cap_rlp) {
+                            cap_rlp *= 2;
+                            rem_lps = (uint64_t *)realloc(rem_lps, (size_t)cap_rlp * sizeof(uint64_t));
+                        }
+                        rem_lps[n_rlp++] = v;
+                    } else {
+                        uint64_t sp = gnfs_brent64_mont(v, 3200);
+                        if (sp > 1ULL && sp < v) {
+                            if (ssz <= 30) {
+                                st[ssz++] = sp;
+                                st[ssz++] = v / sp;
+                            } else ok_all = 0;
+                        } else {
+                            ok_all = 0;
+                        }
+                    }
+                }
+            } else {
                 ok_all = 0;
             }
         }
         if (ok_all) {
-            for (int i = 0; i < side0->n_small; ++i) {
+            for (int i = 0; i < n_fb0; ++i) {
                 if (exp_sum0[i] & 1) { ok_all = 0; break; }
                 int he = exp_sum0[i] >> 1;
-                if (he > 0) {
-                    mpz_ui_pow_ui(t1, side0->small_fb[i].p, (unsigned long)he);
+                if (he > 0 && col_to_p0[i] > 0U) {
+                    mpz_ui_pow_ui(t1, col_to_p0[i], (unsigned long)he);
                     mpz_mul(S0, S0, t1);
                     mpz_mod(S0, S0, N);
                 }
             }
-            for (int i = 0; i < side0->n_sieve && ok_all; ++i) {
-                int idx = side0->n_small + i;
-                if (exp_sum0[idx] & 1) { ok_all = 0; break; }
-                int he = exp_sum0[idx] >> 1;
-                if (he > 0) {
-                    mpz_ui_pow_ui(t1, side0->sieve_fb[i].p, (unsigned long)he);
-                    mpz_mul(S0, S0, t1);
-                    mpz_mod(S0, S0, N);
-                }
-            }
-            /* Sort & pair LPs */
             if (ok_all && n_rlp > 0) {
-                if (n_rlp & 1) ok_all = 0;
-                for (int i = 1; i < n_rlp && ok_all; ++i) {
-                    uint64_t kv = rem_lps[i];
-                    int j = i - 1;
-                    while (j >= 0 && rem_lps[j] > kv) { rem_lps[j + 1] = rem_lps[j]; --j; }
-                    rem_lps[j + 1] = kv;
-                }
-                for (int i = 0; i < n_rlp && ok_all; i += 2) {
-                    if (rem_lps[i] != rem_lps[i + 1]) { ok_all = 0; break; }
-                    mpz_set_ui(t1, (unsigned long)(rem_lps[i] & 0xFFFFFFFFULL));
-                    if (rem_lps[i] >> 32) {
-                        mpz_set_ui(t2, (unsigned long)(rem_lps[i] >> 32));
-                        mpz_mul_2exp(t2, t2, 32);
-                        mpz_add(t1, t1, t2);
+                if (n_rlp & 1) {
+                    ok_all = 0;
+                } else {
+                    qsort(rem_lps, (size_t)n_rlp, sizeof(uint64_t), cmp_u64_asc);
+                    for (int i = 0; i < n_rlp; i += 2) {
+                        if (rem_lps[i] != rem_lps[i + 1]) { ok_all = 0; break; }
+                        mpz_set_ui(t1, (unsigned long)(rem_lps[i] & 0xFFFFFFFFULL));
+                        if (rem_lps[i] >> 32) {
+                            mpz_set_ui(t2, (unsigned long)(rem_lps[i] >> 32));
+                            mpz_mul_2exp(t2, t2, 32);
+                            mpz_add(t1, t1, t2);
+                        }
+                        mpz_mul(S0, S0, t1);
+                        mpz_mod(S0, S0, N);
                     }
-                    mpz_mul(S0, S0, t1);
-                    mpz_mod(S0, S0, N);
                 }
             }
         }
+        free(col_to_p0);
         free(exp_sum0);
         free(rem_lps);
         mpz_clear(prod0); mpz_clear(t1); mpz_clear(t2); mpz_clear(gtmp);
+    } else if (cnt1 > 0) {
+        /* Parallelize algebraic sqrt across side0 and side1 when both are non-linear (Montgomery (2,2)) */
+        int rc0 = 1, rc1 = 1;
+        #pragma omp parallel sections num_threads(2) if(omp_get_max_threads() > 1)
+        {
+            #pragma omp section
+            rc0 = run_alg_sqrt_auto(N, side0->deg, side0->coeffs, m_root, n_chosen, a_sub1, b_sub1, side0->B_bound, use_mont_sqrt, S0);
+            #pragma omp section
+            rc1 = run_alg_sqrt_auto(N, side1->deg, side1->coeffs, m_root, cnt1, a_sub1, b_sub1, side1->B_bound, use_mont_sqrt, S1);
+        }
+        if (rc0 != 1 || rc1 != 1) ok_all = 0;
     } else {
-        /* Side 0 has degree 2 (Montgomery (2,2)) */
-        int rc0 = gnfs_alg_sqrt_c(N, side0->deg, side0->coeffs, m_root, n_chosen, a_sub1, b_sub1, side0->B_bound, S0);
+        int rc0 = run_alg_sqrt_auto(N, side0->deg, side0->coeffs, m_root, n_chosen, a_sub1, b_sub1, side0->B_bound, use_mont_sqrt, S0);
         if (rc0 != 1) ok_all = 0;
     }
     (void)val_eval0;
 
-    if (ok_all && cnt1 > 0) {
-        int rc1 = gnfs_alg_sqrt_c(N, side1->deg, side1->coeffs, m_root, cnt1, a_sub1, b_sub1, side1->B_bound, S1);
+    if (ok_all && side0->deg == 1 && cnt1 > 0) {
+        int rc1 = run_alg_sqrt_auto(N, side1->deg, side1->coeffs, m_root, cnt1, a_sub1, b_sub1, side1->B_bound, use_mont_sqrt, S1);
         if (rc1 != 1) ok_all = 0;
     }
     if (ok_all && side2 != NULL && cnt2 > 0) {
-        int rc2 = gnfs_alg_sqrt_c(N, side2->deg, side2->coeffs, m_root, cnt2, a_sub2, b_sub2, side2->B_bound, S2);
+        int rc2 = run_alg_sqrt_auto(N, side2->deg, side2->coeffs, m_root, cnt2, a_sub2, b_sub2, side2->B_bound, use_mont_sqrt, S2);
         if (rc2 != 1) ok_all = 0;
     }
 
@@ -1782,9 +3275,9 @@ static int extract_gnfs_factor_from_rel_subset(
                 mpz_set_ui(*tgt, 1UL);
             } else {
                 /* Evaluate f_hat'(m_hat) * c_d^(cnt_s/2) mod N */
-                mpz_t mh, cdp, fh[4], dfh, tm;
+                mpz_t mh, cdp, fh[6], dfh, tm;
                 mpz_init(mh); mpz_init_set_ui(cdp, 1UL); mpz_init(dfh); mpz_init(tm);
-                for (int i = 0; i < 4; ++i) mpz_init(fh[i]);
+                for (int i = 0; i < 6; ++i) mpz_init(fh[i]);
                 mpz_set_ui(fh[sd->deg], 1UL);
                 for (int j = sd->deg - 1; j >= 0; --j) {
                     mpz_mul(fh[j], sd->coeffs[j], cdp);
@@ -1804,7 +3297,7 @@ static int extract_gnfs_factor_from_rel_subset(
                 mpz_mul(*tgt, dfh, tm);
                 mpz_mod(*tgt, *tgt, N);
                 mpz_clear(mh); mpz_clear(cdp); mpz_clear(dfh); mpz_clear(tm);
-                for (int i = 0; i < 4; ++i) mpz_clear(fh[i]);
+                for (int i = 0; i < 6; ++i) mpz_clear(fh[i]);
             }
         }
 
@@ -1853,6 +3346,23 @@ static int extract_gnfs_factor_from_rel_subset(
 /* Unified Two-Sided & MNFS (V=2) GNFS Sieve + SGE + Block Lanczos Driver    */
 /* ========================================================================= */
 
+typedef struct {
+    uint32_t *items;
+    int len;
+    int cap;
+} SQBucket;
+
+static inline void sq_bucket_push(SQBucket *b, uint32_t v) {
+    if (b->len >= b->cap) {
+        int nc = (b->cap < 64) ? 64 : (b->cap * 2);
+        uint32_t *ni = (uint32_t *)realloc(b->items, (size_t)nc * sizeof(uint32_t));
+        if (!ni) return;
+        b->items = ni;
+        b->cap = nc;
+    }
+    b->items[b->len++] = v;
+}
+
 static int run_gnfs_core(
     const mpz_t N,
     const mpz_t m_root,
@@ -1864,6 +3374,8 @@ static int run_gnfs_core(
     int use_2lp,
     int A_lim,
     int B_lim,
+    double skew_hint,
+    int use_mont_sqrt,
     int n_threads,
     double timeout_s,
     mpz_t factor_out,
@@ -1903,31 +3415,60 @@ static int run_gnfs_core(
     SQItem *sq_list = NULL;
     int n_sq = 0;
     if (use_special_q) {
-        int cap_sq = 24576;
+        int cap_sq = 131072;
         sq_list = (SQItem *)malloc((size_t)cap_sq * sizeof(SQItem));
         if (!sq_list) {
             side_clear(&side0); side_clear(&side1); if (has_field2) side_clear(&side2);
             return -1;
         }
-        uint64_t q_max = (uint64_t)B1 * 40ULL + 50000ULL;
-        uint64_t q = (uint64_t)(B1 + 1);
-        if ((q & 1ULL) == 0ULL) ++q;
-        for (; q < q_max && n_sq < cap_sq - 8; q += 2ULL) {
-            if (!gnfs_mr64(q)) continue;
-            if (!mpz_divisible_ui_p(side1.c_d, q)) {
-                uint64_t rts[4];
-                int nr = poly_roots_mod_p_u64(side1.coeffs, side1.deg, q, rts);
-                for (int ri = 0; ri < nr && n_sq < cap_sq; ++ri) {
-                    sq_list[n_sq++] = (SQItem){q, rts[ri], 1U};
+        uint64_t q_max = (uint64_t)B1 * 48ULL + 200000ULL;
+        uint64_t q_cap = (B1 >= 150000) ? 12000000ULL : 6000000ULL;
+        if (q_max > q_cap) q_max = q_cap;
+        uint32_t *sq_primes = NULL;
+        int n_sq_p = gnfs_sieve_primes_upto((int)q_max, &sq_primes);
+        if (n_sq_p > 0 && sq_primes) {
+            int p_start = 0;
+            while (p_start < n_sq_p && (int)sq_primes[p_start] <= B1) ++p_start;
+            /* Collect roots in parallel batches preserving small-q priority */
+            int total_p = n_sq_p - p_start;
+            int chunk = 2048;
+            for (int base = 0; base < total_p && n_sq < cap_sq - 8; base += chunk) {
+                int end = (base + chunk < total_p) ? (base + chunk) : total_p;
+                int blen = end - base;
+                SQItem *tmp_sq = (SQItem *)malloc((size_t)blen * 10ULL * sizeof(SQItem));
+                int *tmp_cnt = (int *)calloc((size_t)blen, sizeof(int));
+                if (!tmp_sq || !tmp_cnt) { free(tmp_sq); free(tmp_cnt); break; }
+                #pragma omp parallel for schedule(dynamic, 64) num_threads(thr)
+                for (int idx = 0; idx < blen; ++idx) {
+                    uint64_t q = (uint64_t)sq_primes[p_start + base + idx];
+                    int c = 0;
+                    if (!mpz_divisible_ui_p(side1.c_d, q)) {
+                        uint64_t rts[6];
+                        int nr = poly_roots_mod_p_u64(side1.coeffs, side1.deg, q, rts);
+                        for (int ri = 0; ri < nr; ++ri) {
+                            tmp_sq[idx * 10 + c++] = (SQItem){q, rts[ri], 1U};
+                        }
+                    }
+                    if (has_field2 && !mpz_divisible_ui_p(side2.c_d, q)) {
+                        uint64_t rts[6];
+                        int nr = poly_roots_mod_p_u64(side2.coeffs, side2.deg, q, rts);
+                        for (int ri = 0; ri < nr; ++ri) {
+                            tmp_sq[idx * 10 + c++] = (SQItem){q, rts[ri], 2U};
+                        }
+                    }
+                    tmp_cnt[idx] = c;
                 }
-            }
-            if (has_field2 && !mpz_divisible_ui_p(side2.c_d, q)) {
-                uint64_t rts[4];
-                int nr = poly_roots_mod_p_u64(side2.coeffs, side2.deg, q, rts);
-                for (int ri = 0; ri < nr && n_sq < cap_sq; ++ri) {
-                    sq_list[n_sq++] = (SQItem){q, rts[ri], 2U};
+                for (int idx = 0; idx < blen && n_sq < cap_sq; ++idx) {
+                    for (int k = 0; k < tmp_cnt[idx] && n_sq < cap_sq; ++k) {
+                        sq_list[n_sq++] = tmp_sq[idx * 10 + k];
+                    }
                 }
+                free(tmp_sq);
+                free(tmp_cnt);
             }
+            free(sq_primes);
+        } else {
+            free(sq_primes);
         }
     }
 
@@ -1954,25 +3495,59 @@ static int run_gnfs_core(
     int sq_cursor = 0;
     int alloc_fail = 0;
 
-    double fudge0 = side0.skip_bits + log2((double)side0.lp1_bound) + (use_2lp ? ((side0.deg >= 2) ? 9.5 : 8.5) : 5.5);
-    double max_f0 = side0.skip_bits + log2((double)side0.lp2_bound) + 5.5;
-    if (fudge0 > max_f0) fudge0 = max_f0;
-
-    double fudge1 = side1.skip_bits + log2((double)side1.lp1_bound) + (use_2lp ? 9.5 : 5.5);
-    double max_f1 = side1.skip_bits + log2((double)side1.lp2_bound) + 5.5;
-    if (fudge1 > max_f1) fudge1 = max_f1;
-
-    double fudge2 = has_field2 ? (side2.skip_bits + log2((double)side2.lp1_bound) + (use_2lp ? 9.5 : 5.5)) : 0.0;
-    if (has_field2) {
-        double max_f2 = side2.skip_bits + log2((double)side2.lp2_bound) + 5.5;
-        if (fudge2 > max_f2) fudge2 = max_f2;
+    double fudge0;
+    if (use_2lp && side0.B_bound >= 4000) {
+        fudge0 = side0.skip_bits + fmin(log2((double)side0.lp2_bound) - 4.0, log2((double)side0.lp1_bound) + 12.5);
+    } else {
+        fudge0 = side0.skip_bits + log2((double)side0.lp1_bound) + (use_2lp ? ((side0.deg >= 2) ? 9.5 : 8.5) : 5.5);
+        double max_f0 = side0.skip_bits + log2((double)side0.lp2_bound) + 5.5;
+        if (fudge0 > max_f0) fudge0 = max_f0;
     }
 
-    /* Compute Special-Q grid dimensions fitting comfortably in L1d */
-    int I_q = (A_lim < 2048) ? ((A_lim + 63) & ~63) : 2048;
-    if (I_q < 512) I_q = 512;
+    double fudge1;
+    if (use_2lp && side1.B_bound >= 4000) {
+        fudge1 = side1.skip_bits + fmin(log2((double)side1.lp2_bound) - 4.0, log2((double)side1.lp1_bound) + 12.5);
+    } else {
+        fudge1 = side1.skip_bits + log2((double)side1.lp1_bound) + (use_2lp ? 9.5 : 5.5);
+        double max_f1 = side1.skip_bits + log2((double)side1.lp2_bound) + 5.5;
+        if (fudge1 > max_f1) fudge1 = max_f1;
+    }
+
+    double fudge2 = 0.0;
+    if (has_field2) {
+        if (use_2lp && side2.B_bound >= 4000) {
+            fudge2 = side2.skip_bits + fmin(log2((double)side2.lp2_bound) - 4.0, log2((double)side2.lp1_bound) + 12.5);
+        } else {
+            fudge2 = side2.skip_bits + log2((double)side2.lp1_bound) + (use_2lp ? 9.5 : 5.5);
+            double max_f2 = side2.skip_bits + log2((double)side2.lp2_bound) + 5.5;
+            if (fudge2 > max_f2) fudge2 = max_f2;
+        }
+    }
+
+    /* Special-Q power-of-2 grid fitting 32KB L1d region with 15-bit pos */
+    int I_q = (A_lim <= 512) ? 512 : ((A_lim <= 1024) ? 1024 : 2048);
+    int W = 2 * I_q;
+    int logW = (W == 1024) ? 10 : ((W == 2048) ? 11 : 12);
     int J_q = (B_lim < 1024) ? B_lim : 1024;
     if (J_q < 64) J_q = 64;
+    const int REG_SIZE = 32768;
+    int R_ROWS = REG_SIZE / W; /* 8 when W=4096, 16 when W=2048, 32 when W=1024 */
+    int logR = (R_ROWS == 8) ? 3 : ((R_ROWS == 16) ? 4 : 5);
+    int n_reg = (J_q + R_ROWS - 1) / R_ROWS;
+
+    int split_idx0 = 0;
+    while (split_idx0 < side0.n_sieve && (int)side0.sieve_fb[split_idx0].p < W) ++split_idx0;
+    int bucket_end0 = (side0.n_sieve < 131072) ? side0.n_sieve : 131072;
+
+    int split_idx1 = 0;
+    while (split_idx1 < side1.n_sieve && (int)side1.sieve_fb[split_idx1].p < W) ++split_idx1;
+    int bucket_end1 = (side1.n_sieve < 131072) ? side1.n_sieve : 131072;
+
+    int split_idx2 = 0, bucket_end2 = 0;
+    if (has_field2) {
+        while (split_idx2 < side2.n_sieve && (int)side2.sieve_fb[split_idx2].p < W) ++split_idx2;
+        bucket_end2 = (side2.n_sieve < 131072) ? side2.n_sieve : 131072;
+    }
 
     int solved = 0;
     double total_linalg_ms = 0.0;
@@ -2000,8 +3575,8 @@ static int run_gnfs_core(
             mpz_t val0, val1, val2, t1, t2;
             mpz_init(val0); mpz_init(val1); mpz_init(val2); mpz_init(t1); mpz_init(t2);
 
-            int row_w = use_special_q ? (2 * I_q) : (2 * A_lim + 1);
-            int sieve_blk = (row_w > 16384) ? 16384 : row_w;
+            int row_w = use_special_q ? W : (2 * A_lim + 1);
+            int sieve_blk = use_special_q ? REG_SIZE : ((row_w > 16384) ? 16384 : row_w);
             uint8_t *buf0 = (uint8_t *)malloc((size_t)sieve_blk);
             uint8_t *buf1 = (uint8_t *)malloc((size_t)sieve_blk);
             uint8_t *buf2 = has_field2 ? (uint8_t *)malloc((size_t)sieve_blk) : NULL;
@@ -2009,13 +3584,28 @@ static int run_gnfs_core(
             int32_t *td_cols = (int32_t *)malloc(256 * sizeof(int32_t));
             int32_t td_cap = 256;
 
-            int max_alg_sieve = (has_field2 && side2.n_sieve > side1.n_sieve) ? side2.n_sieve : side1.n_sieve;
-            int32_t *rho0 = use_special_q ? (int32_t *)malloc((size_t)(side0.n_sieve + 1) * sizeof(int32_t)) : NULL;
-            int32_t *off0 = use_special_q ? (int32_t *)malloc((size_t)(side0.n_sieve + 1) * sizeof(int32_t)) : NULL;
-            int32_t *rho1 = use_special_q ? (int32_t *)malloc((size_t)(max_alg_sieve + 1) * sizeof(int32_t)) : NULL;
-            int32_t *off1 = use_special_q ? (int32_t *)malloc((size_t)(max_alg_sieve + 1) * sizeof(int32_t)) : NULL;
-            int32_t *rho2 = NULL;
-            int32_t *off2 = NULL;
+            int max_alg_split = (has_field2 && split_idx2 > split_idx1) ? split_idx2 : split_idx1;
+            int32_t *rho0 = use_special_q ? (int32_t *)malloc((size_t)(split_idx0 + 1) * sizeof(int32_t)) : NULL;
+            int32_t *off0 = use_special_q ? (int32_t *)malloc((size_t)(split_idx0 + 1) * sizeof(int32_t)) : NULL;
+            int32_t *rho1 = use_special_q ? (int32_t *)malloc((size_t)(max_alg_split + 1) * sizeof(int32_t)) : NULL;
+            int32_t *off1 = use_special_q ? (int32_t *)malloc((size_t)(max_alg_split + 1) * sizeof(int32_t)) : NULL;
+
+            SQBucket *bkt0 = use_special_q ? (SQBucket *)calloc((size_t)n_reg, sizeof(SQBucket)) : NULL;
+            SQBucket *bkt1 = use_special_q ? (SQBucket *)calloc((size_t)n_reg, sizeof(SQBucket)) : NULL;
+
+            uint64_t surv_bits[512];
+            memset(surv_bits, 0, sizeof(surv_bits));
+            int32_t *pos_to_surv = use_special_q ? (int32_t *)malloc((size_t)REG_SIZE * sizeof(int32_t)) : NULL;
+            int cap_surv = 4096;
+            int32_t *surv_pos = use_special_q ? (int32_t *)malloc((size_t)cap_surv * sizeof(int32_t)) : NULL;
+            int32_t *surv_hits0 = use_special_q ? (int32_t *)malloc((size_t)cap_surv * 32ULL * sizeof(int32_t)) : NULL;
+            int32_t *surv_hits1 = use_special_q ? (int32_t *)malloc((size_t)cap_surv * 32ULL * sizeof(int32_t)) : NULL;
+            uint8_t *surv_cnt0 = use_special_q ? (uint8_t *)malloc((size_t)cap_surv) : NULL;
+            uint8_t *surv_cnt1 = use_special_q ? (uint8_t *)malloc((size_t)cap_surv) : NULL;
+            uint8_t *surv_ovf0 = use_special_q ? (uint8_t *)malloc((size_t)cap_surv) : NULL;
+            uint8_t *surv_ovf1 = use_special_q ? (uint8_t *)malloc((size_t)cap_surv) : NULL;
+
+            int32_t always0[256], always1[256], divj0[256], divj1[256];
 
             LocalRel *loc = (LocalRel *)malloc(128 * sizeof(LocalRel));
             int n_loc = 0, cap_loc = 128;
@@ -2045,8 +3635,8 @@ static int run_gnfs_core(
                                 int sl = (seg + 256 <= blen) ? 256 : (blen - seg);
                                 int64_t s0 = a_start + (int64_t)seg;
                                 int64_t s1 = s0 + (int64_t)(sl - 1);
-                                double ml0 = estimate_max_log2_homog(side0.coeffs, side0.deg, s0, s1, b, b, val0, t1, t2);
-                                double ml1 = estimate_max_log2_homog(side1.coeffs, side1.deg, s0, s1, b, b, val1, t1, t2);
+                                double ml0 = estimate_max_log2_homog_fast(&side0, s0, s1, b, b);
+                                double ml1 = estimate_max_log2_homog_fast(&side1, s0, s1, b, b);
                                 int th0 = (int)llround(ml0 - fudge0);
                                 int th1 = (int)llround(ml1 - fudge1);
                                 if (th0 < 1) th0 = 1;
@@ -2056,7 +3646,7 @@ static int run_gnfs_core(
                                 memset(buf0 + seg, (uint8_t)(128 - th0), (size_t)sl);
                                 memset(buf1 + seg, (uint8_t)(128 - th1), (size_t)sl);
                                 if (has_field2) {
-                                    double ml2 = estimate_max_log2_homog(side2.coeffs, side2.deg, s0, s1, b, b, val2, t1, t2);
+                                    double ml2 = estimate_max_log2_homog_fast(&side2, s0, s1, b, b);
                                     int th2 = (int)llround(ml2 - fudge2);
                                     if (th2 < 1) th2 = 1;
                                     if (th2 > 120) th2 = 120;
@@ -2167,7 +3757,7 @@ static int run_gnfs_core(
                         }
                     }
                 } else {
-                    /* ---------- SPECIAL-Q 2D LATTICE SIEVE MODE ---------- */
+                    /* ---------- SPECIAL-Q TWO-TIER BUCKET LATTICE SIEVE MODE ---------- */
                     SQItem my_sq;
                     int got_sq = 0;
                     #pragma omp critical(gnfs_work_pop)
@@ -2181,25 +3771,35 @@ static int run_gnfs_core(
 
                     const GNFSSide *alg_sd = (my_sq.field_id == 1U) ? &side1 : &side2;
                     double f_alg = (my_sq.field_id == 1U) ? fudge1 : fudge2;
-                    int64_t u0, v0, u1, v1;
-                    gauss_reduce_special_q((int64_t)my_sq.q, (int64_t)my_sq.r_q, &u0, &v0, &u1, &v1);
+                    int alg_split = (my_sq.field_id == 1U) ? split_idx1 : split_idx2;
+                    int alg_bk_end = (my_sq.field_id == 1U) ? bucket_end1 : bucket_end2;
 
-                    /* Transform FB0 & alg_sd ideals into rho and initial row-1 offset in [0, 2*I_q) */
+                    int64_t u0, v0, u1, v1;
+                    gauss_reduce_special_q_skewed((int64_t)my_sq.q, (int64_t)my_sq.r_q, skew_hint, &u0, &v0, &u1, &v1);
+
+                    for (int r = 0; r < n_reg; ++r) { bkt0[r].len = 0; bkt1[r].len = 0; }
+                    int n_always0 = 0, n_always1 = 0, n_divj0 = 0, n_divj1 = 0;
+                    int tier2_overflow_setup = 0;
+
                     for (int pass_s = 0; pass_s < 2; ++pass_s) {
                         const GNFSSide *sd = (pass_s == 0) ? &side0 : alg_sd;
+                        int sp_i = (pass_s == 0) ? split_idx0 : alg_split;
+                        int bk_e = (pass_s == 0) ? bucket_end0 : alg_bk_end;
                         int32_t *rhop = (pass_s == 0) ? rho0 : rho1;
                         int32_t *offp = (pass_s == 0) ? off0 : off1;
-                        for (int i = 0; i < sd->n_sieve; ++i) {
+                        SQBucket *bkt = (pass_s == 0) ? bkt0 : bkt1;
+                        int32_t *alw = (pass_s == 0) ? always0 : always1;
+                        int *n_alw = (pass_s == 0) ? &n_always0 : &n_always1;
+                        int32_t *dvj = (pass_s == 0) ? divj0 : divj1;
+                        int *n_dvj = (pass_s == 0) ? &n_divj0 : &n_divj1;
+
+                        /* Tier 1 (p < W) */
+                        for (int i = 0; i < sp_i; ++i) {
                             int64_t p = (int64_t)sd->sieve_fb[i].p;
                             int64_t r = (int64_t)sd->sieve_fb[i].r;
                             int64_t Ap, Bp;
-                            if (r == p) {
-                                Ap = v0 % p;
-                                Bp = v1 % p;
-                            } else {
-                                Ap = (u0 - r * v0) % p;
-                                Bp = (u1 - r * v1) % p;
-                            }
+                            if (r == p) { Ap = v0 % p; Bp = v1 % p; }
+                            else { Ap = (u0 - r * v0) % p; Bp = (u1 - r * v1) % p; }
                             if (Ap < 0) Ap += p;
                             if (Bp < 0) Bp += p;
                             if (Ap == 0) {
@@ -2215,89 +3815,291 @@ static int run_gnfs_core(
                                 offp[i] = (int32_t)st;
                             }
                         }
+
+                        /* Tier 2 (p >= W): Franke-Kleinjung bucket push */
+                        for (int k = sp_i; k < bk_e; ++k) {
+                            int64_t p = (int64_t)sd->sieve_fb[k].p;
+                            int64_t r = (int64_t)sd->sieve_fb[k].r;
+                            int64_t Ap, Bp;
+                            if (r == p) { Ap = v0 % p; Bp = v1 % p; }
+                            else { Ap = (u0 - r * v0) % p; Bp = (u1 - r * v1) % p; }
+                            if (Ap < 0) Ap += p;
+                            if (Bp < 0) Bp += p;
+                            if (Ap == 0) {
+                                if (Bp == 0) {
+                                    if (*n_alw < 256) alw[(*n_alw)++] = (int32_t)k;
+                                    else tier2_overflow_setup = 1;
+                                } else if (p <= (int64_t)J_q) {
+                                    if (*n_dvj < 256) dvj[(*n_dvj)++] = (int32_t)k;
+                                    else tier2_overflow_setup = 1;
+                                }
+                                continue;
+                            }
+                            uint64_t invA = gnfs_invmod_p((uint64_t)Ap, (uint64_t)p);
+                            uint64_t negB = (Bp == 0) ? 0ULL : ((uint64_t)p - (uint64_t)Bp);
+                            int32_t rh = (int32_t)gnfs_mulmod64(negB, invA, (uint64_t)p);
+                            uint32_t hi_k = ((uint32_t)k) << 15;
+
+                            if (rh == 0) {
+                                for (int32_t j = 1; j <= J_q; ++j) {
+                                    int32_t jm = j - 1;
+                                    int reg = jm >> logR;
+                                    uint32_t pos = (((uint32_t)(jm & (R_ROWS - 1))) << logW) | (uint32_t)I_q;
+                                    sq_bucket_push(&bkt[reg], hi_k | pos);
+                                }
+                            } else {
+                                int32_t a0, b0, a1, b1;
+                                fk_compute_basis((int32_t)p, rh, W, &a0, &b0, &a1, &b1);
+                                int32_t limA = W - a0, limB = -a1, a2 = a0 + a1, b2 = b0 + b1;
+                                int32_t x = (int32_t)I_q, j = 0;
+                                while (1) {
+                                    if (x < limA) { x += a0; j += b0; }
+                                    else if (x >= limB) { x += a1; j += b1; }
+                                    else { x += a2; j += b2; }
+                                    if (j > J_q) break;
+                                    int32_t jm = j - 1;
+                                    int reg = jm >> logR;
+                                    uint32_t pos = (((uint32_t)(jm & (R_ROWS - 1))) << logW) | (uint32_t)x;
+                                    sq_bucket_push(&bkt[reg], hi_k | pos);
+                                }
+                            }
+                        }
                     }
-                    (void)rho2; (void)off2;
 
                     double log2_q = log2((double)my_sq.q);
-                    int rlen = 2 * I_q;
-                    for (int j = 1; j <= J_q && !stop_flag && omp_get_wtime() < deadline; ++j) {
-                        for (int seg = 0; seg < rlen; seg += 256) {
-                            int sl = (seg + 256 <= rlen) ? 256 : (rlen - seg);
-                            int64_t iL = (int64_t)seg - (int64_t)I_q;
-                            int64_t iR = iL + (int64_t)(sl - 1);
-                            int64_t aL = u0 * iL + u1 * (int64_t)j;
-                            int64_t bL = v0 * iL + v1 * (int64_t)j;
-                            int64_t aR = u0 * iR + u1 * (int64_t)j;
-                            int64_t bR = v0 * iR + v1 * (int64_t)j;
+                    for (int reg = 0; reg < n_reg && !stop_flag && omp_get_wtime() < deadline; ++reg) {
+                        int j0 = reg * R_ROWS + 1;
+                        int rows = J_q - j0 + 1;
+                        if (rows > R_ROWS) rows = R_ROWS;
+                        int reg_cells = rows * W;
 
-                            double ml0 = estimate_max_log2_homog(side0.coeffs, side0.deg, aL, aR, bL, bR, val0, t1, t2);
-                            double ml1 = estimate_max_log2_homog(alg_sd->coeffs, alg_sd->deg, aL, aR, bL, bR, val1, t1, t2) - log2_q;
-                            int th0 = (int)llround(ml0 - fudge0);
-                            int th1 = (int)llround(ml1 - f_alg);
-                            if (th0 < 1) th0 = 1;
-                            if (th0 > 120) th0 = 120;
-                            if (th1 < 1) th1 = 1;
-                            if (th1 > 120) th1 = 120;
-                            memset(buf0 + seg, (uint8_t)(128 - th0), (size_t)sl);
-                            memset(buf1 + seg, (uint8_t)(128 - th1), (size_t)sl);
+                        /* 1. Initialize region threshold bytes via pure-double norm estimator */
+                        for (int jr = 0; jr < rows; ++jr) {
+                            int j = j0 + jr;
+                            int rbase = jr * W;
+                            for (int seg = 0; seg < W; seg += 256) {
+                                int sl = (seg + 256 <= W) ? 256 : (W - seg);
+                                int64_t iL = (int64_t)seg - (int64_t)I_q;
+                                int64_t iR = iL + (int64_t)(sl - 1);
+                                int64_t aL = u0 * iL + u1 * (int64_t)j;
+                                int64_t bL = v0 * iL + v1 * (int64_t)j;
+                                int64_t aR = u0 * iR + u1 * (int64_t)j;
+                                int64_t bR = v0 * iR + v1 * (int64_t)j;
+
+                                double ml0 = estimate_max_log2_homog_fast(&side0, aL, aR, bL, bR);
+                                double ml1 = estimate_max_log2_homog_fast(alg_sd, aL, aR, bL, bR) - log2_q;
+                                int th0 = (int)llround(ml0 - fudge0);
+                                int th1 = (int)llround(ml1 - f_alg);
+                                if (th0 < 1) th0 = 1;
+                                if (th0 > 120) th0 = 120;
+                                if (th1 < 1) th1 = 1;
+                                if (th1 > 120) th1 = 120;
+                                memset(buf0 + rbase + seg, (uint8_t)(128 - th0), (size_t)sl);
+                                memset(buf1 + rbase + seg, (uint8_t)(128 - th1), (size_t)sl);
+                            }
                         }
 
-                        for (int pass_s = 0; pass_s < 2; ++pass_s) {
-                            const GNFSSide *sd = (pass_s == 0) ? &side0 : alg_sd;
-                            uint8_t *bf = (pass_s == 0) ? buf0 : buf1;
-                            int32_t *rhop = (pass_s == 0) ? rho0 : rho1;
-                            int32_t *offp = (pass_s == 0) ? off0 : off1;
-                            for (int k = 0; k < sd->n_sieve; ++k) {
-                                int32_t rh = rhop[k];
-                                int32_t p = (int32_t)sd->sieve_fb[k].p;
-                                uint8_t lp = sd->sieve_fb[k].logp;
-                                if (rh < 0) {
-                                    if (rh == -2 || (rh == -3 && (j % p) == 0)) {
-                                        for (int pos = 0; pos < rlen; ++pos) bf[pos] += lp;
+                        /* 2. Rare Ap==0 hits in Tier 2 */
+                        for (int hi = 0; hi < n_always0; ++hi) {
+                            uint8_t lp = side0.sieve_logp[always0[hi]];
+                            for (int p = 0; p < reg_cells; ++p) buf0[p] += lp;
+                        }
+                        for (int hi = 0; hi < n_always1; ++hi) {
+                            uint8_t lp = alg_sd->sieve_logp[always1[hi]];
+                            for (int p = 0; p < reg_cells; ++p) buf1[p] += lp;
+                        }
+                        for (int hi = 0; hi < n_divj0; ++hi) {
+                            int32_t k = divj0[hi];
+                            int32_t p = (int32_t)side0.sieve_fb[k].p;
+                            uint8_t lp = side0.sieve_logp[k];
+                            for (int jr = 0; jr < rows; ++jr) {
+                                if (((j0 + jr) % p) == 0) {
+                                    uint8_t *rp = buf0 + jr * W;
+                                    for (int x = 0; x < W; ++x) rp[x] += lp;
+                                }
+                            }
+                        }
+                        for (int hi = 0; hi < n_divj1; ++hi) {
+                            int32_t k = divj1[hi];
+                            int32_t p = (int32_t)alg_sd->sieve_fb[k].p;
+                            uint8_t lp = alg_sd->sieve_logp[k];
+                            for (int jr = 0; jr < rows; ++jr) {
+                                if (((j0 + jr) % p) == 0) {
+                                    uint8_t *rp = buf1 + jr * W;
+                                    for (int x = 0; x < W; ++x) rp[x] += lp;
+                                }
+                            }
+                        }
+
+                        /* 3. Tier 1 row-by-row sieve (p < W) */
+                        for (int jr = 0; jr < rows; ++jr) {
+                            int j = j0 + jr;
+                            int rbase = jr * W;
+                            for (int pass_s = 0; pass_s < 2; ++pass_s) {
+                                const GNFSSide *sd = (pass_s == 0) ? &side0 : alg_sd;
+                                int sp_i = (pass_s == 0) ? split_idx0 : alg_split;
+                                uint8_t *bf = (pass_s == 0) ? (buf0 + rbase) : (buf1 + rbase);
+                                int32_t *rhop = (pass_s == 0) ? rho0 : rho1;
+                                int32_t *offp = (pass_s == 0) ? off0 : off1;
+                                const uint8_t *lpp = sd->sieve_logp;
+                                for (int k = 0; k < sp_i; ++k) {
+                                    int32_t rh = rhop[k];
+                                    int32_t p = (int32_t)sd->sieve_fb[k].p;
+                                    uint8_t lp = lpp[k];
+                                    if (rh < 0) {
+                                        if (rh == -2 || (rh == -3 && (j % p) == 0)) {
+                                            for (int pos = 0; pos < W; ++pos) bf[pos] += lp;
+                                        }
+                                        continue;
                                     }
-                                    continue;
+                                    int pos = offp[k];
+                                    while (pos < W) {
+                                        bf[pos] += lp;
+                                        pos += p;
+                                    }
+                                    int nxt = offp[k] + rh;
+                                    if (nxt >= p) nxt -= p;
+                                    offp[k] = nxt;
                                 }
-                                int pos = offp[k];
-                                while (pos < rlen) {
-                                    bf[pos] += lp;
-                                    pos += p;
-                                }
-                                int nxt = offp[k] + rh;
-                                if (nxt >= p) nxt -= p;
-                                offp[k] = nxt;
                             }
                         }
 
-                        for (int jj = 0; jj < rlen; ++jj) {
-                            if ((jj & 7) == 0 && jj + 8 <= rlen) {
-                                uint64_t w0, w1;
-                                memcpy(&w0, buf0 + jj, 8);
-                                memcpy(&w1, buf1 + jj, 8);
-                                if (((w0 & w1) & 0x8080808080808080ULL) == 0ULL) {
-                                    jj += 7;
-                                    continue;
+                        /* 4. Apply Tier-2 Franke-Kleinjung buckets into 32KB L1d region */
+                        {
+                            const uint32_t *bk0 = bkt0[reg].items;
+                            int nb0 = bkt0[reg].len;
+                            const uint8_t *lp0 = side0.sieve_logp;
+                            for (int bi = 0; bi < nb0; ++bi) {
+                                uint32_t e = bk0[bi];
+                                buf0[e & 0x7FFFU] += lp0[e >> 15];
+                            }
+                            const uint32_t *bk1 = bkt1[reg].items;
+                            int nb1 = bkt1[reg].len;
+                            const uint8_t *lp1 = alg_sd->sieve_logp;
+                            for (int bi = 0; bi < nb1; ++bi) {
+                                uint32_t e = bk1[bi];
+                                buf1[e & 0x7FFFU] += lp1[e >> 15];
+                            }
+                        }
+
+                        /* 5. Collect joint survivors via 64-bit SWAR + 4KB L1d bitset */
+                        int n_surv = 0;
+                        for (int pos = 0; pos < reg_cells; pos += 8) {
+                            uint64_t w0, w1;
+                            memcpy(&w0, buf0 + pos, 8);
+                            memcpy(&w1, buf1 + pos, 8);
+                            uint64_t m = (w0 & w1) & 0x8080808080808080ULL;
+                            while (m != 0ULL) {
+                                int b_idx = __builtin_ctzll(m) >> 3;
+                                int ppos = pos + b_idx;
+                                m &= (m - 1ULL);
+                                if (n_surv >= cap_surv) {
+                                    int nc = cap_surv * 2;
+                                    surv_pos = (int32_t *)realloc(surv_pos, (size_t)nc * sizeof(int32_t));
+                                    surv_hits0 = (int32_t *)realloc(surv_hits0, (size_t)nc * 32ULL * sizeof(int32_t));
+                                    surv_hits1 = (int32_t *)realloc(surv_hits1, (size_t)nc * 32ULL * sizeof(int32_t));
+                                    surv_cnt0 = (uint8_t *)realloc(surv_cnt0, (size_t)nc);
+                                    surv_cnt1 = (uint8_t *)realloc(surv_cnt1, (size_t)nc);
+                                    surv_ovf0 = (uint8_t *)realloc(surv_ovf0, (size_t)nc);
+                                    surv_ovf1 = (uint8_t *)realloc(surv_ovf1, (size_t)nc);
+                                    cap_surv = nc;
+                                }
+                                int si = n_surv++;
+                                surv_pos[si] = ppos;
+                                surv_cnt0[si] = 0;
+                                surv_cnt1[si] = 0;
+                                surv_ovf0[si] = (uint8_t)tier2_overflow_setup;
+                                surv_ovf1[si] = (uint8_t)tier2_overflow_setup;
+                                pos_to_surv[ppos] = si;
+                                surv_bits[(uint32_t)ppos >> 6] |= (1ULL << ((uint32_t)ppos & 63U));
+                            }
+                        }
+
+                        if (n_surv == 0) continue;
+
+                        /* 6. Recover Tier-2 FB hits in ONE linear pass over buckets via 4KB surv_bits */
+                        {
+                            const uint32_t *bk0 = bkt0[reg].items;
+                            int nb0 = bkt0[reg].len;
+                            for (int bi = 0; bi < nb0; ++bi) {
+                                uint32_t e = bk0[bi];
+                                uint32_t ppos = e & 0x7FFFU;
+                                if (surv_bits[ppos >> 6] & (1ULL << (ppos & 63U))) {
+                                    int si = pos_to_surv[ppos];
+                                    uint8_t c = surv_cnt0[si];
+                                    if (c < 32U) {
+                                        surv_hits0[(size_t)si * 32ULL + c] = (int32_t)(e >> 15);
+                                        surv_cnt0[si] = (uint8_t)(c + 1U);
+                                    } else {
+                                        surv_ovf0[si] = 1U;
+                                    }
                                 }
                             }
-                            if (buf0[jj] < 128U || buf1[jj] < 128U) continue;
-                            int64_t i_val = (int64_t)jj - (int64_t)I_q;
+                            const uint32_t *bk1 = bkt1[reg].items;
+                            int nb1 = bkt1[reg].len;
+                            for (int bi = 0; bi < nb1; ++bi) {
+                                uint32_t e = bk1[bi];
+                                uint32_t ppos = e & 0x7FFFU;
+                                if (surv_bits[ppos >> 6] & (1ULL << (ppos & 63U))) {
+                                    int si = pos_to_surv[ppos];
+                                    uint8_t c = surv_cnt1[si];
+                                    if (c < 32U) {
+                                        surv_hits1[(size_t)si * 32ULL + c] = (int32_t)(e >> 15);
+                                        surv_cnt1[si] = (uint8_t)(c + 1U);
+                                    } else {
+                                        surv_ovf1[si] = 1U;
+                                    }
+                                }
+                            }
+                            for (int si = 0; si < n_surv; ++si) {
+                                surv_bits[(uint32_t)surv_pos[si] >> 6] = 0ULL;
+                            }
+                        }
+
+                        /* 7. Two-phase survivor verification (defer Brent Rho & quad chars until BOTH sides pass) */
+                        for (int si = 0; si < n_surv; ++si) {
+                            int ppos = surv_pos[si];
+                            int jr = ppos >> logW;
+                            int x = ppos & (W - 1);
+                            int64_t j = (int64_t)(j0 + jr);
+                            int64_t i_val = (int64_t)x - (int64_t)I_q;
                             if (gnfs_gcd64((uint64_t)(i_val > 0 ? i_val : -i_val), (uint64_t)j) != 1ULL) continue;
-                            int64_t a = u0 * i_val + u1 * (int64_t)j;
-                            int64_t b = v0 * i_val + v1 * (int64_t)j;
+                            int64_t a = u0 * i_val + u1 * j;
+                            int64_t b = v0 * i_val + v1 * j;
                             if (b < 0) { a = -a; b = -b; }
                             if (b == 0 || a == 0) continue;
                             if (gnfs_gcd64((uint64_t)(a > 0 ? a : -a), (uint64_t)b) != 1ULL) continue;
 
                             int32_t n_c_tot = 0;
-                            if (has_field2) {
-                                td_cols[n_c_tot++] = (my_sq.field_id == 1U) ? 0 : 1;
-                            } else {
-                                td_cols[n_c_tot++] = 0; /* single parity row 0 */
-                            }
-                            LPEntry lps[8];
+                            td_cols[n_c_tot++] = has_field2 ? ((my_sq.field_id == 1U) ? 0 : 1) : 0;
+
+                            LPEntry lps0[4], lps1[4];
                             int n_lp0 = 0, n_lp1 = 0;
                             uint8_t full0 = 1, full1 = 1;
-                            if (trial_divide_side(&side0, 0, a, b, 0ULL, 0ULL, val0, t1, t2, use_2lp, &td_cols, &n_c_tot, &td_cap, lps, &n_lp0, &full0) == 1 &&
-                                trial_divide_side(alg_sd, (int)my_sq.field_id, a, b, my_sq.q, my_sq.r_q, val1, t1, t2, use_2lp, &td_cols, &n_c_tot, &td_cap, lps + n_lp0, &n_lp1, &full1) == 1) {
+                            uint64_t rem0 = 0ULL, rem1 = 0ULL;
+
+                            int p0 = trial_divide_side_bucket_phase_a(
+                                &side0, 0, a, b, j, 0ULL, 0ULL,
+                                split_idx0, bucket_end0, always0, n_always0, divj0, n_divj0,
+                                surv_hits0 + (size_t)si * 32ULL, (int)surv_cnt0[si], (int)surv_ovf0[si],
+                                val0, t1, t2, use_2lp, &td_cols, &n_c_tot, &td_cap, lps0, &n_lp0, &full0, &rem0
+                            );
+                            if (p0 != 1) continue;
+
+                            int p1 = trial_divide_side_bucket_phase_a(
+                                alg_sd, (int)my_sq.field_id, a, b, j, my_sq.q, my_sq.r_q,
+                                alg_split, alg_bk_end, always1, n_always1, divj1, n_divj1,
+                                surv_hits1 + (size_t)si * 32ULL, (int)surv_cnt1[si], (int)surv_ovf1[si],
+                                val1, t1, t2, use_2lp, &td_cols, &n_c_tot, &td_cap, lps1, &n_lp1, &full1, &rem1
+                            );
+                            if (p1 != 1) continue;
+
+                            if (finalize_side_cofactor_and_chars(
+                                    &side0, 0, a, b, rem0, 0ULL, use_2lp,
+                                    &td_cols, &n_c_tot, &td_cap, lps0, &n_lp0, &full0) == 1 &&
+                                finalize_side_cofactor_and_chars(
+                                    alg_sd, (int)my_sq.field_id, a, b, rem1, my_sq.q, use_2lp,
+                                    &td_cols, &n_c_tot, &td_cap, lps1, &n_lp1, &full1) == 1) {
                                 if (n_loc >= cap_loc) {
                                     cap_loc *= 2;
                                     loc = (LocalRel *)realloc(loc, (size_t)cap_loc * sizeof(LocalRel));
@@ -2308,7 +4110,8 @@ static int run_gnfs_core(
                                 lr->cols = (int32_t *)malloc((size_t)n_c_tot * sizeof(int32_t));
                                 memcpy(lr->cols, td_cols, (size_t)n_c_tot * sizeof(int32_t));
                                 lr->n_lp = n_lp0 + n_lp1;
-                                for (int u = 0; u < lr->n_lp; ++u) lr->lps[u] = lps[u];
+                                for (int u = 0; u < n_lp0; ++u) lr->lps[u] = lps0[u];
+                                for (int u = 0; u < n_lp1; ++u) lr->lps[n_lp0 + u] = lps1[u];
                                 lr->is_full = (uint8_t)(full0 && full1);
                             }
                         }
@@ -2328,7 +4131,6 @@ static int run_gnfs_core(
                                 free(lr->cols);
                                 continue;
                             }
-                            /* Append LP row IDs */
                             int32_t tot_c = lr->n_cols + lr->n_lp;
                             int32_t *final_cols = (int32_t *)realloc(lr->cols, (size_t)tot_c * sizeof(int32_t));
                             if (!final_cols) { alloc_fail = 1; free(lr->cols); continue; }
@@ -2357,8 +4159,15 @@ static int run_gnfs_core(
                         }
                         if (n_rels >= next_check_rels) {
                             cur_excess = compute_lp_peel_excess(rels, n_rels, n_fixed_rows, next_lp_id);
-                            if (cur_excess >= target_excess) stop_flag = 1;
-                            else next_check_rels = n_rels + ((target_excess - cur_excess) > 256 ? 256 : 96);
+                            if (cur_excess >= target_excess) {
+                                stop_flag = 1;
+                            } else {
+                                int gap = target_excess - cur_excess;
+                                int step = (n_rels > 16000) ? (n_rels / 16) : ((gap > 256) ? 256 : 96);
+                                if (gap < 256 && step > 512) step = 512;
+                                if (step < 96) step = 96;
+                                next_check_rels = n_rels + step;
+                            }
                         }
                     }
                     n_loc = 0;
@@ -2401,9 +4210,16 @@ static int run_gnfs_core(
                 }
             }
 
+            if (use_special_q && bkt0 && bkt1) {
+                for (int r = 0; r < n_reg; ++r) { free(bkt0[r].items); free(bkt1[r].items); }
+            }
+            free(bkt0); free(bkt1);
+            free(pos_to_surv); free(surv_pos);
+            free(surv_hits0); free(surv_hits1);
+            free(surv_cnt0); free(surv_cnt1); free(surv_ovf0); free(surv_ovf1);
             free(loc);
             free(buf0); free(buf1); free(buf2); free(td_cols);
-            free(rho0); free(off0); free(rho1); free(off1); free(rho2); free(off2);
+            free(rho0); free(off0); free(rho1); free(off1);
             mpz_clear(val0); mpz_clear(val1); mpz_clear(val2); mpz_clear(t1); mpz_clear(t2);
         }
 
@@ -2414,48 +4230,109 @@ static int run_gnfs_core(
             continue;
         }
 
-        /* Build CSC matrix (rows = n_fixed_rows + next_lp_id, cols = n_rels) & run SGE + Block Lanczos */
-        int tot_rows = n_fixed_rows + next_lp_id;
-        int32_t *col_ptr = (int32_t *)malloc((size_t)(n_rels + 1) * sizeof(int32_t));
+        /* Pre-Lanczos singleton pruning: strip degree-1 LP columns before building compact CSC matrix */
+        int32_t *lp_deg = (int32_t *)calloc((size_t)(next_lp_id > 0 ? next_lp_id : 1), sizeof(int32_t));
+        int32_t *lp_xor = (int32_t *)calloc((size_t)(next_lp_id > 0 ? next_lp_id : 1), sizeof(int32_t));
+        uint8_t *act_rel = (uint8_t *)malloc((size_t)n_rels);
+        int32_t *peel_q = (int32_t *)malloc((size_t)(next_lp_id > 0 ? next_lp_id : 1) * sizeof(int32_t));
+        int32_t *lp_remap = (int32_t *)malloc((size_t)(next_lp_id > 0 ? next_lp_id : 1) * sizeof(int32_t));
+        int32_t *act_rel_idx = (int32_t *)malloc((size_t)n_rels * sizeof(int32_t));
+        if (!lp_deg || !lp_xor || !act_rel || !peel_q || !lp_remap || !act_rel_idx) {
+            free(lp_deg); free(lp_xor); free(act_rel); free(peel_q); free(lp_remap); free(act_rel_idx);
+            alloc_fail = 1;
+            break;
+        }
+        memset(act_rel, 1, (size_t)n_rels);
+        for (int r = 0; r < n_rels; ++r) {
+            for (int k = 0; k < rels[r].n_cols; ++k) {
+                int32_t c = rels[r].cols[k];
+                if (c >= n_fixed_rows) {
+                    int lp = c - n_fixed_rows;
+                    lp_deg[lp]++;
+                    lp_xor[lp] ^= r;
+                }
+            }
+        }
+        int pqh = 0, pqt = 0;
+        for (int i = 0; i < next_lp_id; ++i) {
+            if (lp_deg[i] == 1) peel_q[pqt++] = i;
+        }
+        while (pqh < pqt) {
+            int lp = peel_q[pqh++];
+            if (lp_deg[lp] != 1) continue;
+            int r = lp_xor[lp];
+            if (r < 0 || r >= n_rels || !act_rel[r]) continue;
+            act_rel[r] = 0;
+            for (int k = 0; k < rels[r].n_cols; ++k) {
+                int32_t c = rels[r].cols[k];
+                if (c >= n_fixed_rows) {
+                    int l2 = c - n_fixed_rows;
+                    lp_deg[l2]--;
+                    lp_xor[l2] ^= r;
+                    if (lp_deg[l2] == 1) peel_q[pqt++] = l2;
+                }
+            }
+        }
+
+        int n_act_lps = 0;
+        for (int i = 0; i < next_lp_id; ++i) {
+            if (lp_deg[i] > 0) lp_remap[i] = n_fixed_rows + n_act_lps++;
+            else lp_remap[i] = -1;
+        }
+        int n_act_rels = 0;
         size_t nnz = 0;
         for (int r = 0; r < n_rels; ++r) {
-            col_ptr[r] = (int32_t)nnz;
-            nnz += (size_t)rels[r].n_cols;
+            if (act_rel[r]) {
+                act_rel_idx[n_act_rels++] = r;
+                nnz += (size_t)rels[r].n_cols;
+            }
         }
-        col_ptr[n_rels] = (int32_t)nnz;
+        free(lp_deg); free(lp_xor); free(act_rel); free(peel_q);
+
+        int tot_rows = n_fixed_rows + n_act_lps;
+        int32_t *col_ptr = (int32_t *)malloc((size_t)(n_act_rels + 1) * sizeof(int32_t));
         int32_t *col_rows = (int32_t *)malloc((nnz > 0 ? nnz : 1ULL) * sizeof(int32_t));
-        uint64_t *deps_out = (uint64_t *)calloc((size_t)n_rels, sizeof(uint64_t));
+        uint64_t *deps_out = (uint64_t *)calloc((size_t)(n_act_rels > 0 ? n_act_rels : 1), sizeof(uint64_t));
         if (!col_ptr || !col_rows || !deps_out) {
             free(col_ptr); free(col_rows); free(deps_out);
+            free(lp_remap); free(act_rel_idx);
             alloc_fail = 1;
             break;
         }
         size_t wpos = 0;
-        for (int r = 0; r < n_rels; ++r) {
-            memcpy(col_rows + wpos, rels[r].cols, (size_t)rels[r].n_cols * sizeof(int32_t));
-            wpos += (size_t)rels[r].n_cols;
+        for (int j = 0; j < n_act_rels; ++j) {
+            int r = act_rel_idx[j];
+            col_ptr[j] = (int32_t)wpos;
+            for (int k = 0; k < rels[r].n_cols; ++k) {
+                int32_t c = rels[r].cols[k];
+                col_rows[wpos++] = (c < n_fixed_rows) ? c : lp_remap[c - n_fixed_rows];
+            }
         }
+        col_ptr[n_act_rels] = (int32_t)wpos;
+        free(lp_remap);
 
         GF2Stats gst;
         double tla0 = omp_get_wtime();
-        int nv = gf2_lanczos_solve(tot_rows, n_rels, col_ptr, col_rows, thr, deps_out, &gst);
+        int nv = (n_act_rels > tot_rows)
+            ? gf2_lanczos_solve(tot_rows, n_act_rels, col_ptr, col_rows, thr, deps_out, &gst)
+            : 0;
         total_linalg_ms += (omp_get_wtime() - tla0) * 1000.0;
-        last_m_act = gst.m_act;
-        last_n_act = gst.n_act;
+        last_m_act = (n_act_rels > tot_rows) ? gst.m_act : tot_rows;
+        last_n_act = (n_act_rels > tot_rows) ? gst.n_act : n_act_rels;
         free(col_ptr);
         free(col_rows);
 
         if (nv > 0) {
-            int *chosen = (int *)malloc((size_t)n_rels * sizeof(int));
+            int *chosen = (int *)malloc((size_t)n_act_rels * sizeof(int));
             double tsq0 = omp_get_wtime();
             for (int vi = 0; vi < nv && vi < 24 && omp_get_wtime() < deadline; ++vi) {
                 uint64_t vm = 1ULL << vi;
                 int nc = 0;
-                for (int r = 0; r < n_rels; ++r) {
-                    if (deps_out[r] & vm) chosen[nc++] = r;
+                for (int j = 0; j < n_act_rels; ++j) {
+                    if (deps_out[j] & vm) chosen[nc++] = act_rel_idx[j];
                 }
                 int f_rc = extract_gnfs_factor_from_rel_subset(
-                    N, m_root, &side0, &side1, has_field2 ? &side2 : NULL, rels, chosen, nc, factor_out
+                    N, m_root, &side0, &side1, has_field2 ? &side2 : NULL, rels, chosen, nc, use_mont_sqrt, factor_out
                 );
                 if (f_rc == 1) {
                     solved = 1;
@@ -2466,6 +4343,7 @@ static int run_gnfs_core(
             free(chosen);
         }
         free(deps_out);
+        free(act_rel_idx);
 
         if (!solved) {
             target_excess = cur_excess + 28;
@@ -2500,6 +4378,60 @@ static int run_gnfs_core(
     return solved ? 1 : (alloc_fail ? -4 : 0);
 }
 
+int gnfs_factor_v2_c(
+    const char *n_hex,
+    int deg0, const char **f0_hex,
+    int deg1, const char **f1_hex,
+    const char *m_hex,
+    int B0, int B1,
+    int use_special_q,
+    int use_2lp,
+    int A_lim,
+    int B_lim,
+    double skew_hint,
+    int use_mont_sqrt,
+    int n_threads,
+    double timeout_s,
+    char *factor_hex_out,
+    size_t out_cap,
+    double *stats_out
+) {
+    mpz_t N, m_root, f0[6], f1[6], factor_out;
+    mpz_init(N); mpz_init(m_root); mpz_init(factor_out);
+    for (int i = 0; i < 6; ++i) { mpz_init(f0[i]); mpz_init(f1[i]); }
+
+    if (mpz_set_str(N, n_hex, 16) != 0 || mpz_set_str(m_root, m_hex, 16) != 0) {
+        goto err_parse;
+    }
+    for (int i = 0; i <= deg0 && i < 6; ++i) {
+        if (mpz_set_str(f0[i], f0_hex[i], 16) != 0) goto err_parse;
+    }
+    for (int i = 0; i <= deg1 && i < 6; ++i) {
+        if (mpz_set_str(f1[i], f1_hex[i], 16) != 0) goto err_parse;
+    }
+
+    int rc = run_gnfs_core(
+        N, m_root, deg0, f0, deg1, f1, 0, 0, NULL,
+        B0, B1, use_special_q, use_2lp, A_lim, B_lim, skew_hint, use_mont_sqrt, n_threads, timeout_s,
+        factor_out, stats_out
+    );
+    if (rc == 1 && factor_hex_out && out_cap > 4) {
+        void (*gmp_free_fn)(void *, size_t);
+        mp_get_memory_functions(NULL, NULL, &gmp_free_fn);
+        char *hs = mpz_get_str(NULL, 16, factor_out);
+        snprintf(factor_hex_out, out_cap, "%s", hs);
+        gmp_free_fn(hs, strlen(hs) + 1);
+    }
+    mpz_clear(N); mpz_clear(m_root); mpz_clear(factor_out);
+    for (int i = 0; i < 6; ++i) { mpz_clear(f0[i]); mpz_clear(f1[i]); }
+    return rc;
+
+err_parse:
+    mpz_clear(N); mpz_clear(m_root); mpz_clear(factor_out);
+    for (int i = 0; i < 6; ++i) { mpz_clear(f0[i]); mpz_clear(f1[i]); }
+    return -2;
+}
+
 int gnfs_factor_c(
     const char *n_hex,
     int deg0, const char **f0_hex,
@@ -2516,40 +4448,11 @@ int gnfs_factor_c(
     size_t out_cap,
     double *stats_out
 ) {
-    mpz_t N, m_root, f0[4], f1[4], factor_out;
-    mpz_init(N); mpz_init(m_root); mpz_init(factor_out);
-    for (int i = 0; i < 4; ++i) { mpz_init(f0[i]); mpz_init(f1[i]); }
-
-    if (mpz_set_str(N, n_hex, 16) != 0 || mpz_set_str(m_root, m_hex, 16) != 0) {
-        goto err_parse;
-    }
-    for (int i = 0; i <= deg0 && i < 4; ++i) {
-        if (mpz_set_str(f0[i], f0_hex[i], 16) != 0) goto err_parse;
-    }
-    for (int i = 0; i <= deg1 && i < 4; ++i) {
-        if (mpz_set_str(f1[i], f1_hex[i], 16) != 0) goto err_parse;
-    }
-
-    int rc = run_gnfs_core(
-        N, m_root, deg0, f0, deg1, f1, 0, 0, NULL,
-        B0, B1, use_special_q, use_2lp, A_lim, B_lim, n_threads, timeout_s,
-        factor_out, stats_out
+    return gnfs_factor_v2_c(
+        n_hex, deg0, f0_hex, deg1, f1_hex, m_hex,
+        B0, B1, use_special_q, use_2lp, A_lim, B_lim,
+        1.0, 0, n_threads, timeout_s, factor_hex_out, out_cap, stats_out
     );
-    if (rc == 1 && factor_hex_out && out_cap > 4) {
-        void (*gmp_free_fn)(void *, size_t);
-        mp_get_memory_functions(NULL, NULL, &gmp_free_fn);
-        char *hs = mpz_get_str(NULL, 16, factor_out);
-        snprintf(factor_hex_out, out_cap, "%s", hs);
-        gmp_free_fn(hs, strlen(hs) + 1);
-    }
-    mpz_clear(N); mpz_clear(m_root); mpz_clear(factor_out);
-    for (int i = 0; i < 4; ++i) { mpz_clear(f0[i]); mpz_clear(f1[i]); }
-    return rc;
-
-err_parse:
-    mpz_clear(N); mpz_clear(m_root); mpz_clear(factor_out);
-    for (int i = 0; i < 4; ++i) { mpz_clear(f0[i]); mpz_clear(f1[i]); }
-    return -2;
 }
 
 int mnfs_factor_c(
@@ -2568,24 +4471,24 @@ int mnfs_factor_c(
     size_t out_cap,
     double *stats_out
 ) {
-    mpz_t N, m_root, f0[4], f1[4], f2[4], factor_out;
+    mpz_t N, m_root, f0[6], f1[6], f2[6], factor_out;
     mpz_init(N); mpz_init(m_root); mpz_init(factor_out);
-    for (int i = 0; i < 4; ++i) { mpz_init(f0[i]); mpz_init(f1[i]); mpz_init(f2[i]); }
+    for (int i = 0; i < 6; ++i) { mpz_init(f0[i]); mpz_init(f1[i]); mpz_init(f2[i]); }
 
     if (mpz_set_str(N, n_hex, 16) != 0 || mpz_set_str(m_root, m_hex, 16) != 0) goto err_parse;
     /* Side 0: g(x) = x - m */
     mpz_neg(f0[0], m_root);
     mpz_set_ui(f0[1], 1UL);
-    for (int i = 0; i <= deg1 && i < 4; ++i) {
+    for (int i = 0; i <= deg1 && i < 6; ++i) {
         if (mpz_set_str(f1[i], f1_hex[i], 16) != 0) goto err_parse;
     }
-    for (int i = 0; i <= deg2 && i < 4; ++i) {
+    for (int i = 0; i <= deg2 && i < 6; ++i) {
         if (mpz_set_str(f2[i], f2_hex[i], 16) != 0) goto err_parse;
     }
 
     int rc = run_gnfs_core(
         N, m_root, 1, f0, deg1, f1, 1, deg2, f2,
-        B_rat, B_alg, use_special_q, use_2lp, A_lim, B_lim, n_threads, timeout_s,
+        B_rat, B_alg, use_special_q, use_2lp, A_lim, B_lim, 1.0, 0, n_threads, timeout_s,
         factor_out, stats_out
     );
     if (rc == 1 && factor_hex_out && out_cap > 4) {
@@ -2596,11 +4499,11 @@ int mnfs_factor_c(
         gmp_free_fn(hs, strlen(hs) + 1);
     }
     mpz_clear(N); mpz_clear(m_root); mpz_clear(factor_out);
-    for (int i = 0; i < 4; ++i) { mpz_clear(f0[i]); mpz_clear(f1[i]); mpz_clear(f2[i]); }
+    for (int i = 0; i < 6; ++i) { mpz_clear(f0[i]); mpz_clear(f1[i]); mpz_clear(f2[i]); }
     return rc;
 
 err_parse:
     mpz_clear(N); mpz_clear(m_root); mpz_clear(factor_out);
-    for (int i = 0; i < 4; ++i) { mpz_clear(f0[i]); mpz_clear(f1[i]); mpz_clear(f2[i]); }
+    for (int i = 0; i < 6; ++i) { mpz_clear(f0[i]); mpz_clear(f1[i]); mpz_clear(f2[i]); }
     return -2;
 }

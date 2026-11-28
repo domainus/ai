@@ -33,6 +33,8 @@ from research.factoring.math_utils import (
     verify_factorization,
 )
 from research.factoring.moonshot_nonsmooth_lab import (
+    _balanced_base_m_coeffs,
+    _integer_kth_root,
     _score_rotations_root_sieve,
     gnfs_root_sieve_evolved_poly,
 )
@@ -146,6 +148,56 @@ def _ensure_compiled() -> ctypes.CDLL | None:
         ]
         f_mnfs.restype = ctypes.c_int
 
+        f_sqrt_b = lib.gnfs_sqrt_bench_c
+        f_sqrt_b.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_char_p),
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_int64),
+            ctypes.POINTER(ctypes.c_int64),
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_double),
+        ]
+        f_sqrt_b.restype = ctypes.c_int
+
+        f_gnfs_v2 = lib.gnfs_factor_v2_c
+        f_gnfs_v2.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_char_p),
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_char_p),
+            ctypes.c_char_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_double,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_double,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_double),
+        ]
+        f_gnfs_v2.restype = ctypes.c_int
+
+        f_fk = lib.gnfs_test_fk_enum_c
+        f_fk.argtypes = [
+            ctypes.c_int32,
+            ctypes.c_int32,
+            ctypes.c_int32,
+            ctypes.c_int32,
+            ctypes.POINTER(ctypes.c_int32),
+            ctypes.POINTER(ctypes.c_int32),
+            ctypes.c_int32,
+        ]
+        f_fk.restype = ctypes.c_int
+
         _LIB = lib
     except Exception as exc:
         _COMPILE_ERROR = str(exc)
@@ -167,11 +219,11 @@ def _poly_hex_array(coeffs: list[int]):
 
 
 def _is_irreducible_over_q_small(coeffs: list[int]) -> bool:
-    """Quick rational root check for degree 2 or 3 integer polynomial."""
+    """Exact irreducibility test over Z[x] for low-degree GNFS polynomials (up to deg 5)."""
     d = len(coeffs) - 1
     if d <= 1:
         return True
-    if coeffs[0] == 0:
+    if coeffs[0] == 0 or coeffs[-1] == 0:
         return False
     if d == 2:
         disc = coeffs[1] * coeffs[1] - 4 * coeffs[2] * coeffs[0]
@@ -179,11 +231,21 @@ def _is_irreducible_over_q_small(coeffs: list[int]) -> bool:
             return True
         s = math.isqrt(disc)
         return s * s != disc
-    # For degree 3, check irreducibility mod two small primes if disc != 0 -> guaranteed irreducible over Z[x]
-    for p in (1009, 1013, 1019, 1021):
-        if coeffs[-1] % p != 0 and len(poly_roots_mod_prime(coeffs, p)) == 0:
-            return True
-    return True
+    from sympy import Poly, Symbol, ZZ
+    return bool(Poly([int(c) for c in reversed(coeffs)], Symbol("x"), domain=ZZ).is_irreducible)
+
+
+def test_fk_enum_c(p: int, rh: int, i_q: int, j_q: int, max_out: int = 16384) -> list[tuple[int, int]]:
+    """Invoke C99 Franke-Kleinjung 2D lattice enumerator for parity testing against brute force."""
+    lib = _ensure_compiled()
+    if lib is None:
+        raise RuntimeError(f"GNFS engine unavailable: {_COMPILE_ERROR}")
+    ox = (ctypes.c_int32 * max_out)()
+    oj = (ctypes.c_int32 * max_out)()
+    cnt = int(lib.gnfs_test_fk_enum_c(int(p), int(rh), int(i_q), int(j_q), ox, oj, int(max_out)))
+    if cnt < 0:
+        raise RuntimeError(f"gnfs_test_fk_enum_c returned {cnt} for p={p}, rh={rh}, I_q={i_q}, J_q={j_q}")
+    return [(int(ox[k]), int(oj[k])) for k in range(cnt)]
 
 
 def test_alg_sqrt_standalone_c(
@@ -221,6 +283,48 @@ def test_alg_sqrt_standalone_c(
     if rc == 1:
         return int(out_buf.value.decode("ascii"), 16)
     return None
+
+
+def bench_alg_sqrt_ablation_c(
+    n: int,
+    f_coeffs: list[int],
+    m_root: int,
+    pairs: list[tuple[int, int]],
+    b_alg_hint: int = 2000,
+) -> dict[str, Any]:
+    """Compare Fast Signed-Tree Hensel vs Montgomery Ideal-Reduction Sqrt in C99."""
+    lib = _ensure_compiled()
+    if lib is None:
+        raise RuntimeError(f"GNFS engine unavailable: {_COMPILE_ERROR}")
+    deg = len(f_coeffs) - 1
+    arr, _keep = _poly_hex_array(f_coeffs)
+    npairs = len(pairs)
+    a_arr = (ctypes.c_int64 * npairs)(*(int(a) for a, _ in pairs))
+    b_arr = (ctypes.c_int64 * npairs)(*(int(b) for _, b in pairs))
+    out_stats = (ctypes.c_double * 5)()
+    rc = int(
+        lib.gnfs_sqrt_bench_c(
+            format(int(n), "x").encode("ascii"),
+            ctypes.c_int(deg),
+            arr,
+            format(int(m_root), "x").encode("ascii"),
+            ctypes.c_int(npairs),
+            a_arr,
+            b_arr,
+            ctypes.c_int(int(b_alg_hint)),
+            out_stats,
+        )
+    )
+    return {
+        "ok": rc == 1,
+        "deg": deg,
+        "n_pairs": npairs,
+        "hensel_ms": round(float(out_stats[0]), 3),
+        "mont_ms": round(float(out_stats[1]), 3),
+        "hensel_peak_bits": int(out_stats[2]),
+        "mont_peak_bits": int(out_stats[3]),
+        "match_ok": bool(int(round(float(out_stats[4])))),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -396,6 +500,158 @@ def mnfs_multi_field_polys(
     }
 
 
+def _gen_smooth_ads(limit: int, base_mult: int = 60) -> list[int]:
+    """Generate 23-smooth multiples of base_mult up to limit for Kleinjung a_d search."""
+    if limit < base_mult:
+        return []
+    primes = (2, 3, 5, 7, 11, 13, 17, 19, 23)
+    vals = {1}
+    for p in primes:
+        nxt = set(vals)
+        for v in vals:
+            x = v * p
+            while x * base_mult <= limit:
+                nxt.add(x)
+                x *= p
+        vals = nxt
+    return sorted(v * base_mult for v in vals if v * base_mult <= limit)
+
+
+def kleinjung_deg4_evolved(n: int, b_alpha: int = 150) -> dict[str, Any]:
+    """Select an irreducible degree-4 Kleinjung (1, 4) GNFS polynomial via 2-stage smooth-a_d search + joint skew optimization."""
+    bits = n.bit_length()
+    if bits <= 150:
+        ad_max = min(12000, max(1200, int(2.0 ** (bits / 10.5))))
+    else:
+        ad_max = min(1 << 24, max(60000, int(2.0 ** (bits / 10.5))))
+
+    ads = _gen_smooth_ads(ad_max, base_mult=60)
+    ads_set = set(ads)
+    for fallback_ad in (1, 12, 24, 30, 36, 48, 60):
+        if fallback_ad not in ads_set:
+            ads.append(fallback_ad)
+    ads = [ad for ad in sorted(set(ads)) if pow(ad, 6) < n]
+
+    pre: list[tuple[float, int, list[int]]] = []
+    for ad in ads:
+        m_est = _integer_kth_root(n // ad, 4)
+        best_m = m_est
+        best_err = abs(n - ad * pow(m_est, 4))
+        for dm in (-1, 1, 2):
+            mc = m_est + dm
+            if mc >= 4:
+                err = abs(n - ad * pow(mc, 4))
+                if err < best_err:
+                    best_m, best_err = mc, err
+        if ad * 5 >= max(8, best_m // 2):
+            continue
+        f = _balanced_base_m_coeffs(n, best_m, 4, target_ad=ad)
+        if len(f) != 5 or f[4] == 0:
+            continue
+        c0 = max(1, abs(f[0]))
+        c2 = max(1, abs(f[2]))
+        c4 = max(1, abs(f[4]))
+        s1 = (c0 / c4) ** 0.25
+        s2 = math.sqrt(c2 / c4)
+        sk = max(1.0, min(5e5, max(s1, s2)))
+        ln_f = math.log(max(c4 * sk * sk, abs(f[3]) * sk, c2, abs(f[1]) / sk, c0 / (sk * sk)))
+        ln_g = math.log(max(math.sqrt(sk), best_m / math.sqrt(sk)))
+        pre.append((ln_f + ln_g, best_m, f))
+
+    if not pre:
+        base = gnfs_root_sieve_evolved_poly(n, degree=4, ad_pool=(1, 12, 24, 30, 60), u_max=16, v_max=64, b_alpha=b_alpha)
+        m = int(base["m"])
+        f = _make_primitive(base["f"])
+        g = _make_primitive(base["g"])
+    else:
+        pre.sort(key=lambda x: x[0])
+        scored: list[tuple[float, int, list[int], list[int], float]] = []
+        for _, m_c, f_c in pre[:80]:
+            g_c = [-m_c, 1]
+            sk_c, lf_c = optimize_skewness(f_c)
+            sc0 = lf_c + compute_skewed_log_norm(g_c, sk_c)
+            scored.append((sc0, m_c, f_c, g_c, sk_c))
+        scored.sort(key=lambda x: x[0])
+
+        best_cand: tuple[float, int, list[int], list[int], float, float] | None = None
+        for sc0, m_c, f0, g_c, sk0 in scored[:10]:
+            f0_p = _make_primitive(f0)
+            if len(f0_p) == 5 and f0_p[4] != 0 and _is_irreducible_over_q_small(f0_p) and abs(exact_poly_resultant(g_c, f0_p)) == n:
+                al0 = compute_murphy_alpha(f0_p, b_alpha=b_alpha)
+                tot0 = sc0 + al0
+                if best_cand is None or tot0 < best_cand[0]:
+                    best_cand = (tot0, m_c, f0_p, g_c, sk0, al0)
+
+            peaks = _score_rotations_root_sieve(f0, m_c, u_max=16, v_max=64, p_bound=59)
+            for _, u, v in peaks[:20]:
+                f_rot = f0[:]
+                while len(f_rot) < 5:
+                    f_rot.append(0)
+                f_rot[0] -= v * m_c
+                f_rot[1] += v - u * m_c
+                f_rot[2] += u
+                sk_r, lf_r = optimize_skewness(f_rot) if u != 0 else (sk0, compute_skewed_log_norm(f_rot, sk0))
+                sc_r = lf_r + compute_skewed_log_norm(g_c, sk_r)
+                if best_cand is not None and sc_r > best_cand[0] + 5.0:
+                    continue
+                f_rot_p = _make_primitive(f_rot)
+                if len(f_rot_p) != 5 or f_rot_p[4] == 0:
+                    continue
+                if not _is_irreducible_over_q_small(f_rot_p):
+                    continue
+                if abs(exact_poly_resultant(g_c, f_rot_p)) != n:
+                    continue
+                al_r = compute_murphy_alpha(f_rot_p, b_alpha=b_alpha)
+                tot_r = sc_r + al_r
+                if best_cand is None or tot_r < best_cand[0]:
+                    best_cand = (tot_r, m_c, f_rot_p, g_c, sk_r, al_r)
+
+        if best_cand is None:
+            fb_poly = gnfs_base_m_poly(n, degree=4, b_alpha=b_alpha)
+            m = int(fb_poly["m"])
+            g = _make_primitive(fb_poly["g"])
+            f = _make_primitive(fb_poly["f"])
+        else:
+            _, m, f, g, _, _ = best_cand
+
+    def _joint_norm(log_s: float) -> float:
+        sk = math.exp(log_s)
+        return compute_skewed_log_norm(f, sk) + compute_skewed_log_norm(g, sk)
+
+    sk_seed, _ = optimize_skewness(f)
+    lo = math.log(max(1.0, sk_seed / 4.0))
+    hi = math.log(max(2.0, min(2e5, sk_seed * 4.0)))
+    phi = (math.sqrt(5.0) - 1.0) / 2.0
+    for _ in range(20):
+        c_pt = hi - phi * (hi - lo)
+        d_pt = lo + phi * (hi - lo)
+        if _joint_norm(c_pt) < _joint_norm(d_pt):
+            hi = d_pt
+        else:
+            lo = c_pt
+    best_ls = 0.5 * (lo + hi)
+    best_skew = math.exp(best_ls)
+    lf_out = compute_skewed_log_norm(f, best_skew)
+    lg_out = compute_skewed_log_norm(g, best_skew)
+    al = compute_murphy_alpha(f, b_alpha=b_alpha)
+    sc = lf_out + lg_out + al
+
+    return {
+        "method": "kleinjung_1_4",
+        "degree_g": 1,
+        "degree_f": 4,
+        "m": m,
+        "g": g,
+        "f": f,
+        "skew": float(best_skew),
+        "log_norm_f": float(lf_out),
+        "log_norm_g": float(lg_out),
+        "alpha": float(al),
+        "score": float(sc),
+        "max_coeff_bits": max(abs(c).bit_length() for c in f + g),
+    }
+
+
 def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
     """Return calibrated (B0, B1, A_lim, B_lim) for a given modulus bit-length and GNFS mode."""
     if mode == "montgomery_22_sq":
@@ -406,8 +662,36 @@ def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
             128: (2500, 2500, 2048, 320),
             144: (3800, 3800, 2048, 384),
             160: (5800, 5800, 2048, 384),
-            176: (8800, 8800, 2048, 512),
-            192: (12500, 12500, 2048, 512),
+            176: (11000, 11000, 2048, 512),
+            192: (24000, 24000, 2048, 1024),
+            208: (34000, 34000, 2048, 1024),
+            224: (48000, 48000, 2048, 1024),
+            240: (68000, 68000, 2048, 1024),
+            256: (95000, 95000, 2048, 1024),
+            264: (115000, 115000, 2048, 1024),
+            280: (145000, 145000, 2048, 1024),
+            288: (175000, 175000, 2048, 1024),
+            300: (210000, 210000, 2048, 1024),
+        }
+    elif mode == "kleinjung_14_sq":
+        table = {
+            80: (650, 950, 1536, 256),
+            96: (900, 1400, 2048, 256),
+            112: (1400, 2200, 2048, 320),
+            128: (2100, 3400, 2048, 320),
+            144: (3100, 5200, 2048, 384),
+            160: (4500, 7500, 2048, 384),
+            176: (7500, 12500, 2048, 512),
+            192: (12000, 20000, 2048, 768),
+            208: (45000, 72000, 2048, 1024),
+            224: (75000, 120000, 2048, 1024),
+            240: (110000, 180000, 2048, 1024),
+            256: (150000, 240000, 2048, 1024),
+            264: (200000, 320000, 2048, 1024),
+            272: (225000, 360000, 2048, 1024),
+            280: (250000, 400000, 2048, 1024),
+            288: (275000, 440000, 2048, 1024),
+            300: (300000, 480000, 2048, 1024),
         }
     elif mode in ("evolved_13_sq_1lp", "evolved_13_sq_2lp", "mnfs_v2"):
         table = {
@@ -419,6 +703,8 @@ def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
             160: (5400, 7400, 2048, 512),
             176: (7800, 10600, 2048, 640),
             192: (11000, 15000, 2048, 768),
+            224: (21000, 29000, 2048, 768),
+            256: (40000, 55000, 2048, 896),
         }
     else:  # base_m_line: optimal cubic norm balance |a| ~ b * sqrt(m) => large A_lim, focused B_lim
         table = {
@@ -442,6 +728,7 @@ def _split_gnfs(
     mode: str = "montgomery_22_sq",
     timeout_s: float = 30.0,
     n_threads: int = 0,
+    use_mont_sqrt: bool = False,
 ) -> tuple[int | None, dict[str, Any], bool]:
     lib = _ensure_compiled()
     if lib is None:
@@ -482,16 +769,19 @@ def _split_gnfs(
     else:
         if mode == "base_m_line":
             poly = gnfs_base_m_poly(n, degree=3)
-            use_sq, use_2lp = 0, 0
+            use_sq, use_2lp, skew_hint = 0, 0, 1.0
         elif mode == "evolved_13_sq_1lp":
             poly = gnfs_root_sieve_evolved_poly(n, degree=3)
-            use_sq, use_2lp = 1, 0
+            use_sq, use_2lp, skew_hint = 1, 0, float(poly.get("skew", 1.0))
         elif mode == "evolved_13_sq_2lp":
             poly = gnfs_root_sieve_evolved_poly(n, degree=3)
-            use_sq, use_2lp = 1, 1
+            use_sq, use_2lp, skew_hint = 1, 1, float(poly.get("skew", 1.0))
         elif mode == "montgomery_22_sq":
             poly = montgomery_two_quadratics_evolved(n, n_primes=60)
-            use_sq, use_2lp = 1, 1
+            use_sq, use_2lp, skew_hint = 1, 1, float(poly.get("skew", 1.0))
+        elif mode == "kleinjung_14_sq":
+            poly = kleinjung_deg4_evolved(n)
+            use_sq, use_2lp, skew_hint = 1, 1, float(poly.get("skew", 1.0))
         else:
             raise ValueError(f"Unknown GNFS mode: {mode}")
 
@@ -500,7 +790,7 @@ def _split_gnfs(
         f0_arr, _k0 = _poly_hex_array(f0)
         f1_arr, _k1 = _poly_hex_array(f1)
         rc = int(
-            lib.gnfs_factor_c(
+            lib.gnfs_factor_v2_c(
                 format(int(n), "x").encode("ascii"),
                 ctypes.c_int(len(f0) - 1),
                 f0_arr,
@@ -513,6 +803,8 @@ def _split_gnfs(
                 ctypes.c_int(use_2lp),
                 ctypes.c_int(A_lim),
                 ctypes.c_int(B_lim),
+                ctypes.c_double(skew_hint),
+                ctypes.c_int(1 if use_mont_sqrt else 0),
                 ctypes.c_int(n_threads),
                 ctypes.c_double(float(timeout_s)),
                 out_buf,
@@ -544,7 +836,7 @@ def _split_gnfs(
             if 1 < fac < n and n % fac == 0:
                 return fac, stats, False
     if rc < 0:
-        raise RuntimeError(f"gnfs_factor_c ({mode}) failed with {rc}")
+        raise RuntimeError(f"gnfs_factor_v2_c ({mode}) failed with {rc}")
     return None, stats, (elapsed >= timeout_s * 0.85)
 
 
@@ -553,11 +845,14 @@ def gnfs_factor(
     mode: str = "montgomery_22_sq",
     timeout_s: float = 30.0,
     n_threads: int = 0,
+    use_mont_sqrt: bool = False,
 ) -> FactorResult:
     """Factor balanced composite n end-to-end using native C99+GMP+OpenMP GNFS."""
     return factor_complete(
         n,
-        lambda m, rem_t: _split_gnfs(m, mode=mode, timeout_s=rem_t, n_threads=n_threads),
+        lambda m, rem_t: _split_gnfs(
+            m, mode=mode, timeout_s=rem_t, n_threads=n_threads, use_mont_sqrt=use_mont_sqrt
+        ),
         timeout_s=timeout_s,
         algorithm=f"gnfs_{mode}",
     )
