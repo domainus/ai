@@ -1,0 +1,590 @@
+{
+  "theorem6_symbolic": {
+    "autocorrelation_target": "k^2 / N",
+    "union_complement_factor": "(-N + k)**2/N**2",
+    "exact_independence_residual": "0"
+  },
+  "fhe_standards_unbounded_ram": [
+    {
+      "name": "CKKS/HElib-14-h64",
+      "source": "HElib / Lattigo sparse 128b",
+      "N": 16384,
+      "log2_q": 438,
+      "h": 64,
+      "primal_usvp_bits": 110.7,
+      "primal_usvp_beta": 317,
+      "std_gv_bits": 91.4,
+      "std_dual_mitm_bits": 81.18,
+      "contig_ring_gv_bits": 88.08,
+      "hou_jiang_2026_bits": 80.76,
+      "hou_jiang_params": {
+        "k": 3926,
+        "w": 3,
+        "beta": 211
+      },
+      "our_dual_ring_asym_mitm_bits": 69.96,
+      "our_params": {
+        "k": 5790,
+        "w": 9,
+        "w1": 5,
+        "k1": 3736,
+        "beta": 170,
+        "r_hash": 60,
+        "b_bits": 1,
+        "mem_L1_entries": 57.43
+      },
+      "gain_vs_std_hybrid_bits": 11.23,
+      "gain_vs_hou_jiang_bits": 10.8,
+      "gain_vs_primal_usvp_bits": 40.75
+    },
+    {
+      "name": "CKKS/OpenFHE-14-h128",
+      "source": "OpenFHE / SEAL sparse 128b",
+      "N": 16384,
+      "log2_q": 438,
+      "h": 128,
+      "primal_usvp_bits": 111.0,
+      "primal_usvp_beta": 318,
+      "std_gv_bits": 104.03,
+      "std_dual_mitm_bits": 98.56,
+      "contig_ring_gv_bits": 98.52,
+      "hou_jiang_2026_bits": 94.41,
+      "hou_jiang_params": {
+        "k": 2372,
+        "w": 4,
+        "beta": 255
+      },
+      "our_dual_ring_asym_mitm_bits": 87.2,
+      "our_params": {
+        "k": 3926,
+        "w": 13,
+        "w1": 7,
+        "k1": 2465,
+        "beta": 223,
+        "r_hash": 76,
+        "b_bits": 1,
+        "mem_L1_entries": 73.56
+      },
+      "gain_vs_std_hybrid_bits": 11.37,
+      "gain_vs_hou_jiang_bits": 7.21,
+      "gain_vs_primal_usvp_bits": 23.8
+    },
+    {
+      "name": "CKKS-Boot-15-h64",
+      "source": "CKKS Bootstrapping (h=64)",
+      "N": 32768,
+      "log2_q": 881,
+      "h": 64,
+      "primal_usvp_bits": 111.42,
+      "primal_usvp_beta": 316,
+      "std_gv_bits": 93.14,
+      "std_dual_mitm_bits": 82.14,
+      "contig_ring_gv_bits": 89.99,
+      "hou_jiang_2026_bits": 81.52,
+      "hou_jiang_params": {
+        "k": 9095,
+        "w": 2,
+        "beta": 192
+      },
+      "our_dual_ring_asym_mitm_bits": 70.37,
+      "our_params": {
+        "k": 12824,
+        "w": 7,
+        "w1": 4,
+        "k1": 8512,
+        "beta": 147,
+        "r_hash": 54,
+        "b_bits": 1,
+        "mem_L1_entries": 51.64
+      },
+      "gain_vs_std_hybrid_bits": 11.78,
+      "gain_vs_hou_jiang_bits": 11.15,
+      "gain_vs_primal_usvp_bits": 41.05
+    },
+    {
+      "name": "CKKS-Boot-15-h128",
+      "source": "CKKS Bootstrapping (h=128)",
+      "N": 32768,
+      "log2_q": 881,
+      "h": 128,
+      "primal_usvp_bits": 111.42,
+      "primal_usvp_beta": 316,
+      "std_gv_bits": 104.79,
+      "std_dual_mitm_bits": 98.31,
+      "contig_ring_gv_bits": 99.9,
+      "hou_jiang_2026_bits": 94.86,
+      "hou_jiang_params": {
+        "k": 4123,
+        "w": 4,
+        "beta": 260
+      },
+      "our_dual_ring_asym_mitm_bits": 87.13,
+      "our_params": {
+        "k": 7231,
+        "w": 11,
+        "w1": 6,
+        "k1": 4683,
+        "beta": 222,
+        "r_hash": 72,
+        "b_bits": 1,
+        "mem_L1_entries": 69.66
+      },
+      "gain_vs_std_hybrid_bits": 11.18,
+      "gain_vs_hou_jiang_bits": 7.73,
+      "gain_vs_primal_usvp_bits": 24.28
+    },
+    {
+      "name": "CKKS-Boot-15-h192",
+      "source": "OpenFHE / Lattigo Boot (h=192)",
+      "N": 32768,
+      "log2_q": 881,
+      "h": 192,
+      "primal_usvp_bits": 111.42,
+      "primal_usvp_beta": 316,
+      "std_gv_bits": 108.51,
+      "std_dual_mitm_bits": 105.76,
+      "contig_ring_gv_bits": 102.54,
+      "hou_jiang_2026_bits": 99.94,
+      "hou_jiang_params": {
+        "k": 2880,
+        "w": 4,
+        "beta": 277
+      },
+      "our_dual_ring_asym_mitm_bits": 94.54,
+      "our_params": {
+        "k": 5366,
+        "w": 14,
+        "w1": 8,
+        "k1": 2172,
+        "beta": 249,
+        "r_hash": 84,
+        "b_bits": 1,
+        "mem_L1_entries": 81.36
+      },
+      "gain_vs_std_hybrid_bits": 11.22,
+      "gain_vs_hou_jiang_bits": 5.4,
+      "gain_vs_primal_usvp_bits": 16.88
+    },
+    {
+      "name": "HEStd-128-15-h192",
+      "source": "HEStd conservative 128b (Q=779b)",
+      "N": 32768,
+      "log2_q": 779,
+      "h": 192,
+      "primal_usvp_bits": 129.55,
+      "primal_usvp_beta": 378,
+      "std_gv_bits": 123.89,
+      "std_dual_mitm_bits": 119.25,
+      "contig_ring_gv_bits": 118.74,
+      "hou_jiang_2026_bits": 113.98,
+      "hou_jiang_params": {
+        "k": 3502,
+        "w": 6,
+        "beta": 324
+      },
+      "our_dual_ring_asym_mitm_bits": 107.61,
+      "our_params": {
+        "k": 5988,
+        "w": 16,
+        "w1": 9,
+        "k1": 2498,
+        "beta": 291,
+        "r_hash": 95,
+        "b_bits": 1,
+        "mem_L1_entries": 92.09
+      },
+      "gain_vs_std_hybrid_bits": 11.64,
+      "gain_vs_hou_jiang_bits": 6.37,
+      "gain_vs_primal_usvp_bits": 21.94
+    },
+    {
+      "name": "CKKS-Boot-16-h192",
+      "source": "OpenFHE / Lattigo deep CKKS",
+      "N": 65536,
+      "log2_q": 1770,
+      "h": 192,
+      "primal_usvp_bits": 111.84,
+      "primal_usvp_beta": 314,
+      "std_gv_bits": 109.12,
+      "std_dual_mitm_bits": 106.0,
+      "contig_ring_gv_bits": 104.12,
+      "hou_jiang_2026_bits": 100.3,
+      "hou_jiang_params": {
+        "k": 5761,
+        "w": 4,
+        "beta": 275
+      },
+      "our_dual_ring_asym_mitm_bits": 94.5,
+      "our_params": {
+        "k": 9490,
+        "w": 13,
+        "w1": 7,
+        "k1": 6134,
+        "beta": 252,
+        "r_hash": 85,
+        "b_bits": 1,
+        "mem_L1_entries": 82.77
+      },
+      "gain_vs_std_hybrid_bits": 11.5,
+      "gain_vs_hou_jiang_bits": 5.8,
+      "gain_vs_primal_usvp_bits": 17.33
+    }
+  ],
+  "fhe_standards_ram64": [
+    {
+      "name": "CKKS/HElib-14-h64",
+      "source": "HElib / Lattigo sparse 128b",
+      "N": 16384,
+      "log2_q": 438,
+      "h": 64,
+      "primal_usvp_bits": 149.84,
+      "primal_usvp_beta": 317,
+      "std_gv_bits": 91.4,
+      "std_dual_mitm_bits": 81.18,
+      "contig_ring_gv_bits": 88.08,
+      "hou_jiang_2026_bits": 80.76,
+      "hou_jiang_params": {
+        "k": 3926,
+        "w": 3,
+        "beta": 211
+      },
+      "our_dual_ring_asym_mitm_bits": 71.73,
+      "our_params": {
+        "k": 7033,
+        "w": 7,
+        "w1": 4,
+        "k1": 4624,
+        "beta": 137,
+        "r_hash": 51,
+        "b_bits": 1,
+        "mem_L1_entries": 48.11
+      },
+      "gain_vs_std_hybrid_bits": 9.46,
+      "gain_vs_hou_jiang_bits": 9.03,
+      "gain_vs_primal_usvp_bits": 78.11
+    },
+    {
+      "name": "CKKS/OpenFHE-14-h128",
+      "source": "OpenFHE / SEAL sparse 128b",
+      "N": 16384,
+      "log2_q": 438,
+      "h": 128,
+      "primal_usvp_bits": 150.26,
+      "primal_usvp_beta": 318,
+      "std_gv_bits": 105.29,
+      "std_dual_mitm_bits": 103.39,
+      "contig_ring_gv_bits": 100.53,
+      "hou_jiang_2026_bits": 94.41,
+      "hou_jiang_params": {
+        "k": 2372,
+        "w": 4,
+        "beta": 255
+      },
+      "our_dual_ring_asym_mitm_bits": 92.69,
+      "our_params": {
+        "k": 3304,
+        "w": 9,
+        "w1": 5,
+        "k1": 2227,
+        "beta": 240,
+        "r_hash": 56,
+        "b_bits": 1,
+        "mem_L1_entries": 53.69
+      },
+      "gain_vs_std_hybrid_bits": 10.7,
+      "gain_vs_hou_jiang_bits": 1.71,
+      "gain_vs_primal_usvp_bits": 57.56
+    },
+    {
+      "name": "CKKS-Boot-15-h64",
+      "source": "CKKS Bootstrapping (h=64)",
+      "N": 32768,
+      "log2_q": 881,
+      "h": 64,
+      "primal_usvp_bits": 150.43,
+      "primal_usvp_beta": 316,
+      "std_gv_bits": 93.14,
+      "std_dual_mitm_bits": 82.71,
+      "contig_ring_gv_bits": 89.99,
+      "hou_jiang_2026_bits": 81.52,
+      "hou_jiang_params": {
+        "k": 9095,
+        "w": 2,
+        "beta": 192
+      },
+      "our_dual_ring_asym_mitm_bits": 70.37,
+      "our_params": {
+        "k": 12824,
+        "w": 7,
+        "w1": 4,
+        "k1": 8512,
+        "beta": 147,
+        "r_hash": 54,
+        "b_bits": 1,
+        "mem_L1_entries": 51.64
+      },
+      "gain_vs_std_hybrid_bits": 12.34,
+      "gain_vs_hou_jiang_bits": 11.15,
+      "gain_vs_primal_usvp_bits": 80.06
+    },
+    {
+      "name": "CKKS-Boot-15-h128",
+      "source": "CKKS Bootstrapping (h=128)",
+      "N": 32768,
+      "log2_q": 881,
+      "h": 128,
+      "primal_usvp_bits": 150.43,
+      "primal_usvp_beta": 316,
+      "std_gv_bits": 105.93,
+      "std_dual_mitm_bits": 101.74,
+      "contig_ring_gv_bits": 101.32,
+      "hou_jiang_2026_bits": 95.5,
+      "hou_jiang_params": {
+        "k": 4745,
+        "w": 3,
+        "beta": 251
+      },
+      "our_dual_ring_asym_mitm_bits": 92.89,
+      "our_params": {
+        "k": 5988,
+        "w": 7,
+        "w1": 4,
+        "k1": 4269,
+        "beta": 239,
+        "r_hash": 50,
+        "b_bits": 1,
+        "mem_L1_entries": 47.65
+      },
+      "gain_vs_std_hybrid_bits": 8.85,
+      "gain_vs_hou_jiang_bits": 2.6,
+      "gain_vs_primal_usvp_bits": 57.54
+    },
+    {
+      "name": "CKKS-Boot-15-h192",
+      "source": "OpenFHE / Lattigo Boot (h=192)",
+      "N": 32768,
+      "log2_q": 881,
+      "h": 192,
+      "primal_usvp_bits": 150.43,
+      "primal_usvp_beta": 316,
+      "std_gv_bits": 114.22,
+      "std_dual_mitm_bits": 111.22,
+      "contig_ring_gv_bits": 108.55,
+      "hou_jiang_2026_bits": 103.4,
+      "hou_jiang_params": {
+        "k": 3502,
+        "w": 4,
+        "beta": 269
+      },
+      "our_dual_ring_asym_mitm_bits": 99.7,
+      "our_params": {
+        "k": 4745,
+        "w": 9,
+        "w1": 5,
+        "k1": 3278,
+        "beta": 257,
+        "r_hash": 59,
+        "b_bits": 1,
+        "mem_L1_entries": 56.48
+      },
+      "gain_vs_std_hybrid_bits": 11.52,
+      "gain_vs_hou_jiang_bits": 3.7,
+      "gain_vs_primal_usvp_bits": 50.73
+    },
+    {
+      "name": "HEStd-128-15-h192",
+      "source": "HEStd conservative 128b (Q=779b)",
+      "N": 32768,
+      "log2_q": 779,
+      "h": 192,
+      "primal_usvp_bits": 999.0,
+      "primal_usvp_beta": 378,
+      "std_gv_bits": 140.99,
+      "std_dual_mitm_bits": 136.68,
+      "contig_ring_gv_bits": 136.34,
+      "hou_jiang_2026_bits": 129.18,
+      "hou_jiang_params": {
+        "k": 5988,
+        "w": 5,
+        "beta": 283
+      },
+      "our_dual_ring_asym_mitm_bits": 130.21,
+      "our_params": {
+        "k": 7231,
+        "w": 7,
+        "w1": 4,
+        "k1": 5070,
+        "beta": 270,
+        "r_hash": 51,
+        "b_bits": 1,
+        "mem_L1_entries": 48.64
+      },
+      "gain_vs_std_hybrid_bits": 6.48,
+      "gain_vs_hou_jiang_bits": -1.03,
+      "gain_vs_primal_usvp_bits": 868.79
+    },
+    {
+      "name": "CKKS-Boot-16-h192",
+      "source": "OpenFHE / Lattigo deep CKKS",
+      "N": 65536,
+      "log2_q": 1770,
+      "h": 192,
+      "primal_usvp_bits": 150.6,
+      "primal_usvp_beta": 314,
+      "std_gv_bits": 115.04,
+      "std_dual_mitm_bits": 111.79,
+      "contig_ring_gv_bits": 109.47,
+      "hou_jiang_2026_bits": 102.25,
+      "hou_jiang_params": {
+        "k": 7004,
+        "w": 4,
+        "beta": 266
+      },
+      "our_dual_ring_asym_mitm_bits": 100.51,
+      "our_params": {
+        "k": 8247,
+        "w": 7,
+        "w1": 4,
+        "k1": 6067,
+        "beta": 260,
+        "r_hash": 52,
+        "b_bits": 1,
+        "mem_L1_entries": 49.68
+      },
+      "gain_vs_std_hybrid_bits": 11.28,
+      "gain_vs_hou_jiang_bits": 1.74,
+      "gain_vs_primal_usvp_bits": 50.09
+    }
+  ],
+  "experimentA_declumping_fft": {
+    "cases": [
+      {
+        "N": 4096,
+        "h": 64,
+        "k": 420,
+        "w": 0,
+        "max_autocorr_dev_from_k2_over_N": 21.07,
+        "p_single": 0.0009296145786248959,
+        "theo_declumped_indep": 0.97784,
+        "emp_contiguous": 0.05867,
+        "emp_declumped_random_I": 0.96933,
+        "boost_declumped_over_contiguous": 16.52,
+        "rel_err_vs_indep": 0.0087
+      },
+      {
+        "N": 4096,
+        "h": 64,
+        "k": 500,
+        "w": 0,
+        "max_autocorr_dev_from_k2_over_N": 26.96,
+        "p_single": 0.00022457905253315058,
+        "theo_declumped_indep": 0.60147,
+        "emp_contiguous": 0.01667,
+        "emp_declumped_random_I": 0.58933,
+        "boost_declumped_over_contiguous": 35.36,
+        "rel_err_vs_indep": 0.0202
+      },
+      {
+        "N": 4096,
+        "h": 64,
+        "k": 700,
+        "w": 2,
+        "max_autocorr_dev_from_k2_over_N": 38.63,
+        "p_single": 0.0005755091858881588,
+        "theo_declumped_indep": 0.90539,
+        "emp_contiguous": 0.028,
+        "emp_declumped_random_I": 0.894,
+        "boost_declumped_over_contiguous": 31.93,
+        "rel_err_vs_indep": 0.0126
+      },
+      {
+        "N": 4096,
+        "h": 64,
+        "k": 960,
+        "w": 4,
+        "max_autocorr_dev_from_k2_over_N": 46.0,
+        "p_single": 0.0002426455079571391,
+        "theo_declumped_indep": 0.62991,
+        "emp_contiguous": 0.014,
+        "emp_declumped_random_I": 0.64467,
+        "boost_declumped_over_contiguous": 46.05,
+        "rel_err_vs_indep": 0.0234
+      }
+    ],
+    "joint_mitm_split_cases": [
+      {
+        "k1": 600,
+        "w1": 3,
+        "k2": 250,
+        "w2": 1,
+        "theo_declumped_joint": 0.80557,
+        "emp_contiguous_joint": 0.03333,
+        "emp_declumped_joint": 0.79867,
+        "boost_joint": 23.96,
+        "rel_err_joint": 0.0086
+      },
+      {
+        "k1": 750,
+        "w1": 4,
+        "k2": 300,
+        "w2": 1,
+        "theo_declumped_joint": 0.26366,
+        "emp_contiguous_joint": 0.008,
+        "emp_declumped_joint": 0.274,
+        "boost_joint": 34.25,
+        "rel_err_joint": 0.0392
+      },
+      {
+        "k1": 500,
+        "w1": 2,
+        "k2": 200,
+        "w2": 0,
+        "theo_declumped_joint": 0.6444,
+        "emp_contiguous_joint": 0.02867,
+        "emp_declumped_joint": 0.63867,
+        "boost_joint": 22.28,
+        "rel_err_joint": 0.0089
+      }
+    ]
+  },
+  "experimentB_live_recovery": {
+    "live_recoveries": [
+      {
+        "config": "Toy-RLWE-N32-h5",
+        "N": 32,
+        "q": 1000003,
+        "h": 5,
+        "k1": 10,
+        "k2": 8,
+        "n_lat": 14,
+        "max_dual_norm": 1787.69,
+        "sigma_dual_to_q_ratio": 0.002145,
+        "L1_entries_built_once": 201,
+        "N_times_L2_probes": 544,
+        "valid_shifts_in_instance": 16,
+        "candidates_checked": 1,
+        "recovered_exact_secret_slice": true,
+        "recovered_shift_j": 0,
+        "elapsed_ms": 698.1
+      },
+      {
+        "config": "Toy-RLWE-N48-h6",
+        "N": 48,
+        "q": 1000003,
+        "h": 6,
+        "k1": 18,
+        "k2": 14,
+        "n_lat": 16,
+        "max_dual_norm": 2479.06,
+        "sigma_dual_to_q_ratio": 0.002975,
+        "L1_entries_built_once": 649,
+        "N_times_L2_probes": 1392,
+        "valid_shifts_in_instance": 11,
+        "candidates_checked": 1,
+        "recovered_exact_secret_slice": true,
+        "recovered_shift_j": 7,
+        "elapsed_ms": 1096.4
+      }
+    ]
+  }
+}

@@ -1,0 +1,864 @@
+{
+  "nist_standards": [
+    {
+      "name": "ML-KEM-512",
+      "standard": "FIPS 203",
+      "nist_level": 1,
+      "aes_target_bits": 143,
+      "beta_usvp": 406,
+      "optimal_m": 485,
+      "lattice_dim_d": 998,
+      "d4f": 36.86,
+      "beta_sieve_d4f": 369.14,
+      "core_svp_classical_no_d4f": 118.75,
+      "core_svp_classical_d4f": 107.97,
+      "bdgl_required_ram_bits": 88.1,
+      "ram_constrained": [
+        {
+          "ram_cap_bits": 64,
+          "m_exp_allowed": 0.14215,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 80,
+          "m_exp_allowed": 0.18549,
+          "bdgl_fits": false,
+          "pub_sota_bits": 123.43,
+          "our_sota_bits": 117.64,
+          "bits_eroded_vs_CL23_HKL18": 5.79,
+          "pub_exp": 0.33437,
+          "our_exp": 0.31868
+        },
+        {
+          "ram_cap_bits": 96,
+          "m_exp_allowed": 0.22883,
+          "bdgl_fits": true,
+          "pub_sota_bits": 107.97,
+          "our_sota_bits": 107.97,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 112,
+          "m_exp_allowed": 0.27218,
+          "bdgl_fits": true,
+          "pub_sota_bits": 107.97,
+          "our_sota_bits": 107.97,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 128,
+          "m_exp_allowed": 0.31552,
+          "bdgl_fits": true,
+          "pub_sota_bits": 107.97,
+          "our_sota_bits": 107.97,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 144,
+          "m_exp_allowed": 0.35887,
+          "bdgl_fits": true,
+          "pub_sota_bits": 107.97,
+          "our_sota_bits": 107.97,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 160,
+          "m_exp_allowed": 0.40221,
+          "bdgl_fits": true,
+          "pub_sota_bits": 107.97,
+          "our_sota_bits": 107.97,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        }
+      ]
+    },
+    {
+      "name": "ML-KEM-768",
+      "standard": "FIPS 203",
+      "nist_level": 3,
+      "aes_target_bits": 207,
+      "beta_usvp": 624,
+      "optimal_m": 658,
+      "lattice_dim_d": 1427,
+      "d4f": 49.89,
+      "beta_sieve_d4f": 574.11,
+      "core_svp_classical_no_d4f": 182.51,
+      "core_svp_classical_d4f": 167.92,
+      "bdgl_required_ram_bits": 131.3,
+      "ram_constrained": [
+        {
+          "ram_cap_bits": 64,
+          "m_exp_allowed": 0.09029,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 80,
+          "m_exp_allowed": 0.11816,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 96,
+          "m_exp_allowed": 0.14603,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 112,
+          "m_exp_allowed": 0.17389,
+          "bdgl_fits": false,
+          "pub_sota_bits": 216.21,
+          "our_sota_bits": 203.73,
+          "bits_eroded_vs_CL23_HKL18": 12.48,
+          "pub_exp": 0.3766,
+          "our_exp": 0.35486
+        },
+        {
+          "ram_cap_bits": 128,
+          "m_exp_allowed": 0.20176,
+          "bdgl_fits": false,
+          "pub_sota_bits": 172.22,
+          "our_sota_bits": 171.07,
+          "bits_eroded_vs_CL23_HKL18": 1.15,
+          "pub_exp": 0.29998,
+          "our_exp": 0.29797
+        },
+        {
+          "ram_cap_bits": 144,
+          "m_exp_allowed": 0.22963,
+          "bdgl_fits": true,
+          "pub_sota_bits": 167.92,
+          "our_sota_bits": 167.92,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 160,
+          "m_exp_allowed": 0.2575,
+          "bdgl_fits": true,
+          "pub_sota_bits": 167.92,
+          "our_sota_bits": 167.92,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        }
+      ]
+    },
+    {
+      "name": "ML-KEM-1024",
+      "standard": "FIPS 203",
+      "nist_level": 5,
+      "aes_target_bits": 272,
+      "beta_usvp": 874,
+      "optimal_m": 842,
+      "lattice_dim_d": 1867,
+      "d4f": 63.89,
+      "beta_sieve_d4f": 810.11,
+      "core_svp_classical_no_d4f": 255.63,
+      "core_svp_classical_d4f": 236.94,
+      "bdgl_required_ram_bits": 180.8,
+      "ram_constrained": [
+        {
+          "ram_cap_bits": 64,
+          "m_exp_allowed": 0.06337,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 80,
+          "m_exp_allowed": 0.08312,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 96,
+          "m_exp_allowed": 0.10287,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 112,
+          "m_exp_allowed": 0.12262,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 128,
+          "m_exp_allowed": 0.14237,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 144,
+          "m_exp_allowed": 0.16212,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": 336.95,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": 0.41594
+        },
+        {
+          "ram_cap_bits": 160,
+          "m_exp_allowed": 0.18187,
+          "bdgl_fits": false,
+          "pub_sota_bits": 280.28,
+          "our_sota_bits": 264.25,
+          "bits_eroded_vs_CL23_HKL18": 16.03,
+          "pub_exp": 0.34598,
+          "our_exp": 0.32619
+        }
+      ]
+    },
+    {
+      "name": "ML-DSA-44",
+      "standard": "FIPS 204",
+      "nist_level": 2,
+      "aes_target_bits": 143,
+      "beta_usvp": 424,
+      "optimal_m": 977,
+      "lattice_dim_d": 2002,
+      "d4f": 37.98,
+      "beta_sieve_d4f": 386.02,
+      "core_svp_classical_no_d4f": 124.01,
+      "core_svp_classical_d4f": 112.9,
+      "bdgl_required_ram_bits": 91.7,
+      "ram_constrained": [
+        {
+          "ram_cap_bits": 64,
+          "m_exp_allowed": 0.13576,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 80,
+          "m_exp_allowed": 0.17721,
+          "bdgl_fits": false,
+          "pub_sota_bits": 141.17,
+          "our_sota_bits": 130.99,
+          "bits_eroded_vs_CL23_HKL18": 10.18,
+          "pub_exp": 0.36572,
+          "our_exp": 0.33934
+        },
+        {
+          "ram_cap_bits": 96,
+          "m_exp_allowed": 0.21866,
+          "bdgl_fits": true,
+          "pub_sota_bits": 112.9,
+          "our_sota_bits": 112.9,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 112,
+          "m_exp_allowed": 0.26011,
+          "bdgl_fits": true,
+          "pub_sota_bits": 112.9,
+          "our_sota_bits": 112.9,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 128,
+          "m_exp_allowed": 0.30156,
+          "bdgl_fits": true,
+          "pub_sota_bits": 112.9,
+          "our_sota_bits": 112.9,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 144,
+          "m_exp_allowed": 0.34301,
+          "bdgl_fits": true,
+          "pub_sota_bits": 112.9,
+          "our_sota_bits": 112.9,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 160,
+          "m_exp_allowed": 0.38446,
+          "bdgl_fits": true,
+          "pub_sota_bits": 112.9,
+          "our_sota_bits": 112.9,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        }
+      ]
+    },
+    {
+      "name": "ML-DSA-65",
+      "standard": "FIPS 204",
+      "nist_level": 3,
+      "aes_target_bits": 207,
+      "beta_usvp": 624,
+      "optimal_m": 1316,
+      "lattice_dim_d": 2597,
+      "d4f": 49.89,
+      "beta_sieve_d4f": 574.11,
+      "core_svp_classical_no_d4f": 182.51,
+      "core_svp_classical_d4f": 167.92,
+      "bdgl_required_ram_bits": 131.3,
+      "ram_constrained": [
+        {
+          "ram_cap_bits": 64,
+          "m_exp_allowed": 0.09029,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 80,
+          "m_exp_allowed": 0.11816,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 96,
+          "m_exp_allowed": 0.14603,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 112,
+          "m_exp_allowed": 0.17389,
+          "bdgl_fits": false,
+          "pub_sota_bits": 216.21,
+          "our_sota_bits": 203.73,
+          "bits_eroded_vs_CL23_HKL18": 12.48,
+          "pub_exp": 0.3766,
+          "our_exp": 0.35486
+        },
+        {
+          "ram_cap_bits": 128,
+          "m_exp_allowed": 0.20176,
+          "bdgl_fits": false,
+          "pub_sota_bits": 172.22,
+          "our_sota_bits": 171.07,
+          "bits_eroded_vs_CL23_HKL18": 1.15,
+          "pub_exp": 0.29998,
+          "our_exp": 0.29797
+        },
+        {
+          "ram_cap_bits": 144,
+          "m_exp_allowed": 0.22963,
+          "bdgl_fits": true,
+          "pub_sota_bits": 167.92,
+          "our_sota_bits": 167.92,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 160,
+          "m_exp_allowed": 0.2575,
+          "bdgl_fits": true,
+          "pub_sota_bits": 167.92,
+          "our_sota_bits": 167.92,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        }
+      ]
+    },
+    {
+      "name": "ML-DSA-87",
+      "standard": "FIPS 204",
+      "nist_level": 5,
+      "aes_target_bits": 272,
+      "beta_usvp": 863,
+      "optimal_m": 1705,
+      "lattice_dim_d": 3498,
+      "d4f": 63.29,
+      "beta_sieve_d4f": 799.71,
+      "core_svp_classical_no_d4f": 252.41,
+      "core_svp_classical_d4f": 233.9,
+      "bdgl_required_ram_bits": 178.6,
+      "ram_constrained": [
+        {
+          "ram_cap_bits": 64,
+          "m_exp_allowed": 0.06422,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 80,
+          "m_exp_allowed": 0.08423,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 96,
+          "m_exp_allowed": 0.10423,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 112,
+          "m_exp_allowed": 0.12424,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 128,
+          "m_exp_allowed": 0.14425,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 144,
+          "m_exp_allowed": 0.16426,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": 332.63,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": 0.41594
+        },
+        {
+          "ram_cap_bits": 160,
+          "m_exp_allowed": 0.18426,
+          "bdgl_fits": false,
+          "pub_sota_bits": 270.55,
+          "our_sota_bits": 256.75,
+          "bits_eroded_vs_CL23_HKL18": 13.8,
+          "pub_exp": 0.33832,
+          "our_exp": 0.32105
+        }
+      ]
+    },
+    {
+      "name": "FN-DSA-512 (KeyRec)",
+      "standard": "FIPS 206",
+      "nist_level": 1,
+      "aes_target_bits": 143,
+      "beta_usvp": 481,
+      "optimal_m": 512,
+      "lattice_dim_d": 1024,
+      "d4f": 41.45,
+      "beta_sieve_d4f": 439.55,
+      "core_svp_classical_no_d4f": 140.68,
+      "core_svp_classical_d4f": 128.56,
+      "bdgl_required_ram_bits": 103.0,
+      "ram_constrained": [
+        {
+          "ram_cap_bits": 64,
+          "m_exp_allowed": 0.1188,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 80,
+          "m_exp_allowed": 0.1552,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": 197.66,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": 0.4497
+        },
+        {
+          "ram_cap_bits": 96,
+          "m_exp_allowed": 0.19161,
+          "bdgl_fits": false,
+          "pub_sota_bits": 139.75,
+          "our_sota_bits": 135.82,
+          "bits_eroded_vs_CL23_HKL18": 3.93,
+          "pub_exp": 0.31793,
+          "our_exp": 0.30899
+        },
+        {
+          "ram_cap_bits": 112,
+          "m_exp_allowed": 0.22801,
+          "bdgl_fits": true,
+          "pub_sota_bits": 128.56,
+          "our_sota_bits": 128.56,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 128,
+          "m_exp_allowed": 0.26441,
+          "bdgl_fits": true,
+          "pub_sota_bits": 128.56,
+          "our_sota_bits": 128.56,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 144,
+          "m_exp_allowed": 0.30081,
+          "bdgl_fits": true,
+          "pub_sota_bits": 128.56,
+          "our_sota_bits": 128.56,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 160,
+          "m_exp_allowed": 0.33721,
+          "bdgl_fits": true,
+          "pub_sota_bits": 128.56,
+          "our_sota_bits": 128.56,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        }
+      ]
+    },
+    {
+      "name": "FN-DSA-512 (Forgery)",
+      "standard": "FIPS 206",
+      "nist_level": 1,
+      "aes_target_bits": 143,
+      "beta_usvp": 416,
+      "optimal_m": 512,
+      "lattice_dim_d": 1024,
+      "d4f": 37.48,
+      "beta_sieve_d4f": 378.52,
+      "core_svp_classical_no_d4f": 121.67,
+      "core_svp_classical_d4f": 110.71,
+      "bdgl_required_ram_bits": 90.1,
+      "ram_constrained": [
+        {
+          "ram_cap_bits": 64,
+          "m_exp_allowed": 0.13853,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 80,
+          "m_exp_allowed": 0.1808,
+          "bdgl_fits": false,
+          "pub_sota_bits": 132.27,
+          "our_sota_bits": 124.44,
+          "bits_eroded_vs_CL23_HKL18": 7.83,
+          "pub_exp": 0.34944,
+          "our_exp": 0.32877
+        },
+        {
+          "ram_cap_bits": 96,
+          "m_exp_allowed": 0.22307,
+          "bdgl_fits": true,
+          "pub_sota_bits": 110.71,
+          "our_sota_bits": 110.71,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 112,
+          "m_exp_allowed": 0.26534,
+          "bdgl_fits": true,
+          "pub_sota_bits": 110.71,
+          "our_sota_bits": 110.71,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 128,
+          "m_exp_allowed": 0.30761,
+          "bdgl_fits": true,
+          "pub_sota_bits": 110.71,
+          "our_sota_bits": 110.71,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 144,
+          "m_exp_allowed": 0.34988,
+          "bdgl_fits": true,
+          "pub_sota_bits": 110.71,
+          "our_sota_bits": 110.71,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        },
+        {
+          "ram_cap_bits": 160,
+          "m_exp_allowed": 0.39215,
+          "bdgl_fits": true,
+          "pub_sota_bits": 110.71,
+          "our_sota_bits": 110.71,
+          "bits_eroded_vs_CL23_HKL18": 0.0,
+          "pub_exp": 0.29248,
+          "our_exp": 0.29248
+        }
+      ]
+    },
+    {
+      "name": "FN-DSA-1024 (KeyRec)",
+      "standard": "FIPS 206",
+      "nist_level": 5,
+      "aes_target_bits": 272,
+      "beta_usvp": 973,
+      "optimal_m": 1024,
+      "lattice_dim_d": 2048,
+      "d4f": 69.24,
+      "beta_sieve_d4f": 903.76,
+      "core_svp_classical_no_d4f": 284.58,
+      "core_svp_classical_d4f": 264.33,
+      "bdgl_required_ram_bits": 200.4,
+      "ram_constrained": [
+        {
+          "ram_cap_bits": 64,
+          "m_exp_allowed": 0.05663,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 80,
+          "m_exp_allowed": 0.07433,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 96,
+          "m_exp_allowed": 0.09204,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 112,
+          "m_exp_allowed": 0.10974,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 128,
+          "m_exp_allowed": 0.12745,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 144,
+          "m_exp_allowed": 0.14515,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 160,
+          "m_exp_allowed": 0.16285,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": 375.91,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": 0.41594
+        }
+      ]
+    },
+    {
+      "name": "FN-DSA-1024 (Forgery)",
+      "standard": "FIPS 206",
+      "nist_level": 5,
+      "aes_target_bits": 272,
+      "beta_usvp": 956,
+      "optimal_m": 1024,
+      "lattice_dim_d": 2048,
+      "d4f": 68.33,
+      "beta_sieve_d4f": 887.67,
+      "core_svp_classical_no_d4f": 279.61,
+      "core_svp_classical_d4f": 259.63,
+      "bdgl_required_ram_bits": 197.0,
+      "ram_constrained": [
+        {
+          "ram_cap_bits": 64,
+          "m_exp_allowed": 0.05769,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 80,
+          "m_exp_allowed": 0.07571,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 96,
+          "m_exp_allowed": 0.09374,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 112,
+          "m_exp_allowed": 0.11176,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 128,
+          "m_exp_allowed": 0.12978,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": null,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": null
+        },
+        {
+          "ram_cap_bits": 144,
+          "m_exp_allowed": 0.14781,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": 399.18,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": 0.4497
+        },
+        {
+          "ram_cap_bits": 160,
+          "m_exp_allowed": 0.16583,
+          "bdgl_fits": false,
+          "pub_sota_bits": null,
+          "our_sota_bits": 369.21,
+          "bits_eroded_vs_CL23_HKL18": null,
+          "pub_exp": null,
+          "our_exp": 0.41594
+        }
+      ]
+    }
+  ]
+}

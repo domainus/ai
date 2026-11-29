@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cryptanalytic Erosion of Standardized FHE & NIST PQC Margins</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.45;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .panel-sub {
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+  }
+  .leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  svg {
+    width: 100%;
+    display: block;
+    overflow: visible;
+  }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 520px) {
+    .kpis { grid-template-columns: 1fr; }
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 12px 14px;
+  }
+  .kpi-val {
+    font-family: var(--font-mono, monospace);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+  .kpi-label {
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    margin-top: 2px;
+  }
+  .kpi-delta {
+    font-family: var(--font-mono, monospace);
+    font-size: 11.5px;
+    color: var(--destructive);
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="stack">
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-val">107.6 bits</div>
+      <div class="kpi-label">HEStd-128 FHE (N=2¹⁵, Q=779b, h=192)</div>
+      <div class="kpi-delta">-6.4b vs Hou–Jiang '26 · -22.0b vs uSVP</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val">70.4 bits</div>
+      <div class="kpi-label">CKKS Bootstrapping (N=2¹⁵, Q=881b, h=64)</div>
+      <div class="kpi-delta">-11.2b vs Hou–Jiang '26 · -41.1b vs uSVP</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val">-12.5 to -16.0b</div>
+      <div class="kpi-label">NIST FIPS 203/204 RAM-Capped Margin</div>
+      <div class="kpi-delta">ML-KEM-768/1024 & ML-DSA-65 below L3/L5</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Standardized Sparse Ring-LWE (FHE): Classical Bit-Security Erosion</div>
+      <div class="panel-sub">Theorem 6 + 7 (Correlation-Free Union Bound, single RLWE sample)</div>
+    </div>
+    <div class="legend">
+      <span class="leg-item"><span class="swatch" style="background:var(--chart-1)"></span>Primal uSVP</span>
+      <span class="leg-item"><span class="swatch" style="background:var(--chart-2)"></span>Std Dual-MITM</span>
+      <span class="leg-item"><span class="swatch" style="background:var(--chart-3)"></span>Hou–Jiang (CRYPTO '26)</span>
+      <span class="leg-item"><span class="swatch" style="background:var(--destructive)"></span>Our Dual-Hash Ring-Asym-MITM</span>
+    </div>
+    <svg id="fhe-chart" viewBox="0 0 680 285" style="height:285px"></svg>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">NIST PQC Lattice Standards: RAM-Constrained Security Margin Erosion</div>
+      <div class="panel-sub">Published [CL23]/[HKL18] vs Our 1D Antipodal 4-Merge (γₐ = +1)</div>
+    </div>
+    <div class="legend">
+      <span class="leg-item"><span class="swatch" style="background:var(--chart-2)"></span>Published [CL23]/[HKL18]</span>
+      <span class="leg-item"><span class="swatch" style="background:var(--destructive)"></span>Our 1D Antipodal 4-Merge</span>
+      <span class="leg-item"><span class="swatch" style="background:var(--warning)"></span>NIST Category Target (AES-128/192/256)</span>
+    </div>
+    <svg id="nist-chart" viewBox="0 0 680 235" style="height:235px"></svg>
+  </div>
+</div>
+
+<script>
+const svgNS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, text) {
+  const n = document.createElementNS(svgNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, String(v));
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+// Chart 1: FHE Standards horizontal grouped bars
+const fheData = [
+  { name: "HEStd-128 (2¹⁵, Q779, h192)", usvp: 129.6, std: 119.2, hj: 114.0, ours: 107.6 },
+  { name: "CKKS-Boot (2¹⁶, Q1770, h192)", usvp: 111.8, std: 106.0, hj: 100.3, ours: 94.5 },
+  { name: "CKKS-Boot (2¹⁵, Q881, h192)", usvp: 111.4, std: 105.8, hj: 99.9, ours: 94.5 },
+  { name: "CKKS-Boot (2¹⁵, Q881, h128)", usvp: 111.4, std: 98.3, hj: 94.9, ours: 87.1 },
+  { name: "OpenFHE (2¹⁴, Q438, h128)", usvp: 111.0, std: 98.6, hj: 94.4, ours: 87.2 },
+  { name: "CKKS-Boot (2¹⁵, Q881, h64)", usvp: 111.4, std: 82.1, hj: 81.5, ours: 70.4 },
+  { name: "HElib (2¹⁴, Q438, h64)", usvp: 110.7, std: 81.2, hj: 80.8, ours: 70.0 },
+];
+
+(function drawFHE() {
+  const svg = document.getElementById("fhe-chart");
+  const left = 195, right = 650, top = 12, rowH = 36, minV = 55, maxV = 136;
+  const x = v => left + ((v - minV) / (maxV - minV)) * (right - left);
+
+  // Grid lines
+  for (const tick of [60, 80, 100, 120, 128]) {
+    const tx = x(tick);
+    const is128 = tick === 128;
+    svg.appendChild(el("line", {
+      x1: tx, y1: top, x2: tx, y2: top + fheData.length * rowH,
+      stroke: is128 ? "var(--warning)" : "var(--border)",
+      "stroke-width": is128 ? 1.5 : 1,
+      "stroke-dasharray": is128 ? "4 3" : "2 3",
+    }));
+    svg.appendChild(el("text", {
+      x: tx, y: top + fheData.length * rowH + 16,
+      "text-anchor": "middle",
+      "font-size": 10.5,
+      "font-family": "var(--font-mono, monospace)",
+      fill: is128 ? "var(--warning)" : "var(--muted-foreground)",
+      "font-weight": is128 ? 700 : 400,
+    }, tick + "b"));
+  }
+
+  fheData.forEach((d, idx) => {
+    const y0 = top + idx * rowH + 4;
+    svg.appendChild(el("text", {
+      x: left - 8, y: y0 + 16,
+      "text-anchor": "end", "font-size": 11, fill: "var(--foreground)",
+    }, d.name));
+
+    const bars = [
+      { v: d.usvp, c: "var(--chart-1)", dy: 0 },
+      { v: d.std,  c: "var(--chart-2)", dy: 6.5 },
+      { v: d.hj,   c: "var(--chart-3)", dy: 13 },
+      { v: d.ours, c: "var(--destructive)", dy: 19.5 },
+    ];
+    bars.forEach(b => {
+      svg.appendChild(el("rect", {
+        x: left, y: y0 + b.dy, width: Math.max(2, x(b.v) - left), height: 5.5,
+        rx: 2, fill: b.c,
+      }));
+    });
+    const delta = (d.hj - d.ours).toFixed(1);
+    svg.appendChild(el("text", {
+      x: x(d.ours) + 5, y: y0 + 25.5,
+      "font-size": 10, "font-family": "var(--font-mono, monospace)",
+      "font-weight": 700, fill: "var(--destructive)",
+    }, `${d.ours.toFixed(1)}b (-${delta}b)`));
+  });
+})();
+
+// Chart 2: NIST PQC RAM-Constrained Erosion
+const nistData = [
+  { name: "ML-KEM-512 (2⁸⁰ RAM)", pub: 123.43, ours: 117.64, target: 143 },
+  { name: "FN-DSA-512 Forg (2⁸⁰)", pub: 132.27, ours: 124.44, target: 143 },
+  { name: "ML-DSA-44 (2⁸⁰ RAM)", pub: 141.17, ours: 130.99, target: 143 },
+  { name: "ML-KEM-768 / DSA-65 (2¹¹²)", pub: 216.21, ours: 203.73, target: 207 },
+  { name: "ML-DSA-87 (2¹⁶⁰ RAM)", pub: 270.55, ours: 256.75, target: 272 },
+  { name: "ML-KEM-1024 (2¹⁶⁰ RAM)", pub: 280.28, ours: 264.25, target: 272 },
+];
+
+(function drawNIST() {
+  const svg = document.getElementById("nist-chart");
+  const left = 195, right = 635, top = 8, rowH = 34, minV = 100, maxV = 295;
+  const x = v => left + ((v - minV) / (maxV - minV)) * (right - left);
+
+  for (const tick of [120, 143, 180, 207, 240, 272]) {
+    const tx = x(tick);
+    const isTarget = tick === 143 || tick === 207 || tick === 272;
+    svg.appendChild(el("line", {
+      x1: tx, y1: top, x2: tx, y2: top + nistData.length * rowH,
+      stroke: isTarget ? "var(--warning)" : "var(--border)",
+      "stroke-width": isTarget ? 1.3 : 1,
+      "stroke-dasharray": isTarget ? "4 3" : "2 3",
+    }));
+    svg.appendChild(el("text", {
+      x: tx, y: top + nistData.length * rowH + 16,
+      "text-anchor": "middle", "font-size": 10.5,
+      "font-family": "var(--font-mono, monospace)",
+      fill: isTarget ? "var(--warning)" : "var(--muted-foreground)",
+      "font-weight": isTarget ? 700 : 400,
+    }, tick + "b"));
+  }
+
+  nistData.forEach((d, idx) => {
+    const y0 = top + idx * rowH + 5;
+    svg.appendChild(el("text", {
+      x: left - 8, y: y0 + 14,
+      "text-anchor": "end", "font-size": 11, fill: "var(--foreground)",
+    }, d.name));
+    svg.appendChild(el("rect", {
+      x: left, y: y0, width: x(d.pub) - left, height: 8.5, rx: 2, fill: "var(--chart-2)",
+    }));
+    svg.appendChild(el("rect", {
+      x: left, y: y0 + 11, width: x(d.ours) - left, height: 8.5, rx: 2, fill: "var(--destructive)",
+    }));
+    const diff = (d.pub - d.ours).toFixed(1);
+    svg.appendChild(el("text", {
+      x: x(d.pub) + 5, y: y0 + 14,
+      "font-size": 10, "font-family": "var(--font-mono, monospace)",
+      "font-weight": 700, fill: "var(--destructive)",
+    }, `-${diff}b`));
+  });
+})();
+</script>
+</body>
+</html>
