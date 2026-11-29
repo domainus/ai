@@ -2,6 +2,8 @@
 
 All three runs used clean source commit `7eacbb6516ef71d8ff19f63c723b861d3dd799fb` under `caffeinate -dimsu`. The baseline suite passed 82 tests. The final suite passed 101 tests with zero skips. Each of the 82 power snapshots recorded AC power, battery at 80% without charging, a closed lid, and no thermal or performance warning. The per-sample wall-clock check flagged zero of 5,140 timed calls. These are Tier-1 results.
 
+At 4096² with the lid closed (`AppleClamshellState = Yes`), absolute latency rose within each case. Across rows, the median increase from the first five blocks to the last five was 10.5% in FP16 and 8.5% in BF16. Median Spearman correlation with block index was +0.80 and +0.85, respectively. Pairing arms in the same block limited median ratio drift to 1.4% or less. The absolute times include this thermal ramp. GPU clock and power were not sampled.
+
 At 4096×4096 FP16, Metal SS3_54 lowered median relative polar error from 0.1259 to 0.0539 compared with Metal PS3_55. Its median paired speed relative to PS3_55 was 0.89×. The dense BF16 SS3_35 implementation keeps the folded affine sum in FP32 until the BF16 buffer write to pass the coherent rank-one gate.
 
 ## Primitive ratios
@@ -95,3 +97,28 @@ The FP32 run requested Metal on the command line. Every baseline method ran dens
 | 2048×2048 | 5 | 0 | 0 | 0 | 0 |
 
 Raw data and commands are in the [primitive](../results/m5_max_primitives_cycle3.json), [paired A/B](../results/m5_max_ab_ss3_cycle3.json), and [FP32 gate](../results/m5_max_fp32_gate_check_cycle3.json) files.
+
+## Cycle 2 audit follow-up at the end of Cycle 3
+
+| Finding | Live evidence |
+|---|---|
+| F2, F4, L5 | The [A/B run](../results/m5_max_ab_ss3_cycle3.json) paired arms within 60 timed blocks per method, dtype and shape, across three seeds. All 192 rows passed. The sample-level sleep flag stayed false. All snapshots recorded a closed lid, AC power at 80% and no warning. An open-lid replication remains outstanding. |
+| F5 | The [primitive script](../research/polar_opt/bench_mlx_primitives.py) generated [60 measurements](../results/m5_max_primitives_cycle3.json) over 12 cases with five warmups and 20 timed blocks. All custom primitives selected the 64-tile kernel. |
+| F1, F3, F8 | All ten [FP32 rows](../results/m5_max_fp32_gate_check_cycle3.json) stayed dense with null tile fields. At 2048×2048, the paired PS3_55 speedup over Polar Express was 0.88× in dense FP32 and 1.80× in each low-precision Metal run. |
+
+## Cycle 4 post-audit hardening and live M5 Max verification · 2026-11-29 UTC
+
+Implementation commit `fe4737968408566e16be04ba1c64cbdeedd29f5b` accumulates the fallback Gram and affine sum in FP32 and rounds once at store. Normalization now divides in the scaled domain for finite inputs whose norm exceeds the FP32 range. Metal dispatch checks both input and square-output element counts. The live suite covered forced shader fallback, the coherent rank-one BF16 sweep and tall-input orientation. It passed 109 tests with 0 skipped and 0 failed. On the same Mac, a CPU-only environment without MLX or Torch passed 59 tests with 13 skipped and 0 failed. Twelve skips required Metal and one required Torch.
+
+The [tall-input run](../results/m5_max_tall_cycle4.json) used the five Cycle 3 A/B methods, with SS3_54 and SS3_53 gated in BF16. Each case used seed 0, five warmup blocks and ten interleaved timed blocks under `caffeinate -dimsu`. The JSON records the clean implementation commit and source SHA-256. Each cell below gives the median within-block dense latency divided by Metal latency. Ratios above 1 favor Metal.
+
+| Input shape | Dtype | Polar Express | PS3_55 | SS3_54 | SS3_53 | SS3_35 |
+|---|---|---:|---:|---:|---:|---:|
+| 2048×512 | FP16 | 1.04× | 1.36× | 1.18× | 1.17× | 1.06× |
+| 2048×512 | BF16 | 0.96× | 1.25× | gated | gated | 1.11× |
+| 4096×1024 | FP16 | 1.14× | 1.61× | 1.46× | 1.33× | 1.39× |
+| 4096×1024 | BF16 | 1.17× | 1.70× | gated | gated | 1.53× |
+
+All 32 rows produced finite output and zero divergences against the FP64 SVD reference. The largest absolute difference in relative polar error between paired arms was 0.00171. All 16 Metal arms selected 64×64 SYRK tiles, and all 12 PS/SS Metal arms selected 64×64 fused tiles. No timed call triggered the sleep check. Timing still varied across blocks. Of 320 timed calls, 36 exceeded 1.5× their own row minimum. At 2048×512 BF16, the ten Polar Express ratios ranged from 0.61× to 1.49×.
+
+All ten power snapshots recorded `AppleClamshellState = Yes`, AC power at 80% without charging, and no thermal or performance warning. The open-lid 4096² replication remains open. This session ran only the two tall shapes.
