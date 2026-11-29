@@ -2588,18 +2588,26 @@ def test_integer_flags_are_refused_by_every_check(fixture, request, tmp_path):
 def test_complete_external_evidence_holds_exactly_the_expected_ids(v2_canonical, shakedown):
     for p in (v2_canonical, shakedown):
         want = b.expected_evidence_keys(p)
-        report = {k: "verified" if ids is None else dict.fromkeys(ids, "verified") for k, ids in want.items()}
+        report = {
+            **{k: "verified" if ids is None else dict.fromkeys(ids, "verified") for k, ids in want.items()},
+            "claims_sha256": b.external_evidence_digest(p),
+        }
         assert b.external_evidence_complete(report, p)
         assert len(report["checkpoints"]) == len(p["units"])
         for name, broken in _evidence_damage(report).items():
             assert not b.external_evidence_complete(broken, p), name
-    assert set(b.expected_evidence_keys(v2_canonical)) == {"test_access_log", "checkpoints", "superseded_receipts",
-                                                           "aborted_transcripts"}
-    assert set(b.expected_evidence_keys(shakedown)) == {"test_access_log", "checkpoints"}
+    assert set(b.expected_evidence_keys(v2_canonical)) == {"test_access_log", "claims_sha256", "checkpoints",
+                                                           "superseded_receipts", "aborted_transcripts"}
+    assert set(b.expected_evidence_keys(shakedown)) == {"test_access_log", "claims_sha256", "checkpoints"}
 
 
 def _evidence_damage(report):
-    out = {"absent_log": {**report, "test_access_log": "absent"}, "extra_section": {**report, "extra": {}}}
+    out = {
+        "absent_log": {**report, "test_access_log": "absent"},
+        "extra_section": {**report, "extra": {}},
+        "wrong_claims_sha256": {**report, "claims_sha256": "0" * 64},
+        "missing_claims_sha256": {k: v for k, v in report.items() if k != "claims_sha256"},
+    }
     for key, items in report.items():
         if not isinstance(items, dict):
             continue
@@ -2829,7 +2837,10 @@ def test_standalone_external_evidence_rejects_empty_or_duplicated_units(v2_canon
 def test_external_evidence_complete_rejects_stale_report_on_malformed_payload(v2_canonical, shakedown):
     for p in (v2_canonical, shakedown):
         want = b.expected_evidence_keys(p)
-        report = {k: "verified" if ids is None else dict.fromkeys(ids, "verified") for k, ids in want.items()}
+        report = {
+            **{k: "verified" if ids is None else dict.fromkeys(ids, "verified") for k, ids in want.items()},
+            "claims_sha256": b.external_evidence_digest(p),
+        }
         assert b.external_evidence_complete(report, p)
 
         empty = copy.deepcopy(p)
@@ -2851,9 +2862,34 @@ def test_external_evidence_complete_rejects_stale_report_on_malformed_payload(v2
             fseed["units"][0]["seed"] = bad_seed
             assert not b.external_evidence_complete(report, fseed)
 
+        edited_open = copy.deepcopy(p)
+        other_mode = next(m for m in b.MODES if m != edited_open["data"]["test_access"]["this_opening"]["primary_fp8_mode"])
+        edited_open["data"]["test_access"]["this_opening"]["primary_fp8_mode"] = other_mode
+        assert not b.external_evidence_complete(report, edited_open)
+
         bad_key_report = copy.deepcopy(report)
         bad_key_report["checkpoints"] = {1: "verified"}
         assert not b.external_evidence_complete(bad_key_report, p)
+
+    # Real shakedown checkpoints: swapping digests between units or altering a digest invalidates an earlier report.
+    out = b.recorded_args(shakedown["meta"]["argv"]).output
+    log = b.work_dir(out) / "c6_04_test_access_log.jsonl"
+    checkpoints = {preset: b.work_dir(out) / "checkpoints" for preset in shakedown["protocol"]["presets"]}
+    real_report = b.verify_external_evidence(shakedown, log_path=log, checkpoint_dirs=checkpoints)
+    assert b.external_evidence_complete(real_report, shakedown)
+
+    swapped = copy.deepcopy(shakedown)
+    d0 = swapped["units"][0]["training"]["checkpoint_file_sha256"]
+    d1 = swapped["units"][1]["training"]["checkpoint_file_sha256"]
+    swapped["units"][0]["training"]["checkpoint_file_sha256"] = d1
+    swapped["units"][1]["training"]["checkpoint_file_sha256"] = d0
+    assert not b.external_evidence_complete(real_report, swapped)
+    with pytest.raises(ValueError, match="SHA-256"):
+        b.verify_external_evidence(swapped, log_path=log, checkpoint_dirs=checkpoints)
+
+    edited = copy.deepcopy(shakedown)
+    edited["units"][0]["training"]["checkpoint_file_sha256"] = "f" * 64
+    assert not b.external_evidence_complete(real_report, edited)
 
 
 def test_float_and_bool_seeds_are_refused_by_validator_and_external_evidence(v2_canonical, shakedown, tmp_path):
@@ -2914,8 +2950,9 @@ def test_verify_external_evidence_validates_units_and_paths_before_hashing(v2_ca
 class _ExpandInferenceFP8Linear(_ParamFP8Linear):
     """Subclass with untouched/mutated expand() non-persistent buffers and an inference-mode scratch buffer."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, mutate_frozen_grad=True, **kwargs):
         super().__init__(*args, **kwargs)
+        self._mutate_frozen_grad = mutate_frozen_grad
         with torch.inference_mode():
             inf_scratch = torch.tensor([1.5, 2.5])
         self.register_buffer("scratch", inf_scratch, persistent=False)
@@ -2926,7 +2963,8 @@ class _ExpandInferenceFP8Linear(_ParamFP8Linear):
         if self._fail_extra:
             self.tag = "mutated_before_raise"
             self.new_attr = 42
-            self.frozen.requires_grad_(True)
+            if self._mutate_frozen_grad:
+                self.frozen.requires_grad_(True)
             with torch.inference_mode():
                 self.scratch.fill_(99.0)
             self.mut_exp[0] = 99.0
@@ -2960,6 +2998,38 @@ def test_cpu_failed_set_extra_state_rolls_back_expand_and_inference_buffers(assi
     assert _all_kept(layer, held) and layer.buffers_valid()
     assert layer.tag == "init" and not hasattr(layer, "new_attr")
     assert layer.frozen.requires_grad is False and incoming_param.requires_grad is True
+    assert torch.equal(layer.scratch, torch.tensor([1.5, 2.5]))
+    assert torch.equal(layer.untouched_exp, torch.full((4,), 3.5))
+    assert torch.equal(layer.mut_exp, torch.full((4,), 4.5))
+
+
+@pytest.mark.parametrize("inside_inference", [False, True])
+def test_cpu_failed_set_extra_state_rolls_back_incoming_inference_parameter(inside_inference):
+    codes, scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
+    layer = _ExpandInferenceFP8Linear(codes, scale, mode=f8m.TENSOR_DYN, fail_extra=True, mutate_frozen_grad=False)
+    held = _all_held(layer)
+    other_codes, other_scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
+    with torch.inference_mode():
+        incoming_param = nn.Parameter(torch.full((2,), 8.0), requires_grad=True)
+    state = {
+        "weight_bytes": other_codes.view(torch.uint8).clone(),
+        "weight_scale": other_scale.clone(),
+        "calibration": torch.arange(4.0) + 11.0,
+        "cal": torch.tensor(12.0),
+        "frozen": incoming_param,
+        "_extra_state": {"tag": "new"},
+    }
+    if inside_inference:
+        with torch.inference_mode():
+            with pytest.raises(RuntimeError, match="mutated expand and inference buffers"):
+                layer.load_state_dict(state, assign=True)
+    else:
+        with pytest.raises(RuntimeError, match="mutated expand and inference buffers"):
+            layer.load_state_dict(state, assign=True)
+    assert _all_kept(layer, held) and layer.buffers_valid()
+    assert layer.tag == "init" and not hasattr(layer, "new_attr")
+    assert layer.frozen.requires_grad is False
+    assert incoming_param.is_inference() is True and incoming_param.requires_grad is True
     assert torch.equal(layer.scratch, torch.tensor([1.5, 2.5]))
     assert torch.equal(layer.untouched_exp, torch.full((4,), 3.5))
     assert torch.equal(layer.mut_exp, torch.full((4,), 4.5))

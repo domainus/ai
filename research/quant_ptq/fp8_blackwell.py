@@ -807,7 +807,8 @@ class FP8Linear(nn.Module):
                 values.append((view, saved, is_inf))
         seen_params, param_grads = set(), []
         for p in (*(v for v in given.values() if assign and isinstance(v, nn.Parameter)),
-                  *(p for p in parameters.values() if full_state and isinstance(p, nn.Parameter))):
+                  *(t for t in (*buffers.values(), *parameters.values())
+                    if full_state and isinstance(t, Tensor) and t.is_leaf)):
             if id(p) not in seen_params:
                 seen_params.add(id(p))
                 param_grads.append((p, p.requires_grad))
@@ -822,13 +823,18 @@ class FP8Linear(nn.Module):
             registry.update(held)
         self._non_persistent_buffers_set.clear()
         self._non_persistent_buffers_set.update(non_persistent)
-        for p, req in param_grads:
-            p.requires_grad_(req)
         for view, saved, is_inf in values:
             ctx = torch.inference_mode if (is_inf or torch.is_inference_mode_enabled()) else torch.no_grad
             with ctx():
                 if not torch.equal(view, saved):
                     view.copy_(saved)
+        for p, req in param_grads:
+            if p.requires_grad != req:
+                if p.is_inference():
+                    with torch.inference_mode():
+                        p.requires_grad_(req)
+                else:
+                    p.requires_grad_(req)
 
     def quantize_input(self, x2: Tensor) -> tuple[Tensor, Tensor]:
         return quantize_activation(x2, self.mode, self.input_scale)

@@ -1880,6 +1880,43 @@ def _validate_unit_identities(payload: dict, canonical: bool) -> list[dict]:
     return units
 
 
+def _external_evidence_claims(payload: dict, canonical: bool, units: list[dict]) -> dict:
+    """The exact external claims of ``payload`` verified by ``verify_external_evidence``: mode,
+    ``data.test_access`` (every key, requiring ``prior_openings`` list and ``this_opening`` dict), every
+    protocol unit's ``(preset, seed, training)`` record, and (canonical) the pinned superseded/aborted receipts."""
+    data = payload.get("data")
+    access = data.get("test_access") if isinstance(data, dict) else None
+    _require(isinstance(access, dict) and isinstance(access.get("prior_openings"), list)
+             and isinstance(access.get("this_opening"), dict),
+             "payload.data.test_access must hold prior_openings (list) and this_opening (dict)")
+    claims = {
+        "canonical": canonical,
+        "test_access": access,
+        "units": [[u["preset"], u["seed"], u["training"]] for u in units],
+    }
+    if canonical:
+        claims["superseded_receipts"] = list(SUPERSEDED_RECEIPTS)
+        claims["aborted_openings"] = list(ABORTED_OPENINGS)
+    return claims
+
+
+def _hash_external_claims(claims: dict) -> str:
+    try:
+        encoded = json.dumps(claims, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"external evidence claims are not finite JSON: {exc}") from None
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def external_evidence_digest(payload: dict) -> str:
+    """SHA-256 of the external claims of ``payload`` (``canonical``, ``data.test_access``, every unit's typed
+    identity and training record, and canonical receipts). Binds a ``verify_external_evidence`` report to the
+    exact payload claims it checked so a stale report cannot accept altered digests or openings."""
+    canonical = _result_flags(payload)
+    units = _validate_unit_identities(payload, canonical)
+    return _hash_external_claims(_external_evidence_claims(payload, canonical, units))
+
+
 def verify_external_evidence(payload: dict, *, log_path: Path | None = None, checkpoint_dirs: dict | None = None,
                              transcript_paths: dict | None = None, transcript_path: Path | None = None) -> dict:
     """Verify the retained files outside git after pre-hash validation of typed unit identities, checkpoint directory
@@ -1890,12 +1927,14 @@ def verify_external_evidence(payload: dict, *, log_path: Path | None = None, che
     aborted attempt and its transcript (``ABORTED_OPENINGS``; ``transcript_paths`` / ``transcript_path`` override the
     location, which is otherwise next to a given ``log_path`` or the repo path). Raises ``ValueError`` on a mismatch.
 
-    Returns ``{"test_access_log": ..., "checkpoints": {"preset/seed": ...}}`` with ``"verified"`` or ``"absent"``
-    values, and for a canonical result ``"superseded_receipts"`` and ``"aborted_transcripts"`` as well.
+    Returns ``{"test_access_log": ..., "claims_sha256": ..., "checkpoints": {"preset/seed": ...}}`` with
+    ``"verified"`` or ``"absent"`` item values (plus ``"superseded_receipts"`` and ``"aborted_transcripts"`` for
+    a canonical result), where ``"claims_sha256"`` binds the report to ``external_evidence_digest(payload)``.
     """
     canonical = _result_flags(payload)
     protocol = CANONICAL if canonical else SHAKEDOWN
     units = _validate_unit_identities(payload, canonical)
+    claims_sha256 = _hash_external_claims(_external_evidence_claims(payload, canonical, units))
     resolved_units, seen_paths, seen_inodes = [], set(), set()
     for u in units:
         default = protocol["presets"][u["preset"]]["checkpoint_dir"]
@@ -1916,7 +1955,7 @@ def verify_external_evidence(payload: dict, *, log_path: Path | None = None, che
         resolved_units.append((key, u, path))
     custom_log = log_path is not None
     log_path = ROOT / TEST_ACCESS_LOG_REPO_PATH if log_path is None else Path(log_path)
-    out = {"test_access_log": "absent", "checkpoints": {}}
+    out = {"test_access_log": "absent", "claims_sha256": claims_sha256, "checkpoints": {}}
     if canonical:
         if transcript_path is not None:
             transcript_paths = {**(transcript_paths or {}), ABORTED_OPENINGS[-1]["producer_sha"]: transcript_path}
@@ -1971,7 +2010,7 @@ def expected_evidence_keys(payload: dict) -> dict:
     (canonical) one entry per superseded receipt and per aborted transcript."""
     canonical = _result_flags(payload)
     protocol = CANONICAL if canonical else SHAKEDOWN
-    keys = {"test_access_log": None,
+    keys = {"test_access_log": None, "claims_sha256": None,
             "checkpoints": [f"{p}/{s}" for p in protocol["presets"] for s in protocol["seeds"]]}
     if canonical:
         keys["superseded_receipts"] = [f"{r['result_commit'][:7]}:{RESULT_REPO_PATH}" for r in SUPERSEDED_RECEIPTS]
@@ -1980,15 +2019,17 @@ def expected_evidence_keys(payload: dict) -> dict:
 
 
 def external_evidence_complete(report: dict, payload: dict) -> bool:
-    """Every item of a ``verify_external_evidence`` report is verified (none absent) and the report holds exactly
-    the expected items (``expected_evidence_keys``) for a payload with valid unit identities: no unit, receipt or
-    transcript is missing, malformed or unrelated."""
+    """Every item of a ``verify_external_evidence`` report is verified (none absent), the report holds exactly
+    the expected items (``expected_evidence_keys``), and ``report["claims_sha256"]`` matches
+    ``external_evidence_digest(payload)`` so a stale report cannot validate altered digests, openings or units."""
     want = expected_evidence_keys(payload)
     try:
-        _validate_unit_identities(payload, payload["canonical"])
+        claims_sha256 = external_evidence_digest(payload)
     except (ValueError, TypeError):
         return False
-    if not (isinstance(report, dict) and set(report) == set(want) and report["test_access_log"] == "verified"):
+    if not (isinstance(report, dict) and set(report) == set(want)
+            and report["test_access_log"] == "verified"
+            and type(report["claims_sha256"]) is str and report["claims_sha256"] == claims_sha256):
         return False
     return all(isinstance(report[k], dict) and all(type(x) is str for x in report[k])
                and sorted(report[k]) == sorted(ids) and len(ids) == len(set(ids))
