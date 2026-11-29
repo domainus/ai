@@ -882,18 +882,33 @@ def compute_murphy_e(
     sx = math.sqrt(skew)
     sy = 1.0 / sx
     k_pts = max(8, int(n_samples))
+    c_bin = math.pi / (2.0 * math.e * k_pts)
     tot = 0.0
     for k in range(k_pts):
         th = (k + 0.5) * math.pi / k_pts
-        x = R * sx * math.cos(th)
-        y = R * sy * math.sin(th)
+        ct = math.cos(th)
+        st = math.sin(th)
+        x = R * sx * ct
+        y = R * sy * st
+        dx = -R * sx * st
+        dy = R * sy * ct
         vf = 0.0
+        dfx = 0.0
+        dfy = 0.0
         for i, ci in enumerate(sf):
             if ci != 0.0:
                 vf += ci * (x ** i) * (y ** (df - i))
+                if i > 0:
+                    dfx += i * ci * (x ** (i - 1)) * (y ** (df - i))
+                if i < df:
+                    dfy += (df - i) * ci * (x ** i) * (y ** (df - 1 - i))
+        dvf = dfx * dx + dfy * dy
+        vf_eff = math.hypot(vf, c_bin * dvf)
         vg = sg[1] * x + sg[0] * y
-        ln_f = lf_sc + math.log(max(1e-300, abs(vf))) - ln_q + alpha_f
-        ln_g = lg_sc + math.log(max(1e-300, abs(vg))) + alpha_g
+        dvg = sg[1] * dx + sg[0] * dy
+        vg_eff = math.hypot(vg, c_bin * dvg)
+        ln_f = lf_sc + math.log(max(1e-300, vf_eff)) - ln_q + alpha_f
+        ln_g = lg_sc + math.log(max(1e-300, vg_eff)) + alpha_g
         ug = max(1.0, ln_g / ln_b0)
         uf = max(1.0, ln_f / ln_b1)
         tot += dickman_rho(ug) * dickman_rho(uf)
@@ -1277,7 +1292,7 @@ def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
                 332: (360000, 580000, 2048, 512),
                 344: (480000, 720000, 2048, 768),
                 352: (520000, 780000, 2048, 768),
-                368: (480000, 760000, 2048, 768),
+                368: (580000, 900000, 2048, 1024),
                 384: (520000, 820000, 2048, 1024),
             }
     elif mode in ("evolved_13_sq_1lp", "evolved_13_sq_2lp", "mnfs_v2"):

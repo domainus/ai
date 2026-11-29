@@ -317,17 +317,29 @@ static double ps_murphy_e_scaled(
     double inv_lnb1 = 1.0 / log(b1);
     double ln_q = log(q_avg);
     double sx = sqrt(skew), sy = 1.0 / sx;
+    const double c_bin = 3.14159265358979323846 / (2.0 * 2.71828182845904523536 * 128.0);
     double tot = 0.0;
     for (int k = 0; k < 128; ++k) {
-        double x = R * sx * g_cos128[k], y = R * sy * g_sin128[k];
+        double ct = g_cos128[k], st = g_sin128[k];
+        double x = R * sx * ct, y = R * sy * st;
+        double dx = -R * sx * st, dy = R * sy * ct;
         double xp[PS_MAX_COEFF], yp[PS_MAX_COEFF];
         xp[0] = 1.0; yp[0] = 1.0;
         for (int i = 1; i <= deg; ++i) { xp[i] = xp[i - 1] * x; yp[i] = yp[i - 1] * y; }
-        double vf = 0.0;
-        for (int i = 0; i <= deg; ++i) vf += sf[i] * xp[i] * yp[deg - i];
+        double vf = 0.0, dfx = 0.0, dfy = 0.0;
+        for (int i = 0; i <= deg; ++i) {
+            double ci = sf[i];
+            vf += ci * xp[i] * yp[deg - i];
+            if (i > 0) dfx += (double)i * ci * xp[i - 1] * yp[deg - i];
+            if (i < deg) dfy += (double)(deg - i) * ci * xp[i] * yp[deg - 1 - i];
+        }
+        double dvf = dfx * dx + dfy * dy;
+        double vf_eff = hypot(vf, c_bin * dvf);
         double vg = sg[1] * x + sg[0] * y;
-        double lnf = lsc_f + log(fmax(1e-300, fabs(vf))) - ln_q + alpha_f;
-        double lng = lsc_g + log(fmax(1e-300, fabs(vg)));
+        double dvg = sg[1] * dx + sg[0] * dy;
+        double vg_eff = hypot(vg, c_bin * dvg);
+        double lnf = lsc_f + log(fmax(1e-300, vf_eff)) - ln_q + alpha_f;
+        double lng = lsc_g + log(fmax(1e-300, vg_eff));
         double ug = fmax(1.0, lng * inv_lnb0);
         double uf = fmax(1.0, lnf * inv_lnb1);
         tot += ps_dickman_rho(ug) * ps_dickman_rho(uf);
@@ -345,7 +357,7 @@ static double ps_optimize_joint_skew(
     ps_scale_poly(g, 1, &lsc_g, sg);
     ps_scale_poly(f, deg, &lsc_f, sf);
 
-    double max_sk_lim = fmax(2048.0, fmin(160000.0, 0.14 * q_avg));
+    double max_sk_lim = fmax(2048.0, fmin(400000.0, 0.25 * q_avg));
     double lo_s = fmax(1.0, sk_seed / 16.0);
     if (lo_s > max_sk_lim * 0.5) lo_s = fmax(1.0, max_sk_lim * 0.1);
     double hi_s = fmin(max_sk_lim, fmax(sk_seed * 16.0, 4096.0));
@@ -741,7 +753,7 @@ int gnfs_polyselect_c(
     /* 1. Generate 23-smooth a_d pool */
     uint32_t ad_max = (bits <= 150) ? 12000U
                     : (degree == 4 ? (uint32_t)fmin(1ULL << 27, fmax(60000.0, pow(2.0, bits / 10.0)))
-                                   : (uint32_t)fmin(1ULL << 22, fmax(24000.0, pow(2.0, bits / 11.2))));
+                                   : (uint32_t)fmin((bits >= 320) ? (double)(1ULL << 23) : (double)(1ULL << 22), fmax(24000.0, pow(2.0, bits / 11.2))));
     uint32_t *ads = (uint32_t *)malloc(65536 * sizeof(uint32_t));
     if (!ads) { mpz_clear(N); return -2; }
     int n_ads = ps_gen_smooth_ads(ad_max, 60U, ads, 65536);
@@ -819,8 +831,10 @@ int gnfs_polyselect_c(
 
     /* 3. Pool A2: Kleinjung (2006) l1 = p1*p2 (bits >= 180) + Pool A3: Kleinjung (2008) l1 = p1*p2*p3 (bits >= 260) */
     int n_nm_keep = 0, n_nm3_keep = 0;
-    NMHit *nm_top = (NMHit *)calloc(320, sizeof(NMHit));
-    NMHit *nm3_top = (bits >= 260) ? (NMHit *)calloc(220, sizeof(NMHit)) : NULL;
+    int nm_cap = (bits >= 332) ? 480 : 320;
+    int nm3_cap = (bits >= 332) ? 360 : 220;
+    NMHit *nm_top = (NMHit *)calloc((size_t)nm_cap, sizeof(NMHit));
+    NMHit *nm3_top = (bits >= 260) ? (NMHit *)calloc((size_t)nm3_cap, sizeof(NMHit)) : NULL;
     if (bits >= 180 && nm_top) {
         int nm_primes[512], n_nmp = 0;
         for (int p = 31; p < 8500 && n_nmp < 460; p += 2) {
@@ -857,7 +871,7 @@ int gnfs_polyselect_c(
                 }
             }
         }
-        uint64_t l1_lo = 800ULL, l1_hi = (bits >= 240) ? 480000ULL : 120000ULL;
+        uint64_t l1_lo = 800ULL, l1_hi = (bits >= 332) ? 900000ULL : ((bits >= 240) ? 480000ULL : 120000ULL);
 
         #pragma omp parallel
         {
@@ -938,8 +952,8 @@ int gnfs_polyselect_c(
             #pragma omp critical(ps_nm_merge)
             {
                 for (int i = 0; i < n_loc; ++i) {
-                    if (n_nm_keep < 320 || loc[i].score < nm_top[319].score) {
-                        int pos = (n_nm_keep < 320) ? n_nm_keep++ : 319;
+                    if (n_nm_keep < nm_cap || loc[i].score < nm_top[nm_cap - 1].score) {
+                        int pos = (n_nm_keep < nm_cap) ? n_nm_keep++ : (nm_cap - 1);
                         nm_top[pos] = loc[i];
                         for (int k = pos; k > 0 && nm_top[k].score < nm_top[k - 1].score; --k) {
                             NMHit t = nm_top[k]; nm_top[k] = nm_top[k - 1]; nm_top[k - 1] = t;
@@ -1085,8 +1099,8 @@ int gnfs_polyselect_c(
                 #pragma omp critical(ps_nm3_merge)
                 {
                     for (int i = 0; i < n_loc3; ++i) {
-                        if (n_nm3_keep < 220 || loc3[i].score < nm3_top[219].score) {
-                            int pos = (n_nm3_keep < 220) ? n_nm3_keep++ : 219;
+                        if (n_nm3_keep < nm3_cap || loc3[i].score < nm3_top[nm3_cap - 1].score) {
+                            int pos = (n_nm3_keep < nm3_cap) ? n_nm3_keep++ : (nm3_cap - 1);
                             nm3_top[pos] = loc3[i];
                             for (int k = pos; k > 0 && nm3_top[k].score < nm3_top[k - 1].score; --k) {
                                 NMHit t = nm3_top[k]; nm3_top[k] = nm3_top[k - 1]; nm3_top[k - 1] = t;
@@ -1101,8 +1115,8 @@ int gnfs_polyselect_c(
         }
     }
 
-    /* 4. Build concrete Stage-1 candidates from Pool B (220) + Pool A2 (220) + Pool A3 (220), rank by quick Murphy-E */
-    int cap_s1 = 660;
+    /* 4. Build concrete Stage-1 candidates from Pool B + Pool A2 + Pool A3, rank by quick Murphy-E */
+    int cap_s1 = (bits >= 332) ? 1060 : 660;
     PSCand *s1 = (PSCand *)calloc((size_t)cap_s1, sizeof(PSCand));
     if (!s1) { free(nm_top); free(nm3_top); for (int i = 0; i < n_ads; ++i) mpz_clear(mon_hits[i].m); free(mon_hits); free(ads); mpz_clear(N); return -2; }
     for (int i = 0; i < cap_s1; ++i) {
@@ -1111,7 +1125,8 @@ int gnfs_polyselect_c(
         for (int c = 0; c < PS_MAX_COEFF; ++c) mpz_init(s1[i].c[c]);
     }
     int n_s1 = 0;
-    int n_mon_take = (n_ads < 220) ? n_ads : 220;
+    int n_mon_lim = (bits >= 332) ? 340 : 220;
+    int n_mon_take = (n_ads < n_mon_lim) ? n_ads : n_mon_lim;
     for (int i = 0; i < n_mon_take && n_s1 < cap_s1; ++i) {
         if (mon_hits[i].score >= 1e17) break;
         if (ps_build_monic_cand(N, degree, mon_hits[i].ad, mon_hits[i].m, s1[n_s1].c)) {
@@ -1120,7 +1135,8 @@ int gnfs_polyselect_c(
             ++n_s1;
         }
     }
-    int n_nm_take = (n_nm_keep < 220) ? n_nm_keep : 220;
+    int n_nm_take_lim = (bits >= 332) ? 360 : 220;
+    int n_nm_take = (n_nm_keep < n_nm_take_lim) ? n_nm_keep : n_nm_take_lim;
     #pragma omp parallel for schedule(dynamic, 8)
     for (int i = 0; i < n_nm_take; ++i) {
         mpz_t f_loc[PS_MAX_COEFF], l0_loc;
@@ -1142,7 +1158,8 @@ int gnfs_polyselect_c(
         mpz_clear(l0_loc);
         for (int c = 0; c < PS_MAX_COEFF; ++c) mpz_clear(f_loc[c]);
     }
-    int n_nm3_take = (n_nm3_keep < 220) ? n_nm3_keep : 220;
+    int n_nm3_take_lim = (bits >= 332) ? 360 : 220;
+    int n_nm3_take = (n_nm3_keep < n_nm3_take_lim) ? n_nm3_keep : n_nm3_take_lim;
     if (nm3_top && n_nm3_take > 0) {
         #pragma omp parallel for schedule(dynamic, 8)
         for (int i = 0; i < n_nm3_take; ++i) {
@@ -1186,7 +1203,7 @@ int gnfs_polyselect_c(
         ps_scale_poly(s1[i].c, degree, &lsc_f, sf);
         double best_e = -1.0, best_s = sk0;
         const double mults[4] = {0.25, 0.65, 1.0, 2.2};
-        double max_sk_s1 = fmax(2048.0, fmin(160000.0, 0.14 * q_avg));
+        double max_sk_s1 = fmax(2048.0, fmin(400000.0, 0.25 * q_avg));
         for (int m = 0; m < 4; ++m) {
             double st = fmax(1.0, fmin(max_sk_s1, sk0 * mults[m]));
             double ev = ps_murphy_e_scaled(lsc_g, sg, lsc_f, sf, degree, st, b0, b1, area, q_avg, alq);
@@ -1208,14 +1225,14 @@ int gnfs_polyselect_c(
     }
 
     /* 5. Stage 2: Native C99 + OpenMP 2D/3D Root-Sieve across top K Stage-1 candidates */
-    int n_s2 = (bits <= 180) ? 28 : ((bits >= 332) ? 140 : ((bits >= 280) ? 64 : 52));
+    int n_s2 = (bits <= 180) ? 28 : ((bits >= 344) ? 200 : ((bits >= 332) ? 140 : ((bits >= 280) ? 64 : 52)));
     if (n_s2 > n_s1) n_s2 = n_s1;
     int U_MAX = (bits <= 180) ? 16 : ((bits >= 332) ? 48 : ((bits >= 280) ? 36 : 24));
     int V_MAX = (bits <= 180) ? 128 : ((bits >= 332) ? 1024 : ((bits >= 280) ? 768 : 512));
     int NU = 2 * U_MAX + 1;
     int NV = 2 * V_MAX + 1;
     int n_peaks = (bits <= 180) ? 16 : 24;
-    int w_slots = (degree == 5) ? 3 : 1;
+    int w_slots = (degree == 5) ? ((bits >= 320) ? 5 : 3) : 1;
 
     RotHit *rot_pool = (RotHit *)malloc((size_t)(n_s2 * w_slots * (n_peaks + 1) + 16) * sizeof(RotHit));
     int n_rot_pool = 0;
@@ -1235,16 +1252,17 @@ int gnfs_polyselect_c(
             mpz_neg(g[0], pc->l0);
             mpz_set_ui(g[1], (unsigned long)pc->l1);
 
-            int w_list[3] = {0, 0, 0};
+            int w_list[5] = {0, 0, 0, 0, 0};
             int n_w = 1;
             if (degree == 5) {
-                double w_scores[3] = {-1.0, -1.0, -1.0};
-                int w_best[3] = {0, 0, 0};
+                int w_lim = (bits >= 320) ? 20 : 8;
+                double w_scores[5] = {-1.0, -1.0, -1.0, -1.0, -1.0};
+                int w_best[5] = {0, 0, 0, 0, 0};
                 int n_wb = 0;
                 double lsc_g = 0.0, sg[2];
                 ps_scale_poly(g, 1, &lsc_g, sg);
-                double max_sk_w = fmax(2048.0, fmin(160000.0, 0.14 * q_avg));
-                for (int w = -8; w <= 8; ++w) {
+                double max_sk_w = fmax(2048.0, fmin(400000.0, 0.25 * q_avg));
+                for (int w = -w_lim; w <= w_lim; ++w) {
                     for (int c = 0; c <= degree; ++c) mpz_set(f_base[c], pc->c[c]);
                     if (w != 0) {
                         mpz_mul_si(t1, pc->l0, (long)w);
@@ -1267,8 +1285,8 @@ int gnfs_polyselect_c(
                         double ev = ps_murphy_e_scaled(lsc_g, sg, lsc_f, sf, degree, st, b0, b1, area, q_avg, alq);
                         if (ev > best_ew) best_ew = ev;
                     }
-                    if (n_wb < 3 || best_ew > w_scores[2]) {
-                        int pos = (n_wb < 3) ? n_wb++ : 2;
+                    if (n_wb < w_slots || best_ew > w_scores[w_slots - 1]) {
+                        int pos = (n_wb < w_slots) ? n_wb++ : (w_slots - 1);
                         w_scores[pos] = best_ew;
                         w_best[pos] = w;
                         for (int k = pos; k > 0 && w_scores[k] > w_scores[k - 1]; --k) {
@@ -1285,8 +1303,8 @@ int gnfs_polyselect_c(
                         if (w_list[i] == 0) has_w0 = 1;
                     }
                     if (!has_w0) {
-                        if (n_w < 3) w_list[n_w++] = 0;
-                        else w_list[2] = 0;
+                        if (n_w < w_slots) w_list[n_w++] = 0;
+                        else w_list[w_slots - 1] = 0;
                     }
                 }
             }

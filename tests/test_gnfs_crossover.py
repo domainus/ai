@@ -17,6 +17,7 @@ from research.factoring.gnfs_engine import (
     _ensure_compiled,
     _is_irreducible_over_q_small,
     _poly_hex_array,
+    _scale_poly_for_eval,
     _select_gnfs_params,
     bench_alg_sqrt_ablation_c,
     compute_murphy_e,
@@ -359,15 +360,16 @@ def test_gnfs_crossover_json_and_report_integrity():
     k14_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq"] if r["solve_rate"] > 0.0]
     gpu_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq_gpu"] if r["solve_rate"] > 0.0]
     assert max(r["bits"] for r in k14_solved) >= 300
-    assert max(r["bits"] for r in gpu_solved) >= 344
+    assert max(r["bits"] for r in gpu_solved) >= 352
     assert ca["live_crossover_observed"] is True
     assert float(ca["min_gnfs_to_siqs_ratio"]) < 0.55
     assert int(ca["highest_k14_solved_bits"]) >= 300
-    assert int(ca["highest_k14_gpu_solved_bits"]) >= 344
+    assert int(ca["highest_k14_gpu_solved_bits"]) >= 352
     assert "baseline_2f20bef_ref" in ca
     assert "baseline_b91ceab_ref" in ca
     assert "baseline_080bd9c_ref" in ca
     assert "baseline_a26717f_ref" in ca
+    assert "baseline_4c0abf2_ref" in ca
 
     html = rpath.read_text()
     assert "<svg" in html
@@ -525,3 +527,83 @@ def test_parallel_alg_sqrt_deg4_and_deg5_large_pairs():
 
         ab = bench_alg_sqrt_ablation_c(n, f, m_root, pairs, b_alg_hint=4000)
         assert ab["ok"] and ab["hensel_peak_bits"] > 16384
+
+
+def test_bin_smoothed_murphy_e_singularity_immunity_352b():
+    n352, _, _ = generate_balanced_semiprime(352, random.Random(9600 + 352 * 10))
+    for deg in (4, 5):
+        poly = kleinjung_polyselect_c(n352, degree=deg)
+        assert poly is not None, f"kleinjung_polyselect_c returned None at 352b deg={deg}"
+        f = _make_primitive(poly["f"])
+        g = _make_primitive(poly["g"])
+        assert len(f) == deg + 1 and _is_irreducible_over_q_small(f)
+        assert abs(exact_poly_resultant(g, f)) == n352
+
+        b0_p, b1_p, a_lim_p, b_lim_p = _select_gnfs_params(352, f"kleinjung_1{deg}_sq")
+        b0_f = float(max(500, b0_p))
+        b1_f = float(max(700, b1_p))
+        area_f = float(max(200000, 2 * a_lim_p * b_lim_p))
+        q_avg_f = float(max(b1_p * 3.0, 20000.0))
+        me_py = compute_murphy_e(
+            g,
+            f,
+            skew=float(poly["skew"]),
+            b0=b0_f,
+            b1=b1_f,
+            area=area_f,
+            q_avg=q_avg_f,
+            alpha_f=float(poly["alpha"]),
+            n_samples=128,
+        )
+        assert abs(me_py - float(poly["murphy_e"])) / max(1e-30, me_py) < 1e-4
+
+        # Verify no single quadrature node dominates E(F, g, s)
+        lf_sc, sf = _scale_poly_for_eval(f)
+        lg_sc, sg = _scale_poly_for_eval(g)
+        r_ell = math.sqrt(area_f * q_avg_f)
+        sx = math.sqrt(float(poly["skew"]))
+        sy = 1.0 / sx
+        c_bin = math.pi / (2.0 * math.e * 128.0)
+        terms: list[float] = []
+        for k in range(128):
+            th = (k + 0.5) * math.pi / 128.0
+            ct, st = math.cos(th), math.sin(th)
+            x, y = r_ell * sx * ct, r_ell * sy * st
+            dx, dy = -r_ell * sx * st, r_ell * sy * ct
+            vf = sum(sf[i] * (x ** i) * (y ** (deg - i)) for i in range(deg + 1))
+            dfx = sum(i * sf[i] * (x ** (i - 1)) * (y ** (deg - i)) for i in range(1, deg + 1))
+            dfy = sum((deg - i) * sf[i] * (x ** i) * (y ** (deg - 1 - i)) for i in range(deg))
+            vf_eff = math.hypot(vf, c_bin * (dfx * dx + dfy * dy))
+            vg = sg[1] * x + sg[0] * y
+            vg_eff = math.hypot(vg, c_bin * (sg[1] * dx + sg[0] * dy))
+            ln_f = lf_sc + math.log(max(1e-300, vf_eff)) - math.log(q_avg_f) + float(poly["alpha"])
+            ln_g = lg_sc + math.log(max(1e-300, vg_eff))
+            terms.append(dickman_rho(max(1.0, ln_g / math.log(b0_f))) * dickman_rho(max(1.0, ln_f / math.log(b1_f))))
+        max_share = max(terms) / sum(terms)
+        assert max_share < 0.15, f"Quadrature node dominated 352b deg={deg}: max_share={max_share:.4f}"
+
+
+def test_gpu_step1d_e2e_224b_parity():
+    assert gnfs_gpu_available(), "CUDA/NVRTC GPU unavailable"
+    n224, _, _ = generate_balanced_semiprime(224, random.Random(9600 + 224 * 10))
+    poly = kleinjung_auto_evolved(n224)
+    b0, b1, a_lim, b_lim = _select_gnfs_params(224, "kleinjung_auto_sq")
+    parity = run_gpu_sieve_parity_c(n224, poly, b0, b1, a_lim, b_lim, n_sq_test=6)
+    assert parity["invalid_gpu_hits"] == 0, f"Step 1D GPU invalid hit at 224b: {parity}"
+    assert parity["cpu_surv"] > 0
+    assert parity["overlap"] / parity["cpu_surv"] >= 0.99
+
+    res = gnfs_factor(n224, mode="kleinjung_auto_sq", timeout_s=30.0, n_threads=0, use_mont_sqrt=False, use_gpu=True)
+    assert res.solved, "Step 1D GPU kleinjung_auto_sq failed at 224b"
+    assert verify_factorization(n224, res.factors)
+    assert int(res.stats.get("n_rels", 0)) > 2048
+
+
+def test_concurrent_2dep_abort_flag_sqrt_e2e():
+    assert gnfs_gpu_available(), "CUDA/NVRTC GPU unavailable"
+    n224, _, _ = generate_balanced_semiprime(224, random.Random(9491))
+    res = gnfs_factor(n224, mode="kleinjung_auto_sq", timeout_s=45.0, n_threads=16, use_mont_sqrt=False, use_gpu=True)
+    assert res.solved, "16-thread concurrent 2-dep abort_flag sqrt solve failed at 224b"
+    assert verify_factorization(n224, res.factors)
+    assert int(res.stats.get("n_rels", 0)) >= 2048
+    assert int(res.stats.get("m_act", 0)) >= 2048

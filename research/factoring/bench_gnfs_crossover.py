@@ -111,6 +111,20 @@ BASELINE_A26717F_REF = {
     "t_sqrt_ms_332b": 27572.9,
 }
 
+BASELINE_4C0ABF2_REF = {
+    "commit": "4c0abf2",
+    "mode": "kleinjung_auto_sq_gpu",
+    "wall_ms_by_bits": {
+        "288": 9518.8,
+        "320": 47416.6,
+        "332": 110707.7,
+        "344": 253444.7,
+    },
+    "t_sieve_ms_344b": 199723.4,
+    "t_linalg_ms_344b": 13632.0,
+    "t_sqrt_ms_344b": 31549.7,
+}
+
 
 def _load_existing() -> dict[str, Any]:
     if RESULTS_PATH.exists():
@@ -322,7 +336,7 @@ def run_siqs_vs_gnfs_crossover(
     existing_xover: dict[str, Any] | None = None,
     rerun_siqs: bool = False,
 ) -> dict[str, Any]:
-    """Run apples-to-apples SIQS Turbo v2 vs GNFS CPU (to 300b) & RTX 5080 GPU (to 344b)."""
+    """Run apples-to-apples SIQS Turbo v2 vs GNFS CPU (to 300b) & RTX 5080 GPU (to 352b)."""
     gpu_avail = gnfs_gpu_available()
     specs: dict[str, list[tuple[int, int, float]]] = {
         "apex_siqs_turbo": [
@@ -368,6 +382,7 @@ def run_siqs_vs_gnfs_crossover(
             (320, 1, 360.0),
             (332, 1, 420.0),
             (344, 1, 480.0),
+            (352, 1, 480.0),
         ]
 
     solvers: dict[str, list[dict[str, Any]]] = {k: [] for k in specs}
@@ -538,6 +553,7 @@ def run_siqs_vs_gnfs_crossover(
             "baseline_b91ceab_ref": BASELINE_B91CEAB_REF,
             "baseline_080bd9c_ref": BASELINE_080BD9C_REF,
             "baseline_a26717f_ref": BASELINE_A26717F_REF,
+            "baseline_4c0abf2_ref": BASELINE_4C0ABF2_REF,
         },
     }
 
@@ -552,7 +568,7 @@ def main() -> None:
     out["meta"] = {
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "cpu_count": os.cpu_count(),
-        "description": "GNFS Sqrt Ablation, 160b-384b Poly Norm Ladder, and SIQS Turbo v2 vs GNFS (CPU + RTX 5080 GPU to 344b) Crossover",
+        "description": "GNFS Sqrt Ablation, 160b-384b Poly Norm Ladder, and SIQS Turbo v2 vs GNFS (CPU + RTX 5080 GPU to 352b) Crossover",
     }
 
     if args.only in ("all", "sqrt"):
@@ -568,7 +584,7 @@ def main() -> None:
         print(f"      Done in {time.perf_counter() - t0:.2f}s", flush=True)
 
     if args.only in ("all", "crossover"):
-        print("[3/3] Running Apples-to-Apples SIQS Turbo v2 vs GNFS CPU (to 300b) & RTX 5080 GPU (to 344b) Crossover...", flush=True)
+        print("[3/3] Running Apples-to-Apples SIQS Turbo v2 vs GNFS CPU (to 300b) & RTX 5080 GPU (to 352b) Crossover...", flush=True)
         t0 = time.perf_counter()
         out["siqs_vs_gnfs_crossover"] = run_siqs_vs_gnfs_crossover(
             existing_xover=out.get("siqs_vs_gnfs_crossover"),
