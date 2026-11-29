@@ -1,4 +1,4 @@
-"""Generate self-contained T3-themed HTML/SVG visual report for GNFS Sqrt Fix, Poly Ladder, and SIQS vs GNFS Crossover."""
+"""Generate self-contained T3-themed HTML/SVG visual report for GNFS v7 Sqrt Fix, Poly Ladder, and SIQS vs GNFS Crossover."""
 
 from __future__ import annotations
 
@@ -387,7 +387,7 @@ def _build_stage_breakdown_svg(xover: dict[str, Any]) -> str:
 
     lines.append(
         f'<text x="{pad_l + pw / 2:.1f}" y="{H - 4}" text-anchor="middle" '
-        f'fill="var(--muted-foreground)" font-size="8.0">GNFS v6 (1,4) Stage Time Share Across Modulus Bits</text>'
+        f'fill="var(--muted-foreground)" font-size="8.0">GNFS v7 (1,4) Stage Time Share Across Modulus Bits</text>'
     )
     lines.append("</svg>")
     return "\n".join(lines)
@@ -670,16 +670,20 @@ def build_html(data: dict[str, Any]) -> str:
     g_300 = gpu_by_b.get(300)
     g_320 = gpu_by_b.get(320)
     g_332 = gpu_by_b.get(332)
+    g_344 = gpu_by_b.get(344)
     b39_ref = ca.get("baseline_39dccd0_ref") or {}
     b2f_ref = ca.get("baseline_2f20bef_ref") or {}
     bb9_ref = ca.get("baseline_b91ceab_ref") or {}
     b08_ref = ca.get("baseline_080bd9c_ref") or {}
+    ba2_ref = ca.get("baseline_a26717f_ref") or {}
     b39_272 = (b39_ref.get("wall_ms_by_bits") or {}).get("272")
     b2f_272 = (b2f_ref.get("wall_ms_by_bits") or {}).get("272")
     b2f_280 = (b2f_ref.get("wall_ms_by_bits") or {}).get("280")
     bb9_288 = (bb9_ref.get("wall_ms_by_bits") or {}).get("288")
     b08_288 = (b08_ref.get("wall_ms_by_bits") or {}).get("288")
     b08_320 = (b08_ref.get("wall_ms_by_bits") or {}).get("320")
+    ba2_idle = ba2_ref.get("wall_ms_by_bits") or {}
+    ba2_cont = ba2_ref.get("contended_wall_ms_by_bits") or {}
     sieve_opt_note = ""
     if k_272 and b39_272 and k_272.get("solve_rate", 0.0) > 0.0:
         sp272_39 = float(b39_272) / max(1.0, float(k_272["wall_ms"]))
@@ -707,25 +711,38 @@ def build_html(data: dict[str, Any]) -> str:
     gpu_opt_note = ""
     if top_gpu:
         g_parts: list[str] = []
-        if g_288 and b08_288 and g_288.get("solve_rate", 0.0) > 0.0:
+        if g_288 and ba2_idle.get("288") and g_288.get("solve_rate", 0.0) > 0.0:
+            sp288_a2 = float(ba2_idle["288"]) / max(1.0, float(g_288["wall_ms"]))
+            g_parts.append(f"288b {_fmt_ms(float(ba2_idle['288']))} idle (<code>a26717f</code>) &rarr; {_fmt_ms(float(g_288['wall_ms']))} ({sp288_a2:.2f}x)")
+        elif g_288 and b08_288 and g_288.get("solve_rate", 0.0) > 0.0:
             sp288_08 = float(b08_288) / max(1.0, float(g_288["wall_ms"]))
             g_parts.append(f"288b {_fmt_ms(float(b08_288))} (<code>080bd9c</code>) &rarr; {_fmt_ms(float(g_288['wall_ms']))} ({sp288_08:.2f}x)")
-        elif g_288 and k_288 and g_288.get("solve_rate", 0.0) > 0.0 and k_288.get("solve_rate", 0.0) > 0.0:
-            g_parts.append(f"288b in {_fmt_ms(float(g_288['wall_ms']))} ({float(k_288['wall_ms'])/float(g_288['wall_ms']):.2f}x vs CPU)")
-        if g_320 and b08_320 and g_320.get("solve_rate", 0.0) > 0.0:
+        if g_320 and ba2_idle.get("320") and g_320.get("solve_rate", 0.0) > 0.0:
+            sp320_idle = float(ba2_idle["320"]) / max(1.0, float(g_320["wall_ms"]))
+            cont_note = f" / {_fmt_ms(float(ba2_cont['320']))} cont." if ba2_cont.get("320") else ""
+            g_parts.append(
+                f"320b {_fmt_ms(float(ba2_idle['320']))} idle{cont_note} &rarr; {_fmt_ms(float(g_320['wall_ms']))} ({sp320_idle:.2f}x vs idle <code>a26717f</code>)"
+            )
+        elif g_320 and b08_320 and g_320.get("solve_rate", 0.0) > 0.0:
             sp320_08 = float(b08_320) / max(1.0, float(g_320["wall_ms"]))
             la08 = float(b08_ref.get("t_linalg_ms_320b", 48510.0))
             g_parts.append(
                 f"320b {_fmt_ms(float(b08_320))} &rarr; {_fmt_ms(float(g_320['wall_ms']))} ({sp320_08:.2f}x, LA {_fmt_ms(la08)} &rarr; {_fmt_ms(float(g_320['t_linalg_ms']))})"
             )
         if g_332 and g_332.get("solve_rate", 0.0) > 0.0:
+            base332 = ba2_idle.get("332")
+            sp332 = f"{float(base332) / max(1.0, float(g_332['wall_ms'])):.2f}x vs {_fmt_ms(float(base332))} idle" if base332 else f"{int(g_332['n_rels']):,} rels"
+            sqrt332_b = ba2_ref.get("t_sqrt_ms_332b")
+            sq_cmp = f", sqrt {_fmt_ms(float(sqrt332_b))} &rarr; {_fmt_ms(float(g_332['t_sqrt_ms']))}" if sqrt332_b else ""
+            g_parts.append(f"<strong>332b (100d)</strong> in {_fmt_ms(float(g_332['wall_ms']))} ({sp332}{sq_cmp})")
+        if g_344 and g_344.get("solve_rate", 0.0) > 0.0:
             g_parts.append(
-                f"<strong>332b (100 decimal digits)</strong> in {_fmt_ms(float(g_332['wall_ms']))} ({int(g_332['n_rels']):,} rels, {g_332['m_act']//1000}k&times;{g_332['n_act']//1000}k mat)"
+                f"<strong>344b (104d)</strong> in {_fmt_ms(float(g_344['wall_ms']))} ({int(g_344['n_rels']):,} rels, {g_344['m_act']//1000}k&times;{g_344['n_act']//1000}k mat)"
             )
         detail_g = "; ".join(g_parts) if g_parts else f"{top_gpu['bits']}b in {_fmt_ms(float(top_gpu['wall_ms']))}"
         gpu_opt_note = (
-            f"<li><strong>GPU Side-0 <code>u128</code> filter + CUDA GF(2) Block Lanczos &amp; weight-6/7 Cavallar (v6):</strong> "
-            f"In-kernel <code>kernel_filter_side0</code> (~14x&ndash;16.5x PCIe reduction) and 6-kernel GPU Block Lanczos drove RTX 5080 speedups: {detail_g}.</li>"
+            f"<li><strong>GNFS v7 GPU Side-1 <code>u256</code> filter + <code>q_max</code>/<code>B_lim</code> scaling:</strong> "
+            f"Added in-kernel <code>kernel_filter_side1</code> (~10x fewer host survivors) and CUDA Lanczos on RTX 5080: {detail_g}.</li>"
         )
     poly_me_note = ""
     if "kleinjung_15" in top_poly and "murphy_e" in top_poly["kleinjung_14"] and "murphy_e" in top_poly["kleinjung_15"]:
@@ -742,8 +759,9 @@ def build_html(data: dict[str, Any]) -> str:
     all_xover_bits = all_table_bits
     min_xb, max_xb = min(all_xover_bits), max(all_xover_bits)
 
+    top_gpu_d = len(str((1 << int(top_gpu["bits"])) - 1)) if top_gpu else 0
     peak_lbl = (
-        f"{top_gpu['bits']}b (100d) GPU"
+        f"{top_gpu['bits']}b ({top_gpu_d}d) GPU"
         if (top_gpu and int(top_gpu["bits"]) >= 332)
         else (f"{top_gpu['bits']}b GPU / {top_k14['bits']}b CPU" if top_gpu else f"{top_k14['bits']}b CPU")
     )
@@ -769,7 +787,7 @@ def build_html(data: dict[str, Any]) -> str:
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>GNFS v6: GPU Side-0 Filter, CUDA Lanczos &amp; 100-Digit Frontier</title>
+<title>GNFS v7: GPU Side-1 Filter, Parallel Sqrt &amp; 104-Digit Frontier</title>
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
@@ -819,7 +837,7 @@ def build_html(data: dict[str, Any]) -> str:
       <div class="kpi-sub">{_esc(_fmt_ms(base_sqrt_ms))} &rarr; {_esc(_fmt_ms(new_sqrt_160_ms))} real dep</div>
     </div>
     <div class="kpi">
-      <div class="kpi-lbl">Peak GNFS v6 Solved</div>
+      <div class="kpi-lbl">Peak GNFS v7 Solved</div>
       <div class="kpi-val" style="color:var(--chart-2)">{_esc(peak_lbl)}</div>
       <div class="kpi-sub">{peak_sub}</div>
     </div>
@@ -836,7 +854,7 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">SIQS Turbo v2 vs GNFS v6 CPU &amp; RTX 5080 Scaling ({min_xb}b&ndash;{max_xb}b)</div>
+    <div class="card-title">SIQS Turbo v2 vs GNFS v7 CPU &amp; RTX 5080 Scaling ({min_xb}b&ndash;{max_xb}b)</div>
     <div class="card-sub">Left: Verified wall-clock times (log10 ms) on identical balanced semiprimes. Right: GNFS CPU &amp; RTX 5080 / SIQS Turbo v2 {(f"runtime ratios below 1.0x parity from {ca['live_crossover_bits']}b onward." if ca.get('live_crossover_bits') is not None else "runtime ratios closing toward parity.")}</div>
     <div class="grid-2">
       <div>{svg_xover}</div>
@@ -845,7 +863,7 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">GNFS v6 CPU Stage Breakdown &amp; Algebraic Square-Root Ablation</div>
+    <div class="card-title">GNFS v7 CPU Stage Breakdown &amp; Parallel Algebraic Square-Root Ablation</div>
     <div class="card-sub">Left: Sieve, Block Lanczos, Rational+Hensel Sqrt, and Setup+Poly time share. Right: Signed binary product tree fix vs buggy 580caf6 leaf-mod and Montgomery ideal-LLL.</div>
     <div class="grid-2">
       <div>{svg_stages}</div>
@@ -866,7 +884,7 @@ def build_html(data: dict[str, Any]) -> str:
       <tbody>{''.join(table_rows_html)}</tbody>
     </table>
     <ul class="findings">
-      <li><strong>Sqrt bottleneck eliminated:</strong> Removing premature per-leaf <code>mod M</code> in <code>zpoly_product_tree</code> and indexing rational FB columns cut 160b sqrt from 14,526 ms to {new_sqrt_160_ms:.1f} ms and held 240b&ndash;{(top_gpu['bits'] if top_gpu else top_k14['bits'])}b deg-4 sqrt fast enough for end-to-end solves.</li>
+      <li><strong>Parallel algebraic &amp; rational sqrt:</strong> OpenMP task <code>zpoly_product_tree</code>, parallel <code>zpolymod_*</code>, exact-precision quadratic Hensel ladder + linear-time div-by-2, parallel rational sqrt, and single-dependency 16-core dispatch cut 160b sqrt from 14,526 ms to {new_sqrt_160_ms:.1f} ms and drove 332b sqrt down to {(_fmt_ms(float(g_332['t_sqrt_ms'])) if g_332 else '—')} (from 27.57s baseline) while solving {(top_gpu['bits'] if top_gpu else top_k14['bits'])}b cleanly.</li>
       {sieve_opt_note}
       {gpu_opt_note}
       {poly_me_note}

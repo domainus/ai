@@ -1208,10 +1208,10 @@ int gnfs_polyselect_c(
     }
 
     /* 5. Stage 2: Native C99 + OpenMP 2D/3D Root-Sieve across top K Stage-1 candidates */
-    int n_s2 = (bits <= 180) ? 28 : ((bits >= 280) ? 64 : 52);
+    int n_s2 = (bits <= 180) ? 28 : ((bits >= 332) ? 140 : ((bits >= 280) ? 64 : 52));
     if (n_s2 > n_s1) n_s2 = n_s1;
-    int U_MAX = (bits <= 180) ? 16 : ((bits >= 280) ? 36 : 24);
-    int V_MAX = (bits <= 180) ? 128 : ((bits >= 280) ? 768 : 512);
+    int U_MAX = (bits <= 180) ? 16 : ((bits >= 332) ? 48 : ((bits >= 280) ? 36 : 24));
+    int V_MAX = (bits <= 180) ? 128 : ((bits >= 332) ? 1024 : ((bits >= 280) ? 768 : 512));
     int NU = 2 * U_MAX + 1;
     int NV = 2 * V_MAX + 1;
     int n_peaks = (bits <= 180) ? 16 : 24;

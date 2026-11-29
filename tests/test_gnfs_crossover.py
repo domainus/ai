@@ -359,14 +359,15 @@ def test_gnfs_crossover_json_and_report_integrity():
     k14_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq"] if r["solve_rate"] > 0.0]
     gpu_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq_gpu"] if r["solve_rate"] > 0.0]
     assert max(r["bits"] for r in k14_solved) >= 300
-    assert max(r["bits"] for r in gpu_solved) >= 332
+    assert max(r["bits"] for r in gpu_solved) >= 344
     assert ca["live_crossover_observed"] is True
     assert float(ca["min_gnfs_to_siqs_ratio"]) < 0.55
     assert int(ca["highest_k14_solved_bits"]) >= 300
-    assert int(ca["highest_k14_gpu_solved_bits"]) >= 332
+    assert int(ca["highest_k14_gpu_solved_bits"]) >= 344
     assert "baseline_2f20bef_ref" in ca
     assert "baseline_b91ceab_ref" in ca
     assert "baseline_080bd9c_ref" in ca
+    assert "baseline_a26717f_ref" in ca
 
     html = rpath.read_text()
     assert "<svg" in html
@@ -467,3 +468,60 @@ def test_kleinjung_2008_pool_a3_and_auto_dispatch():
     res = gnfs_factor(n128, mode="kleinjung_auto_sq", timeout_s=25.0, use_gpu=True)
     assert res.solved, "GPU kleinjung_auto_sq failed at 128b"
     assert verify_factorization(n128, res.factors)
+
+
+def test_gpu_side1_filter_parity_deg4_and_deg5():
+    assert gnfs_gpu_available(), "CUDA/NVRTC GPU unavailable"
+    for bits, poly_fn in ((160, kleinjung_deg4_evolved), (224, kleinjung_deg5_evolved)):
+        n, _, _ = generate_balanced_semiprime(bits, random.Random(9477))
+        poly = poly_fn(n)
+        b0, b1, a_lim, b_lim = _select_gnfs_params(bits, "kleinjung_auto_sq")
+        parity = run_gpu_sieve_parity_c(n, poly, b0, b1, a_lim, b_lim, n_sq_test=6)
+        assert parity["invalid_gpu_hits"] == 0, f"Side-1 filter parity invalid hit at {bits}b: {parity}"
+        assert parity["cpu_surv"] > 0
+        assert parity["overlap"] / parity["cpu_surv"] >= 0.99
+
+
+def test_parallel_alg_sqrt_deg4_and_deg5_large_pairs():
+    n, _, _ = generate_balanced_semiprime(256, random.Random(9512))
+    pairs: list[tuple[int, int]] = []
+    uniq_pairs: list[tuple[int, int]] = []
+    for k in range(1, 601):
+        b = (k % 89) + 1
+        a = ((k * 173 + 11) % 30000) - 15000
+        while a == 0 or math.gcd(abs(a), b) != 1:
+            a += 1
+        uniq_pairs.append((a, b))
+        pairs.extend([(a, b), (a, b)])
+    assert len(pairs) >= 1024
+
+    for deg, poly_fn in ((4, kleinjung_deg4_evolved), (5, kleinjung_deg5_evolved)):
+        poly = poly_fn(n)
+        f = _make_primitive(poly["f"])
+        m_root = int(poly["m"])
+        c_d = abs(f[deg])
+        f_sign = -1 if f[deg] < 0 else 1
+        f_hat = [0] * (deg + 1)
+        f_hat[deg] = 1
+        cd_pow = 1
+        for j in range(deg - 1, -1, -1):
+            f_hat[j] = (f_sign * f[j]) * cd_pow
+            cd_pow *= c_d
+
+        m_hat = (c_d * m_root) % n
+        df_m = 0
+        m_pow = 1
+        for j in range(1, deg + 1):
+            df_m = (df_m + j * f_hat[j] * m_pow) % n
+            m_pow = (m_pow * m_hat) % n
+
+        x_rhs = df_m
+        for a_i, b_i in uniq_pairs:
+            x_rhs = (x_rhs * (c_d * a_i - b_i * m_hat)) % n
+
+        y = run_alg_sqrt_standalone_c(n, f, m_root, pairs, b_alg_hint=4000)
+        assert y is not None, f"Parallel Hensel sqrt failed at deg={deg}"
+        assert (y * y) % n == (x_rhs * x_rhs) % n, f"Mismatch Y^2 != X^2 mod N for deg={deg}"
+
+        ab = bench_alg_sqrt_ablation_c(n, f, m_root, pairs, b_alg_hint=4000)
+        assert ab["ok"] and ab["hensel_peak_bits"] > 16384
