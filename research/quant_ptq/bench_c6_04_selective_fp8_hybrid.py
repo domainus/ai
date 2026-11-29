@@ -1,0 +1,2246 @@
+"""Cycle 6 C6-04: selective native Blackwell FP8 (W8A8) against BF16 as the tier of the retained layers (RTX 5080).
+
+C6-03 kept the most sensitive block linears of an NVFP4 W4A4 model in BF16 (frozen val.bin schedules). C6-04 asks
+whether those retained layers can run as native sm_120 FP8 (``float8_e4m3fn`` W8A8, ``fp8_blackwell``) instead:
+does FP8 keep at least 95 % of the NLL reduction that BF16 retention buys, and do the FP8+W4A4 hybrids dominate the
+BF16+W4A4 latency-against-test-NLL frontier?
+
+Part A  Single-layer CUDA-graph latency of the eight C6-02 shapes (4x L2 flush, Williams-balanced rounds): BF16
+        cuBLAS, the three FP8 modes, the two FP8 GEMMs alone, and the C6-02 NVFP4 ``had_b16`` (dynamic and static
+        scale) paths, with bit-exact quantizer checks, emulation errors and CUPTI kernel kinds per method.
+Part B  The six pinned checkpoints of C6-01 / C6-03 (50m and 120m, three seeds each), the four C6-03 selective
+        methods and the frozen C6-03 schedules (``schedules_sha256`` 17be51c0...) plus ``all_fp8`` (every block
+        linear in FP8, no W4A4). The retained layers run in BF16 (the C6-03 tier, reproduced bit for bit) or in one
+        of the three FP8 modes. Static FP8 input scales come from train.bin calibration windows. All tiers are
+        scored on val.bin; the primary FP8 mode is frozen from val.bin (``select_primary``); only then is test.bin
+        unlocked (one line in ``artifacts/c6_04_test_access_log.jsonl``) and the BF16 tier, the primary FP8 tier and
+        ``all_fp8`` are scored on the full test.bin, with paired three-seed contrasts, module censuses, CUPTI kernel
+        counts and FP32-emulation rows.
+Part C  One Williams-balanced CUDA-graph session per model (50m and 120m seed-1 checkpoints, ``w2048_6l`` random
+        weights for latency only): ``bf16_compiled``, ``bf16_graph`` (and an A/A repeat of it), ``all_fp8`` in the
+        three modes, every BF16+W4A4 cell and every primary FP8+W4A4 cell. The Pareto analysis joins these
+        latencies with the three-seed test NLL means of Part B.
+
+Scoring is the C6-03 scored forward: the BF16-cast model with the modules of the cell, inference mode, no autocast,
+FP32 cross entropy of its logits over the disjoint windows of the split (``bench_c6_03.Ledger``).
+
+``cycle6_c6_04*.json`` is reserved: only the canonical protocol, on an idle sm_120+ device, from a clean committed
+tree, in this checkout, may write it, once (atomic no-replace publication). The producer commit must not contain it.
+
+Run (canonical, alone on the GPU, from a clean commit):
+    PYTHONPATH=. .venv/bin/python research/quant_ptq/bench_c6_04_selective_fp8_hybrid.py
+Shakedown (synthetic shards, small models trained in the run; never the canonical file):
+    PYTHONPATH=. .venv/bin/python research/quant_ptq/bench_c6_04_selective_fp8_hybrid.py \\
+        --synthetic-shakedown --output /tmp/c6_04_shakedown.json
+Validate a result:
+    PYTHONPATH=. .venv/bin/python research/quant_ptq/bench_c6_04_selective_fp8_hybrid.py --validate PATH
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import fnmatch
+import functools
+import hashlib
+import json
+import math
+import os
+import re
+import sys
+import time
+from collections import defaultdict
+from dataclasses import asdict
+from datetime import timedelta
+from pathlib import Path
+
+import torch
+from torch import Tensor
+
+from research.polar_opt import harness_tier2_real as h
+from research.quant_ptq import bench_c5_02_isoloss_ptq_mitigation as c502
+from research.quant_ptq import bench_c5_03_nvfp4_120m_fusion as c503
+from research.quant_ptq import bench_c6_02_nvfp4_small_shape_fusion as c602
+from research.quant_ptq import bench_c6_03_selective_mixed_precision as c603
+from research.quant_ptq import bench_isoloss_ptq as c4
+from research.quant_ptq import bench_nvfp4_e2e as e2e
+from research.quant_ptq import fp8_blackwell as f8m
+from research.quant_ptq import micro_rotated_ptq as q
+from research.quant_ptq import nvfp4_inference_blackwell as nb
+from research.quant_ptq import nvfp4_small_shape_blackwell as fs
+from research.quant_ptq import rotated_qat as rq
+from research.quant_ptq import selective_nvfp4_blackwell as sel
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA_VERSION = "cycle6_c6_04.v1"
+TASK = ("Cycle 6 C6-04: selective native Blackwell FP8 (W8A8) against BF16 as the tier of the retained layers of "
+        "NVFP4 W4A4 models, on the frozen C6-03 schedules")
+DRIVER_MODULE = "research.quant_ptq.bench_c6_04_selective_fp8_hybrid"
+SCRIPT_REPO_PATH = "/".join(DRIVER_MODULE.split(".")) + ".py"
+RESULT_REPO_PATH = "results/cycle6_c6_04_selective_fp8_hybrid.json"
+CANONICAL_OUTPUT = ROOT / RESULT_REPO_PATH
+RESERVED_PATTERN = "cycle6_c6_04*.json"
+SUMMARY_MODULES = (DRIVER_MODULE, "research.quant_ptq.fp8_blackwell", *c603.SUMMARY_MODULES)
+C6_03_RESULT = "results/cycle6_c6_03_selective_mixed_precision.json"
+# Read-only inputs: the kernel and model modules, the C6-03 driver whose scoring, candidates and schedules this
+# study reuses, and the earlier canonical results (C6-03 gives the frozen schedules and the comparator rows).
+PINNED_INPUTS = {
+    **c603.PINNED_INPUTS,
+    "research/quant_ptq/bench_c6_03_selective_mixed_precision.py":
+        "4dc5ca1e12047f55036d799460987d771cde4d68390cc8e582daf32c511dbbf1",
+    "research/quant_ptq/selective_nvfp4_blackwell.py":
+        "de9bca4e3c05a186ed2d3b95dfe837540957c398103eb3120aec980630a19bf6",
+    C6_03_RESULT: "d40bd8951808d29e7a0f042072e1d04d2b032f5aeac40a324e20fb6264721458",
+}
+FROZEN_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
+DATA_REPO_PATH = c603.DATA_REPO_PATH
+TEST_ACCESS_LOG_REPO_PATH = "artifacts/c6_04_test_access_log.jsonl"
+SHAKEDOWN_TEST_ACCESS_LOG = "<output>.work/c6_04_test_access_log.jsonl"
+ROLES = {"calibration": "train", "static_scales": "train", "fp8_static_scales": "train", "timing_tokens": "train",
+         "fp8_mode_selection": "val", "evaluation": "test", "schedules": "c6_03 (frozen on val.bin)"}
+TOL = 1e-9
+N_SEEDS = 3
+SIGN_FLIP_MIN_P = 2 / 2 ** N_SEEDS
+SPLITS = ("val", "test")
+PROFILE_REPS_A = 20
+PROFILE_REPS_C = 3
+STALL_REL_IQR = c603.STALL_REL_IQR
+STALL_EVENT_FACTOR = c603.STALL_EVENT_FACTOR
+STALL_EVENT_MIN_MS = c603.STALL_EVENT_MIN_MS
+STALL_MIN_ROUNDS = c603.STALL_MIN_ROUNDS
+VALID_KERNEL_KINDS = c602.VALID_KERNEL_KINDS | {"fp8_gemm", "fp8_quant", "fp8_amax", "memcpy"}
+FP8_GEMM_PATTERN = re.compile(r"e4m3|nvjet_sm\d+_qq")
+
+MODES = f8m.MODES
+SELECTIVE_METHODS = c603.SELECTIVE_METHODS
+METHODS = c603.METHODS
+UNIFORM = c603.UNIFORM
+ALL_FP8 = "all_fp8"
+BF16_TIER = "bf16"
+TIERS = (BF16_TIER, *MODES)
+BF16_METHODS = c603.BF16_METHODS
+AA_CONTROL = "bf16_graph_repeat"
+EMULATED_HYBRID_METHOD = "had_b16_gptq"
+PRESETS = c603.PRESETS
+PART_A_SHAPES = c503.PART_A_SHAPES
+PART_A_LABELS = c503.PART_A_LABELS
+GEMM_ONLY = {"fp8_gemm_only_tensor": f8m.TENSOR_DYN, "fp8_gemm_only_rowwise": f8m.ROWWISE}
+NVFP4_METHODS = ("nvfp4_had_b16", "nvfp4_had_b16_static_gs")
+PART_A_METHODS = ("bf16_cublas", *MODES, *GEMM_ONLY, *NVFP4_METHODS)
+PRIMARY_RULE = (
+    "Pooled val.bin retention of a mode = sum over the four selective methods, the val-ranked budgets (top_k_val) "
+    "and the seeds of the NLL reduction of FP8 retention (NLL(method@uniform) - NLL(method@schedule@mode)), divided "
+    "by the same sum for BF16 retention. A mode qualifies when its pooled retention is at least retention_target in "
+    "every model. The primary mode is the qualifying mode with the lowest Part A CUDA-graph latency (geometric mean "
+    "of the eight shapes); when no mode qualifies, the mode with the highest smallest-over-models pooled retention. "
+    "Ties keep the order of fp8_blackwell.MODES.")
+PART_C_DESIGN = (
+    "Every timed cell as one CUDA graph of the BF16-cast model with its modules (shared memory pool), bf16_graph, an "
+    "A/A repeat of bf16_graph (bf16_graph_repeat, a separately captured graph of the same model) and bf16_compiled "
+    "(torch.compile default Inductor, inference mode, timed eagerly) in one Williams-balanced session per model; CUDA "
+    "events around every call, 4x L2 flush before every sample, median over rounds of the mean of `iters` samples. "
+    "Cells: all_fp8 in the three FP8 modes, every BF16+W4A4 cell of the C6-03 schedules and every FP8+W4A4 cell of the "
+    "primary FP8 mode. Trained models: the scored seed-1 checkpoint, its GPTQ NVFP4 layers and its FP8 layers (static "
+    "scales from train.bin windows), on train.bin windows. Embedding, norms, attention and the tied head stay BF16.")
+TIMING_TOKENS = c603.TIMING_TOKENS
+
+CANONICAL = {
+    "device": "cuda", "seed": 1, "seeds": [1, 2, 3], "data": "real_text",
+    "presets": copy.deepcopy(c603.CANONICAL["presets"]),
+    "training": None, "schedules_source": "c6_03_result",
+    "gptq_damp": c4.GPTQ_DAMP, "calibration_sequences": 128, "calibration_seed": 20261126, "butterfly_steps": 150,
+    "max_eval_windows": None, "probe_windows": 2,
+    "budgets": [0, 2, 4, 6, 12], "negative_control_k": 6,
+    "fp8_modes": list(MODES), "retention_target": 0.95,
+    "emulated_hybrid": [EMULATED_HYBRID_METHOD, "top_12_val"], "emulation_parity_nats": 1e-3,
+    "reproduction_tolerance_nats": 1e-3,
+    "part_a": {"shapes": PART_A_SHAPES, "squares": 2},
+    "timing": {"squares": 1, "iters": 10, "l2_flush_multiple": 4, "wall_iters": 1, "compiled_warmup": 3},
+    "part_c": {"models": {"50m": 16, "120m": 8, "w2048_6l": 4}, "trained_seed": 1,
+               "proxy_ranking": {"w2048_6l": "120m"}},
+    "idle_gpu": {"samples": 5, "interval_seconds": 0.5, "max_utilization_pct": 10.0},
+}
+SHAKEDOWN = {
+    **CANONICAL, "data": "synthetic", "schedules_source": "synthetic_forward_order",
+    "presets": copy.deepcopy(c603.SHAKEDOWN["presets"]),
+    "training": copy.deepcopy(c603.SHAKEDOWN["training"]),
+    "calibration_sequences": 16, "butterfly_steps": 5, "max_eval_windows": 48,
+    "budgets": [0, 1, 2, 3, 6], "negative_control_k": 3,
+    "emulated_hybrid": [EMULATED_HYBRID_METHOD, "top_6_val"],
+    "part_a": {"shapes": [[16, 512, 512], [256, 1408, 512]], "squares": 1},
+    "timing": {"squares": 1, "iters": 3, "l2_flush_multiple": 4, "wall_iters": 1, "compiled_warmup": 3},
+    "part_c": {"models": {"shake_a": 2, "shake_wide": 2}, "trained_seed": 1, "proxy_ranking": {"shake_wide": "shake_a"}},
+    "idle_gpu": {"samples": 2, "interval_seconds": 0.05, "max_utilization_pct": 10.0},
+}
+SYNTHETIC_SHARDS = c603.SYNTHETIC_SHARDS
+
+
+def _require(condition, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
+_bitwise_equal = c503._bitwise_equal
+_strict_equal = c602._strict_equal
+_close = c602._close
+_finite_positive = c602._finite_positive
+_finite_nonneg = c602._finite_nonneg
+_is_count = c602._is_count
+_number = c603._number
+_nonneg_float = c603._nonneg_float
+
+
+# ======================================================================================
+# Cells
+# ======================================================================================
+def schedule_names(protocol: dict) -> list[str]:
+    return c603.schedule_names(protocol["budgets"], protocol["negative_control_k"])
+
+
+def selective_names(protocol: dict) -> list[str]:
+    """The schedules that retain at least one layer (an FP8 tier exists only there)."""
+    return [s for s in schedule_names(protocol) if s != UNIFORM]
+
+
+def ranked_names(protocol: dict) -> list[str]:
+    """The val-ranked budgets ``top_k_val`` (the schedules of the primary-mode rule)."""
+    return [f"top_{k}_val" for k in protocol["budgets"][1:]]
+
+
+def cell_key(method: str, schedule: str | None, tier: str) -> str:
+    if method == ALL_FP8:
+        return f"{ALL_FP8}@{tier}"
+    return c603.cell_key(method, schedule) if tier == BF16_TIER else f"{c603.cell_key(method, schedule)}@{tier}"
+
+
+def parse_key(key: str) -> tuple[str, str | None, str]:
+    """(method, schedule, tier) of a cell key."""
+    parts = key.split("@")
+    if parts[0] == ALL_FP8:
+        return ALL_FP8, None, parts[1]
+    return parts[0], parts[1], parts[2] if len(parts) == 3 else BF16_TIER
+
+
+def bf16_cells(protocol: dict) -> list[tuple]:
+    return [(m, s, BF16_TIER) for m in SELECTIVE_METHODS for s in schedule_names(protocol)]
+
+
+def fp8_cells(protocol: dict, modes) -> list[tuple]:
+    return [(m, s, mode) for mode in modes for m in SELECTIVE_METHODS for s in selective_names(protocol)]
+
+
+def all_fp8_cells(modes=MODES) -> list[tuple]:
+    return [(ALL_FP8, None, mode) for mode in modes]
+
+
+def val_cells(protocol: dict) -> list[tuple]:
+    return [*bf16_cells(protocol), *fp8_cells(protocol, MODES), *all_fp8_cells()]
+
+
+def test_cells(protocol: dict, primary: str) -> list[tuple]:
+    return [*bf16_cells(protocol), *fp8_cells(protocol, [primary]), *all_fp8_cells()]
+
+
+def part_c_methods(protocol: dict, primary: str) -> list[str]:
+    return [*BF16_METHODS, AA_CONTROL, *(cell_key(*c) for c in all_fp8_cells()),
+            *(cell_key(*c) for c in bf16_cells(protocol)), *(cell_key(*c) for c in fp8_cells(protocol, [primary]))]
+
+
+def retained(cell: tuple, schedules: dict, layers: int) -> list[str]:
+    """The block linears that do not run as W4A4 in a cell (every one for ``all_fp8``)."""
+    method, schedule, _ = cell
+    return sel.layer_names(layers) if method == ALL_FP8 else list(schedules[schedule])
+
+
+def expected_scorings(protocol: dict) -> dict:
+    """Scorings per split (the ledger counts must equal these)."""
+    units = len(protocol["presets"]) * len(protocol["seeds"])
+    val = 1 + len(val_cells(protocol)) + 2 * len(MODES)  # BF16, the grid, two emulated cells per mode
+    test = 2 + len(test_cells(protocol, MODES[0])) + 2  # BF16, compiled BF16, the grid, two emulated cells
+    return {"val": units * val, "test": units * test}
+
+
+def synthetic_ranking(layers: int) -> list[str]:
+    """The shakedown ranking (no trained sensitivity sweep): forward order, the first block most sensitive."""
+    return sel.layer_names(layers)
+
+
+def frozen_schedules(protocol: dict) -> tuple[dict, dict, str]:
+    """(rankings, schedules, digest): the frozen C6-03 schedules (canonical) or the synthetic shakedown ones."""
+    if protocol["schedules_source"] == "c6_03_result":
+        result = _c6_03_result()
+        rankings = {p: result["rankings"][p] for p in protocol["presets"]}
+        schedules = {p: result["schedules"][p] for p in protocol["presets"]}
+        for p in protocol["presets"]:
+            _require(schedules[p] == c603.make_schedules(rankings[p], PRESETS[p].layers, protocol["budgets"],
+                                                         protocol["negative_control_k"]),
+                     f"{p}: the C6-03 schedules do not follow its ranking")
+    else:
+        rankings = {p: synthetic_ranking(PRESETS[p].layers) for p in protocol["presets"]}
+        schedules = {p: c603.make_schedules(rankings[p], PRESETS[p].layers, protocol["budgets"],
+                                            protocol["negative_control_k"]) for p in protocol["presets"]}
+    return rankings, schedules, c603.schedules_sha256(rankings, schedules)
+
+
+def proxy_schedules(protocol: dict, rankings: dict, name: str) -> dict:
+    source = protocol["part_c"]["proxy_ranking"][name]
+    layers = PRESETS[name].layers
+    return c603.make_schedules(c603.proxy_ranking(rankings[source], PRESETS[source].layers, layers), layers,
+                               protocol["budgets"], protocol["negative_control_k"])
+
+
+# ======================================================================================
+# The pinned C6-03 result: frozen schedules and the comparator rows
+# ======================================================================================
+@functools.cache
+def _c6_03_result_cached(root: str) -> dict:
+    data = (Path(root) / C6_03_RESULT).read_bytes()
+    _require(hashlib.sha256(data).hexdigest() == PINNED_INPUTS[C6_03_RESULT], f"{C6_03_RESULT} is not the pinned file")
+    return json.loads(data)
+
+
+def _c6_03_result() -> dict:
+    return _c6_03_result_cached(str(ROOT))
+
+
+def c6_03_unit(preset: str, seed: int) -> dict:
+    """The C6-03 record of one checkpoint: identity, BF16 NLLs, candidate digests and the scored rows."""
+    found = [u for u in _c6_03_result()["units"] if (u["preset"], u["seed"]) == (preset, seed)]
+    _require(len(found) == 1, f"C6-03 has no unique unit {preset} seed {seed}")
+    u = found[0]
+    return {"training": u["training"], "config": u["config"],
+            "bf16_nll": {s: u["bf16"][s]["nll"] for s in SPLITS},
+            "bf16_compiled_test_nll": u["bf16_compiled"]["test"]["nll"],
+            "effective_weights_sha256": {f: c["effective_weights_sha256"] for f, c in u["candidates"].items()},
+            "static_global_scale_range": u["static_global_scale_range"],
+            "rows": {c603.cell_key(r["method"], r["schedule"]): {s: r[f"{s}_nll"] for s in SPLITS}
+                     for r in u["grid"]}}
+
+
+def c6_03_openings() -> list[dict]:
+    """Every test.bin opening that the pinned C6-03 result records (its superseded runs and its own)."""
+    access = _c6_03_result()["data"]["test_access"]
+    return [*access["prior_openings"], access["this_opening"]]
+
+
+# ======================================================================================
+# Hardware evidence
+# ======================================================================================
+def kernel_kind(name: str) -> str:
+    """Role of a CUDA kernel: the FP8 quantizer passes, FP8 GEMMs (full name: the CUTLASS row-wise kernel names its
+    E4M3 operand late in the mangled name), device copies, then the C6-02 kinds."""
+    if name in f8m.KERNEL_NAMES["fp8_quant"]:
+        return "fp8_quant"
+    if name in f8m.KERNEL_NAMES["fp8_amax"]:
+        return "fp8_amax"
+    if name.startswith("Memcpy"):
+        return "memcpy"
+    kind = c602.kernel_kind(name[:160])
+    if kind == "gemm" and FP8_GEMM_PATTERN.search(name.lower()):
+        return "fp8_gemm"
+    return kind
+
+
+def kernel_counts(forward, tokens: Tensor) -> dict:
+    """CUPTI kernel launches of one eager forward by kind (after one warm-up forward)."""
+    with torch.inference_mode():
+        forward(tokens)
+    torch.cuda.synchronize()
+    with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA]) as prof:
+        with torch.inference_mode():
+            forward(tokens)
+        torch.cuda.synchronize()
+    counts = defaultdict(int)
+    for event in prof.events():
+        if event.device_type.name == "CUDA":
+            counts[kernel_kind(event.name)] += 1
+    if not counts:
+        raise RuntimeError("CUPTI recorded no CUDA kernel (prime CUPTI before any CPU-only profiler session)")
+    return dict(sorted(counts.items()))
+
+
+def kernel_profile(replays: dict, flush: Tensor, reps: int) -> dict:
+    """``c602.kernel_profile`` classified on the full kernel name (``kernel_kind``)."""
+    out = {}
+    for name, replay in replays.items():
+        torch.cuda.synchronize()
+        with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA]) as prof:
+            for _ in range(reps):
+                flush.zero_()
+                replay()
+            torch.cuda.synchronize()
+        totals, counts, kinds = defaultdict(float), defaultdict(int), {}
+        for event in prof.events():
+            if event.device_type.name == "CUDA" and "FillFunctor" not in event.name:  # drop the flush
+                key = event.name[:160]
+                totals[key] += event.device_time
+                counts[key] += 1
+                kinds[key] = kernel_kind(event.name)
+        if not totals:
+            raise RuntimeError("CUPTI recorded no CUDA kernel (prime CUPTI before any CPU-only profiler session)")
+        out[name] = {k: {"us": totals[k] / reps, "launches": counts[k] / reps, "count": counts[k], "kind": kinds[k]}
+                     for k in sorted(totals)}
+    return out
+
+
+def kinds_of(profile: dict) -> dict:
+    out = defaultdict(float)
+    for v in profile.values():
+        out[v["kind"]] += v["launches"]
+    return dict(sorted(out.items()))
+
+
+def expected_kernels(config: dict, rows: int, cell: tuple, schedules: dict) -> dict:
+    """Launches per forward of a cell from the model shape (``sel.expected_kernels`` for the W4A4 layers, one
+    quantizer pass, or two for ``fp8_tensor_dyn``, and one FP8 GEMM per FP8 layer)."""
+    method, schedule, tier = cell
+    layers = config["layers"]
+    keep = retained(cell, schedules, layers)
+    if method == ALL_FP8:
+        base = {"fp4_gemm": 0, "bf16_block_gemm": 0, "quant": 0, "amax": 0, "cross_mix": 0, "shared_pairs": 0,
+                "delegated": 0}
+    else:
+        spec = METHODS[method]
+        base = sel.expected_kernels(config, rows, rq.kernel_rotation(spec.family), keep,
+                                    wide=spec.family in rq.WIDE_FAMILIES, shared=spec.shared, static=spec.static)
+    fp8 = 0 if tier == BF16_TIER else len(keep)
+    per = f8m.KERNELS_PER_MODE.get(tier, {"fp8_quant": 0, "fp8_amax": 0})
+    return {**base, "bf16_block_gemm": len(keep) - fp8, "fp8_gemm": fp8, "fp8_quant": fp8 * per["fp8_quant"],
+            "fp8_amax": fp8 * per["fp8_amax"]}
+
+
+def expected_census(config: dict, cell: tuple, schedules: dict, emulated: bool = False) -> dict:
+    method, schedule, tier = cell
+    layers = config["layers"]
+    n, keep = 5 * layers, retained(cell, schedules, layers)
+    exp = expected_kernels(config, 1, cell, schedules)
+    w4a4 = n - len(keep)
+    fp8 = 0 if tier == BF16_TIER else len(keep)
+    return {"nvfp4_modules": 0 if emulated else w4a4, "bf16_block_linears": len(keep) - fp8,
+            "cross_mix_modules": 0 if emulated else exp["cross_mix"],
+            "shared_gate_up_modules": 0 if emulated else exp["shared_pairs"],
+            "emulated_modules": w4a4 if emulated else 0, "other_modules": 0,
+            "fp8_modules": 0 if emulated else fp8, "fp8_emulated_modules": fp8 if emulated else 0,
+            "fp8_modes": {m: (fp8 if m == tier and not emulated else 0) for m in MODES}}
+
+
+# ======================================================================================
+# Installing a cell
+# ======================================================================================
+class Hybrid:
+    """The deployed BF16-cast model of one checkpoint (``c603.Deployed``) and its FP8 layers per mode."""
+
+    def __init__(self, dep: c603.Deployed, input_amax: dict[str, Tensor]):
+        self.dep, self.base = dep, dep.base
+        scales = {n: f8m.static_scale(a.to(dep.device)) for n, a in input_amax.items()}
+        self.fp8 = {mode: f8m.fp8_layers(dep.linears, mode, scales) for mode in MODES}
+
+    def install(self, model, cell: tuple, schedules: dict, emulate: bool = False) -> tuple:
+        """Install a cell in ``model`` (``self.base`` or a ``c603.clone_shared`` copy); returns the restore record.
+
+        ``emulate``: FP32 emulation of the FP8 layers and (block-16 rotation only) of the W4A4 layers."""
+        method, schedule, tier = cell
+        keep = retained(cell, schedules, len(model.blocks))
+        previous = None
+        if method != ALL_FP8:
+            previous = self.dep.install(model, method, keep, emulate=emulate)
+        if tier == BF16_TIER:
+            return previous, {}
+        layers = self.fp8[tier]
+        modules = {n: f8m.EmulatedFP8Linear(layers[n]) if emulate else layers[n] for n in keep}
+        return previous, e2e._swap(model, modules)
+
+    @staticmethod
+    def restore(model, record: tuple) -> None:
+        previous, fp8 = record
+        e2e._swap(model, fp8)
+        if previous is not None:
+            sel.selective_restore(model, previous)
+
+
+def bf16_census(config) -> dict:
+    return {**dict.fromkeys(f8m.CENSUS_KEYS, 0), "bf16_block_linears": 5 * config.layers,
+            "fp8_modes": dict.fromkeys(MODES, 0)}
+
+
+# ======================================================================================
+# The study (Part B)
+# ======================================================================================
+class Ledger(c603.Ledger):
+    """``c603.Ledger`` with the freeze of the primary FP8 mode as its one freeze (the schedules are C6-03's)."""
+
+    def record(self) -> dict:
+        return {"val_scorings": self.counts["val"], "test_scorings": self.counts["test"],
+                "frozen_after_val_scorings": self.frozen_after_val_scorings,
+                "test_scored_only_after_freeze": bool(self.first_test_after_freeze),
+                "split_reads_at_freeze": self.split_reads_at_freeze, "split_reads_end": dict(self.splits.reads)}
+
+
+class Unit:
+    def __init__(self, preset: str, seed: int, config, training: dict, path: Path, reference: dict | None):
+        self.preset, self.seed, self.config, self.training, self.path = preset, seed, config, training, Path(path)
+        self.c6_03 = reference
+        self.candidates = self.static = self.input_amax = None
+        self.rec = {"preset": preset, "seed": seed, "config": asdict(config), "training": training, "bf16": {},
+                    "bf16_compiled": {}, "emulation": {"val": [], "test": []}, "seconds": {}}
+        self.rows: dict[str, dict] = {}
+
+    @property
+    def label(self) -> str:
+        return f"{self.preset} seed {self.seed}"
+
+    def record(self) -> dict:
+        return {**self.rec, "grid": list(self.rows.values())}
+
+
+class Study:
+    def __init__(self, protocol: dict, splits: c4.SplitLedger, device, log, schedules: dict):
+        self.protocol, self.splits, self.device, self.log = protocol, splits, device, log
+        self.schedules = schedules
+        self.ledger = Ledger(splits, device, protocol["max_eval_windows"])
+        self.calibration: dict = {}
+        self.units: list[Unit] = []
+
+    def calibrate_for(self, config) -> dict:
+        key = config.sequence_length
+        if key not in self.calibration:
+            self.calibration[key] = q.calibration_windows(
+                type("Cal", (), {"splits": {"train": self.splits["train"]}})(), self.protocol["calibration_sequences"],
+                key, self.protocol["calibration_seed"])
+        return self.calibration[key]
+
+    def probe(self, config) -> Tensor:
+        return torch.from_numpy(self.calibrate_for(config)["array"][:self.protocol["probe_windows"]]).to(self.device)
+
+    def _hybrid(self, unit: Unit, master) -> Hybrid:
+        dep = c603.Deployed(master.to(torch.bfloat16).eval(), unit.candidates, unit.static, self.device)
+        if unit.input_amax is None:
+            unit.input_amax = {n: a.cpu() for n, a in f8m.calibrate_input_amax(
+                dep.base, sel.layer_names(unit.config.layers), self.calibrate_for(unit.config)["array"],
+                unit.config.micro_batch, self.device).items()}
+        return Hybrid(dep, unit.input_amax)
+
+    def _score(self, unit: Unit, hyb: Hybrid, cell: tuple, split: str, probe: Tensor | None) -> None:
+        began = time.perf_counter()
+        key, schedules = cell_key(*cell), self.schedules[unit.preset]
+        record = hyb.install(hyb.base, cell, schedules)
+        try:
+            census = f8m.module_census(hyb.base)
+            if split == "val":
+                method, schedule, tier = cell
+                rotation = None if method == ALL_FP8 else rq.kernel_rotation(METHODS[method].family)
+                keep = retained(cell, schedules, unit.config.layers)
+                rows = (probe.numel(), unit.config.micro_batch * unit.config.sequence_length)
+                unit.rows[key] = {
+                    "key": key, "method": method, "schedule": schedule, "tier": tier, "retained_layers": len(keep),
+                    "census": census, "kernels": kernel_counts(hyb.base, probe),
+                    "lt_fallback_layers": 0 if rotation is None else sum(
+                        c603.lt_fallback_layers(unit.config, r, rotation, keep, self.device) for r in rows)}
+            row = unit.rows[key]
+            _require(row["census"] == census, f"{unit.label} {key}: module census changed between splits")
+            result = self.ledger.score(hyb.base, split, unit.config)
+        finally:
+            Hybrid.restore(hyb.base, record)
+        _require(f8m.module_census(hyb.base) == bf16_census(unit.config), f"{unit.label} {key}: BF16 model not restored")
+        base = unit.rec["bf16"][split]
+        _require(result["tokens"] == base["tokens"], "evaluation token count changed between runs")
+        row.update({f"{split}_nll": result["nll"], f"{split}_ppl": result["ppl"], f"{split}_tokens": result["tokens"],
+                    f"{split}_delta_nll": result["nll"] - base["nll"], f"seconds_{split}": time.perf_counter() - began})
+
+    def _emulate(self, unit: Unit, hyb: Hybrid, cell: tuple, split: str) -> None:
+        record = hyb.install(hyb.base, cell, self.schedules[unit.preset], emulate=True)
+        try:
+            census = f8m.module_census(hyb.base)
+            emulated = self.ledger.score(hyb.base, split, unit.config)["nll"]
+        finally:
+            Hybrid.restore(hyb.base, record)
+        hw = unit.rows[cell_key(*cell)][f"{split}_nll"]
+        unit.rec["emulation"][split].append({"key": cell_key(*cell), "census": census, "hw_nll": hw,
+                                             "emulated_nll": emulated, "abs_diff": abs(hw - emulated)})
+
+    def emulated_cells(self, modes) -> list[tuple]:
+        method, schedule = self.protocol["emulated_hybrid"]
+        return [c for mode in modes for c in ((ALL_FP8, None, mode), (method, schedule, mode))]
+
+    def _start(self, unit: Unit, split: str) -> Hybrid:
+        master = c503.load_checkpoint(unit.config, self.device, unit.path, unit.training)
+        if unit.candidates is None:
+            cal = self.calibrate_for(unit.config)["array"]
+            unit.candidates, unit.static = c603.build_candidates(master, unit.config, cal, self.protocol, self.device)
+            info = {}
+            for family, cand in unit.candidates.items():
+                theirs = unit.c6_03["effective_weights_sha256"][family] if unit.c6_03 else None
+                info[family] = {**cand["info"], "c6_03_effective_weights_sha256": theirs,
+                                "matches_c6_03": None if theirs is None else
+                                cand["info"]["effective_weights_sha256"] == theirs}
+            values = [v.item() for v in unit.static.values()]
+            unit.rec.update(candidates=info, static_global_scale_range=[min(values), max(values)])
+        hyb = self._hybrid(unit, master)
+        del master
+        if "fp8_input_scale_range" not in unit.rec:
+            scales = [f8m.static_scale(a).item() for a in unit.input_amax.values()]
+            unit.rec["fp8_input_scale_range"] = [min(scales), max(scales)]
+        unit.rec["bf16"][split] = self.ledger.score(hyb.base, split, unit.config)
+        return hyb
+
+    def _finish(self, unit: Unit) -> None:
+        c603.candidates_to_cpu(unit.candidates)
+        torch._dynamo.reset()
+        torch.cuda.empty_cache()
+
+    def part_b_val(self, unit: Unit) -> None:
+        began = time.perf_counter()
+        probe = self.probe(unit.config)
+        hyb = self._start(unit, "val")
+        unit.rec.update(probe_rows=probe.numel(), score_rows=unit.config.micro_batch * unit.config.sequence_length,
+                        bf16_kernels=kernel_counts(hyb.base, probe))
+        for cell in val_cells(self.protocol):
+            self._score(unit, hyb, cell, "val", probe)
+        for cell in self.emulated_cells(MODES):
+            self._emulate(unit, hyb, cell, "val")
+        del hyb
+        self._finish(unit)
+        unit.rec["seconds"]["part_b_val"] = time.perf_counter() - began
+        rows = unit.rows
+        self.log(f"  B {unit.label} val: BF16 {unit.rec['bf16']['val']['nll']:.5f} | " + "  ".join(
+            f"{tier}: " + " ".join(f"{rows[cell_key('had_b16_gptq', s, tier)]['val_delta_nll']:+.4f}"
+                                   for s in (selective_names(self.protocol) if tier != BF16_TIER
+                                             else schedule_names(self.protocol)))
+            for tier in TIERS) + f" ({unit.rec['seconds']['part_b_val']:.0f}s)")
+        self.units.append(unit)
+
+    def part_b_test(self, unit: Unit, primary: str, part_c) -> None:
+        began = time.perf_counter()
+        hyb = self._start(unit, "test")
+        t0 = time.perf_counter()
+        compiled = torch.compile(hyb.base)  # default Inductor settings, the C6-03 primary BF16 comparator
+        unit.rec["bf16_compiled"]["test"] = {**self.ledger.score(compiled, "test", unit.config),
+                                             "seconds": time.perf_counter() - t0}
+        del compiled
+        torch._dynamo.reset()
+        for cell in test_cells(self.protocol, primary):
+            self._score(unit, hyb, cell, "test", None)
+        for cell in self.emulated_cells([primary]):
+            self._emulate(unit, hyb, cell, "test")
+        unit.rec["seconds"]["part_b_test"] = time.perf_counter() - began
+        rows = unit.rows
+        self.log(f"  B {unit.label} test: BF16 {unit.rec['bf16']['test']['nll']:.5f} | " + "  ".join(
+            f"{tier}: " + " ".join(f"{rows[cell_key('had_b16_gptq', s, tier)]['test_delta_nll']:+.4f}"
+                                   for s in selective_names(self.protocol)) for tier in (BF16_TIER, primary))
+            + f" | all_fp8 {rows[cell_key(ALL_FP8, None, primary)]['test_delta_nll']:+.5f}"
+            + f" ({unit.rec['seconds']['part_b_test']:.0f}s)")
+        part_c(unit, hyb)
+        del hyb
+        self._finish(unit)
+        unit.candidates = unit.static = None
+
+
+# ======================================================================================
+# Part A: single-layer CUDA-graph latency
+# ======================================================================================
+def _rel_l2(a: Tensor, b: Tensor) -> float:
+    return ((a.float() - b.float()).double().norm() / b.float().double().norm().clamp_min(1e-30)).item()
+
+
+def part_a_shape(device, M: int, N: int, K: int, t: dict, squares: int, flush: Tensor, seed: int, log) -> dict:
+    x, W, _ = c602._inputs(device, M, N, K, seed)  # the C6-02 inputs of this shape
+    Wf = W.float()
+    amax = x.float().abs().amax()
+    layers = {mode: f8m.FP8Linear.from_weight(Wf, mode, f8m.static_scale(amax) if mode in f8m.STATIC_MODES else None)
+              for mode in MODES}
+    nv = {"nvfp4_had_b16": fs.FastNVFP4Linear.from_layer(nb.NVFP4Linear.from_weight(Wf, "hadamard_b16")),
+          "nvfp4_had_b16_static_gs": fs.FastNVFP4Linear.from_layer(nb.NVFP4Linear.from_weight(
+              Wf, "hadamard_b16", act_global_scale=nb.quantize_activation(x, "hadamard_b16").global_scale.clone()))}
+    pre = {name: f8m.quantize_activation(x, mode) for name, mode in GEMM_ONLY.items()}
+
+    def gemm_only(name):
+        layer, (a, s) = layers[GEMM_ONLY[name]], pre[name]
+        scale_b = layer.weight_scale.view(1, N) if layer.rowwise else layer.weight_scale
+        return lambda: torch._scaled_mm(a, layer.weight_fp8.t(), scale_a=s, scale_b=scale_b, out_dtype=torch.bfloat16)
+
+    methods = {"bf16_cublas": lambda: x @ W.T, **{m: (lambda layer=layers[m]: layer(x)) for m in MODES},
+               **{name: gemm_only(name) for name in GEMM_ONLY}, **{k: (lambda m=v: m(x)) for k, v in nv.items()}}
+    methods = {k: methods[k] for k in PART_A_METHODS}
+    checks, errors = {}, {}
+    reference = x.float() @ Wf.T
+    for mode, layer in layers.items():
+        codes, scale = layer.quantize_input(x)
+        ref_codes, ref_scale = f8m.quantize_activation_ref(x, mode, layer.input_scale)
+        checks[f"{mode}_quantizer_equals_reference_bitwise"] = (
+            torch.equal(codes.view(torch.uint8), ref_codes.view(torch.uint8)) and _bitwise_equal(scale, ref_scale))
+        out = layer(x)
+        errors[mode] = {"rel_l2_vs_fp32_emulation": _rel_l2(out, f8m.EmulatedFP8Linear(layer)(x)),
+                        "rel_l2_vs_bf16_inputs_fp32_gemm": _rel_l2(out, reference)}
+    for name in NVFP4_METHODS:
+        errors[name] = {"rel_l2_vs_bf16_inputs_fp32_gemm": _rel_l2(methods[name](), reference)}
+    graphs, outputs = {}, {}
+    for name, fn in methods.items():
+        eager = fn()
+        graphs[name] = e2e.capture(lambda f=fn, n=name: outputs.__setitem__(n, f()))
+        graphs[name]()
+        torch.cuda.synchronize()
+        checks[f"{name}_graph_equals_eager_bitwise"] = _bitwise_equal(outputs[name], eager)
+    outputs.clear()
+    timed, orders = c602.timing(graphs, t, squares, flush)
+    profile = kernel_profile(graphs, flush, PROFILE_REPS_A)
+    row = {"m": M, "n": N, "k": K, "label": PART_A_LABELS.get((M, N, K), ""), "checks": checks, "errors": errors,
+           "plans": {mode: f8m.quantizer_plan(M, K, mode) for mode in MODES},
+           "williams_orders": orders, "cuda_graph": timed, "kernel_kinds": {k: kinds_of(v) for k, v in profile.items()},
+           "kernel_profile": profile}
+    row["summary"] = summarize_part_a_row(row)
+    s = row["summary"]
+    log(f"  A ({M:5d},{N:5d},{K:5d}) graph us: " + " ".join(f"{k} {v['ms'] * 1e3:.2f}" for k, v in s["methods"].items()))
+    return row
+
+
+def summarize_part_a_row(row: dict) -> dict:
+    flops = 2.0 * row["m"] * row["n"] * row["k"]
+    t = row["cuda_graph"]
+    bf16 = t["bf16_cublas"]["gpu"]["median_ms"]
+    table = {name: {"ms": t[name]["gpu"]["median_ms"], "iqr_ms": t[name]["gpu"]["iqr_ms"],
+                    "tflops": flops / (t[name]["gpu"]["median_ms"] * 1e-3) / 1e12,
+                    "speedup_vs_bf16": bf16 / t[name]["gpu"]["median_ms"]} for name in PART_A_METHODS}
+    nv = table["nvfp4_had_b16"]["ms"]
+    modes = {}
+    for mode in MODES:
+        ms = table[mode]["ms"]
+        gemm = next((table[g]["ms"] for g, m in GEMM_ONLY.items() if m == mode), table["fp8_gemm_only_tensor"]["ms"])
+        modes[mode] = {"ms": ms, "speedup_vs_bf16": bf16 / ms, "beats_bf16": ms < bf16,
+                       "ratio_vs_nvfp4_had_b16": ms / nv, "gemm_only_ms": gemm,
+                       "quantizer_share": max(0.0, (ms - gemm) / ms)}
+    return {"methods": table, "modes": modes}
+
+
+def part_a(device, protocol: dict, flush: Tensor, log) -> dict:
+    t, pa = protocol["timing"], protocol["part_a"]
+    rows = []
+    for M, N, K in pa["shapes"]:
+        rows.append(part_a_shape(device, M, N, K, t, pa["squares"], flush, protocol["seed"], log))
+        torch.cuda.empty_cache()
+    return {"design": "CUDA graphs of one call per method, Williams-balanced orders, CUDA events, mean of `iters` "
+                      "flushed samples per round, 4x L2 flush before every sample, median over rounds. FP8 modes are "
+                      "fp8_blackwell.FP8Linear on the C6-02 inputs (static scale: the amax of the timed input); "
+                      "fp8_gemm_only_* time torch._scaled_mm on pre-quantized operands; nvfp4_* are the C6-02 "
+                      "FastNVFP4Linear paths with the C6-02 static global scale.",
+            "l2_flush_bytes": flush.numel(), "shapes": rows, "summary": part_a_summary(rows)}
+
+
+def part_a_summary(rows: list[dict]) -> dict:
+    """Geometric-mean CUDA-graph latency and speedups per method over the shapes (the primary-mode rule reads
+    ``geomean_ms``)."""
+    out = {}
+    for name in PART_A_METHODS:
+        ms = [r["summary"]["methods"][name]["ms"] for r in rows]
+        sp = [r["summary"]["methods"][name]["speedup_vs_bf16"] for r in rows]
+        out[name] = {"geomean_ms": math.exp(math.fsum(map(math.log, ms)) / len(ms)),
+                     "geomean_speedup_vs_bf16": math.exp(math.fsum(map(math.log, sp)) / len(sp)),
+                     "shapes_faster_than_bf16": sum(s > 1.0 for s in sp)}
+    return out
+
+
+# ======================================================================================
+# FP8 module probes (recorded in the result; the tests repeat them)
+# ======================================================================================
+PROBE_SHAPE = (256, 1408, 512)  # (M, N, K)
+PROBE_KINDS = ("quantizer_bitwise", "sync_free", "graph_replay_exact", "inplace_reload_replay", "strided_buffer_refused",
+               "strided_buffer_repaired_by_load", "inference_buffer_load", "dtype_conversion", "bad_state_dict_refused",
+               "empty_input")
+
+
+def _sync_free(fn) -> dict:
+    """No synchronization (``set_sync_debug_mode('error')``), no host-sync operator and no device-to-host copy."""
+    fn()
+    torch.cuda.synchronize()
+    torch.cuda.set_sync_debug_mode("error")
+    try:
+        fn()
+        raised = False
+    except RuntimeError:
+        raised = True
+    finally:
+        torch.cuda.set_sync_debug_mode("default")
+    with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU,
+                                            torch.profiler.ProfilerActivity.CUDA]) as prof:
+        with torch.profiler.record_function("fp8_forward"):
+            for _ in range(3):
+                fn()
+    torch.cuda.synchronize()
+    events = prof.events()
+    region = next(e for e in events if e.name == "fp8_forward" and e.device_type.name == "CPU").time_range
+    inside = [e.name for e in events if e.device_type.name == "CPU"
+              and region.start <= e.time_range.start and e.time_range.end <= region.end]
+    syncs = [n for n in inside if "Synchronize" in n or "item" in n.lower() or "local_scalar_dense" in n
+             or "MemcpyDtoH" in n.replace(" ", "")]
+    d2h = [e.name for e in events if "DtoH" in e.name]
+    return {"sync_debug_error_raised": raised, "host_syncs_in_region": len(syncs), "d2h_copies": len(d2h)}
+
+
+def fp8_module_probes(device) -> dict:
+    """Per mode: bit-exact quantizer, sync freedom, graph replays, in-place reloads, layout guards and repairs."""
+    M, N, K = PROBE_SHAPE
+    g = torch.Generator(device=device).manual_seed(604)
+    out, failures = {}, []
+    for mode in MODES:
+        static = mode in f8m.STATIC_MODES
+        x = (torch.randn(M, K, generator=g, device=device) * 2).to(torch.bfloat16)
+        scale = f8m.static_scale(x.float().abs().amax()) if static else None
+        W1, W2 = (torch.randn(N, K, generator=g, device=device) * 0.02 for _ in range(2))
+        layer, other = f8m.FP8Linear.from_weight(W1, mode, scale), f8m.FP8Linear.from_weight(W2, mode, scale)
+        rec = {}
+        codes, s = layer.quantize_input(x)
+        rc, rs = f8m.quantize_activation_ref(x, mode, layer.input_scale)
+        rec["quantizer_bitwise"] = torch.equal(codes.view(torch.uint8), rc.view(torch.uint8)) and _bitwise_equal(s, rs)
+        sync = _sync_free(lambda: layer(x))
+        rec["sync_free"] = (not sync["sync_debug_error_raised"] and sync["host_syncs_in_region"] == 0
+                            and sync["d2h_copies"] == 0)
+        rec["sync"] = sync
+        # graph replays of new inputs (one saturating for the static scale) equal eager calls
+        x_static, res = x.clone(), {}
+        replay = e2e.capture(lambda: res.__setitem__("y", layer(x_static)))
+        exact = 0
+        for factor in (1.0, 1e-3, 50.0, 1.0):
+            x_static.copy_(torch.randn(M, K, generator=g, device=device) * factor)
+            replay()
+            exact += _bitwise_equal(res["y"], layer(x_static))
+        rec["graph_replay_exact"] = exact == 4
+        # an in-place load: same storage, the captured graph replays the new weights bit for bit
+        ptrs = {n: b.data_ptr() for n, b in layer.named_buffers()}
+        layer.load_state_dict(other.state_dict())
+        replay()
+        rec["inplace_reload_replay"] = (_bitwise_equal(res["y"], other(x_static))
+                                        and ptrs == {n: b.data_ptr() for n, b in layer.named_buffers()})
+        # a strided view with equal values: refused before any launch, counted invalid, replaced by a load
+        wide = torch.zeros(N, 2 * K, dtype=torch.uint8, device=device)
+        wide[:, ::2] = layer.weight_bytes
+        layer._buffers["weight_bytes"] = wide[:, ::2]
+        try:
+            layer(x)
+            refused = False
+        except RuntimeError:
+            refused = True
+        rec["strided_buffer_refused"] = refused and not layer.buffers_valid()
+        layer.load_state_dict(other.state_dict())
+        rec["strided_buffer_repaired_by_load"] = (layer.buffers_valid() and layer.weight_bytes.is_contiguous()
+                                                  and _bitwise_equal(layer(x), other(x)))
+        # a module built in inference mode (inference-tensor buffers) runs and loads outside inference mode
+        with torch.inference_mode():
+            frozen = f8m.FP8Linear.from_weight(W2, mode, scale)
+        frozen.load_state_dict(layer.state_dict())
+        rec["inference_buffer_load"] = frozen.buffers_valid() and _bitwise_equal(frozen(x), layer(x))
+        # dtype conversions keep the FP32 scales and the FP8 bytes
+        want = layer(x)
+        layer.to(torch.bfloat16)
+        layer.half()
+        rec["dtype_conversion"] = (layer.weight_scale.dtype == torch.float32 and layer.weight_bytes.dtype == torch.uint8
+                                   and (layer.input_scale is None or layer.input_scale.dtype == torch.float32)
+                                   and _bitwise_equal(layer(x), want))
+        # an incoming FP32 weight or a BF16 scale is refused before any buffer changes
+        before = {n: b.clone() for n, b in layer.named_buffers()}
+        refused = 0
+        for name, value in (("weight_bytes", layer.weight_bytes.float()), ("weight_scale", layer.weight_scale.bfloat16())):
+            state = {**layer.state_dict(), name: value}
+            try:
+                layer.load_state_dict(state)
+            except ValueError:
+                refused += 1
+        rec["bad_state_dict_refused"] = refused == 2 and all(torch.equal(before[n], b) for n, b in layer.named_buffers())
+        empty = layer(x[:0])
+        rec["empty_input"] = tuple(empty.shape) == (0, N) and empty.dtype == torch.bfloat16
+        for kind in PROBE_KINDS:
+            if rec[kind] is not True:
+                failures.append([mode, kind])
+        out[mode] = rec
+    return {"shape": list(PROBE_SHAPE), "modes": out, "cases": len(MODES) * len(PROBE_KINDS), "failures": failures,
+            "passed": not failures}
+
+
+# ======================================================================================
+# Part C: one Williams-balanced CUDA-graph session per model
+# ======================================================================================
+def random_hybrid(device, config, batch: int, seed: int) -> tuple[Hybrid, Tensor]:
+    """``c603.random_deployment`` (random weights, round-to-nearest NVFP4) with FP8 layers whose static scales come
+    from the timed random tokens (latency only)."""
+    dep, tokens = c603.random_deployment(device, config, batch, seed)
+    amax = f8m.calibrate_input_amax(dep.base, sel.layer_names(config.layers), tokens.cpu().numpy(), batch, device)
+    return Hybrid(dep, {n: a.cpu() for n, a in amax.items()}), tokens
+
+
+def timing_session(device, name: str, config, hyb: Hybrid, tokens: Tensor, schedules: dict, protocol: dict,
+                   primary: str, flush: Tensor, log, weights: dict) -> dict:
+    t, methods = protocol["timing"], part_c_methods(protocol, primary)
+    base, rows = hyb.base, tokens.numel()
+    cells = [parse_key(k) for k in methods if k not in (*BF16_METHODS, AA_CONTROL)]
+
+    def forward(m):
+        def run():
+            with torch.inference_mode():
+                return m(tokens)
+        return run
+
+    torch.cuda.empty_cache()
+    compiled = torch.compile(base)
+    began = time.perf_counter()
+    with torch.inference_mode():
+        for _ in range(t["compiled_warmup"]):
+            compiled(tokens)
+    torch.cuda.synchronize()
+    compile_seconds = time.perf_counter() - began
+    with torch.inference_mode():
+        reference, compiled_logits = base(tokens), compiled(tokens)
+    pool, holder = torch.cuda.graph_pool_handle(), {}
+    functions = {"bf16_compiled": forward(compiled)}
+    checks = {}
+    for key in ("bf16_graph", AA_CONTROL):
+        functions[key] = c503.capture_shared(lambda: holder.__setitem__("y", forward(base)()), pool)
+        functions[key]()
+        torch.cuda.synchronize()
+        checks[f"{key}_logits_equal_eager_bitwise"] = _bitwise_equal(holder["y"], reference)
+        holder.clear()
+    compiled_parity = {"logits_finite": bool(torch.isfinite(compiled_logits).all()),
+                       "logits_numel": compiled_logits.numel(),
+                       "logits_rel_diff_vs_bf16_graph": c603._rel(compiled_logits, reference),
+                       "logits_max_abs_diff_vs_bf16_graph": c602._max_abs_diff(compiled_logits, reference)}
+    rel = {"bf16_compiled": compiled_parity["logits_rel_diff_vs_bf16_graph"]}
+    del compiled_logits
+    variants, census, fallbacks, fidelity = {}, {}, {}, {}
+    for cell in cells:
+        key = cell_key(*cell)
+        method, schedule, tier = cell
+        variant = c603.clone_shared(base)
+        hyb.install(variant, cell, schedules)
+        variants[key], census[key] = variant, f8m.module_census(variant)
+        keep = retained(cell, schedules, config.layers)
+        fallbacks[key] = 0 if method == ALL_FP8 else c603.lt_fallback_layers(
+            config, rows, rq.kernel_rotation(METHODS[method].family), keep, device)
+        with torch.inference_mode():
+            eager = variant(tokens)
+        rel[key] = c603._rel(eager, reference)
+        if method in c603.UNSHARED_OF and schedule == UNIFORM:
+            fidelity[method] = c603.exact_reference_fidelity(base, hyb.dep, method, eager, tokens)
+        functions[key] = c503.capture_shared(lambda v=variant: holder.__setitem__("y", forward(v)()), pool)
+        functions[key]()
+        torch.cuda.synchronize()
+        checks[f"{key}_graph_logits_equal_eager_bitwise"] = _bitwise_equal(holder["y"], eager)
+        holder.clear()
+        del eager
+    del reference
+    torch.cuda.empty_cache()
+    functions = {k: functions[k] for k in methods}
+    profile = {k: kinds_of(p) for k, p in kernel_profile(functions, flush, PROFILE_REPS_C).items()}
+    timed, orders = c602.timing(functions, t, t["squares"], flush)
+    row = {"config": asdict(config), "batch": tokens.shape[0], "tokens_per_call": rows, "weights": weights,
+           "schedules": schedules, "primary_fp8_mode": primary, "compile_seconds": compile_seconds, "checks": checks,
+           "bf16_compiled_parity": compiled_parity, "logits_rel_diff_vs_bf16": rel, "census": census,
+           "lt_fallback_layers": fallbacks, "exact_reference_fidelity": fidelity,
+           "kernel_kinds_per_forward": profile, "williams_orders": orders, "timing": timed}
+    row["summary"] = summarize_part_c_model(row, protocol)
+    s = row["summary"]
+    log(f"  C {name}: bf16 graph {s['bf16_graph_ms']:.3f} compiled {s['bf16_compiled_ms']:.3f} ms | all_fp8 "
+        + "/".join(f"{s['methods'][cell_key(ALL_FP8, None, m)]['ms']:.3f}" for m in MODES) + " | had_b16 bf16/fp8: "
+        + " ".join(f"{x['bf16_ms']:.3f}/{x['fp8_ms']:.3f}" for k, x in s["same_schedule"].items()
+                   if k.startswith("had_b16_gptq@")))
+    del functions, variants, pool, compiled
+    torch._dynamo.reset()
+    torch.cuda.empty_cache()
+    return row
+
+
+def summarize_part_c_model(row: dict, protocol: dict) -> dict:
+    t, primary = row["timing"], row["primary_fp8_mode"]
+    methods = part_c_methods(protocol, primary)
+    graph, comp = t["bf16_graph"]["gpu"]["median_ms"], t["bf16_compiled"]["gpu"]["median_ms"]
+    table = {n: {"ms": t[n]["gpu"]["median_ms"], "iqr_ms": t[n]["gpu"]["iqr_ms"], "wall_ms": t[n]["wall"]["median_ms"],
+                 "tokens_per_s": row["tokens_per_call"] / (t[n]["gpu"]["median_ms"] * 1e-3),
+                 "speedup_vs_bf16_graph": graph / t[n]["gpu"]["median_ms"],
+                 "speedup_vs_bf16_compiled": comp / t[n]["gpu"]["median_ms"]} for n in methods}
+    same = {}
+    for m in SELECTIVE_METHODS:
+        for s in selective_names(protocol):
+            a, b = table[cell_key(m, s, BF16_TIER)], table[cell_key(m, s, primary)]
+            same[c603.cell_key(m, s)] = {"bf16_ms": a["ms"], "fp8_ms": b["ms"], "fp8_saved_ms": a["ms"] - b["ms"],
+                                         "fp8_speedup_vs_bf16_tier": a["ms"] / b["ms"],
+                                         "gap_below_iqr": abs(a["ms"] - b["ms"]) < max(a["iqr_ms"], b["iqr_ms"]),
+                                         "retained_layers": len(row["schedules"][s])}
+    aa = {"bf16_graph_ms": graph, "repeat_ms": table[AA_CONTROL]["ms"],
+          "rel_diff": abs(table[AA_CONTROL]["ms"] - graph) / graph}
+    fidelity = {m: {"exact_reference_rel_l2": f["exact_reference_rel_l2"],
+                    "unequal_logits_fraction": f["unequal_logits"] / f["total_logits"],
+                    "bit_identical_to_exact_reference": f["unequal_logits"] == 0,
+                    "exact_shared_bit_identical_to_exact_reference": f["exact_shared_unequal_logits"] == 0}
+                for m, f in row["exact_reference_fidelity"].items()}
+    return {"bf16_graph_ms": graph, "bf16_compiled_ms": comp, "methods": table, "same_schedule": same,
+            "fp8_faster_same_schedule": sum(v["fp8_saved_ms"] > 0 for v in same.values()),
+            "same_schedule_cells": len(same), "aa_control": aa, "exact_reference_fidelity": fidelity}
+
+
+# ======================================================================================
+# Analysis (pure functions of the stored records; the validator recomputes them)
+# ======================================================================================
+def _preset_units(units: list[dict], preset: str) -> list[dict]:
+    return [u for u in units if u["preset"] == preset]
+
+
+def _rows(unit: dict) -> dict:
+    return {r["key"]: r for r in unit["grid"]}
+
+
+def reductions(group: list[dict], method: str, schedule: str, tier: str, split: str) -> list[float]:
+    """Per seed: NLL(method@uniform) - NLL(cell) (the NLL that retention removes; positive helps)."""
+    return [_rows(u)[cell_key(method, UNIFORM, BF16_TIER)][f"{split}_nll"]
+            - _rows(u)[cell_key(method, schedule, tier)][f"{split}_nll"] for u in group]
+
+
+def pooled_retention(group: list[dict], schedules: list[str], mode: str, split: str) -> dict:
+    """Sum of the FP8 reductions over the selective methods, ``schedules`` and seeds, over the BF16 sum."""
+    fp8 = math.fsum(x for m in SELECTIVE_METHODS for s in schedules for x in reductions(group, m, s, mode, split))
+    bf16 = math.fsum(x for m in SELECTIVE_METHODS for s in schedules for x in reductions(group, m, s, BF16_TIER, split))
+    return {"fp8_reduction": fp8, "bf16_reduction": bf16, "retention": fp8 / bf16 if bf16 > 0 else None}
+
+
+def select_primary(units: list[dict], protocol: dict, part_a_summary_: dict) -> dict:
+    """The pre-declared val.bin rule (``PRIMARY_RULE``) for the primary FP8 mode."""
+    target, names = protocol["retention_target"], ranked_names(protocol)
+    pooled = {mode: {p: pooled_retention(_preset_units(units, p), names, mode, "val") for p in protocol["presets"]}
+              for mode in MODES}
+    latency = {mode: part_a_summary_[mode]["geomean_ms"] for mode in MODES}
+    qualifying = [m for m in MODES if all(v["retention"] is not None and v["retention"] >= target
+                                          for v in pooled[m].values())]
+    if qualifying:
+        primary, rule = min(qualifying, key=lambda m: (latency[m], MODES.index(m))), "fastest_qualifying_mode"
+    else:
+        def worst(m):
+            vals = [v["retention"] for v in pooled[m].values()]
+            return -math.inf if None in vals else min(vals)
+        primary, rule = max(MODES, key=lambda m: (worst(m), -MODES.index(m))), "no_mode_qualifies_most_retaining"
+    return {"primary": primary, "rule_applied": rule, "qualifying_modes": qualifying, "retention_target": target,
+            "pooled_val_retention": {m: {p: v["retention"] for p, v in pooled[m].items()} for m in MODES},
+            "part_a_geomean_ms": latency, "rule": PRIMARY_RULE}
+
+
+def contrast(diffs: list[float]) -> dict:
+    return {**c4.paired_t_df2(diffs), "p_sign_flip": c502.sign_flip_p(diffs)}
+
+
+def _holm(entries: list[dict], split: str) -> None:
+    for key, src in (("p_holm", "p_two_sided"), ("p_sign_flip_holm", "p_sign_flip")):
+        for e, p in zip(entries, c4.holm_bonferroni([e[split][src] for e in entries])):
+            e[split][key] = p
+    for e in entries:
+        e[split]["verdict"] = c603.verdict(e[split])
+
+
+def analyze(payload: dict) -> dict:
+    protocol, units, primary = payload["protocol"], payload["units"], payload["fp8_mode_selection"]["primary"]
+    target = protocol["retention_target"]
+    cells, retention, contrasts, all_fp8 = {}, {}, {}, {}
+    for preset in protocol["presets"]:
+        group = _preset_units(units, preset)
+        rows = [_rows(u) for u in group]
+        table = {}
+        for key in rows[0]:
+            r0 = rows[0][key]
+            entry = {"retained_layers": r0["retained_layers"], "tier": r0["tier"]}
+            for split in SPLITS:
+                if f"{split}_nll" in r0:
+                    entry[split] = {"nll": c4.mean_sd([r[key][f"{split}_nll"] for r in rows]),
+                                    "delta_nll": c4.mean_sd([r[key][f"{split}_delta_nll"] for r in rows])}
+            table[key] = entry
+        cells[preset] = {"bf16": {s: c4.mean_sd([u["bf16"][s]["nll"] for u in group]) for s in SPLITS},
+                         "bf16_compiled": {"test": c4.mean_sd([u["bf16_compiled"]["test"]["nll"] for u in group])},
+                         "cells": table}
+        ret = {}
+        for split in SPLITS:
+            modes = MODES if split == "val" else [primary]
+            per_mode = {}
+            for mode in modes:
+                per_cell = {}
+                for m in SELECTIVE_METHODS:
+                    for s in selective_names(protocol):
+                        bf, fp = reductions(group, m, s, BF16_TIER, split), reductions(group, m, s, mode, split)
+                        b, f = c4.mean_sd(bf), c4.mean_sd(fp)
+                        se = b["sd"] / math.sqrt(len(bf))
+                        frac = f["mean"] / b["mean"] if b["mean"] > 0 else None
+                        per_cell[c603.cell_key(m, s)] = {
+                            "bf16_reduction": b, "fp8_reduction": f, "retained_fraction": frac,
+                            "retained_fraction_per_seed": [x / y if y > 0 else None for x, y in zip(fp, bf)],
+                            "bf16_reduction_resolved": b["mean"] > 2 * se,
+                            "meets_target": frac is not None and frac >= target}
+                pooled = {"ranked": pooled_retention(group, ranked_names(protocol), mode, split),
+                          "all_selective": pooled_retention(group, selective_names(protocol), mode, split),
+                          "by_method": {m: _method_pool(group, m, ranked_names(protocol), mode, split)
+                                        for m in SELECTIVE_METHODS}}
+                ranked = [per_cell[c603.cell_key(m, s)] for m in SELECTIVE_METHODS for s in ranked_names(protocol)]
+                per_mode[mode] = {"cells": per_cell, "pooled": pooled,
+                                  "ranked_cells_meeting_target": sum(c["meets_target"] for c in ranked),
+                                  "ranked_cells": len(ranked),
+                                  "pooled_ranked_meets_target": pooled["ranked"]["retention"] is not None
+                                  and pooled["ranked"]["retention"] >= target}
+            ret[split] = per_mode
+        retention[preset] = ret
+        entries = {}
+        for split in SPLITS:
+            modes = MODES if split == "val" else [primary]
+            entries[split] = {}
+            for mode in modes:
+                family = []
+                for m in SELECTIVE_METHODS:
+                    for s in selective_names(protocol):
+                        x, y = cell_key(m, s, mode), cell_key(m, s, BF16_TIER)
+                        e = {"kind": "fp8_minus_bf16_tier", "x": x, "y": y,
+                             split: contrast([r[x][f"{split}_nll"] - r[y][f"{split}_nll"] for r in rows])}
+                        family.append(e)
+                _holm(family, split)
+                entries[split][mode] = family
+        contrasts[preset] = entries
+        afp = {}
+        for mode in MODES:
+            key = cell_key(ALL_FP8, None, mode)
+            uni = cell_key(EMULATED_HYBRID_METHOD, UNIFORM, BF16_TIER)
+            afp[mode] = {split: {"delta_nll": c4.mean_sd([r[key][f"{split}_delta_nll"] for r in rows]),
+                                 "vs_bf16": contrast([r[key][f"{split}_delta_nll"] for r in rows]),
+                                 "minus_had_b16_uniform": contrast([r[key][f"{split}_nll"] - r[uni][f"{split}_nll"]
+                                                                    for r in rows])}
+                         for split in SPLITS}
+        all_fp8[preset] = afp
+    return {"n_seeds": N_SEEDS, "df": N_SEEDS - 1, "sign_flip_min_p": SIGN_FLIP_MIN_P,
+            "endpoint": "NLL of the scored (timed) forward. Reductions are NLL(method@uniform) - NLL(cell) at the same "
+                        "checkpoint (positive = the retained layers help); retained_fraction = mean FP8 reduction / "
+                        "mean BF16 reduction. Contrasts are FP8 - BF16 NLL at the same checkpoint (lower is better).",
+            "primary_fp8_mode": primary, "cells": cells, "retention": retention, "contrasts": contrasts,
+            "all_fp8": all_fp8, "hardware": hardware_totals(payload), "hardware_vs_emulation": emulation_summary(payload),
+            "c6_03_reproduction": reproduction(payload)}
+
+
+def _method_pool(group: list[dict], method: str, schedules: list[str], mode: str, split: str) -> float | None:
+    fp8 = math.fsum(x for s in schedules for x in reductions(group, method, s, mode, split))
+    bf16 = math.fsum(x for s in schedules for x in reductions(group, method, s, BF16_TIER, split))
+    return fp8 / bf16 if bf16 > 0 else None
+
+
+def hardware_totals(payload: dict) -> dict:
+    grid = [r for u in payload["units"] for r in u["grid"]]
+    census = [r["census"] for r in grid]
+    return {"rows": len(grid),
+            "fp8_gemm_kernels": sum(r["kernels"].get("fp8_gemm", 0) for r in grid),
+            "fp8_modules": sum(c["fp8_modules"] for c in census),
+            "fp4_gemm_kernels": sum(r["kernels"].get("fp4_gemm", 0) for r in grid),
+            "nvfp4_modules": sum(c["nvfp4_modules"] for c in census),
+            "bf16_block_linears": sum(c["bf16_block_linears"] for c in census),
+            "fp8_quant_kernels": sum(r["kernels"].get("fp8_quant", 0) for r in grid),
+            "fp8_amax_kernels": sum(r["kernels"].get("fp8_amax", 0) for r in grid),
+            "memcpy_kernels": sum(r["kernels"].get("memcpy", 0) for r in grid),
+            "emulated_modules": sum(c["emulated_modules"] + c["fp8_emulated_modules"] for c in census),
+            "other_modules": sum(c["other_modules"] for c in census),
+            "lt_fallback_layers": sum(r["lt_fallback_layers"] for r in grid),
+            "unintended_fallbacks": sum(c["emulated_modules"] + c["fp8_emulated_modules"] + c["other_modules"]
+                                        for c in census) + sum(r["lt_fallback_layers"] for r in grid)}
+
+
+def emulation_summary(payload: dict) -> dict:
+    rows = [{"preset": u["preset"], "seed": u["seed"], "split": split, **{k: e[k] for k in
+            ("key", "hw_nll", "emulated_nll", "abs_diff")}} for u in payload["units"] for split in SPLITS
+            for e in u["emulation"][split]]
+    worst = max(r["abs_diff"] for r in rows)
+    tol = payload["protocol"]["emulation_parity_nats"]
+    return {"rows": rows, "max_abs_nll_difference": worst, "tolerance_nats": tol, "passed": worst <= tol}
+
+
+def reproduction(payload: dict) -> dict:
+    """The BF16 baseline and the BF16-tier rows against the pinned C6-03 result (canonical: exactly equal)."""
+    rows = []
+    for u in payload["units"]:
+        ref = u["c6_03"]
+        if ref is None:
+            continue
+        mine = _rows(u)
+        for split in SPLITS:
+            rows.append({"preset": u["preset"], "seed": u["seed"], "split": split, "row": "bf16",
+                         "nll": u["bf16"][split]["nll"], "c6_03_nll": ref["bf16_nll"][split]})
+            for key, theirs in ref["rows"].items():
+                if key in mine:
+                    rows.append({"preset": u["preset"], "seed": u["seed"], "split": split, "row": key,
+                                 "nll": mine[key][f"{split}_nll"], "c6_03_nll": theirs[split]})
+        rows.append({"preset": u["preset"], "seed": u["seed"], "split": "test", "row": "bf16_compiled",
+                     "nll": u["bf16_compiled"]["test"]["nll"], "c6_03_nll": ref["bf16_compiled_test_nll"]})
+    for r in rows:
+        r["abs_diff"] = abs(r["nll"] - r["c6_03_nll"])
+    exact = [r for r in rows if r["row"] != "bf16_compiled"]
+    compiled = [r for r in rows if r["row"] == "bf16_compiled"]
+    families = [c for u in payload["units"] for c in u["candidates"].values()]
+    matches = [c["matches_c6_03"] for c in families if c["matches_c6_03"] is not None]
+    return {"rows": rows, "exact_rows": len(exact),
+            "exact_rows_equal": sum(r["abs_diff"] == 0.0 for r in exact),
+            "max_abs_nll_difference_exact_rows": max((r["abs_diff"] for r in exact), default=None),
+            "max_abs_nll_difference_compiled": max((r["abs_diff"] for r in compiled), default=None),
+            "tolerance_compiled_nats": payload["protocol"]["reproduction_tolerance_nats"],
+            "effective_weights_matching_c6_03": [sum(matches), len(matches)],
+            "static_scale_ranges_equal": sum(u["c6_03"] is not None and u["static_global_scale_range"]
+                                             == u["c6_03"]["static_global_scale_range"] for u in payload["units"])}
+
+
+def _seed_test_nlls(units: list[dict], method: str) -> list[float]:
+    if method == "bf16_compiled":
+        return [u["bf16_compiled"]["test"]["nll"] for u in units]
+    if method == "bf16_graph":
+        return [u["bf16"]["test"]["nll"] for u in units]
+    return [_rows(u)[method]["test_nll"] for u in units]
+
+
+def _group(key: str) -> str:
+    if key in BF16_METHODS:
+        return "bf16"
+    method, schedule, tier = parse_key(key)
+    if method == ALL_FP8:
+        return "all_fp8"
+    if schedule == UNIFORM:
+        return "w4a4_uniform"
+    return "bf16_w4a4" if tier == BF16_TIER else "fp8_w4a4"
+
+
+def frontier_unresolved_pairs(frontier: list[str], by_name: dict, units: list[dict]) -> list[dict]:
+    out = []
+    for fast, slow in zip(frontier, frontier[1:]):
+        a, b = by_name[fast], by_name[slow]
+        gap, limit = b["latency_ms"] - a["latency_ms"], max(a["latency_iqr_ms"], b["latency_iqr_ms"])
+        gain = c4.mean_sd([x - y for x, y in zip(_seed_test_nlls(units, fast), _seed_test_nlls(units, slow))])
+        se = gain["sd"] / math.sqrt(len(gain["values"]))
+        flags = {"latency_sub_iqr": gap < limit, "nll_gain_within_se": abs(gain["mean"]) <= se}
+        if any(flags.values()):
+            out.append({"faster": fast, "slower": slow, "latency_gap_ms": gap, "max_iqr_ms": limit,
+                        "test_nll_gain": gain["mean"], "test_nll_gain_se": se, **flags})
+    return out
+
+
+def pareto(payload: dict) -> dict:
+    """Latency (Part C GPU median, seed-1 checkpoint) against test NLL (three-seed mean) per trained model."""
+    protocol, out = payload["protocol"], {}
+    primary = payload["fp8_mode_selection"]["primary"]
+    for preset in protocol["presets"]:
+        row = payload["part_c"]["models"].get(preset)
+        if row is None:
+            continue
+        table, c = row["summary"]["methods"], payload["analysis"]["cells"][preset]
+        bf16 = c["bf16"]["test"]["mean"]
+        points = []
+        for key in part_c_methods(protocol, primary):
+            if key == AA_CONTROL:
+                continue
+            nll = (c["bf16_compiled"]["test"]["mean"] if key == "bf16_compiled" else bf16 if key == "bf16_graph"
+                   else c["cells"][key]["test"]["nll"]["mean"])
+            points.append({"method": key, "group": _group(key), "test_nll": nll, "test_delta_nll": nll - bf16,
+                           "latency_ms": table[key]["ms"], "latency_iqr_ms": table[key]["iqr_ms"]})
+        points.sort(key=lambda p: (p["latency_ms"], p["test_nll"]))
+        by_name = {p["method"]: p for p in points}
+        unified = c602._frontier(points)
+        old_set = [p for p in points if p["group"] in ("bf16", "w4a4_uniform", "bf16_w4a4")]
+        old = c602._frontier(old_set)
+        fp8 = [p for p in points if p["group"] == "fp8_w4a4"]
+        comp = by_name["bf16_compiled"]
+        for p in points:
+            p["on_frontier"] = p["method"] in unified
+            p["on_c6_03_frontier"] = p["method"] in old
+            p["dominated_by_bf16_compiled"] = p is not comp and c603._dominates(comp, p)
+        dominated = {m: [f["method"] for f in fp8 if c603._dominates(f, by_name[m])]
+                     for m in old if by_name[m]["group"] == "bf16_w4a4"}
+        same = {}
+        for m in SELECTIVE_METHODS:
+            for s in selective_names(protocol):
+                a, b = by_name[cell_key(m, s, BF16_TIER)], by_name[cell_key(m, s, primary)]
+                relation = ("fp8_dominates" if c603._dominates(b, a) else "bf16_dominates" if c603._dominates(a, b)
+                            else "tradeoff_fp8_faster" if b["latency_ms"] < a["latency_ms"] else "tradeoff_bf16_faster")
+                same[c603.cell_key(m, s)] = {"relation": relation, "fp8_saved_ms": a["latency_ms"] - b["latency_ms"],
+                                             "fp8_nll_cost": b["test_nll"] - a["test_nll"],
+                                             "latency_gap_below_iqr": abs(a["latency_ms"] - b["latency_ms"])
+                                             < max(a["latency_iqr_ms"], b["latency_iqr_ms"])}
+        relations = defaultdict(int)
+        for v in same.values():
+            relations[v["relation"]] += 1
+        out[preset] = {
+            "points": points, "frontier": unified, "frontier_c6_03_set": old,
+            "fp8_hybrid_on_frontier": [m for m in unified if by_name[m]["group"] == "fp8_w4a4"],
+            "bf16_hybrid_on_frontier": [m for m in unified if by_name[m]["group"] == "bf16_w4a4"],
+            "all_fp8_on_frontier": [m for m in unified if by_name[m]["group"] == "all_fp8"],
+            "c6_03_hybrid_frontier_points_dominated_by_fp8": dominated,
+            "fp8_dominates_c6_03_hybrid_frontier": bool(dominated) and all(dominated.values()),
+            "same_schedule": same, "same_schedule_relations": dict(sorted(relations.items())),
+            "bf16_compiled_on_frontier": "bf16_compiled" in unified,
+            "dominated_by_bf16_compiled": [p["method"] for p in points if p["dominated_by_bf16_compiled"]],
+            "faster_than_bf16_compiled": [p["method"] for p in points if p["latency_ms"] < comp["latency_ms"]],
+            "frontier_unresolved_pairs": frontier_unresolved_pairs(unified, by_name,
+                                                                   _preset_units(payload["units"], preset)),
+        }
+    return out
+
+
+def timing_anomalies(payload: dict) -> dict:
+    return c603.timing_anomalies(payload)
+
+
+def summarize(payload: dict) -> dict:
+    a, protocol = payload["analysis"], payload["protocol"]
+    primary = a["primary_fp8_mode"]
+    part_b = {}
+    for preset in protocol["presets"]:
+        ret = a["retention"][preset]
+        c = a["cells"][preset]
+        part_b[preset] = {
+            "bf16_test_nll": c["bf16"]["test"]["mean"], "bf16_compiled_test_nll": c["bf16_compiled"]["test"]["mean"],
+            "test_retention_pooled_ranked": ret["test"][primary]["pooled"]["ranked"]["retention"],
+            "test_retention_pooled_all_selective": ret["test"][primary]["pooled"]["all_selective"]["retention"],
+            "test_retention_by_method": ret["test"][primary]["pooled"]["by_method"],
+            "test_ranked_cells_meeting_target": [ret["test"][primary]["ranked_cells_meeting_target"],
+                                                 ret["test"][primary]["ranked_cells"]],
+            "val_retention_pooled_ranked": {m: ret["val"][m]["pooled"]["ranked"]["retention"] for m in MODES},
+            "test_retained_fraction": {k: v["retained_fraction"] for k, v in ret["test"][primary]["cells"].items()},
+            "test_delta_nll": {k: v["test"]["delta_nll"]["mean"] for k, v in c["cells"].items() if "test" in v},
+            "all_fp8_test_delta_nll": {m: a["all_fp8"][preset][m]["test"]["delta_nll"]["mean"] for m in MODES},
+            "contrasts_test": [{"x": e["x"], "y": e["y"], "mean": e["test"]["mean"], "p_holm": e["test"]["p_holm"],
+                                "p_sign_flip": e["test"]["p_sign_flip"], "verdict": e["test"]["verdict"]}
+                               for e in a["contrasts"][preset]["test"][primary]]}
+    part_c = {name: {"weights": row["weights"]["kind"], "bf16_graph_ms": row["summary"]["bf16_graph_ms"],
+                     "bf16_compiled_ms": row["summary"]["bf16_compiled_ms"],
+                     "all_fp8_ms": {m: row["summary"]["methods"][cell_key(ALL_FP8, None, m)]["ms"] for m in MODES},
+                     "same_schedule": row["summary"]["same_schedule"],
+                     "fp8_faster_same_schedule": [row["summary"]["fp8_faster_same_schedule"],
+                                                  row["summary"]["same_schedule_cells"]],
+                     "aa_control_rel_diff": row["summary"]["aa_control"]["rel_diff"],
+                     "exact_reference_fidelity": row["summary"]["exact_reference_fidelity"]}
+              for name, row in payload["part_c"]["models"].items()}
+    conclusions = {p: {k: v[k] for k in ("frontier", "frontier_c6_03_set", "fp8_hybrid_on_frontier",
+                                         "bf16_hybrid_on_frontier", "all_fp8_on_frontier",
+                                         "c6_03_hybrid_frontier_points_dominated_by_fp8",
+                                         "fp8_dominates_c6_03_hybrid_frontier", "same_schedule_relations",
+                                         "bf16_compiled_on_frontier", "frontier_unresolved_pairs")}
+                   for p, v in payload["pareto"].items()}
+    return {"part_a": payload["part_a"]["summary"], "fp8_mode_selection": payload["fp8_mode_selection"],
+            "part_b": part_b, "hardware": a["hardware"],
+            "hardware_vs_emulation_max_abs_nll": a["hardware_vs_emulation"]["max_abs_nll_difference"],
+            "c6_03_reproduction": {k: v for k, v in a["c6_03_reproduction"].items() if k != "rows"},
+            "part_c": part_c, "pareto_conclusions": conclusions, "timing_anomalies": timing_anomalies(payload),
+            "scoring_ledger": payload["scoring_ledger"]}
+
+
+def _fmt(x, digits: int = 4) -> str:
+    return "n/a" if x is None else f"{x:.{digits}f}"
+
+
+def caveats(payload: dict) -> list[str]:
+    protocol, a, s = payload["protocol"], payload["analysis"], payload["summary"]
+    primary, sel_ = a["primary_fp8_mode"], payload["fp8_mode_selection"]
+    rep = s["c6_03_reproduction"]
+    out = [
+        f"Statistics use {N_SEEDS} seeds per model (df = {a['df']}): the paired t-test p-values rest on a normality "
+        f"assumption that three differences cannot check, and the exact two-sided sign-flip p-value cannot fall below "
+        f"{a['sign_flip_min_p']} (no sign-flip result survives a Holm adjustment). 'significant' is the Holm-adjusted "
+        "t-test at 0.05 inside one model, split and FP8 mode.",
+        "The schedules are the frozen C6-03 val.bin schedules (" + payload["schedules_sha256"][:16] + "); they were "
+        "ranked for BF16 retention of had_b16_gptq, not for FP8. The structural names all_down_bf16 and "
+        "first_last_blocks_bf16 name the retained set (the layers that leave W4A4), whatever their tier.",
+        "Retained FP8 layers use round-to-nearest FP8 weights of the trained BF16 weights (no GPTQ); the W4A4 layers "
+        "keep the C6-03 GPTQ weights (fitted for the all-W4A4 model). Static FP8 input scales are the amax of each "
+        "layer input over the train.bin calibration windows in the BF16 model, divided by 448 (no clipping search); "
+        "larger inputs saturate.",
+        f"Primary FP8 mode: {primary} ({sel_['rule_applied']}; qualifying modes {sel_['qualifying_modes'] or 'none'}; "
+        "pooled val.bin retention " + "; ".join(f"{m} " + ", ".join(f"{p} {_fmt(v, 4)}" for p, v in r.items())
+                                                 for m, r in sel_["pooled_val_retention"].items())
+        + "). Only the primary mode is scored on test.bin for the FP8+W4A4 cells; all_fp8 is scored on test.bin in "
+        "all three modes as secondary rows.",
+        "A retained fraction is mean FP8 reduction / mean BF16 reduction at the same checkpoints; it is unstable where "
+        "the BF16 reduction is small (bf16_reduction_resolved is false when the BF16 mean is at most two standard "
+        "errors), notably for the bottom_k_val negative control.",
+        f"Reproduction of C6-03: {rep['exact_rows_equal']} of {rep['exact_rows']} BF16 and BF16-tier NLL rows equal the "
+        f"pinned C6-03 values exactly (maximum difference {_fmt(rep['max_abs_nll_difference_exact_rows'], 12)} nats); "
+        f"compiled BF16 differs by at most {_fmt(rep['max_abs_nll_difference_compiled'], 12)} nats; GPTQ digests equal "
+        f"for {rep['effective_weights_matching_c6_03'][0]} of {rep['effective_weights_matching_c6_03'][1]} family "
+        "builds.",
+        "Hardware evidence per scored cell: module census and CUPTI kernel launches of one probe forward (train.bin "
+        f"windows). Over {a['hardware']['rows']} cells: {a['hardware']['fp8_gemm_kernels']} FP8 GEMM launches for "
+        f"{a['hardware']['fp8_modules']} FP8 modules, {a['hardware']['fp4_gemm_kernels']} FP4 GEMM launches for "
+        f"{a['hardware']['nvfp4_modules']} NVFP4 modules, {a['hardware']['bf16_block_linears']} BF16 block linears, "
+        f"{a['hardware']['unintended_fallbacks']} unintended fallbacks (emulated, unknown or invalid modules and "
+        f"cuBLASLt workspace fallbacks), {a['hardware']['memcpy_kernels']} device copies of the row-wise GEMM.",
+        f"Hardware against FP32 emulation (all_fp8 and {protocol['emulated_hybrid'][0]}@{protocol['emulated_hybrid'][1]} "
+        "per FP8 mode on val.bin, primary mode on test.bin; the emulated hybrid also emulates its W4A4 layers): maximum "
+        f"absolute NLL difference {_fmt(s['hardware_vs_emulation_max_abs_nll'], 9)} nats (tolerance "
+        f"{protocol['emulation_parity_nats']}).",
+        "Part C latencies come from one session per model on a GPU that also drives the desktop, for the seed-"
+        f"{protocol['part_c']['trained_seed']} checkpoints and for random weights ("
+        + ", ".join(protocol["part_c"]["proxy_ranking"]) + ", latency only: its schedules map the "
+        + ", ".join(protocol["part_c"]["proxy_ranking"].values()) + " ranking to the same relative depth). The NLL "
+        "axis of the Pareto is the three-seed test mean. Gaps smaller than the round-mean IQR do not order two cells; "
+        "bf16_graph_repeat is an A/A control of the session (relative difference "
+        + ", ".join(f"{n} {_fmt(v['aa_control_rel_diff'], 4)}" for n, v in s["part_c"].items()) + "). "
+        + c603._timing_caveat(payload),
+        *_pareto_caveats(payload),
+        "test.bin: locked in the SplitLedger until the primary FP8 mode was frozen after "
+        f"{payload['scoring_ledger']['frozen_after_val_scorings']} val.bin scorings ("
+        f"{payload['scoring_ledger']['split_reads_at_freeze']['test']} test reads before the freeze). This run's opening "
+        f"is logged in {payload['data']['test_access']['log']} with "
+        f"{len(payload['data']['test_access']['prior_openings'])} earlier C6-04 opening(s). The same test.bin was opened "
+        f"by {len(payload['data']['test_access']['c6_03_openings'])} C6-03 runs before: the BF16-tier test NLLs were "
+        "known (and are reproduced here); the FP8-tier test NLLs were not.",
+    ]
+    return out
+
+
+def _pareto_caveats(payload: dict) -> list[str]:
+    out = []
+    for preset, p in payload["summary"]["pareto_conclusions"].items():
+        out.append(
+            f"Pareto {preset}: frontier {p['frontier']}; C6-03 set alone {p['frontier_c6_03_set']}. FP8+W4A4 on the "
+            f"frontier: {p['fp8_hybrid_on_frontier'] or 'none'}; BF16+W4A4 still on it: "
+            f"{p['bf16_hybrid_on_frontier'] or 'none'}; every BF16+W4A4 point of the C6-03-set frontier dominated by an "
+            f"FP8+W4A4 point: {p['fp8_dominates_c6_03_hybrid_frontier']}; same-schedule relations "
+            f"{p['same_schedule_relations']}; bf16_compiled on the frontier: {p['bf16_compiled_on_frontier']}. "
+            "Unresolved adjacent frontier pairs: " + ("; ".join(
+                f"{x['faster']} / {x['slower']} (gap {x['latency_gap_ms']:.6f} ms, IQR {x['max_iqr_ms']:.6f} ms, NLL "
+                f"gain {x['test_nll_gain']:.8f} +/- {x['test_nll_gain_se']:.8f})" for x in p["frontier_unresolved_pairs"])
+                or "none") + ".")
+    return out
+
+
+# ======================================================================================
+# Provenance and guarded output
+# ======================================================================================
+def reserved(path: Path) -> bool:
+    path = Path(path)
+    return any(fnmatch.fnmatchcase(name, RESERVED_PATTERN) for name in (path.name, path.resolve().name))
+
+
+def _module_path(name: str) -> Path:
+    return ROOT.joinpath(*name.split(".")).with_suffix(".py")
+
+
+def _closure(source_of) -> tuple[str, ...]:
+    import ast
+    found, todo = set(), [DRIVER_MODULE]
+    while todo:
+        name = todo.pop()
+        if name in found:
+            continue
+        text = source_of(name)
+        if text is None:
+            continue
+        found.add(name)
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("research"):
+                todo += [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
+            elif isinstance(node, ast.Import):
+                todo += [alias.name for alias in node.names if alias.name.startswith("research")]
+    return tuple(sorted(found))
+
+
+@functools.cache
+def code_modules() -> tuple[str, ...]:
+    return _closure(lambda name: _module_path(name).read_text() if _module_path(name).is_file() else None)
+
+
+def code_sha256() -> str:
+    digest = hashlib.sha256()
+    for name in code_modules():
+        digest.update(name.encode() + b"\0" + _module_path(name).read_bytes())
+    return digest.hexdigest()
+
+
+@functools.cache
+def _code_modules_at_commit(git_sha: str) -> tuple[str, ...]:
+    listing = c503._git("ls-tree", "-r", "--name-only", git_sha, "--", "research")
+    if listing.returncode != 0:
+        raise ValueError(f"cannot list the tree of commit {git_sha}")
+    files = set(listing.stdout.decode().splitlines())
+    return _closure(lambda n: c503._git_blob(git_sha, c503._module_repo_path(n)).decode()
+                    if c503._module_repo_path(n) in files else None)
+
+
+def _matches_current_summary_code(git_sha: str) -> bool:
+    return all(c503._git_blob(git_sha, c503._module_repo_path(m)) == _module_path(m).read_bytes()
+               for m in SUMMARY_MODULES)
+
+
+def pinned_inputs() -> dict:
+    return {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in PINNED_INPUTS}
+
+
+def run_config_hash(shakedown: bool, protocol: dict, code: str, git_sha, env: dict, data_sha256: dict) -> str:
+    return c503._digest({"schema": SCHEMA_VERSION, "shakedown": shakedown, "protocol": protocol, "code_sha256": code,
+                         "git_sha": git_sha, "env": {k: env.get(k) for k in c503.ENV_KEYS}, "data": data_sha256})
+
+
+def _guarded_relative(path: Path, *, canonical_dest: bool = False) -> Path:
+    if ".." in path.parts:
+        raise ValueError(f"Refusing to write {path}: parent traversal ('..') is not allowed")
+    try:
+        relative = c503._relative_under_root(path)
+    except ValueError as exc:
+        if "parent traversal" in str(exc):
+            raise
+        raise ValueError(f"The canonical result goes to {CANONICAL_OUTPUT}, not {path}" if canonical_dest
+                         else f"{path} is a reserved result path outside {ROOT}") from None
+    if canonical_dest and relative != CANONICAL_OUTPUT.relative_to(ROOT):
+        raise ValueError(f"The canonical result goes to {CANONICAL_OUTPUT}, not {path}")
+    if not relative.parts or relative.name in ("", ".", ".."):
+        raise ValueError(f"Refusing to write invalid path {path}")
+    return relative
+
+
+def verify_canonical_output_path(path: Path) -> Path:
+    path = Path(path)
+    relative = _guarded_relative(path, canonical_dest=True)
+    pre = c503._open_verified_parent_fd(path, relative, create=False)
+    if pre is not None:
+        os.close(pre[0])
+    return relative
+
+
+def write_json_atomic(path: Path, payload: dict, *, canonical_dest: bool = False) -> dict:
+    """Lossless atomic write through one verified ``dir_fd`` and an ``O_EXCL`` temp file; the canonical file is
+    published with ``os.link`` (no replace)."""
+    path = Path(path)
+    guarded = canonical_dest or reserved(path)
+    text = e2e._dumps_json(payload) + "\n"
+    expected = json.loads(json.dumps(payload, allow_nan=False))
+    if guarded:
+        relative = _guarded_relative(path, canonical_dest=canonical_dest)
+        dir_fd, filename = c503._open_verified_parent_fd(path, relative, create=True)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        dir_fd, filename = os.open(path.parent, c503._DIR_OPEN_FLAGS), path.name
+    tmp_name = None
+    try:
+        fd, tmp_name = c503._create_temp_at(dir_fd, filename)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        rfd = os.open(tmp_name, os.O_RDONLY | c503._NOFOLLOW_FLAGS, dir_fd=dir_fd)
+        with os.fdopen(rfd, "r", encoding="utf-8") as handle:
+            reloaded = json.load(handle)
+        if reloaded != expected:
+            raise ValueError("JSON round trip is not lossless")
+        if guarded:
+            c503._check_not_symlink(filename, dir_fd, path, path)
+        if canonical_dest:
+            os.link(tmp_name, filename, src_dir_fd=dir_fd, dst_dir_fd=dir_fd, follow_symlinks=False)
+            os.unlink(tmp_name, dir_fd=dir_fd)
+        else:
+            os.replace(tmp_name, filename, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+        tmp_name = None
+        os.fsync(dir_fd)
+    finally:
+        if tmp_name is not None:
+            try:
+                os.unlink(tmp_name, dir_fd=dir_fd)
+            except FileNotFoundError:
+                pass
+        os.close(dir_fd)
+    return reloaded
+
+
+OPENING_KEYS = ("git_sha", "run_config_hash", "timestamp", "schedules_sha256", "primary_fp8_mode")
+
+
+def require_canonical_host(device, git: dict, output: Path) -> None:
+    c603.require_canonical_host(device, git, output)
+
+
+def record_test_access(git: dict, cfg_hash: str, frozen_sha: str, primary: str, log_path: Path, label: str) -> dict:
+    """Append this run (its schedules and the frozen primary mode) to the test-access log before test.bin opens."""
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    prior = [json.loads(line) for line in log_path.read_text().splitlines() if line.strip()] if log_path.exists() else []
+    entry = {"git_sha": git["git_sha"], "run_config_hash": cfg_hash, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+             "schedules_sha256": frozen_sha, "primary_fp8_mode": primary}
+    with log_path.open("a") as handle:
+        handle.write(json.dumps(entry) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    return {"log": label, "prior_openings": prior, "this_opening": entry, "c6_03_openings": None}
+
+
+def verify_external_evidence(payload: dict, *, log_path: Path | None = None, checkpoint_dirs: dict | None = None) -> dict:
+    """The retained files outside git: the test-access log (its lines up to and including this run's opening equal
+    ``data.test_access``) and the checkpoints (SHA-256 of each training record). Raises ``ValueError`` on a mismatch.
+
+    Returns ``{"test_access_log": "verified" | "absent", "checkpoints": {"preset/seed": "verified" | "absent"}}``.
+    """
+    log_path = ROOT / TEST_ACCESS_LOG_REPO_PATH if log_path is None else Path(log_path)
+    out = {"test_access_log": "absent", "checkpoints": {}}
+    if log_path.is_file():
+        lines = [json.loads(line) for line in log_path.read_text().splitlines() if line.strip()]
+        access = payload["data"]["test_access"]
+        n = len(access["prior_openings"])
+        _require(lines[:n] == access["prior_openings"] and len(lines) > n and lines[n] == access["this_opening"],
+                 f"{log_path}: the test-access log differs from data.test_access")
+        out["test_access_log"] = "verified"
+    for u in payload["units"]:
+        default = payload["protocol"]["presets"][u["preset"]]["checkpoint_dir"]
+        directory = (checkpoint_dirs or {}).get(u["preset"], ROOT / default if default else None)
+        path = None if directory is None else Path(directory) / u["training"]["checkpoint_file"]
+        key = f"{u['preset']}/{u['seed']}"
+        if path is None or not path.is_file():
+            out["checkpoints"][key] = "absent"
+            continue
+        _require(c503.file_sha256(path) == u["training"]["checkpoint_file_sha256"],
+                 f"{path}: SHA-256 differs from the training record")
+        out["checkpoints"][key] = "verified"
+    return out
+
+
+def work_dir(output: Path) -> Path:
+    return Path(output).with_name(Path(output).name + ".work")
+
+
+def rejected_path(output: Path) -> Path:
+    output = Path(output)
+    return output.with_name(f"{output.name.replace('cycle6_c6_04', 'rejected_c6_04')}.rejected.json")
+
+
+# ======================================================================================
+# Driver
+# ======================================================================================
+def _units(protocol: dict, splits, device, output: Path, log) -> list[Unit]:
+    units = []
+    for preset, spec in protocol["presets"].items():
+        config = PRESETS[preset]
+        for seed in protocol["seeds"]:
+            if protocol["training"] is None:
+                ref = c6_03_unit(preset, seed)
+                _require(asdict(config) == ref["config"], f"{preset}: the config differs from the C6-03 config")
+                training = ref["training"]
+                path = ROOT / spec["checkpoint_dir"] / training["checkpoint_file"]
+            else:
+                ref = None
+                directory = work_dir(output) / "checkpoints"
+                directory.mkdir(parents=True, exist_ok=True)
+                model, row = c503.train_seed(config, splits["train"], device, {"preset": preset, **protocol["training"]},
+                                             seed, directory, lambda *a, **k: None)
+                del model
+                training = {"source": "trained_in_shakedown", "c6_01_cell": None,
+                            **{k: row[k] for k in ("checkpoint_file", "checkpoint_sha256", "checkpoint_file_sha256")}}
+                path = directory / row["checkpoint_file"]
+                log(f"  trained {preset} seed {seed}: {protocol['training']['steps']} steps, loss {row['train_loss']:.4f}")
+            units.append(Unit(preset, seed, config, training, path, ref))
+    return units
+
+
+def run(args) -> dict:
+    protocol = copy.deepcopy(SHAKEDOWN if args.synthetic_shakedown else CANONICAL)
+    canonical = not args.synthetic_shakedown
+    device = torch.device(protocol["device"])
+    git = h.git_info()
+    if canonical:
+        require_canonical_host(device, git, args.output)  # before any GPU work and before any shard is read
+    idle = c603.idle_gpu_check(device, protocol["idle_gpu"])
+    if canonical and not (idle["idle"] and all(s["utilization_pct"] < protocol["idle_gpu"]["max_utilization_pct"]
+                                               for s in idle["samples"])):  # the validator's strict rule
+        raise RuntimeError(f"The canonical run needs an idle GPU (every sample below the limit): {idle}")
+    _require(pinned_inputs() == PINNED_INPUTS, "a pinned input (kernel module, C6-03 driver or earlier result) changed")
+    numerics = c503.set_numerics()
+    log = (lambda *a, **k: None) if args.silent else (lambda *a, **k: print(*a, **k, flush=True))
+    started, timestamp_start = time.perf_counter(), time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    env, code = q.environment(device), code_sha256()
+    shards, directory, verified = c603._shards(protocol, args.output)
+    summary = shards.summary()
+    synthetic = summary["source"].get("name") == rq.SYNTHETIC_SOURCE
+    found = {k: v["sha256"] for k, v in summary["splits"].items()}
+    if canonical and (synthetic or found != q.EXPECTED_SHA256):
+        raise RuntimeError("The canonical run reads the pinned FineWeb-Edu shards only")
+    if not canonical and (not synthetic or set(found.values()) & set(q.EXPECTED_SHA256.values())):
+        raise RuntimeError("The shakedown reads generated synthetic shards only")
+    cfg_hash = run_config_hash(not canonical, protocol, code, git["git_sha"], env, found)
+    data = {**summary, "directory": directory, "sha256_verified": verified, "synthetic": synthetic,
+            "roles": dict(ROLES), "test_access": None}
+    meta = {**git, "command": [sys.executable, SCRIPT_REPO_PATH, *args.argv], "argv": list(args.argv),
+            "environment": env, "numerics": numerics, "code_sha256": code, "code_modules": list(code_modules()),
+            "timestamp_start": timestamp_start, "idle_gpu_check": idle,
+            "gpu_telemetry": {"start": h.gpu_telemetry(device)}, "part_seconds": {},
+            "gpu_memory": {"free_bytes_start": torch.cuda.mem_get_info(device)[0],
+                           "total_bytes": torch.cuda.mem_get_info(device)[1], "peak_bytes": {}}}
+
+    def mark_peak(key: str) -> None:
+        peaks = meta["gpu_memory"]["peak_bytes"]
+        now = [torch.cuda.max_memory_allocated(device), torch.cuda.max_memory_reserved(device)]
+        peaks[key] = [max(a, b) for a, b in zip(peaks.get(key, [0, 0]), now)]
+        torch.cuda.reset_peak_memory_stats(device)
+
+    log(f"[c6-04] git {git['git_sha']} dirty={git['git_dirty']} device={env.get('device')} run {cfg_hash} "
+        f"canonical={canonical}")
+    rq.prime_cupti(device)
+    payload = {"schema_version": SCHEMA_VERSION, "task": TASK, "shakedown": not canonical, "canonical": canonical,
+               "meta": meta, "run_config_hash": cfg_hash, "protocol": protocol, "pinned_inputs": pinned_inputs(),
+               "data": data}
+    t0 = time.perf_counter()
+    payload["fp8_module_probes"] = fp8_module_probes(device)
+    meta["part_seconds"]["fp8_module_probes"] = time.perf_counter() - t0
+    mark_peak("fp8_module_probes")
+    log(f"FP8 module probes: {payload['fp8_module_probes']['cases']} cases, "
+        f"{len(payload['fp8_module_probes']['failures'])} failures")
+    if not payload["fp8_module_probes"]["passed"]:
+        raise RuntimeError(f"FP8 module probes failed: {payload['fp8_module_probes']['failures']}")
+    flush = torch.empty(protocol["timing"]["l2_flush_multiple"] * torch.cuda.get_device_properties(device).L2_cache_size,
+                        dtype=torch.uint8, device=device)
+    t0 = time.perf_counter()
+    payload["part_a"] = part_a(device, protocol, flush, log)
+    meta["part_seconds"]["part_a"] = time.perf_counter() - t0
+    mark_peak("part_a")
+
+    rankings, schedules, frozen_sha = frozen_schedules(protocol)
+    if canonical:
+        _require(frozen_sha == FROZEN_SCHEDULES_SHA256, "the C6-03 schedules differ from the frozen digest")
+    splits = c4.SplitLedger(shards.open("train", "val", "test"))
+    study = Study(protocol, splits, device, log, schedules)
+    names = list(protocol["presets"])
+    with splits.forbid("test"):  # locked until the primary FP8 mode is frozen
+        t0 = time.perf_counter()
+        units = _units(protocol, splits, device, args.output, log)
+        for unit in units:
+            study.part_b_val(unit)
+        records = [u.record() for u in units]
+        selection = select_primary(records, protocol, payload["part_a"]["summary"])
+        study.ledger.freeze()
+        meta["part_seconds"]["part_b_val"] = time.perf_counter() - t0
+        mark_peak("part_b_val")
+        _require(splits.reads["test"] == 0, "test.bin was read before the freeze")
+    primary = selection["primary"]
+    log(f"primary FP8 mode frozen on val.bin: {primary} ({selection['rule_applied']}); retention "
+        f"{selection['pooled_val_retention']}")
+    log_path = ROOT / TEST_ACCESS_LOG_REPO_PATH if canonical else work_dir(args.output) / "c6_04_test_access_log.jsonl"
+    data["test_access"] = record_test_access(git, cfg_hash, frozen_sha, primary, log_path,
+                                             TEST_ACCESS_LOG_REPO_PATH if canonical else SHAKEDOWN_TEST_ACCESS_LOG)
+    data["test_access"]["c6_03_openings"] = c6_03_openings() if canonical else []
+    pc, models, part_c_seconds = protocol["part_c"], {}, [0.0]
+
+    def trained_part_c(unit: Unit, hyb: Hybrid) -> None:
+        if unit.preset not in pc["models"] or unit.seed != pc["trained_seed"]:
+            return
+        began = time.perf_counter()
+        mark_peak("part_b_test")
+        tokens = torch.from_numpy(study.calibrate_for(unit.config)["array"][:pc["models"][unit.preset]]).to(device)
+        models[unit.preset] = timing_session(
+            device, unit.preset, unit.config, hyb, tokens, schedules[unit.preset], protocol, primary, flush, log,
+            {"kind": "trained_gptq", "seed": unit.seed, "checkpoint_sha256": unit.training["checkpoint_sha256"],
+             "effective_weights_sha256": {f: c["effective_weights_sha256"] for f, c in unit.rec["candidates"].items()},
+             "tokens": TIMING_TOKENS["trained_gptq"]})
+        mark_peak(f"part_c_{unit.preset}")
+        part_c_seconds[0] += time.perf_counter() - began
+
+    t0 = time.perf_counter()
+    for unit in units:
+        study.part_b_test(unit, primary, trained_part_c)
+    meta["part_seconds"]["part_b_test"] = time.perf_counter() - t0 - part_c_seconds[0]
+    mark_peak("part_b_test")
+    meta["gpu_telemetry"]["after_part_b"] = h.gpu_telemetry(device)
+    t0 = time.perf_counter()
+    for name in pc["proxy_ranking"]:
+        config = PRESETS[name]
+        hyb, tokens = random_hybrid(device, config, pc["models"][name], protocol["seed"])
+        models[name] = timing_session(device, name, config, hyb, tokens, proxy_schedules(protocol, rankings, name),
+                                      protocol, primary, flush, log,
+                                      {"kind": "random_rtn", "seed": protocol["seed"], "checkpoint_sha256": None,
+                                       "effective_weights_sha256": None, "tokens": TIMING_TOKENS["random_rtn"]})
+        del hyb, tokens
+        torch.cuda.empty_cache()
+        mark_peak(f"part_c_{name}")
+    meta["part_seconds"]["part_c"] = part_c_seconds[0] + time.perf_counter() - t0
+    meta["gpu_telemetry"]["end"] = h.gpu_telemetry(device)
+    calibration = {str(k): {key: v for key, v in cal.items() if key != "array"} for k, cal in study.calibration.items()}
+    unit_records = []
+    for u in units:
+        rec = u.record()
+        rec["c6_03"] = u.c6_03
+        unit_records.append(rec)
+    payload.update({"calibration": calibration, "scoring_ledger": study.ledger.record(), "rankings": rankings,
+                    "schedules": schedules, "schedules_sha256": frozen_sha, "fp8_mode_selection": selection,
+                    "units": unit_records,
+                    "part_c": {"design": PART_C_DESIGN, "models": {name: models[name] for name in pc["models"]}}})
+    payload["analysis"] = analyze(payload)
+    payload["pareto"] = pareto(payload)
+    payload["summary"] = summarize(payload)
+    payload["caveats"] = caveats(payload)
+    meta["timestamp_end"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    meta["total_seconds"] = time.perf_counter() - started
+    payload = json.loads(json.dumps(payload, allow_nan=False))
+    try:
+        validate_results(payload, canonical=canonical, output=args.output if canonical else None)
+        external = verify_external_evidence(payload, log_path=log_path, checkpoint_dirs=None if protocol["training"]
+                                            is None else {p: work_dir(args.output) / "checkpoints" for p in names})
+        _require(external["test_access_log"] == "verified" and set(external["checkpoints"].values()) == {"verified"},
+                 f"external evidence is incomplete: {external}")
+    except Exception:
+        write_json_atomic(rejected_path(args.output), payload)
+        raise
+    return payload
+
+
+# ======================================================================================
+# Validation
+# ======================================================================================
+TOP_KEYS = {"schema_version", "task", "shakedown", "canonical", "meta", "run_config_hash", "protocol", "pinned_inputs",
+            "data", "fp8_module_probes", "part_a", "calibration", "scoring_ledger", "rankings", "schedules",
+            "schedules_sha256", "fp8_mode_selection", "units", "part_c", "analysis", "pareto", "summary", "caveats"}
+META_KEYS = {"git_sha", "git_dirty", "command", "argv", "environment", "numerics", "code_sha256", "code_modules",
+             "timestamp_start", "idle_gpu_check", "gpu_telemetry", "part_seconds", "gpu_memory", "timestamp_end",
+             "total_seconds"}
+PARTS = ("fp8_module_probes", "part_a", "part_b_val", "part_b_test", "part_c")
+UNIT_KEYS = {"preset", "seed", "config", "training", "bf16", "bf16_compiled", "emulation", "seconds", "candidates",
+             "static_global_scale_range", "fp8_input_scale_range", "probe_rows", "score_rows", "bf16_kernels", "grid",
+             "c6_03"}
+ROW_KEYS = {"key", "method", "schedule", "tier", "retained_layers", "census", "kernels", "lt_fallback_layers"}
+SPLIT_ROW_KEYS = ("nll", "ppl", "tokens", "delta_nll")
+PART_C_ROW_KEYS = {"config", "batch", "tokens_per_call", "weights", "schedules", "primary_fp8_mode", "compile_seconds",
+                   "checks", "bf16_compiled_parity", "logits_rel_diff_vs_bf16", "census", "lt_fallback_layers",
+                   "exact_reference_fidelity", "kernel_kinds_per_forward", "williams_orders", "timing", "summary"}
+
+
+def _require_finite(value, where: str) -> None:
+    if isinstance(value, dict):
+        for k, v in value.items():
+            _require_finite(v, f"{where}.{k}")
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            _require_finite(v, f"{where}[{i}]")
+    elif isinstance(value, float):
+        _require(math.isfinite(value), f"{where}: non-finite number {value!r}")
+
+
+def _launches(kmap: dict, kind: str, reps: int = 1) -> int:
+    value = kmap.get(kind, 0)
+    _require(_finite_nonneg(value) and abs(value * reps - round(value * reps)) <= TOL
+             and abs(value - round(value)) <= TOL, f"launch count of {kind} is not a whole number")
+    return round(value)
+
+
+FP8_LAUNCHES_PER_GEMM = {True: 1, False: 2}  # canonical shapes: one nvjet / CUTLASS launch; tiny shakedown shapes:
+# cuBLASLt may pick an sm89 xmma E4M3 kernel that launches twice per GEMM (measured at M = 128, K <= 256)
+
+
+def _validate_kernels(kmap: dict, base: dict, expected: dict, census: dict, where: str, reps: int = 1,
+                      canonical: bool = True) -> None:
+    """Launches of one forward of a cell against the model shape and the BF16 forward of the same model. The BF16
+    GEMM count must drop by exactly one per W4A4 or FP8 layer (no BF16 fallback); every FP8 layer launches its FP8
+    GEMM (``FP8_LAUNCHES_PER_GEMM``)."""
+    _require(isinstance(kmap, dict) and kmap and set(kmap) <= VALID_KERNEL_KINDS
+             and all(_number(v) and v > 0 for v in kmap.values()), f"{where}: kernel kinds")
+    got = {k: _launches(kmap, k, reps) for k in ("fp4_gemm", "fp8_gemm", "gemm", "amax", "quant", "fp8_quant",
+                                                  "fp8_amax", "cross_mix", "scale_product")}
+    replaced = expected["fp4_gemm"] + expected["fp8_gemm"]
+    _require(got["fp4_gemm"] == expected["fp4_gemm"] == census["nvfp4_modules"],
+             f"{where}: FP4 GEMM launches differ from the W4A4 layer count")
+    _require(expected["fp8_gemm"] == census["fp8_modules"]
+             and census["fp8_modules"] <= got["fp8_gemm"] <= FP8_LAUNCHES_PER_GEMM[canonical] * census["fp8_modules"],
+             f"{where}: FP8 GEMM launches differ from the FP8 layer count (a BF16 fallback or a missing FP8 GEMM)")
+    _require(got["gemm"] == _launches(base, "gemm", reps) - replaced,
+             f"{where}: BF16 GEMM launches (the BF16 model's minus one per W4A4 or FP8 layer)")
+    _require(got["quant"] == expected["quant"] and got["amax"] == expected["amax"], f"{where}: NVFP4 quantizer launches")
+    _require(got["fp8_quant"] == expected["fp8_quant"] and got["fp8_amax"] == expected["fp8_amax"],
+             f"{where}: FP8 quantizer launches")
+    _require(got["cross_mix"] == expected["cross_mix"], f"{where}: cross-mix launches")
+    _require(got["scale_product"] == _launches(base, "scale_product", reps) + expected["delegated"],
+             f"{where}: scale products")
+    _require(_launches(kmap, "memcpy", reps) <= census["fp8_modes"][f8m.ROWWISE],
+             f"{where}: device copies beyond one per row-wise FP8 GEMM")
+
+
+def _validate_bf16_kernels(kmap: dict, config: dict, where: str, reps: int = 1) -> None:
+    _require(isinstance(kmap, dict) and kmap and set(kmap) <= VALID_KERNEL_KINDS, f"{where}: kernel kinds")
+    _require(all(_launches(kmap, k, reps) == 0 for k in ("fp4_gemm", "fp8_gemm", "amax", "quant", "fp8_quant",
+                                                           "fp8_amax", "cross_mix"))
+             and _launches(kmap, "gemm", reps) >= 5 * config["layers"] + 1, f"{where}: BF16 kernel profile")
+
+
+def _validate_score(score: dict, split_tokens: int, seq: int, max_windows, where: str, extra: tuple = ()) -> None:
+    windows = (split_tokens - 1) // seq
+    if max_windows is not None:
+        windows = min(windows, max_windows)
+    _require(isinstance(score, dict) and set(score) == c603.SCORE_KEYS | set(extra)
+             and all(type(score[k]) is int for k in ("tokens", "windows", "split_tokens"))
+             and score["split_tokens"] == split_tokens and score["windows"] == windows
+             and score["tokens"] == windows * seq and _strict_equal(score["span"], [0, windows * seq + 1])
+             and _finite_positive(score["nll"]) and c603._ppl_of(score["ppl"], score["nll"]), f"{where}: score record")
+
+
+def _validate_meta(payload: dict, canonical: bool, output) -> None:
+    meta = payload["meta"]
+    _require(set(meta) == META_KEYS, "meta keys differ")
+    env, modules = meta["environment"], meta["code_modules"]
+    if canonical:
+        _require(c503._is_hex(meta["git_sha"], 40) and meta["git_dirty"] is False,
+                 "a canonical result needs a 40-hex git_sha and a clean tree (git_dirty False)")
+        c503._require_git_commit(meta["git_sha"], "meta.git_sha")
+        _require(isinstance(env["capability"], list) and tuple(env["capability"]) >= (12, 0),
+                 "a canonical result needs an sm_120+ device")
+        _require(_strict_equal(modules, list(_code_modules_at_commit(meta["git_sha"]))),
+                 "meta.code_modules differ from the import closure at meta.git_sha")
+        _require(meta["code_sha256"] == c503._code_sha256_at_commit(meta["git_sha"], tuple(modules)),
+                 "meta.code_sha256 differs from the committed git blobs")
+        _require(_matches_current_summary_code(meta["git_sha"]),
+                 "meta.git_sha summary code differs from the validating checkout")
+        listing = c503._git("ls-tree", "--name-only", meta["git_sha"], "--", RESULT_REPO_PATH)
+        _require(listing.returncode == 0 and not listing.stdout.strip(),
+                 f"meta.git_sha already contains {RESULT_REPO_PATH}: the producer is the commit before the result")
+        _require(_strict_equal(meta["argv"], []) and _strict_equal(meta["command"][1:], [SCRIPT_REPO_PATH]),
+                 "the canonical command takes no arguments")
+        if output is not None:
+            verify_canonical_output_path(Path(output))
+    else:
+        _require(_strict_equal(modules, list(code_modules())), "meta.code_modules differ from this driver's closure")
+        _require(meta["code_sha256"] == code_sha256(), "meta.code_sha256 differs from this checkout")
+        _require("--synthetic-shakedown" in meta["argv"], "a shakedown records its flag")
+    _require(isinstance(meta["command"], list) and all(type(x) is str for x in meta["command"])
+             and c502._is_python_executable(meta["command"][0]) and meta["command"][1] == SCRIPT_REPO_PATH
+             and meta["command"][2:] == meta["argv"], "meta.command is not an invocation of this driver")
+    _require(_strict_equal(meta["numerics"], c503.NUMERICS), "numerics differ")
+    idle, spec = meta["idle_gpu_check"], payload["protocol"]["idle_gpu"]
+    _require(isinstance(idle, dict) and set(idle) == c603.IDLE_KEYS and len(idle["samples"]) == spec["samples"]
+             and _strict_equal({k: v for k, v in idle.items() if k != "samples"},
+                               c603._idle_verdict(idle["samples"], spec, idle["memory_total_mib"]))
+             and all(c603._valid_idle_sample(s, idle["memory_total_mib"]) for s in idle["samples"]),
+             "meta.idle_gpu_check is inconsistent")
+    if canonical:
+        _require(idle["idle"] is True and all(s["utilization_pct"] < spec["max_utilization_pct"] for s in idle["samples"]),
+                 f"a canonical result needs an idle GPU at the start (every sample below "
+                 f"{spec['max_utilization_pct']} percent)")
+    _require(set(meta["gpu_telemetry"]) == {"start", "after_part_b", "end"}, "meta.gpu_telemetry samples")
+    mem = meta["gpu_memory"]
+    parts = ["fp8_module_probes", "part_a", "part_b_val", "part_b_test",
+             *(f"part_c_{name}" for name in payload["protocol"]["part_c"]["models"])]
+    _require(set(mem) == {"free_bytes_start", "total_bytes", "peak_bytes"} and sorted(mem["peak_bytes"]) == sorted(parts)
+             and all(isinstance(v, list) and len(v) == 2 and all(type(x) is int for x in v)
+                     and 0 < v[0] <= v[1] <= mem["total_bytes"] for v in mem["peak_bytes"].values()),
+             "meta.gpu_memory is inconsistent")
+    start = c502._timestamp(meta["timestamp_start"], "meta.timestamp_start")
+    end = c502._timestamp(meta["timestamp_end"], "meta.timestamp_end")
+    _require(start <= end and type(meta["total_seconds"]) is float and _finite_positive(meta["total_seconds"])
+             and set(meta["part_seconds"]) == set(PARTS)
+             and all(type(v) is float and _finite_positive(v) for v in meta["part_seconds"].values())
+             and meta["total_seconds"] >= math.fsum(meta["part_seconds"].values()) - 1e-6
+             and abs((end - start).total_seconds() - meta["total_seconds"]) <= c603.CLOCK_TOLERANCE_SECONDS,
+             "meta timestamps")
+    found = {k: v["sha256"] for k, v in payload["data"]["splits"].items()}
+    _require(_strict_equal(payload["run_config_hash"], run_config_hash(payload["shakedown"], payload["protocol"],
+                                                                      meta["code_sha256"], meta["git_sha"], env, found)),
+             "run_config_hash differs")
+
+
+def _valid_opening(entry, canonical: bool) -> bool:
+    if not (isinstance(entry, dict) and set(entry) == set(OPENING_KEYS) and all(type(entry[k]) is str for k in entry)):
+        return False
+    git_ok = c503._is_hex(entry["git_sha"], 40) if canonical else bool(entry["git_sha"].strip())
+    return (git_ok and c503._is_hex(entry["run_config_hash"], 16) and c503._is_hex(entry["schedules_sha256"], 64)
+            and entry["primary_fp8_mode"] in MODES)
+
+
+def _validate_data(payload: dict, canonical: bool) -> None:
+    data, meta = payload["data"], payload["meta"]
+    _require(set(data) == c603.DATA_KEYS and _strict_equal(data["roles"], ROLES), "data record")
+    found = {k: v["sha256"] for k, v in data["splits"].items()}
+    if canonical:
+        _require(data["sha256_verified"] is True and data["synthetic"] is False
+                 and _strict_equal(found, q.EXPECTED_SHA256) and _strict_equal(data["directory"], DATA_REPO_PATH)
+                 and _strict_equal({k: v["tokens"] for k, v in data["splits"].items()}, c502.CANONICAL_DATA["tokens"]),
+                 "canonical shards must be the SHA-256 verified pinned FineWeb-Edu shards")
+    else:
+        _require(data["synthetic"] is True and data["sha256_verified"] is False
+                 and not set(found.values()) & set(q.EXPECTED_SHA256.values()), "a shakedown reads synthetic shards only")
+    access = data["test_access"]
+    _require(isinstance(access, dict) and set(access) == {"log", "prior_openings", "this_opening", "c6_03_openings"}
+             and _strict_equal(access["log"], TEST_ACCESS_LOG_REPO_PATH if canonical else SHAKEDOWN_TEST_ACCESS_LOG)
+             and _strict_equal(access["c6_03_openings"], c6_03_openings() if canonical else []),
+             "data.test_access record")
+    this = access["this_opening"]
+    _require(_valid_opening(this, canonical) and _strict_equal(this["git_sha"], meta["git_sha"])
+             and this["run_config_hash"] == payload["run_config_hash"]
+             and this["schedules_sha256"] == payload["schedules_sha256"]
+             and this["primary_fp8_mode"] == payload["fp8_mode_selection"]["primary"],
+             "data.test_access.this_opening must name this run, its schedules and its frozen primary mode")
+    opened = c502._timestamp(this["timestamp"], "this_opening.timestamp")
+    start = c502._timestamp(meta["timestamp_start"], "meta.timestamp_start")
+    end = c502._timestamp(meta["timestamp_end"], "meta.timestamp_end")
+    parts = meta["part_seconds"]
+    _require(start - timedelta(seconds=1) <= opened <= end + timedelta(seconds=1)
+             and (opened - start).total_seconds() >= parts["part_a"] + parts["part_b_val"] - 2.0
+             and (end - opened).total_seconds() >= parts["part_b_test"] + parts["part_c"] - 2.0,
+             "the test.bin opening must follow the val.bin scoring and precede the test scoring")
+    previous = None
+    for i, entry in enumerate(access["prior_openings"]):
+        _require(_valid_opening(entry, canonical) and not _strict_equal(entry, this),
+                 f"data.test_access.prior_openings[{i}] is not an earlier line of the C6-04 test-access log")
+        at = c502._timestamp(entry["timestamp"], f"prior_openings[{i}]")
+        _require(at <= opened and (previous is None or previous <= at), f"prior_openings[{i}] out of order")
+        previous = at
+
+
+def _validate_row(row: dict, unit: dict, payload: dict, primary: str, where: str) -> None:
+    protocol, config = payload["protocol"], unit["config"]
+    schedules = payload["schedules"][unit["preset"]]
+    method, schedule, tier = parse_key(row["key"])
+    cell = (method, schedule, tier)
+    splits = ["val"] + (["test"] if cell in test_cells(protocol, primary) else [])
+    keys = ROW_KEYS | {f"{s}_{k}" for s in splits for k in SPLIT_ROW_KEYS} | {f"seconds_{s}" for s in splits}
+    _require(set(row) == keys and _strict_equal([row["method"], row["schedule"], row["tier"]], list(cell))
+             and row["retained_layers"] == len(retained(cell, schedules, config["layers"])), f"{where}: row keys")
+    _require(_strict_equal(row["census"], expected_census(config, cell, schedules)), f"{where}: module census")
+    _validate_kernels(row["kernels"], unit["bf16_kernels"], expected_kernels(config, unit["probe_rows"], cell, schedules),
+                      row["census"], where, canonical=payload["canonical"])
+    _require(type(row["lt_fallback_layers"]) is int and row["lt_fallback_layers"] == 0,
+             f"{where}: a cuBLASLt plan fell back to torch._scaled_mm_v2")
+    for split in splits:
+        base = unit["bf16"][split]
+        _require(type(row[f"{split}_tokens"]) is int and row[f"{split}_tokens"] == base["tokens"]
+                 and _finite_positive(row[f"{split}_nll"]) and c603._ppl_of(row[f"{split}_ppl"], row[f"{split}_nll"])
+                 and abs(row[f"{split}_delta_nll"] - (row[f"{split}_nll"] - base["nll"])) <= TOL
+                 and _finite_positive(row[f"seconds_{split}"]), f"{where}: {split} score")
+
+
+def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
+    protocol, primary = payload["protocol"], payload["fp8_mode_selection"]["primary"]
+    where = f"unit {u.get('preset')}/{u.get('seed')}"
+    _require(set(u) == UNIT_KEYS and _strict_equal(u["config"], asdict(PRESETS[u["preset"]])), f"{where}: unit keys")
+    config, seq = u["config"], u["config"]["sequence_length"]
+    splits = payload["data"]["splits"]
+    for split in SPLITS:
+        _validate_score(u["bf16"][split], splits[split]["tokens"], seq, protocol["max_eval_windows"], f"{where} bf16 {split}")
+    _validate_score(u["bf16_compiled"]["test"], splits["test"]["tokens"], seq, protocol["max_eval_windows"],
+                    f"{where} compiled", ("seconds",))
+    _require(set(u["bf16_compiled"]) == {"test"} and set(u["bf16"]) == set(SPLITS), f"{where}: BF16 records")
+    _require(type(u["probe_rows"]) is int and u["probe_rows"] == protocol["probe_windows"] * seq
+             and u["score_rows"] == config["micro_batch"] * seq, f"{where}: probe rows")
+    _validate_bf16_kernels(u["bf16_kernels"], config, f"{where} bf16 kernels")
+    want = [cell_key(*c) for c in val_cells(protocol)]
+    _require([r["key"] for r in u["grid"]] == want, f"{where}: grid cells")
+    for row in u["grid"]:
+        _validate_row(row, u, payload, primary, f"{where} {row['key']}")
+    emulated = {"val": [cell_key(*c) for mode in MODES for c in ((ALL_FP8, None, mode),
+                                                                  (*protocol["emulated_hybrid"], mode))],
+                "test": [cell_key(*c) for c in ((ALL_FP8, None, primary), (*protocol["emulated_hybrid"], primary))]}
+    rows = _rows(u)
+    for split in SPLITS:
+        _require([e["key"] for e in u["emulation"][split]] == emulated[split], f"{where}: emulated cells ({split})")
+        for e in u["emulation"][split]:
+            cell = parse_key(e["key"])
+            _require(set(e) == {"key", "census", "hw_nll", "emulated_nll", "abs_diff"}
+                     and _strict_equal(e["census"], expected_census(config, cell, payload["schedules"][u["preset"]],
+                                                                    emulated=True))
+                     and e["hw_nll"] == rows[e["key"]][f"{split}_nll"] and _finite_positive(e["emulated_nll"])
+                     and abs(e["abs_diff"] - abs(e["hw_nll"] - e["emulated_nll"])) <= TOL, f"{where}: emulation row")
+    _require(set(u["candidates"]) == set(c603.FAMILIES), f"{where}: candidate families")
+    for family, c in u["candidates"].items():
+        _require(set(c) == {*c603.CANDIDATE_KEYS - {"c6_01_effective_weights_sha256", "matches_c6_01"},
+                            "c6_03_effective_weights_sha256", "matches_c6_03"}
+                 and c["hw_weights_checked_matrices"] == c["hw_weights_decode_exact_matrices"] == 5 * config["layers"],
+                 f"{where}: {family} candidate record")
+        if canonical:
+            _require(c["matches_c6_03"] is True, f"{where}: {family} GPTQ weights differ from C6-03")
+    lo, hi = u["fp8_input_scale_range"]
+    _require(_finite_positive(lo) and lo <= hi, f"{where}: FP8 input scale range")
+    if canonical:
+        ref = c6_03_unit(u["preset"], u["seed"])
+        _require(_strict_equal(u["c6_03"], ref) and _strict_equal(u["training"], ref["training"]),
+                 f"{where}: the C6-03 comparator record differs from the pinned result")
+    else:
+        _require(u["c6_03"] is None, f"{where}: a shakedown has no C6-03 comparator")
+
+
+def _validate_part_a(payload: dict) -> None:
+    pa, protocol = payload["part_a"], payload["protocol"]
+    t = protocol["timing"]
+    _require(set(pa) == {"design", "l2_flush_bytes", "shapes", "summary"}
+             and [[r["m"], r["n"], r["k"]] for r in pa["shapes"]] == protocol["part_a"]["shapes"], "part_a shapes")
+    for r in pa["shapes"]:
+        where = f"part_a ({r['m']},{r['n']},{r['k']})"
+        want = {*(f"{m}_quantizer_equals_reference_bitwise" for m in MODES),
+                *(f"{m}_graph_equals_eager_bitwise" for m in PART_A_METHODS)}
+        _require(set(r["checks"]) == want and all(v is True for v in r["checks"].values()), f"{where}: checks")
+        _require(all(r["errors"][m]["rel_l2_vs_fp32_emulation"] <= 1e-2 for m in MODES), f"{where}: FP8 emulation error")
+        c602._validate_timing(r["cuda_graph"], PART_A_METHODS, protocol["part_a"]["squares"], t["iters"],
+                              t["wall_iters"], r["williams_orders"], where)
+        kinds = r["kernel_kinds"]
+        _require(list(kinds) == list(PART_A_METHODS), f"{where}: profiled methods")
+        for m in MODES:
+            per = f8m.KERNELS_PER_MODE[m]
+            _require(1 <= _launches(kinds[m], "fp8_gemm", PROFILE_REPS_A) <= FP8_LAUNCHES_PER_GEMM[payload["canonical"]]
+                     and _launches(kinds[m], "fp8_quant", PROFILE_REPS_A) == per["fp8_quant"]
+                     and _launches(kinds[m], "fp8_amax", PROFILE_REPS_A) == per["fp8_amax"]
+                     and _launches(kinds[m], "gemm", PROFILE_REPS_A) == 0, f"{where}: {m} kernels")
+        for g in GEMM_ONLY:
+            _require(1 <= _launches(kinds[g], "fp8_gemm", PROFILE_REPS_A) <= FP8_LAUNCHES_PER_GEMM[payload["canonical"]],
+                     f"{where}: {g} kernels")
+        for m in NVFP4_METHODS:
+            _require(_launches(kinds[m], "fp4_gemm", PROFILE_REPS_A) == 1, f"{where}: {m} kernels")
+        _close(summarize_part_a_row(r), r["summary"], f"{where}.summary")
+    _close(part_a_summary(pa["shapes"]), pa["summary"], "part_a.summary")
+
+
+def _validate_part_c(payload: dict) -> None:
+    c, protocol = payload["part_c"], payload["protocol"]
+    t, pc, primary = protocol["timing"], protocol["part_c"], payload["fp8_mode_selection"]["primary"]
+    methods = part_c_methods(protocol, primary)
+    _require(set(c) == {"design", "models"} and c["design"] == PART_C_DESIGN and list(c["models"]) == list(pc["models"]),
+             "part_c models differ")
+    for name, row in c["models"].items():
+        where = f"part_c {name}"
+        config = asdict(PRESETS[name])
+        _require(set(row) == PART_C_ROW_KEYS and _strict_equal(row["config"], config)
+                 and row["batch"] == pc["models"][name] and row["tokens_per_call"] == row["batch"] * config["sequence_length"]
+                 and row["primary_fp8_mode"] == primary, f"{where}: record")
+        trained = name in protocol["presets"]
+        schedules = payload["schedules"][name] if trained else proxy_schedules(protocol, payload["rankings"], name)
+        _require(_strict_equal(row["schedules"], schedules), f"{where}: schedules")
+        w = row["weights"]
+        if trained:
+            unit = next(u for u in payload["units"] if (u["preset"], u["seed"]) == (name, pc["trained_seed"]))
+            _require(w["kind"] == "trained_gptq" and w["checkpoint_sha256"] == unit["training"]["checkpoint_sha256"]
+                     and _strict_equal(w["effective_weights_sha256"],
+                                       {f: x["effective_weights_sha256"] for f, x in unit["candidates"].items()}),
+                     f"{where}: the timed weights are not the scored checkpoint")
+        else:
+            _require(w["kind"] == "random_rtn" and w["checkpoint_sha256"] is None, f"{where}: latency-only weights")
+        cells = [k for k in methods if k not in (*BF16_METHODS, AA_CONTROL)]
+        want = {"bf16_graph_logits_equal_eager_bitwise", f"{AA_CONTROL}_logits_equal_eager_bitwise",
+                *(f"{k}_graph_logits_equal_eager_bitwise" for k in cells)}
+        _require(set(row["checks"]) == want and all(v is True for v in row["checks"].values()),
+                 f"{where}: a bitwise logits check failed or is missing")
+        _require(row["bf16_compiled_parity"]["logits_finite"] is True and set(row["logits_rel_diff_vs_bf16"])
+                 == {"bf16_compiled", *cells} and all(_nonneg_float(x) for x in row["logits_rel_diff_vs_bf16"].values()),
+                 f"{where}: logits errors")
+        c602._validate_timing(row["timing"], methods, t["squares"], t["iters"], t["wall_iters"], row["williams_orders"],
+                              where)
+        kinds = row["kernel_kinds_per_forward"]
+        _require(list(kinds) == methods, f"{where}: profiled methods")
+        for m in (*BF16_METHODS, AA_CONTROL):
+            _validate_bf16_kernels(kinds[m], config, f"{where}/{m}", PROFILE_REPS_C)
+        _require(set(row["census"]) == set(cells) == set(row["lt_fallback_layers"]), f"{where}: census cells")
+        for key in cells:
+            cell = parse_key(key)
+            _require(_strict_equal(row["census"][key], expected_census(config, cell, schedules)), f"{where}/{key}: census")
+            _validate_kernels(kinds[key], kinds["bf16_graph"], expected_kernels(config, row["tokens_per_call"], cell,
+                                                                                schedules),
+                              row["census"][key], f"{where}/{key}", PROFILE_REPS_C, canonical=payload["canonical"])
+            _require(row["lt_fallback_layers"][key] == 0, f"{where}/{key}: cuBLASLt fallback")
+        _require(list(row["exact_reference_fidelity"]) == list(c603.UNSHARED_OF)
+                 and all(f["exact_shared_unequal_logits"] == 0 for f in row["exact_reference_fidelity"].values()),
+                 f"{where}: exact-reference fidelity")
+        _close(summarize_part_c_model(row, protocol), row["summary"], f"{where}.summary")
+
+
+def _validate_study(payload: dict, canonical: bool) -> None:
+    protocol = payload["protocol"]
+    rankings, schedules, digest = frozen_schedules(protocol)
+    _require(_strict_equal(payload["rankings"], rankings) and _strict_equal(payload["schedules"], schedules)
+             and payload["schedules_sha256"] == digest, "rankings or schedules differ from the frozen ones")
+    if canonical:
+        _require(digest == FROZEN_SCHEDULES_SHA256, "the schedules are not the frozen C6-03 schedules")
+    units = payload["units"]
+    _require([(u["preset"], u["seed"]) for u in units] == [(p, s) for p in protocol["presets"] for s in protocol["seeds"]],
+             "units differ from the protocol")
+    _require(_strict_equal(payload["fp8_mode_selection"], select_primary(units, protocol, payload["part_a"]["summary"])),
+             "the primary FP8 mode does not follow the pre-declared val.bin rule")
+    for u in units:
+        _validate_unit(u, payload, canonical)
+    ledger, want = payload["scoring_ledger"], expected_scorings(protocol)
+    _require(ledger["val_scorings"] == ledger["frozen_after_val_scorings"] == want["val"]
+             and ledger["test_scorings"] == want["test"] and ledger["test_scored_only_after_freeze"] is True
+             and ledger["split_reads_at_freeze"]["test"] == 0, "scoring ledger counts")
+    probes = payload["fp8_module_probes"]
+    _require(probes["passed"] is True and probes["failures"] == [] and probes["cases"] == len(MODES) * len(PROBE_KINDS)
+             and all(all(probes["modes"][m][k] is True for k in PROBE_KINDS) for m in MODES), "FP8 module probes")
+
+
+def validate_results(payload: dict, canonical: bool | None = None, output=None) -> dict:
+    """Structure, provenance, hardware counts, split discipline and every derived number of a C6-04 result.
+
+    Offline: it reads the payload, the pinned inputs (the C6-03 result gives the frozen schedules and the
+    comparator rows) and git. It recomputes the schedules, the primary-mode choice, the analysis, the Pareto
+    frontiers, the summary and the caveats, and checks every raw record against the model shapes. In a canonical
+    result, every BF16 and BF16-tier NLL must equal the pinned C6-03 value exactly. It does not rerun GPU work.
+    """
+    try:
+        return _validate(payload, canonical, output)
+    except (KeyError, TypeError, IndexError, AttributeError, StopIteration, ArithmeticError) as exc:
+        raise ValueError(f"malformed result: {exc!r}") from exc
+
+
+def _validate(payload: dict, canonical: bool | None, output) -> dict:
+    _require(isinstance(payload, dict) and set(payload) == TOP_KEYS, "top-level keys differ")
+    _require(_strict_equal([payload["schema_version"], payload["task"]], [SCHEMA_VERSION, TASK]), "schema or task")
+    if canonical is None:
+        canonical = payload["canonical"]
+    _require(payload["canonical"] is canonical and payload["shakedown"] is (not canonical), "canonical flags")
+    _require(_strict_equal(payload["protocol"], CANONICAL if canonical else SHAKEDOWN), "protocol differs")
+    _require(_strict_equal(payload["pinned_inputs"], PINNED_INPUTS) and PINNED_INPUTS == pinned_inputs(),
+             "pinned inputs differ")
+    _require_finite(payload, "result")
+    _validate_meta(payload, canonical, output)
+    _validate_part_a(payload)
+    _validate_study(payload, canonical)
+    _validate_data(payload, canonical)
+    _validate_part_c(payload)
+    a = analyze(payload)  # the checks below read the recomputed analysis, not the stored one
+    _close(a, payload["analysis"], "analysis")
+    _require(a["hardware_vs_emulation"]["passed"] is True, "hardware and emulation NLLs differ beyond the tolerance")
+    _require(a["hardware"]["unintended_fallbacks"] == 0, "unintended fallbacks")
+    if canonical:
+        rep = a["c6_03_reproduction"]
+        _require(rep["exact_rows"] > 0 and rep["exact_rows_equal"] == rep["exact_rows"],
+                 "a BF16 or BF16-tier NLL differs from the pinned C6-03 value")
+        _require(rep["max_abs_nll_difference_compiled"] <= rep["tolerance_compiled_nats"],
+                 "compiled BF16 differs from C6-03 beyond the tolerance")
+    _close(pareto(payload), payload["pareto"], "pareto")
+    _close(summarize(payload), payload["summary"], "summary")
+    _require(_strict_equal(payload["caveats"], caveats(payload)), "caveats differ")
+    return payload
+
+
+# ======================================================================================
+# CLI
+# ======================================================================================
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0], allow_abbrev=False)
+    p.add_argument("--synthetic-shakedown", action="store_true",
+                   help="synthetic shards and small models trained in the run (non-canonical)")
+    p.add_argument("--output", type=Path, default=None)
+    p.add_argument("--validate", type=Path, default=None, help="validate an existing result file and exit")
+    p.add_argument("--silent", action="store_true")
+    return p
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    args = build_parser().parse_args(argv)
+    args.argv = argv
+    if args.validate is not None:
+        if args.synthetic_shakedown or args.output is not None:
+            raise SystemExit("--validate takes no other option")
+        return args
+    if args.synthetic_shakedown:
+        if args.output is None:
+            raise SystemExit("--synthetic-shakedown needs --output (a non-canonical path)")
+        if reserved(args.output):
+            raise SystemExit(f"{args.output.name} matches the reserved {RESERVED_PATTERN}: a shakedown never writes it")
+    else:
+        if args.output is not None or args.silent:
+            raise SystemExit("the canonical run takes no options; it writes " + RESULT_REPO_PATH)
+        args.output = CANONICAL_OUTPUT
+        try:
+            verify_canonical_output_path(args.output)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from None
+    return args
+
+
+def main(argv: list[str] | None = None) -> dict:
+    args = parse_args(argv)
+    if args.validate is not None:
+        payload = json.loads(Path(args.validate).read_text())
+        canonical = payload.get("canonical") is True
+        validate_results(payload, canonical=canonical, output=args.validate if canonical else None)
+        print(f"{args.validate}: valid ({'canonical' if canonical else 'shakedown'})")
+        return payload
+    payload = run(args)
+    write_json_atomic(args.output, payload, canonical_dest=payload["canonical"])
+    if not args.silent:
+        print(f"wrote {args.output}")
+    return payload
+
+
+if __name__ == "__main__":
+    main()
