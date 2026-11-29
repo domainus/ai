@@ -1,0 +1,217 @@
+{
+  "theorem1_fmm_threshold": {
+    "R_general": "2*(x - 1)/(-rho + 2*x - 1)",
+    "R_crit": "2*(rho + 1)/(2*rho + 1)",
+    "rho_crit_formula": "(3 - w)/(2*w - 3)",
+    "omega_threshold_at_rho_half": "9/4",
+    "rho_crit_at_proven_omega": 0.36074421092135217,
+    "rho_crit_at_9_4": 0.5,
+    "gegenbauer_d1000_check": {
+      "emp": -0.03281898933350886,
+      "theory": -0.03296132174469596,
+      "abs_err": 0.00014233241118710022
+    },
+    "sublinear_moment_impossibility_check": {
+      "d10k_t30_log2_per_d": -0.026433277670703848,
+      "d100k_t240_log2_per_d": -0.02195233242941233,
+      "linear_degree_mandatory": true
+    },
+    "asymptotic_existence_scope": "beta -> 0+ limit via exact Lovett-Alman zonal spherical harmonic FMM"
+  },
+  "theorem2_hadamard_schur": {
+    "G_eigenvalues": [
+      "a + 2*b + 1",
+      "a - 2*b + 1",
+      "1 - a",
+      "1 - a"
+    ],
+    "H_eigenvalues": [
+      "0",
+      "2*gamma_a + 2",
+      "1 - gamma_a",
+      "1 - gamma_a"
+    ],
+    "p_out_2_over_d": "(-a + c**2*(gamma_a - 1) + 1)**2*(a - 2*b - 2*c**2*(gamma_a + 1) + 1)/((a - 1)**2*(a - 2*b + 1))",
+    "p_out_2_over_d_at_antipodal": "(a - 2*b - 4*c**2 + 1)/(a - 2*b + 1)",
+    "schur_conservation_residual": "0",
+    "merge_conservation_residual": "0",
+    "da_tilde_dgamma_a": "c**2/(c**2 - 1)",
+    "antipodal_kkt_multiplier": "c/(a - 2*b + 1)",
+    "kkt_exactness_scope": "Unconstrained KKT global optimum at gamma_a = +1 (rank-1, all multipliers c/(1+a-2b) > 0) and at a = b = -1/4 (symmetric 4-tuple, lam1 = lam2); constrained M = c*H lower bound otherwise."
+  },
+  "theorem3_chunked_3sieve": {
+    "M3_exact_exp": 0.18872187554086714,
+    "T3_step1_exact_exp": 0.3248967907356568,
+    "T3_step2_exact_exp": 0.33067225019175017,
+    "CL23_3sieve_SOTA": 0.3383,
+    "gain_over_CL23_3sieve": 0.007627749808249817,
+    "closed_form": "(27/16)^(d/4) * (3 / (2*sqrt(3) - 1))^(d/2 + o(d))"
+  },
+  "theorem4_recursive_4sieve": {
+    "inductive_projection_formula": "-1/(k - 1)",
+    "M4_exact_exp": 0.17236928588965217,
+    "HKL18_4sieve_SOTA": 0.3766,
+    "CL23_4sieve_baseline": 0.418,
+    "T4_seq_pure_LSF_exact": 0.370408562766844,
+    "T4_seq_pure_LSF_closed_form": "(256/125)^(d/6) * (1 / (2^(1/3) - 1/2))^(d/2 + o(d))",
+    "gain_pure_LSF_vs_HKL18": 0.006191437233156016,
+    "gain_pure_LSF_vs_CL23": 0.04759143723315601,
+    "stage2_output_mem": 0.16666666666666663,
+    "k5_pure_LSF": {
+      "M5": 0.15872380894402338,
+      "T5": 0.4159369266200633
+    },
+    "k6_pure_LSF": {
+      "M6": 0.14730003940389166,
+      "T6": 0.44969541250002865
+    },
+    "stage2_exact_lovett_fmm": {
+      "residual_rho_tilde_limit": 0.2062994740159002,
+      "bdgl_slope": 1.6579630871775028,
+      "proven_2371": {
+        "exists_strict_improvement": true,
+        "finite_alpha_gain": 1.423672291167577e-11,
+        "beta_star": 2.580861540418077e-09,
+        "tau_star": 5.022061051636552e-11
+      },
+      "omega_9_4": {
+        "finite_alpha_gain": 5.002634583889387e-06,
+        "beta_star": 0.0002955209235202888,
+        "tau_star": 1.2146522553614219e-05
+      },
+      "omega_2_0": {
+        "finite_alpha_gain": 0.0019736541345013736,
+        "beta_star": 0.03944438568489274,
+        "tau_star": 0.0028534509375817982
+      }
+    }
+  },
+  "theorem5_antipodal_4merge_frontier": [
+    {
+      "memory_exp": 0.172369,
+      "published_sota": 0.3766,
+      "sota_source": "HKL18 4-sieve (CL23: 0.418)",
+      "our_4merge_lsf": 0.376096,
+      "gamma_a": 1.0,
+      "a": -0.25,
+      "b": -0.25,
+      "c": 0.269279,
+      "t_outer": 0.190445,
+      "l12": 0.143179,
+      "rho_match": 0.586761,
+      "gain_vs_sota": 0.000504
+    },
+    {
+      "memory_exp": 0.175,
+      "published_sota": 0.38,
+      "sota_source": "CL23 4-sieve",
+      "our_4merge_lsf": 0.348489,
+      "gamma_a": 1.0,
+      "a": -0.323841,
+      "b": -0.213079,
+      "c": 0.215358,
+      "t_outer": 0.132929,
+      "l12": 0.163645,
+      "rho_match": 0.571478,
+      "gain_vs_sota": 0.031511
+    },
+    {
+      "memory_exp": 0.18,
+      "published_sota": 0.352,
+      "sota_source": "CL23 4-sieve",
+      "our_4merge_lsf": 0.330834,
+      "gamma_a": 1.0,
+      "a": -0.373546,
+      "b": -0.188227,
+      "c": 0.175001,
+      "t_outer": 0.093974,
+      "l12": 0.177374,
+      "rho_match": 0.557682,
+      "gain_vs_sota": 0.021166
+    },
+    {
+      "memory_exp": 0.185,
+      "published_sota": null,
+      "sota_source": "interpolated",
+      "our_4merge_lsf": 0.319606,
+      "gamma_a": 1.0,
+      "a": -0.40683,
+      "b": -0.171585,
+      "c": 0.148548,
+      "t_outer": 0.071421,
+      "l12": 0.183711,
+      "rho_match": 0.544657,
+      "gain_vs_sota": null
+    },
+    {
+      "memory_exp": 0.188722,
+      "published_sota": 0.324,
+      "sota_source": "CL23 4-sieve (3-sieve: 0.3383)",
+      "our_4merge_lsf": 0.313142,
+      "gamma_a": 1.0,
+      "a": -0.426894,
+      "b": -0.161553,
+      "c": 0.130462,
+      "t_outer": 0.056991,
+      "l12": 0.188149,
+      "rho_match": 0.536235,
+      "gain_vs_sota": 0.010858
+    },
+    {
+      "memory_exp": 0.193,
+      "published_sota": 0.315,
+      "sota_source": "CL23 4-sieve",
+      "our_4merge_lsf": 0.307348,
+      "gamma_a": 1.0,
+      "a": -0.446864,
+      "b": -0.151568,
+      "c": 0.110079,
+      "t_outer": 0.042033,
+      "l12": 0.193,
+      "rho_match": 0.527322,
+      "gain_vs_sota": 0.007652
+    },
+    {
+      "memory_exp": 0.198,
+      "published_sota": 0.306,
+      "sota_source": "CL23 4-sieve",
+      "our_4merge_lsf": 0.301811,
+      "gamma_a": 1.0,
+      "a": -0.467241,
+      "b": -0.141379,
+      "c": 0.086039,
+      "t_outer": 0.026679,
+      "l12": 0.198,
+      "rho_match": 0.517331,
+      "gain_vs_sota": 0.004189
+    },
+    {
+      "memory_exp": 0.203,
+      "published_sota": 0.298,
+      "sota_source": "CL23 4-sieve",
+      "our_4merge_lsf": 0.296748,
+      "gamma_a": 1.0,
+      "a": -0.485268,
+      "b": -0.132366,
+      "c": 0.057442,
+      "t_outer": 0.012319,
+      "l12": 0.203,
+      "rho_match": 0.508002,
+      "gain_vs_sota": 0.001252
+    },
+    {
+      "memory_exp": 0.207519,
+      "published_sota": 0.29248125,
+      "sota_source": "BDGL16 2-sieve",
+      "our_4merge_lsf": 0.292481,
+      "gamma_a": 1.0,
+      "a": -0.5,
+      "b": -0.125,
+      "c": 0.0,
+      "t_outer": 0.0,
+      "l12": 0.207519,
+      "rho_match": 0.5,
+      "gain_vs_sota": -0.0
+    }
+  ]
+}
