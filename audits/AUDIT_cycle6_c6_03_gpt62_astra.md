@@ -436,3 +436,59 @@ I also repeated the complete Part C timing session for each model. Each used the
 Across the twelve uniform medians, the largest absolute deviation from the archived latency was 0.75%. Sharing was faster in 6/6 matched-design comparisons. The largest absolute change in the unshared/shared ratio was 0.0040. These ratios describe repeated sessions on one desktop GPU. The paired launch-order controls above explain why v2 can save less time even when it removes exactly the expected launches.
 
 **Promotion condition.** Resolve the within-call mutation contract for the exported pair and block, and recheck both mutating-hook cases against the declared semantics. Validate the precision bound of the raw maximum error and the schema of every prior opening. The smaller timing gain can be cited with the shape, weights, and measured dispersion.
+
+## Post-Remediation v3 Final Sign-Off
+
+**FAIL — Hold Promotion.** Three of the four v2 findings closed. The original missing-buffer case now passes, but the census still certifies a fused shared pair or unshared wrapper with an invalid matrix layout. In the live RTX 5080 probe, changing only the storage layout of `mix` changed 32,744 of 32,768 gate outputs while the census reported zero `other_modules`. The ordinary producer models used healthy buffers. The failure concerns the census guarantee and recovery after buffer damage.
+
+### Closure of the four v2 findings
+
+**1. Within-call gate hooks — closed.** I used one `FastCrossInput` per projection and the ordinary `Block` as references. Four post-hooks observed the gate, negated its output, negated the original pair input or normalized block activation, or negated the inner gate’s mixed input. Four further cases mutated the mixed input in a pre-hook, a gate submodule hook, a global forward hook on the gate, or a self-removing hook. Each case ran with fused and exact mixing on a stride-two BF16 inference input. Both pair modes (SiLU off/on) and the block gave **zero bit mismatches in all 48 comparisons**. The following unhooked forwards also matched. `SHARING_CONTRACT` describes the observed behavior. The pair recomputed the mix for up whenever the gate had a hook. The one-mix route assumes a pure gate. For the qualified exact pair around `nn.Linear`, both SiLU settings compiled with `fullgraph=True`, matched the compiled unshared reference, and produced one Dynamo graph with zero breaks. The native NVFP4 qualification covers eager execution and CUDA graphs.
+
+**2. Census of damaged buffers — open.** Setting `block.gate_up.mix = None` now gave two `other_modules` and zero shared pairs. I also tested missing, wrong-dtype, wrong-shape, and wrong-value buffers for shared `h`, `mix`, and `cross_signature`, and unshared `h` and `mix`. All 20 cases were rejected. A different result occurred with a legal PyTorch buffer view. For the two FP32 matrices, I copied the original values into every second column of a zero-filled allocation and assigned that view as the registered buffer. Device, dtype, shape, and every logical value matched the original. All reads stayed within the initialized allocation.
+
+| Buffer replaced | Stride | Shared gate unequal | Shared up unequal | Unshared gate unequal |
+|---|---|---:|---:|---:|
+| `h` | (8, 2) | 32,713 | 32,717 | 32,713 |
+| `mix` | (6, 2) | 32,744 | 32,739 | 32,744 |
+
+Each comparison covered 32,768 BF16 outputs (128 rows × 256 channels). In all four cases, `module_census` reported five NVFP4 modules and zero `other_modules`. It counted one shared pair with four mixes on the shared model and five mixes on the unshared model. Restoring the original tensor restored every output. Reloading the shared pair's own state with `strict=True` preserved the bad strides and reproduced the same mismatch counts.
+
+The cause is visible at both ends. `_buffers_match` compares the logical tensor values. The fused kernel addresses `h` as `h_ptr + a * GH + c` and `mix` as `m_ptr + i * MIXN + j`. It assumes contiguous row-major storage for both matrices. The shared post-load refresh also copies into existing storage when shape, dtype, and device match. A focused release check is to reject these strided matrices in both census paths and ensure the shared refresh restores a kernel-compatible layout. Recheck the census, both projection outputs, and the strict reload with the same padded views. [Census and refresh](https://github.com/domainus/ai/blob/87c607ccbb302e0075ec14caa7f61d49284c342a/research/quant_ptq/selective_nvfp4_blackwell.py#L362) · [Fused matrix loads](https://github.com/domainus/ai/blob/87c607ccbb302e0075ec14caa7f61d49284c342a/research/quant_ptq/nvfp4_small_shape_blackwell.py#L1103)
+
+**3. FP32 fidelity and prior openings — closed.** On independent copies of the canonical result, the standalone validator rejected each replacement of the wide butterfly maximum absolute difference with `1e100`, `1e39`, `0.1`, `true`, and the integer `1`. Each failed the fidelity check. The JSON float `0.1` does not round-trip exactly through FP32. I regenerated the history caveat on every forged opening. The validator rejected the original combined null-SHA/false-hash/integer-digest record and each malformed field in isolation. It also rejected a duplicate entry, an out-of-order entry, a 40-digit SHA with no Git commit, and incorrect lengths for the commit, configuration hash, and schedule digest. An invented, time-ordered entry with a real repository commit and valid hashes passed standalone validation. The retained-log verifier rejected it. External evidence is necessary to authenticate such a line.
+
+**4. Strict types and score keys — closed.** Replacing the first BF16 test score's integer `span[0]` with `false` failed the score check. Replacing each of the four Boolean fields in `meta.numerics` with integer zero failed the numerics check. Adding a field to a BF16 validation score, BF16 test score, or compiled BF16 test score failed the score check in all three cases.
+
+### Receipt, retained evidence, and scores
+
+The reviewed head was `055edffedf23dee1fb4ea4deedbb7d311170178c`. Its parent produced schema `cycle6_c6_03.v3` at `87c607ccbb302e0075ec14caa7f61d49284c342a` with `git_dirty=false`. The JSON SHA-256 was `780da45bb1c2b6022e171d0f4cc69c9fa804a6f97eb6968e5148da234ec3161b`. The result commit added the JSON and changed two assignments in the test file, `CANONICAL_SHA256` and `CANONICAL_PRODUCER`. All 12 `SUMMARY_MODULES` and all 22 files in the transitive module list matched the producer's Git blobs byte for byte. Rebuilding the digest from those blobs gave `8dcba013ba534461a160e6f15fa495e67d5167103fac9639dd5133ad8c629107`. All seven pinned inputs matched their hashes. The diff against fetched `origin/main` at `928471f909ea883170b5eb67109931cd22f2ec5a` was empty for those paths, `state/`, and `README.md`.
+
+Both superseded result blobs matched their receipts. The v1 producer, result, and audit were `bbbcc0a`, `a11e0f5`, and `06c28d2`. The v2 equivalents were `8be081e`, `a7419f5`, and `a804ce9`. The retained production log had exactly three lines. Their producers and opening times on November 28, 2026, were `bbbcc0a` at 12:54:13 MST, `8be081e` at 16:56:19 MST, and `87c607c` at 20:45:50 MST. All three recorded schedule digest `17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216`. `verify_external_evidence` verified the entire ordered log and each of the six checkpoint files.
+
+The unmodified receipt passed `validate_results(..., canonical=True)`. The producer recorded five idle samples at 0% utilization and zero unintended fallbacks. Rechecking the raw timing records gave zero flagged cells and a maximum relative round-mean IQR of 0.00927603. Against **each** superseded result, all 732 Part A sensitivity NLLs and all 426 BF16, grid, and compiled NLLs matched exactly across both trained sizes and three seeds. Maximum absolute difference was 0.0 in both comparisons.
+
+I rebuilt all three GPTQ families on the GPU for all six retained checkpoints using the pinned training shard. All **1,080/1,080** decoded matrices matched their quantized weights bit for bit. All **18/18** rebuilt effective-weight SHA-256 digests matched the corresponding pinned C6-01 records. The NLL comparisons above use the stored scores from each run.
+
+### Early SiLU, logit fidelity, and sharing speedup
+
+I rebuilt the trained seed-1 models from their checkpoints and used the Part C training-calibration tokens. For the width-2048 model I used the producer's seed-1 random weights, RTN layers, and 4 × 512 random tokens. On both families and all three models, I compared the full CUDA kernel names in launch order, eagerly and during graph replay. Removing only the cross-mix immediately following each SiLU in the unshared trace gave the shared trace exactly. Cross-mix launches fell from **60 to 48** in both 12-layer models and from **30 to 24** in the six-layer model.
+
+Fused shared and unshared logits matched bit for bit for 412,090,368 values per family at 50m, 206,045,184 at 120m, and 103,022,592 at width 2048. Both captured graphs also matched eager execution. The trained results matched the unshared exact FP32-mix reference. At width 2048, fused Kron differed from that reference at **102,127,503** logits (relative L2 **0.2090779240**, maximum absolute difference **1.4140625**). Fused butterfly differed at **102,294,865** (relative L2 **0.2533058938**, maximum **1.3951416015625**). Shared exact mode matched the exact reference throughout. The width-2048 timings describe a random-weight latency experiment.
+
+I recalculated the archive columns below from the individual GPU events in the 36-method Williams sessions. For the independent live spot check, I timed each shared/unshared pair in 12 balanced rounds of ten L2-flushed GPU events per method. Savings are the differences between the medians of the round means. IQRs are listed in unshared/shared order.
+
+| Model | Family | Archive speedup | Archive saving (µs) | Archive IQRs (µs) | Live speedup | Live saving (µs) | Live IQRs (µs) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 50m | Kron | 1.0425× | 509 | 86 / 82 | 1.0212× | 258 | 72 / 20 |
+| 50m | Butterfly | 1.0364× | 466 | 52 / 80 | 1.0172× | 224 | 79 / 29 |
+| 120m | Kron | 1.0073× | 68 | 55 / 55 | 1.0073× | 68 | 79 / 110 |
+| 120m | Butterfly | 1.0091× | 91 | 65 / 65 | 1.0110× | 110 | 99 / 102 |
+| w2048_6l | Kron | 1.0152× | 143 | 79 / 77 | 1.0136× | 128 | 69 / 27 |
+| w2048_6l | Butterfly | 1.0127× | 126 | 82 / 83 | 1.0189× | 187 | 42 / 81 |
+
+All six independent medians favored sharing. The shorter session reproduced about half of the archived 50m savings. The 120m savings are weakly resolved relative to round-to-round dispersion in both sessions. The kernel counts and launch order reproduced exactly. The latency gains varied.
+
+### Live regression suites
+
+On the RTX 5080 (`sm_120`), PyTorch 2.14.1+cu130, driver 615.78.08, I ran the requested C6-03, C6-02, and C6-01 test files together with `PYTHONPATH=.` and the project venv. Pytest reported **1,016 passed, 0 failed, 0 skipped, 78 warnings in 832.97 seconds**. The independent padded-buffer probe above exercises a case outside those suites.
