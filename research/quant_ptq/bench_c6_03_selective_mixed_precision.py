@@ -33,6 +33,11 @@ Schema v2 supersedes the v1 result after the GPT 6.2 Astra audit (``SUPERSEDED_R
 local to one call, Part C quantifies the fused wide-path fidelity, the idle gate checks every sample, and the
 validator closes the gaps that the audit listed.
 
+Schema v3 supersedes the v2 result after the Astra re-check of v2: the shared pair mixes again for ``up`` when
+a forward hook can run in ``gate`` (``sel.SHARING_CONTRACT``), ``SharedMLPBlock`` launches SiLU in the order of
+``Block.forward``, the module census checks every derived mix buffer, and the validator checks the FP32 range of
+the maximum logit errors, the schema of every earlier test.bin opening and the type of every compared value.
+
 ``cycle6_c6_03*.json`` is reserved: only the canonical protocol, on an idle sm_120+ device, from a clean
 committed tree, in this checkout, without ``..`` or a symlink, may write it, and it is written once (atomic
 no-replace publication). The producer commit must not contain the result file.
@@ -49,6 +54,7 @@ Validate a result:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import fnmatch
 import functools
@@ -86,7 +92,7 @@ from research.quant_ptq import rotated_qat as rq
 from research.quant_ptq import selective_nvfp4_blackwell as sel
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMA_VERSION = "cycle6_c6_03.v2"
+SCHEMA_VERSION = "cycle6_c6_03.v3"
 TASK = ("Cycle 6 C6-03: selective mixed-precision NVFP4 W4A4 layer placement and a shared gate/up cross-block mix "
         "against compiled BF16, on trained checkpoints")
 DRIVER_MODULE = "research.quant_ptq.bench_c6_03_selective_mixed_precision"
@@ -125,8 +131,9 @@ PINNED_INPUTS = {
     C6_01_RESULT: "c490a415568244bd1e2489d0004adc025d856e92452cb976c05efc2dcdf66bf9",
     C6_02_RESULT: "eefdda21cb9caff0660b52e2fe94bb4a99b690fcff70a1c1d874009df368bcbc",
 }
-# The earlier canonical result of this study (schema v1) and why it was superseded. ``test_opening`` is its line
-# of the test-access log: that run scored the same test.bin, so a canonical v2 result lists it as a prior opening.
+# The earlier canonical results of this study (schema v1, then v2) and why each was superseded. ``test_opening``
+# is its line of the test-access log: that run scored the same test.bin, so a canonical v3 result lists both as
+# prior openings.
 SUPERSEDED_RECEIPTS = (
     {"schema_version": "cycle6_c6_03.v1",
      "producer_sha": "bbbcc0ad287ec85ac522ee24abe0a6b5a5848ccf",
@@ -146,6 +153,26 @@ SUPERSEDED_RECEIPTS = (
                "(MEDIUM 6), a median idle gate (LOW 7) and split-history, sub-IQR frontier and timing-scope caveats "
                "(LOW 8). The audit reproduced the v1 NLLs, kernel counts and frontiers of the fixed single-stream "
                "benchmark. Schema v2 makes the mix local to one call (SharedMLPBlock) and repeats the run."},
+    {"schema_version": "cycle6_c6_03.v2",
+     "producer_sha": "8be081efe658a4c3789a04ff437447e21d19c603",
+     "result_commit": "a7419f51b98c1194077b4612f256d133e5957af7",
+     "result_sha256": "8c315212bd1daf2a9a23ac1c0dd39c234539610883974d1559ce4fe9c9cfa4a5",
+     "audit_commit": "a804ce9cc4436dee9d43bb2150c4fd9e988fdc9b",
+     "audit_report": "audits/AUDIT_cycle6_c6_03_gpt62_astra.md",
+     "test_opening": {"git_sha": "8be081efe658a4c3789a04ff437447e21d19c603", "run_config_hash": "c1ce83568ebfe400",
+                      "timestamp": "2026-11-28T16:56:19-0700",
+                      "schedules_sha256": "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"},
+     "reason": "Failed the post-remediation GPT 6.2 Astra RTX 5080 re-check of v2 (verdict FAIL, hold promotion). A "
+               "forward hook on the inner gate that changed the mixed tensor or the pair input in place changed the "
+               "up projection of the shared pair inside one call (4096 of 4096 up outputs of the fused and the exact "
+               "pair, 1485 of 4096 outputs of the fused block) (MEDIUM). The standalone validator accepted an "
+               "exact_reference_max_abs_diff of 1e100 and an earlier test.bin opening with a null, a Boolean and an "
+               "integer field (MEDIUM), and a Boolean span endpoint (LOW). The module census accepted a full mix "
+               "whose mix buffer was None (LOW). The v2 SharedMLPBlock also launched SiLU after the up projection, "
+               "which cost part of the sharing speedup. The re-check reproduced the v2 NLLs, kernel counts, fidelity "
+               "records and frontiers. Schema v3 mixes again for up when a hook can run in gate, restores the SiLU "
+               "launch order of Block.forward, checks every derived buffer in the census, closes the three "
+               "validator gaps and repeats the run."},
 )
 DATA_REPO_PATH = "artifacts/real_text"
 EVIDENCE_REPO_DIR = "artifacts/c6_03_run_evidence"
@@ -181,6 +208,9 @@ PARITY_SHAPES = ((64, 192, 128), (512, 1408, 1024), (768, 2048, 512), (192, 64, 
 PARITY_DTYPES = ("torch.bfloat16", "torch.float16", "torch.float32")
 PARITY_STREAM_SHAPE = (192, 64, 64)
 PARITY_STREAM_DELAY_CYCLES = 100_000_000  # ``torch.cuda._sleep`` on the second stream before its forward
+# ``gate_hook`` cases: a hook on the inner gate layer (or a global one) during one call of the shared pair.
+PARITY_GATE_HOOKS = ("observe", "negate_gate_output", "negate_pair_input", "negate_mixed_input",
+                     "pre_hook_negate_mixed_input", "global_hook_negate_mixed_input")
 PARITY_REFERENCE = ("fs.FastCrossInput(gate, cross, exact)(x) and fs.FastCrossInput(up, cross, exact)(x), compared "
                     "bit for bit with the pair SharedGateUpCrossInput(gate, up, cross, exact)(x)")
 FIDELITY_REFERENCE = ("logits of the same model and NVFP4 layers with one FP32 rotated_qat.CrossInput per wide "
@@ -1438,7 +1468,9 @@ def caveats(payload: dict) -> list[str]:
         "local to that call (no state between calls). Its outputs equal one FastCrossInput per layer bit for bit "
         "(checked on the logits of every shared cell in Part C, by equal uniform-schedule NLLs in Part B, and by "
         f"{payload['shared_cross_parity']['cases']} module cases that include an in-place change of the input "
-        "between calls, two CUDA streams and a failing gate). Deployment scope: " + sel.COMPILE_QUALIFICATION + ".",
+        "between calls, two CUDA streams, a failing gate and hooks on the gate that change the mixed tensor or the "
+        "input in place). Sharing contract inside one call: " + sel.SHARING_CONTRACT + " Deployment scope: "
+        + sel.COMPILE_QUALIFICATION + ".",
         "The fused cross-mix kernel is the C6-02 latency path: where cuBLAS picks another summation order its mixed "
         "values differ from rotated_qat.CrossInput by FP32 rounding, a difference can change an FP4 code, and later "
         "blocks amplify it. The wide NLLs here are those of the timed fused path, not of the C6-01 reference mix. "
@@ -1708,6 +1740,38 @@ def _number(x) -> bool:
     return type(x) in (int, float) and math.isfinite(x)
 
 
+def _nonneg_float(x) -> bool:
+    """A finite non-negative ``float`` (not ``bool``, not ``int``)."""
+    return type(x) is float and math.isfinite(x) and x >= 0.0
+
+
+FP32_MAX = float(np.finfo(np.float32).max)
+
+
+def _fp32_nonneg(x) -> bool:
+    """A finite non-negative ``float`` that IEEE-754 float32 holds exactly.
+
+    ``c602._max_abs_diff`` takes the maximum of FP32 differences, so its result is an FP32 value: ``1e100`` and
+    ``1e39`` (above the FP32 range) and ``0.1`` (no FP32 value) cannot be measurements.
+    """
+    return (_nonneg_float(x) and x <= FP32_MAX and math.isfinite(float(np.float32(x)))
+            and float(np.float32(x)) == x)
+
+
+OPENING_KEYS = ("git_sha", "run_config_hash", "timestamp", "schedules_sha256")
+
+
+def _valid_opening(entry, canonical: bool) -> bool:
+    """One earlier line of the test-access log: exactly ``OPENING_KEYS``, every value a string. The git SHA has
+    40 lowercase hex digits in a canonical result (a non-empty string in a shakedown), the run-config hash 16
+    and the schedule digest 64. The timestamp is parsed by the caller."""
+    if not (isinstance(entry, dict) and set(entry) == set(OPENING_KEYS)
+            and all(type(entry[k]) is str for k in OPENING_KEYS)):
+        return False
+    git_ok = c503._is_hex(entry["git_sha"], 40) if canonical else bool(entry["git_sha"].strip())
+    return git_ok and c503._is_hex(entry["run_config_hash"], 16) and c503._is_hex(entry["schedules_sha256"], 64)
+
+
 def _valid_idle_sample(sample, total) -> bool:
     """Utilization in [0, 100] percent and used memory in [0, ``total``] MiB, both finite numbers."""
     if not (isinstance(sample, dict) and set(sample) == {"utilization_pct", "memory_used_mib"} and _number(total)):
@@ -1862,7 +1926,7 @@ def expected_parity() -> dict:
     cells = len(rq.WIDE_FAMILIES) * len(PARITY_SHAPES) * 2  # (family, shape, fused or exact mix)
     pairs, streams = cells * len(PARITY_DTYPES), len(rq.WIDE_FAMILIES) * 2
     kinds = {"pair_eager": pairs, "pair_inference": pairs, "inplace_input_change": cells,
-             "concurrent_streams": streams, "gate_exception": streams}
+             "concurrent_streams": streams, "gate_exception": streams, "gate_hook": streams * len(PARITY_GATE_HOOKS)}
     total = sum(kinds.values())
     return {"cases": total, "case_kinds": kinds,
             "contexts": {"eager": pairs, "inference_mode": total - pairs},
@@ -1890,7 +1954,10 @@ def shared_cross_parity(device) -> dict:
     Pairs: both outputs for the fused and the exact mix, three input dtypes, eager and inference tensors. Then the
     three call patterns that broke the v1 module: an in-place change of an inference tensor between two calls,
     two CUDA streams on one immutable input (the second stream delayed), and a call after a failing gate (no
-    tensor may stay allocated by the failed call).
+    tensor may stay allocated by the failed call). Then the pattern that broke the v2 module inside one call
+    (``PARITY_GATE_HOOKS``): a hook on the inner gate that observes, or negates in place the gate output, the
+    pair input or the mixed input (forward hook, forward pre-hook and global forward hook). The shared pair and
+    the reference run the same hook on equal inputs (a stride-two slice of an inference tensor).
     """
     failures, kinds, contexts, mixes = [], defaultdict(int), defaultdict(int), defaultdict(int)
 
@@ -1962,8 +2029,44 @@ def shared_cross_parity(device) -> dict:
                 x.neg_()
                 check(raised and retained == 0 and not held and same(shared(x), want, x), [*label, retained],
                       "gate_exception", "inference_mode", exact)
+                base = torch.randn(M, 2 * K, generator=g, device=device).to(torch.bfloat16)
+                for name in PARITY_GATE_HOOKS:
+                    outs = []
+                    for call in (shared, lambda t: (want[0](t), want[1](t))):
+                        y = base.clone()[:, ::2]  # equal values for both; the hook may change them in place
+                        with _gate_hook(name, gate, y):
+                            outs.append(call(y))
+                    check(_bitwise_equal(outs[0][0], outs[1][0]) and _bitwise_equal(outs[0][1], outs[1][1])
+                          and not shared._has_gate_hooks(), [*label, name], "gate_hook", "inference_mode", exact)
     return {"cases": sum(kinds.values()), "case_kinds": dict(kinds), "contexts": dict(contexts), "mixes": dict(mixes),
             "bitwise_failures": failures, "passed": not failures, "reference": PARITY_REFERENCE}
+
+
+@contextlib.contextmanager
+def _gate_hook(name: str, gate, x: Tensor):
+    """One of ``PARITY_GATE_HOOKS`` on ``gate`` for the body of a ``with`` block (``x``: the pair input)."""
+    def post(module, inputs, output):
+        if name == "negate_gate_output":
+            output.neg_()
+        elif name == "negate_pair_input":
+            x.neg_()
+        elif name == "negate_mixed_input" or (name == "global_hook_negate_mixed_input" and module is gate):
+            inputs[0].neg_()
+
+    def pre(module, inputs):
+        inputs[0].neg_()
+
+    if name == "pre_hook_negate_mixed_input":
+        handle = gate.register_forward_pre_hook(pre)
+    elif name == "global_hook_negate_mixed_input":
+        handle = torch.nn.modules.module.register_module_forward_hook(post)
+    else:
+        _require(name in PARITY_GATE_HOOKS, f"unknown gate hook {name}")
+        handle = gate.register_forward_hook(post)
+    try:
+        yield
+    finally:
+        handle.remove()
 
 
 class _GateProbeError(RuntimeError):
@@ -2160,6 +2263,7 @@ PART_C_ROW_KEYS = {"config", "batch", "tokens_per_call", "weights", "schedules",
 FIDELITY_KEYS = {"total_logits", "unequal_logits", "exact_reference_rel_l2", "exact_reference_max_abs_diff",
                  "exact_shared_unequal_logits"}
 PARITY_KEYS = {"cases", "case_kinds", "contexts", "mixes", "bitwise_failures", "passed", "reference"}
+TIMING_STAT_KEYS = {"median_ms", "iqr_ms", "min_ms", "max_ms", "mean_ms", "rounds", "samples_ms"}
 CLOCK_TOLERANCE_SECONDS = 2.0  # timestamps have a resolution of one second
 
 
@@ -2239,14 +2343,18 @@ def _validate_census(census: dict, config: dict, method: str, bf16: list[str], w
              and census["shared_gate_up_modules"] == pairs, f"{where}: module census")
 
 
-def _validate_score(score: dict, split_tokens: int, seq: int, max_windows, where: str) -> None:
+def _validate_score(score: dict, split_tokens: int, seq: int, max_windows, where: str, extra: tuple = ()) -> None:
+    """A ``Ledger.score`` record (``extra``: further keys of the record). Counts and both span endpoints are
+    ``int`` (``[False, n] == [0, n]`` in Python: the types are checked before the values)."""
     windows = (split_tokens - 1) // seq
     if max_windows is not None:
         windows = min(windows, max_windows)
-    _require(isinstance(score, dict) and SCORE_KEYS <= set(score)
+    _require(isinstance(score, dict) and set(score) == SCORE_KEYS | set(extra)
              and all(type(score[k]) is int for k in ("tokens", "windows", "split_tokens"))
              and score["split_tokens"] == split_tokens and score["windows"] == windows
-             and score["tokens"] == windows * seq and score["span"] == [0, windows * seq + 1]
+             and score["tokens"] == windows * seq
+             and isinstance(score["span"], list) and len(score["span"]) == 2
+             and all(type(v) is int for v in score["span"]) and score["span"] == [0, windows * seq + 1]
              and _finite_positive(score["nll"]) and _ppl_of(score["ppl"], score["nll"]),
              f"{where}: score record")
 
@@ -2268,8 +2376,10 @@ def _validate_meta(payload: dict, canonical: bool, output) -> None:
         _require(c503._is_hex(meta["git_sha"], 40) and meta["git_dirty"] is False,
                  "a canonical result needs a 40-hex git_sha and a clean tree (git_dirty False)")
         c503._require_git_commit(meta["git_sha"], "meta.git_sha")
-        _require(tuple(env["capability"]) >= (12, 0), "a canonical result needs an sm_120+ device")
-        _require(modules == list(_code_modules_at_commit(meta["git_sha"])),
+        _require(isinstance(env["capability"], list) and len(env["capability"]) == 2
+                 and all(type(v) is int for v in env["capability"]) and tuple(env["capability"]) >= (12, 0),
+                 "a canonical result needs an sm_120+ device")
+        _require(_strict_equal(modules, list(_code_modules_at_commit(meta["git_sha"]))),
                  "meta.code_modules differ from the import closure at meta.git_sha")
         _require(meta["code_sha256"] == c503._code_sha256_at_commit(meta["git_sha"], tuple(modules)),
                  "meta.code_sha256 differs from the committed git blobs")
@@ -2278,22 +2388,25 @@ def _validate_meta(payload: dict, canonical: bool, output) -> None:
         listing = c503._git("ls-tree", "--name-only", meta["git_sha"], "--", RESULT_REPO_PATH)
         _require(listing.returncode == 0 and not listing.stdout.strip(),
                  f"meta.git_sha already contains {RESULT_REPO_PATH}: the producer is the commit before the result")
-        _require(meta["argv"] == [] and meta["command"][1:] == [SCRIPT_REPO_PATH],
+        _require(_strict_equal(meta["argv"], []) and _strict_equal(meta["command"][1:], [SCRIPT_REPO_PATH]),
                  "the canonical command takes no arguments")
         if output is not None:
             verify_canonical_output_path(Path(output))
     else:
-        _require(modules == list(code_modules()), "meta.code_modules differ from the import closure of this driver")
+        _require(_strict_equal(modules, list(code_modules())),
+                 "meta.code_modules differ from the import closure of this driver")
         _require(meta["code_sha256"] == code_sha256(), "meta.code_sha256 differs from this checkout")
         _require("--synthetic-shakedown" in meta["argv"], "a shakedown records its flag")
-    _require(c502._is_python_executable(meta["command"][0]) and meta["command"][1] == SCRIPT_REPO_PATH
+    _require(isinstance(meta["command"], list) and isinstance(meta["argv"], list)
+             and all(type(x) is str for x in (*meta["command"], *meta["argv"]))
+             and c502._is_python_executable(meta["command"][0]) and meta["command"][1] == SCRIPT_REPO_PATH
              and meta["command"][2:] == meta["argv"], "meta.command is not an invocation of this driver")
-    _require(meta["numerics"] == c503.NUMERICS, "numerics differ")
+    _require(_strict_equal(meta["numerics"], c503.NUMERICS), "numerics differ")
     _require(_strict_equal(meta["superseded_receipts"], list(SUPERSEDED_RECEIPTS)),
              "meta.superseded_receipts differ from the superseded results of this study")
     idle, spec = meta["idle_gpu_check"], payload["protocol"]["idle_gpu"]
     _require(isinstance(idle, dict) and set(idle) == IDLE_KEYS and isinstance(idle["samples"], list)
-             and len(idle["samples"]) == spec["samples"]
+             and len(idle["samples"]) == spec["samples"] and _number(idle["memory_total_mib"])
              and _strict_equal({k: v for k, v in idle.items() if k != "samples"},
                                _idle_verdict(idle["samples"], spec, idle["memory_total_mib"])),
              "meta.idle_gpu_check is inconsistent")
@@ -2320,17 +2433,19 @@ def _validate_meta(payload: dict, canonical: bool, output) -> None:
              "meta.idle_gpu_check.memory_total_mib differs from meta.gpu_memory.total_bytes")
     start = c502._timestamp(meta["timestamp_start"], "meta.timestamp_start")
     end = c502._timestamp(meta["timestamp_end"], "meta.timestamp_end")
-    _require(start <= end and _finite_positive(meta["total_seconds"])
+    _require(start <= end and type(meta["total_seconds"]) is float and _finite_positive(meta["total_seconds"])
+             and isinstance(meta["part_seconds"], dict)
              and set(meta["part_seconds"]) == {"shared_cross_parity", "part_a", "part_b_val", "part_b_test", "part_c"}
-             and all(_finite_positive(v) for v in meta["part_seconds"].values()), "meta timestamps")
+             and all(type(v) is float and _finite_positive(v) for v in meta["part_seconds"].values()),
+             "meta timestamps")
     # the parts are disjoint intervals inside the run, and the run spans the two timestamps
     _require(meta["total_seconds"] >= math.fsum(meta["part_seconds"].values()) - 1e-6
              and abs((end - start).total_seconds() - meta["total_seconds"]) <= CLOCK_TOLERANCE_SECONDS,
              "meta.total_seconds is shorter than its parts or differs from the timestamps")
     found = {k: v["sha256"] for k, v in payload["data"]["splits"].items()}
-    _require(payload["run_config_hash"] == run_config_hash(payload["shakedown"], payload["protocol"],
-                                                           meta["code_sha256"], meta["git_sha"], env, found),
-             "run_config_hash differs")
+    _require(_strict_equal(payload["run_config_hash"],
+                           run_config_hash(payload["shakedown"], payload["protocol"], meta["code_sha256"],
+                                           meta["git_sha"], env, found)), "run_config_hash differs")
 
 
 def _validate_data(payload: dict, canonical: bool) -> None:
@@ -2340,11 +2455,11 @@ def _validate_data(payload: dict, canonical: bool) -> None:
     _require(set(found) == {"train", "val", "test"} and all(c503._is_hex(v, 64) for v in found.values())
              and all(type(v["tokens"]) is int and v["tokens"] > 0 for v in data["splits"].values()), "data.splits")
     if canonical:
-        _require(data["sha256_verified"] is True and data["synthetic"] is False and found == q.EXPECTED_SHA256
-                 and data["directory"] == DATA_REPO_PATH
-                 and {k: v["tokens"] for k, v in data["splits"].items()} == c502.CANONICAL_DATA["tokens"]
+        _require(data["sha256_verified"] is True and data["synthetic"] is False
+                 and _strict_equal(found, q.EXPECTED_SHA256) and _strict_equal(data["directory"], DATA_REPO_PATH)
+                 and _strict_equal({k: v["tokens"] for k, v in data["splits"].items()}, c502.CANONICAL_DATA["tokens"])
                  and _strict_equal(data["source"], c502.CANONICAL_DATA["source"])
-                 and data["encoding"] == c502.CANONICAL_DATA["encoding"],
+                 and _strict_equal(data["encoding"], c502.CANONICAL_DATA["encoding"]),
                  "canonical shards must be the SHA-256 verified pinned FineWeb-Edu shards")
     else:
         _require(data["synthetic"] is True and data["source"].get("name") == rq.SYNTHETIC_SOURCE
@@ -2352,15 +2467,14 @@ def _validate_data(payload: dict, canonical: bool) -> None:
                  "a shakedown reads generated synthetic shards only (no pinned real-text hash)")
     access = data["test_access"]
     _require(isinstance(access, dict) and set(access) == {"log", "prior_openings", "this_opening"}
-             and access["log"] == (TEST_ACCESS_LOG_REPO_PATH if canonical else SHAKEDOWN_TEST_ACCESS_LOG)
+             and _strict_equal(access["log"], TEST_ACCESS_LOG_REPO_PATH if canonical else SHAKEDOWN_TEST_ACCESS_LOG)
              and isinstance(access["prior_openings"], list), "data.test_access record")
-    if canonical:
-        _require(all(r["test_opening"] in access["prior_openings"] for r in SUPERSEDED_RECEIPTS),
-                 "data.test_access.prior_openings must hold the test.bin opening of every superseded run")
     this = access["this_opening"]
-    _require(isinstance(this, dict) and set(this) == {"git_sha", "run_config_hash", "timestamp", "schedules_sha256"}
-             and this["git_sha"] == meta["git_sha"] and this["run_config_hash"] == payload["run_config_hash"]
-             and this["schedules_sha256"] == payload["schedules_sha256"],
+    _require(isinstance(this, dict) and set(this) == set(OPENING_KEYS)
+             and _strict_equal(this["git_sha"], meta["git_sha"])
+             and c503._is_hex(this["run_config_hash"], 16) and this["run_config_hash"] == payload["run_config_hash"]
+             and c503._is_hex(this["schedules_sha256"], 64) and this["schedules_sha256"] == payload["schedules_sha256"]
+             and type(this["timestamp"]) is str,
              "data.test_access.this_opening must name this run and its frozen schedules")
     opened = c502._timestamp(this["timestamp"], "data.test_access.this_opening.timestamp")
     start = c502._timestamp(meta["timestamp_start"], "meta.timestamp_start")
@@ -2370,10 +2484,29 @@ def _validate_data(payload: dict, canonical: bool) -> None:
              and (opened - start).total_seconds() >= parts["part_a"] + parts["part_b_val"] - 2.0
              and (end - opened).total_seconds() >= parts["part_b_test"] + parts["part_c"] - 2.0,
              "data.test_access.this_opening.timestamp must follow Parts A and B (val) and precede the test scoring")
-    for i, entry in enumerate(access["prior_openings"]):  # earlier runs that unlocked test.bin (the caveats count them)
-        _require(isinstance(entry, dict) and set(entry) == set(this)
-                 and c502._timestamp(entry["timestamp"], f"prior_openings[{i}]") <= opened,
-                 f"data.test_access.prior_openings[{i}] is not an earlier line of the test-access log")
+    # Earlier runs that unlocked test.bin (the caveats count them): every entry has the schema of a log line, the
+    # entries are distinct, in the order of the log (timestamps do not decrease) and earlier than this opening.
+    # A well-formed entry that no run wrote is found only by ``verify_external_evidence`` (the retained log).
+    previous, seen = None, set()
+    for i, entry in enumerate(access["prior_openings"]):
+        where = f"data.test_access.prior_openings[{i}]"
+        _require(_valid_opening(entry, canonical),
+                 f"{where} is not a line of the test-access log (git_sha, run_config_hash, timestamp and "
+                 "schedules_sha256 as strings: a commit SHA, 16 and 64 lowercase hex digits)")
+        at = c502._timestamp(entry["timestamp"], where)
+        key = json.dumps(entry, sort_keys=True)
+        _require(at <= opened and (previous is None or previous <= at) and key not in seen
+                 and not _strict_equal(entry, this),
+                 f"{where} is not an earlier line of the test-access log (distinct entries in time order, before "
+                 "this opening)")
+        if canonical:
+            c503._require_git_commit(entry["git_sha"], f"{where}.git_sha")
+        previous = at
+        seen.add(key)
+    if canonical:
+        _require(all(any(_strict_equal(r["test_opening"], e) for e in access["prior_openings"])
+                     for r in SUPERSEDED_RECEIPTS),
+                 "data.test_access.prior_openings must hold the test.bin opening of every superseded run")
 
 
 def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
@@ -2388,13 +2521,14 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
     spec, tr = protocol["presets"][preset], u["training"]
     _require(isinstance(tr, dict) and set(tr) == {"source", "c6_01_cell", "checkpoint_file", "checkpoint_sha256",
                                                   "checkpoint_file_sha256"}
+             and type(tr["checkpoint_file"]) is str and tr["checkpoint_file"]
              and c503._is_hex(tr["checkpoint_sha256"], 64) and c503._is_hex(tr["checkpoint_file_sha256"], 64),
              f"{where}: training record")
     ref = None
     pinned = protocol["training"] is None  # pinned C6-01 / C5-03 checkpoints (trained in the run otherwise)
     if pinned:
         ref = c6_01_reference(spec["c6_01_cell"], seed)
-        _require(tr == {"source": "c6_01_result", "c6_01_cell": spec["c6_01_cell"], **ref["training"]},
+        _require(_strict_equal(tr, {"source": "c6_01_result", "c6_01_cell": spec["c6_01_cell"], **ref["training"]}),
                  f"{where}: the checkpoint is not the pinned C6-01 unit")
     else:
         _require(tr["source"] == "trained_in_shakedown" and tr["c6_01_cell"] is None, f"{where}: shakedown checkpoint")
@@ -2410,7 +2544,7 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
                  and c["hw_weights_checked_matrices"] == c["hw_weights_decode_exact_matrices"] == n
                  and type(c["hw_weights_decode_exact_matrices"]) is int
                  and c503._is_hex(c["effective_weights_sha256"], 64)
-                 and c["c6_01_effective_weights_sha256"] == theirs
+                 and _strict_equal(c["c6_01_effective_weights_sha256"], theirs)
                  and c["matches_c6_01"] is (None if theirs is None else c["effective_weights_sha256"] == theirs)
                  and (c["butterfly_fits"] is not None) == (rq.kernel_rotation(family) == "adaptive_butterfly_b16"),
                  f"{where}/{family}: candidate record (every NVFP4 weight must decode bit for bit)")
@@ -2419,8 +2553,8 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
                      f"{where}/{family}: the GPTQ effective weights differ from the pinned C6-01 digest")
         if c["butterfly_fits"] is not None:
             _require(list(c["butterfly_fits"]) == list(q.LINEAR_KINDS)
-                     and all(set(f) == c503.BUTTERFLY_FIT_KEYS and f["steps"] == protocol["butterfly_steps"]
-                             and type(f["layers"]) is int and f["layers"] == config["layers"]
+                     and all(set(f) == c503.BUTTERFLY_FIT_KEYS and type(f["steps"]) is int
+                             and f["steps"] == protocol["butterfly_steps"] and type(f["layers"]) is int and f["layers"] == config["layers"]
                              and type(f["layers_improved"]) is int and 0 <= f["layers_improved"] <= f["layers"]
                              and _finite_positive(f["lr"]) for f in c["butterfly_fits"].values()),
                      f"{where}/{family}: butterfly fit record")
@@ -2432,6 +2566,8 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
                          and abs(f["relative_error_reduction"] - (start - fitted) / start) <= TOL,
                          f"{where}/{family}/{kind}: butterfly fit errors (0 <= fitted <= start, start > 0, "
                          "relative_error_reduction = (start - fitted) / start)")
+    _require(isinstance(u["static_global_scale_range"], list) and len(u["static_global_scale_range"]) == 2,
+             f"{where}: static scales")
     lo, hi = u["static_global_scale_range"]
     _require(_finite_positive(lo) and _finite_positive(hi) and lo <= hi, f"{where}: static scales")
     # scores
@@ -2441,11 +2577,12 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
         r = u["reference"][split]
         _require(set(r) == {"bf16_nll", "w4a4_nll", "tokens", "windows", "split_tokens", "c6_01_bf16_nll",
                             "c6_01_w4a4_nll"} and _finite_positive(r["bf16_nll"]) and _finite_positive(r["w4a4_nll"])
-                 and r["tokens"] == u["bf16"][split]["tokens"] and type(r["tokens"]) is int
-                 and r["windows"] == u["bf16"][split]["windows"] and r["split_tokens"] == tokens,
+                 and _strict_equal([r["tokens"], r["windows"], r["split_tokens"]],
+                                   [u["bf16"][split]["tokens"], u["bf16"][split]["windows"], tokens]),
                  f"{where}/reference/{split}")
         if pinned:
-            _require(r["c6_01_bf16_nll"] == ref["bf16_nll"][split] and r["c6_01_w4a4_nll"] == ref["w4a4_nll"][split]
+            _require(_strict_equal([r["c6_01_bf16_nll"], r["c6_01_w4a4_nll"]],
+                                   [ref["bf16_nll"][split], ref["w4a4_nll"][split]])
                      and abs(r["bf16_nll"] - r["c6_01_bf16_nll"]) <= protocol["reproduction_tolerance_nats"]
                      and abs(r["w4a4_nll"] - r["c6_01_w4a4_nll"]) <= protocol["reproduction_tolerance_nats"],
                      f"{where}/reference/{split}: the C6-01 protocol rows do not reproduce the pinned C6-01 NLLs")
@@ -2454,7 +2591,8 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
     _require(set(u["bf16"]) == set(SPLITS) and set(u["reference"]) == set(SPLITS)
              and set(u["bf16_compiled"]) == {"test"}, f"{where}: split records")
     comp = u["bf16_compiled"]["test"]
-    _validate_score(comp, splits["test"]["tokens"], seq, protocol["max_eval_windows"], f"{where}/bf16_compiled")
+    _validate_score(comp, splits["test"]["tokens"], seq, protocol["max_eval_windows"], f"{where}/bf16_compiled",
+                    extra=("seconds",))
     _require(_finite_positive(comp["seconds"])
              and abs(comp["nll"] - u["bf16"]["test"]["nll"]) <= protocol["reproduction_tolerance_nats"],
              f"{where}: compiled BF16 differs from the BF16 forward")
@@ -2462,14 +2600,16 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
     # sensitivity
     s = u["sensitivity"]
     _require(set(s) == {"method", "split", "bf16_nll", "all_w4a4_nll", "restore_bf16_nll", "isolate_w4a4_nll"}
-             and s["method"] == SENSITIVITY_METHOD and s["split"] == "val" and s["bf16_nll"] == u["bf16"]["val"]["nll"]
+             and s["method"] == SENSITIVITY_METHOD and s["split"] == "val"
+             and _strict_equal(s["bf16_nll"], u["bf16"]["val"]["nll"])
              and _finite_positive(s["all_w4a4_nll"])
              and all(isinstance(s[k], list) and len(s[k]) == n and all(_finite_positive(x) for x in s[k])
                      for k in ("restore_bf16_nll", "isolate_w4a4_nll")), f"{where}: sensitivity record")
     # grid
     cells = grid_cells(protocol)
     schedules = payload["schedules"][preset]
-    _require(isinstance(u["grid"], list) and [(r["method"], r["schedule"]) for r in u["grid"]] == cells,
+    _require(isinstance(u["grid"], list)
+             and _strict_equal([[r["method"], r["schedule"]] for r in u["grid"]], [list(c) for c in cells]),
              f"{where}: grid cells")
     rows = _rows(u)
     for (method, schedule), r in zip(cells, u["grid"]):
@@ -2490,20 +2630,22 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
                      and _finite_positive(r[f"seconds_{split}"]), f"{rw}/{split}: score")
     # determinism and bit-identical paths: equal NLLs
     uniform = rows[cell_key(SENSITIVITY_METHOD, UNIFORM)]
-    _require(uniform["val_nll"] == s["all_w4a4_nll"], f"{where}: the uniform cell differs from the Part A all-W4A4 score")
+    _require(_strict_equal(uniform["val_nll"], s["all_w4a4_nll"]),
+             f"{where}: the uniform cell differs from the Part A all-W4A4 score")
     for shared, unshared in UNSHARED_OF.items():
         a, b = rows[cell_key(shared, UNIFORM)], rows[cell_key(unshared, UNIFORM)]
-        _require(all(a[f"{split}_nll"] == b[f"{split}_nll"] for split in SPLITS),
+        _require(all(_strict_equal(a[f"{split}_nll"], b[f"{split}_nll"]) for split in SPLITS),
                  f"{where}: {shared} NLL differs from one mix per layer")
     # emulation
     e = u["emulation"]
     method, schedule = protocol["emulated_cell"]
-    _require(set(e) == {"method", "schedule", "census", "val", "test"} and [e["method"], e["schedule"]] == [method, schedule],
-             f"{where}: emulation record")
+    _require(set(e) == {"method", "schedule", "census", "val", "test"}
+             and _strict_equal([e["method"], e["schedule"]], [method, schedule]), f"{where}: emulation record")
     _validate_census(e["census"], config, method, schedules[schedule], f"{where}/emulation", emulated=True)
     for split in SPLITS:
         x = e[split]
-        _require(set(x) == {"hw_nll", "emulated_nll", "abs_diff"} and x["hw_nll"] == rows[cell_key(method, schedule)][f"{split}_nll"]
+        _require(set(x) == {"hw_nll", "emulated_nll", "abs_diff"}
+                 and _strict_equal(x["hw_nll"], rows[cell_key(method, schedule)][f"{split}_nll"])
                  and _finite_positive(x["emulated_nll"]) and _number(x["abs_diff"])
                  and abs(x["abs_diff"] - abs(x["hw_nll"] - x["emulated_nll"])) <= TOL
                  and x["abs_diff"] <= protocol["emulation_parity_nats"], f"{where}/emulation/{split}")
@@ -2514,13 +2656,17 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
 def _validate_study(payload: dict, canonical: bool) -> None:
     protocol, units = payload["protocol"], payload["units"]
     expected = [(p, s) for p in protocol["presets"] for s in protocol["seeds"]]
-    _require(isinstance(units, list) and [(u["preset"], u["seed"]) for u in units] == expected, "units differ")
+    _require(isinstance(units, list)
+             and _strict_equal([[u["preset"], u["seed"]] for u in units], [list(x) for x in expected]), "units differ")
     _require(len(protocol["seeds"]) == N_SEEDS, "the statistics need three seeds")
     cal = payload["calibration"]
     seqs = sorted({str(PRESETS[p].sequence_length) for p in protocol["presets"]})
     _require(isinstance(cal, dict) and sorted(cal) == seqs, "calibration records")
     for key, c in cal.items():
-        _require(set(c) == c503.CALIBRATION_KEYS and c["split"] == "train" and c["seed"] == protocol["calibration_seed"]
+        _require(set(c) == c503.CALIBRATION_KEYS and all(type(c[k]) is int for k in ("seed", "sequences", "seq_len",
+                                                                                      "tokens"))
+                 and isinstance(c["starts"], list)
+                 and c["split"] == "train" and c["seed"] == protocol["calibration_seed"]
                  and c["sequences"] == protocol["calibration_sequences"] == len(c["starts"]) and c["seq_len"] == int(key)
                  and c["tokens"] == c["sequences"] * c["seq_len"] and all(type(x) is int for x in c["starts"])
                  and c["starts"] == sorted(set(c["starts"])) and all(x % c["seq_len"] == 0 for x in c["starts"])
@@ -2576,13 +2722,14 @@ def _validate_part_c(payload: dict, canonical: bool) -> None:
         trained = name in protocol["presets"]
         w = row["weights"]
         _require(set(w) == {"kind", "seed", "checkpoint_sha256", "effective_weights_sha256", "tokens"}
-                 and w["tokens"] == TIMING_TOKENS.get(w["kind"]), f"{where}: weights")
+                 and type(w["kind"]) is str and w["kind"] in TIMING_TOKENS
+                 and _strict_equal(w["tokens"], TIMING_TOKENS[w["kind"]]), f"{where}: weights")
         if trained:
             unit = next(u for u in payload["units"] if (u["preset"], u["seed"]) == (name, pc["trained_seed"]))
             _require(w["kind"] == "trained_gptq" and w["seed"] == pc["trained_seed"] and type(w["seed"]) is int
-                     and w["checkpoint_sha256"] == unit["training"]["checkpoint_sha256"]
-                     and w["effective_weights_sha256"] == {f: x["effective_weights_sha256"]
-                                                           for f, x in unit["candidates"].items()},
+                     and _strict_equal(w["checkpoint_sha256"], unit["training"]["checkpoint_sha256"])
+                     and _strict_equal(w["effective_weights_sha256"],
+                                       {f: x["effective_weights_sha256"] for f, x in unit["candidates"].items()}),
                      f"{where}: the timed weights are not the scored checkpoint")
             schedules = payload["schedules"][name]
         else:
@@ -2597,26 +2744,39 @@ def _validate_part_c(payload: dict, canonical: bool) -> None:
         expected_checks = {"bf16_graph_logits_equal_eager_bitwise",
                            *(f"{cell_key(m, s)}_graph_logits_equal_eager_bitwise" for m, s in cells),
                            *(f"{cell_key(m, s)}_logits_equal_unshared_bitwise" for m, s in cells if m in UNSHARED_OF)}
-        _require(set(row["checks"]) == expected_checks and all(v is True for v in row["checks"].values()),
+        _require(isinstance(row["checks"], dict) and set(row["checks"]) == expected_checks
+                 and all(v is True for v in row["checks"].values()),
                  f"{where}: a bitwise logits check failed or is missing")
         logits_numel = row["tokens_per_call"] * config["vocab_size"]
         cp = row["bf16_compiled_parity"]
         _require(set(cp) == {"logits_finite", "logits_numel", "logits_rel_diff_vs_bf16_graph",
                              "logits_max_abs_diff_vs_bf16_graph"} and cp["logits_finite"] is True
                  and type(cp["logits_numel"]) is int and cp["logits_numel"] == logits_numel
-                 and _finite_nonneg(cp["logits_rel_diff_vs_bf16_graph"])
-                 and _finite_nonneg(cp["logits_max_abs_diff_vs_bf16_graph"]) and cp["logits_rel_diff_vs_bf16_graph"] < 1.0
+                 and _nonneg_float(cp["logits_rel_diff_vs_bf16_graph"])
+                 and _fp32_nonneg(cp["logits_max_abs_diff_vs_bf16_graph"]) and cp["logits_rel_diff_vs_bf16_graph"] < 1.0
                  and (cp["logits_max_abs_diff_vs_bf16_graph"] == 0.0) == (cp["logits_rel_diff_vs_bf16_graph"] == 0.0),
                  f"{where}: compiled BF16 logits record")
         rel = row["logits_rel_diff_vs_bf16"]
         _require(isinstance(rel, dict) and set(rel) == set(methods) - {"bf16_graph"}
-                 and all(_finite_nonneg(x) for x in rel.values())
+                 and all(_nonneg_float(x) for x in rel.values())  # FP64 relative L2: a float, never a bool
                  and rel["bf16_compiled"] == cp["logits_rel_diff_vs_bf16_graph"]
                  and all(rel[cell_key(a, s)] == rel[cell_key(b, s)] for a, b in UNSHARED_OF.items() for s in [UNIFORM]),
                  f"{where}: logits errors")
-        _require(_finite_positive(row["compile_seconds"]), f"{where}: compile time")
+        _require(type(row["compile_seconds"]) is float and _finite_positive(row["compile_seconds"]),
+                 f"{where}: compile time")
+        _require(isinstance(row["williams_orders"], list)
+                 and all(isinstance(o, list) and all(type(x) is str for x in o) for o in row["williams_orders"]),
+                 f"{where}: Williams orders are invalid")
         c602._validate_timing(row["timing"], methods, t["squares"], t["iters"], t["wall_iters"], row["williams_orders"],
                               where)
+        for name, v in row["timing"].items():  # ``c602._validate_timing`` compares values: here keys and types
+            _require(isinstance(v, dict) and set(v) == {"gpu", "wall"} and set(v["wall"]) == TIMING_STAT_KEYS
+                     and set(v["gpu"]) == TIMING_STAT_KEYS | {"event_samples_ms"}
+                     and all(type(x[k]) is float and x[k] >= 0.0 for x in v.values()
+                             for k in TIMING_STAT_KEYS - {"rounds", "samples_ms"})
+                     and all(type(y) is float for x in v.values() for y in x["samples_ms"])
+                     and all(type(y) is float for r in v["gpu"]["event_samples_ms"] for y in r),
+                     f"{where}/{name}: timing record keys or types")
         kinds = row["kernel_kinds_per_forward"]
         _require(isinstance(kinds, dict) and list(kinds) == methods, f"{where}: profiled methods")
         for m in BF16_METHODS:
@@ -2644,11 +2804,12 @@ def _validate_part_c(payload: dict, canonical: bool) -> None:
         for method, f in fid.items():
             _require(isinstance(f, dict) and set(f) == FIDELITY_KEYS and type(f["total_logits"]) is int
                      and f["total_logits"] == logits_numel and _is_count(f["unequal_logits"])
-                     and f["unequal_logits"] <= f["total_logits"] and _finite_nonneg(f["exact_reference_rel_l2"])
-                     and _finite_nonneg(f["exact_reference_max_abs_diff"])
+                     and f["unequal_logits"] <= f["total_logits"] and _nonneg_float(f["exact_reference_rel_l2"])
+                     and _fp32_nonneg(f["exact_reference_max_abs_diff"])  # a maximum of FP32 differences
                      and (f["unequal_logits"] == 0) == (f["exact_reference_rel_l2"] == 0.0)
                      == (f["exact_reference_max_abs_diff"] == 0.0),
-                     f"{where}/{method}: exact-reference fidelity record")
+                     f"{where}/{method}: exact-reference fidelity record (counts, a finite FP64 relative L2 and a "
+                     "maximum absolute difference that float32 holds exactly)")
             _require(type(f["exact_shared_unequal_logits"]) is int and f["exact_shared_unequal_logits"] == 0,
                      f"{where}/{method}: the exact shared mix differs from the reference mix")
         _close(summarize_part_c_model(row, protocol), row["summary"], f"{where}.summary")
@@ -2668,6 +2829,14 @@ def validate_results(payload: dict, canonical: bool | None = None, output=None) 
     recomputed from its two errors; a run time that holds its parts; read counts that do not decrease; the
     exact parity case matrix and its reference; the shared gate/up modules and the cross-mix launches that
     they save in every cell; every idle sample; the fused-path fidelity records; the superseded receipts.
+
+    Checks added in schema v3 (the gaps of the v2 re-check): a maximum absolute logit difference is a
+    non-negative float that float32 holds exactly (``_fp32_nonneg``); every earlier test.bin opening has the
+    schema of a log line (``_valid_opening``), in time order, distinct, before this opening and, in a canonical
+    result, from a commit of this repository; compared values are compared with their types (``_strict_equal``
+    or an explicit type check), so ``False`` never passes as ``0`` and ``True`` never as ``1`` (the span of a
+    score, the numerics, the timing statistics, the reference counts). A well-formed opening that no run wrote
+    passes this offline check: ``verify_external_evidence`` compares the record with the retained log.
     """
     try:
         return _validate(payload, canonical, output)
@@ -2677,18 +2846,20 @@ def validate_results(payload: dict, canonical: bool | None = None, output=None) 
 
 def _validate(payload: dict, canonical: bool | None, output) -> dict:
     _require(isinstance(payload, dict) and set(payload) == TOP_KEYS, "top-level keys differ")
-    _require(payload["schema_version"] == SCHEMA_VERSION and payload["task"] == TASK, "schema or task differs")
+    _require(_strict_equal([payload["schema_version"], payload["task"]], [SCHEMA_VERSION, TASK]),
+             "schema or task differs")
     if canonical is None:
         canonical = payload["canonical"]
     _require(payload["canonical"] is canonical and payload["shakedown"] is (not canonical), "canonical flags")
     _require(_strict_equal(payload["protocol"], CANONICAL if canonical else SHAKEDOWN),
              "protocol differs from the declared one")
-    _require(payload["pinned_inputs"] == PINNED_INPUTS == pinned_inputs(), "pinned inputs differ")
+    _require(_strict_equal(payload["pinned_inputs"], PINNED_INPUTS) and PINNED_INPUTS == pinned_inputs(),
+             "pinned inputs differ")
     _require_finite(payload, "result")
     _validate_meta(payload, canonical, output)
     kp = payload["shared_cross_parity"]
-    _require(isinstance(kp, dict) and set(kp) == PARITY_KEYS and kp["bitwise_failures"] == [] and kp["passed"] is True,
-             "shared gate/up parity failed")
+    _require(isinstance(kp, dict) and set(kp) == PARITY_KEYS and _strict_equal(kp["bitwise_failures"], [])
+             and kp["passed"] is True, "shared gate/up parity failed")
     _require(_strict_equal({k: kp[k] for k in ("cases", "case_kinds", "contexts", "mixes", "reference")},
                            expected_parity()),
              "shared gate/up parity: the reference or the case counts differ from the declared case matrix")
@@ -2700,7 +2871,7 @@ def _validate(payload: dict, canonical: bool | None, output) -> dict:
     _require(a["hardware_vs_emulation"]["passed"] is True, "hardware and emulation NLLs differ beyond the tolerance")
     _close(pareto(payload), payload["pareto"], "pareto")
     _close(summarize(payload), payload["summary"], "summary")
-    _require(payload["caveats"] == caveats(payload), "caveats differ")
+    _require(_strict_equal(payload["caveats"], caveats(payload)), "caveats differ")
     return payload
 
 

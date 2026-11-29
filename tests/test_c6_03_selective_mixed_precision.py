@@ -1,13 +1,16 @@
-"""Checks for Cycle 6 C6-03 (schema v2): selective mixed-precision NVFP4 placement and the shared gate/up mix.
+"""Checks for Cycle 6 C6-03 (schema v3): selective mixed-precision NVFP4 placement and the shared gate/up mix.
 
 Module tests compare ``SharedGateUpCrossInput`` and ``SharedMLPBlock`` bit for bit with one ``FastCrossInput``
 per layer (fused and exact mixes, dtype conversions, state-dict loads, CUDA graphs, kernel launch counts) and
-repeat every probe of the GPT 6.2 Astra audit of v1 (``test_high*``, ``test_medium*``, ``AUDIT_PROBES``).
+repeat every probe of the GPT 6.2 Astra audit of v1 (``test_high*``, ``test_medium*``, ``AUDIT_PROBES``) and of
+its re-check of v2 (``test_v3_*``, ``V3_PROBES``: hooks on the gate inside one call, the SiLU launch order,
+damaged mix buffers in the census, and the three validator mutations).
 Driver tests cover the schedule and statistics functions, the split ledger, the CLI and writer guards, the
 validator (on a shakedown run, with tampering probes) and the committed canonical result, whose SHA-256 and
 producer commit are pinned here.
 """
 
+import contextlib
 import copy
 import gc
 import hashlib
@@ -15,6 +18,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import torch
 import torch.nn.functional as F
@@ -41,8 +45,10 @@ if CUDA:
 CANONICAL_RESULT = ROOT / "results" / "cycle6_c6_03_selective_mixed_precision.json"
 # The canonical result and its producer commit. ``None`` only in the producer commit itself, before the
 # canonical run (the result file does not exist there); the result commit pins both.
-CANONICAL_SHA256 = "8c315212bd1daf2a9a23ac1c0dd39c234539610883974d1559ce4fe9c9cfa4a5"
-CANONICAL_PRODUCER = "8be081efe658a4c3789a04ff437447e21d19c603"
+CANONICAL_SHA256 = None
+CANONICAL_PRODUCER = None
+# The schedule digest that the v1 and the v2 canonical runs froze from val.bin (their test-access log lines).
+V1_V2_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
 WIDE = ("hadamard_b64", "kron_hadamard_full", "cross_b64_butterfly_b16", "cross_full_butterfly_b16")
 STREAM_DELAY_CYCLES = 500_000_000  # the ``torch.cuda._sleep`` of the audit's two-stream probe
 
@@ -76,6 +82,66 @@ def _audit_pair(exact=False):
     """The fixture of the audit probes: a full mix at width 192, two 64-output adaptive-butterfly layers."""
     shared, gate, up, cross = _pair("cross_full_butterfly_b16", K=192, N=64, exact=exact)
     return shared, gate, (fs.FastCrossInput(gate, cross, exact), fs.FastCrossInput(up, cross, exact))
+
+
+def _negate_gate_input(module, inputs, output):
+    """The forward hook of the v2 re-check: it negates the tensor that the gate layer has just read."""
+    inputs[0].neg_()
+
+
+# Hooks on the inner gate layer during one call (``_gate_hook``). The first four are the post-hooks of the Astra
+# re-check of v2; then a forward pre-hook, a global forward hook and a hook that removes itself while it runs.
+ASTRA_GATE_HOOKS = ("observe", "negate_gate_output", "negate_outer_input", "negate_mixed_input")
+GATE_HOOKS = (*ASTRA_GATE_HOOKS, "pre_negate_mixed_input", "global_negate_mixed_input", "one_shot_negate_mixed_input")
+
+
+@contextlib.contextmanager
+def _gate_hook(kind, gate, outer):
+    """``kind`` on ``gate`` for the body of a ``with`` block. ``outer()``: the tensor that the caller gave to the
+    pair (the pair input ``x``, or the normalized block activation ``h``)."""
+    handle = None
+
+    def post(module, inputs, output):
+        if module is not gate:  # a global hook runs for every module
+            return
+        if kind == "negate_gate_output":
+            output.neg_()
+        elif kind == "negate_outer_input":
+            outer().neg_()
+        elif kind != "observe":
+            inputs[0].neg_()
+        if kind == "one_shot_negate_mixed_input":
+            handle.remove()
+
+    def pre(module, inputs):
+        inputs[0].neg_()
+
+    assert kind in GATE_HOOKS
+    if kind == "pre_negate_mixed_input":
+        handle = gate.register_forward_pre_hook(pre)
+    elif kind == "global_negate_mixed_input":
+        handle = torch.nn.modules.module.register_module_forward_hook(post)
+    else:
+        handle = gate.register_forward_hook(post)
+    try:
+        yield
+    finally:
+        handle.remove()
+
+
+def _kernel_names(fn):
+    """Names of the CUDA kernels of one ``fn()`` in launch order (after one warm-up call)."""
+    fn()
+    torch.cuda.synchronize()
+    with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA]) as prof:
+        fn()
+        torch.cuda.synchronize()
+    events = sorted((e for e in prof.events() if e.device_type.name == "CUDA"), key=lambda e: e.time_range.start)
+    return [e.name[:160] for e in events]
+
+
+def _role(name):
+    return "silu" if "silu" in name.lower() else c602.kernel_kind(name)
 
 
 def _two_streams(forward):
@@ -116,24 +182,41 @@ def test_pinned_inputs_are_unchanged():
 
 
 @needs_fp4
-def test_superseded_v1_receipt_is_recorded_and_matches_git():
-    assert b.SCHEMA_VERSION == "cycle6_c6_03.v2" and len(b.SUPERSEDED_RECEIPTS) == 1
-    r = b.SUPERSEDED_RECEIPTS[0]
-    assert r["schema_version"] == "cycle6_c6_03.v1"
-    assert r["producer_sha"] == "bbbcc0ad287ec85ac522ee24abe0a6b5a5848ccf"
-    assert r["result_commit"] == "a11e0f5b99b8113959808a78f676bc1cf62a5a1f"
-    assert r["result_sha256"] == "32d260157a6dc4b9e3ea58116f65b983af1a3a265dc751919ce6e284109b7caa"
-    assert r["audit_commit"] == "06c28d27dde6b93cfd54b9545f3385c9973d5eff"
-    assert "SharedGateUpCrossInput" in r["reason"] and "audit" in r["reason"]
-    assert r["test_opening"]["git_sha"] == r["producer_sha"] and c503._is_hex(r["test_opening"]["schedules_sha256"], 64)
+def test_superseded_v1_and_v2_receipts_are_recorded_and_match_git():
+    assert b.SCHEMA_VERSION == "cycle6_c6_03.v3" and len(b.SUPERSEDED_RECEIPTS) == 2
+    v1, v2 = b.SUPERSEDED_RECEIPTS
+    assert v1["schema_version"] == "cycle6_c6_03.v1"
+    assert v1["producer_sha"] == "bbbcc0ad287ec85ac522ee24abe0a6b5a5848ccf"
+    assert v1["result_commit"] == "a11e0f5b99b8113959808a78f676bc1cf62a5a1f"
+    assert v1["result_sha256"] == "32d260157a6dc4b9e3ea58116f65b983af1a3a265dc751919ce6e284109b7caa"
+    assert v1["audit_commit"] == "06c28d27dde6b93cfd54b9545f3385c9973d5eff"
+    assert "SharedGateUpCrossInput" in v1["reason"] and "audit" in v1["reason"]
+    assert v1["test_opening"] == {"git_sha": v1["producer_sha"], "run_config_hash": "e31d91294aff742b",
+                                  "timestamp": "2026-11-28T12:54:13-0700", "schedules_sha256": V1_V2_SCHEDULES_SHA256}
+    assert v2["schema_version"] == "cycle6_c6_03.v2"
+    assert v2["producer_sha"] == "8be081efe658a4c3789a04ff437447e21d19c603"
+    assert v2["result_commit"] == "a7419f51b98c1194077b4612f256d133e5957af7"
+    assert v2["result_sha256"] == "8c315212bd1daf2a9a23ac1c0dd39c234539610883974d1559ce4fe9c9cfa4a5"
+    assert v2["audit_commit"] == "a804ce9cc4436dee9d43bb2150c4fd9e988fdc9b"
+    assert v2["test_opening"] == {"git_sha": v2["producer_sha"], "run_config_hash": "c1ce83568ebfe400",
+                                  "timestamp": "2026-11-28T16:56:19-0700", "schedules_sha256": V1_V2_SCHEDULES_SHA256}
+    for phrase in ("hook", "1e100", "span", "census", "SiLU"):  # the four findings of the re-check and the launch order
+        assert phrase in v2["reason"], phrase
+    assert set(v1) == set(v2) and v1["audit_report"] == v2["audit_report"] == "audits/AUDIT_cycle6_c6_03_gpt62_astra.md"
+    assert all(b._valid_opening(r["test_opening"], True) for r in (v1, v2))
     report = b.verify_superseded_receipts()
-    assert set(report.values()) <= {"verified", "absent"} and len(report) == 1
-    blob = c503._git("show", f"{r['result_commit']}:{b.RESULT_REPO_PATH}")
-    if blob.returncode == 0:  # the superseded result commit is in this clone
-        assert set(report.values()) == {"verified"}
-        old = json.loads(blob.stdout)
-        assert old["data"]["test_access"]["this_opening"] == r["test_opening"]
-        assert old["meta"]["git_sha"] == r["producer_sha"] and old["schema_version"] == r["schema_version"]
+    assert set(report.values()) <= {"verified", "absent"} and len(report) == 2
+    earlier = []
+    for r in (v1, v2):
+        blob = c503._git("show", f"{r['result_commit']}:{b.RESULT_REPO_PATH}")
+        if blob.returncode == 0:  # the superseded result commit is in this clone
+            assert report[f"{r['result_commit'][:7]}:{b.RESULT_REPO_PATH}"] == "verified"
+            old = json.loads(blob.stdout)
+            assert old["data"]["test_access"]["this_opening"] == r["test_opening"]  # the exact log line of that run
+            assert old["data"]["test_access"]["prior_openings"] == earlier
+            assert old["meta"]["git_sha"] == r["producer_sha"] and old["schema_version"] == r["schema_version"]
+            assert old["schedules_sha256"] == V1_V2_SCHEDULES_SHA256
+        earlier.append(r["test_opening"])
 
 
 @needs_fp4
@@ -145,6 +228,9 @@ def test_canonical_run_needs_the_superseded_opening_in_the_access_log(tmp_path):
     with pytest.raises(RuntimeError, match="superseded run"):
         b.require_superseded_openings(log)
     log.write_text(json.dumps(b.SUPERSEDED_RECEIPTS[0]["test_opening"]) + "\n")
+    with pytest.raises(RuntimeError, match="8be081e"):  # the v1 line alone: the v2 opening is missing
+        b.require_superseded_openings(log)
+    log.write_text("".join(json.dumps(r["test_opening"]) + "\n" for r in b.SUPERSEDED_RECEIPTS))
     b.require_superseded_openings(log)
 
 
@@ -501,12 +587,29 @@ def test_medium4_torch_compile_scope():
     torch.manual_seed(0)
     shared = sel.SharedGateUpCrossInput(torch.nn.Linear(K, 64, device="cuda"), torch.nn.Linear(K, 64, device="cuda"),
                                         cross, exact=True)
+    unshared = rq.CrossInput(shared.gate, cross), rq.CrossInput(shared.up, cross)
     try:
         compiled = torch.compile(shared, fullgraph=True)  # any graph break raises
+        # The unshared reference with SiLU, compiled: Inductor's SiLU differs from the eager kernel by one FP32 ulp.
+        activated = torch.compile(lambda t: (F.silu(unshared[0](t)), unshared[1](t)), fullgraph=True)
         for seed in (0, 1):
             x = torch.randn(4, 16, K, device="cuda", generator=torch.Generator(device="cuda").manual_seed(seed))
             got, want = compiled(x), shared(x)
             assert _bits(got[0], want[0]) and _bits(got[1], want[1])
+            got, eager, ref = compiled(x, silu_gate=True), shared(x, silu_gate=True), activated(x)
+            assert _bits(got[0], ref[0]) and _bits(got[1], ref[1]) and _bits(got[1], eager[1])
+            assert torch.allclose(got[0], eager[0], rtol=0.0, atol=2.5e-7)
+        for silu_gate in (False, True):  # the hook check of the pair traces without a graph break
+            report = torch._dynamo.explain(lambda t: shared(t, silu_gate=silu_gate))(x)
+            assert (report.graph_count, report.graph_break_count) == (1, 0), (silu_gate, report.break_reasons)
+        with torch.no_grad():  # a hook that is registered after the compilation is honoured as in eager mode
+            handle = shared.gate.register_forward_hook(_negate_gate_input)
+            try:
+                first, second = x.clone(), x.clone()
+                got, want = compiled(first), (unshared[0](second), unshared[1](second))
+            finally:
+                handle.remove()
+            assert (_diff(got[0], want[0]), _diff(got[1], want[1])) == (0, 0)
         native, gate, reference = _audit_pair()
         x = torch.randn(64, 192, device="cuda", dtype=torch.bfloat16)
         want = reference[0](x), reference[1](x)
@@ -569,6 +672,368 @@ def test_shared_forward_is_sync_free_and_graph_replays_launch_one_mix():
         replays["shared"](), replays["unshared"]()
         assert _bits(out["s"][0], out["u"][0]) and _bits(out["s"][1], out["u"][1])
         assert _bits(out["s"][0], unshared[0](x)) and _bits(out["s"][1], unshared[1](x))
+
+
+# ------------------------------------------------------------------ Astra re-check of v2: hooks, SiLU order, census
+@needs_fp4
+def test_v3_sharing_contract_is_exported_and_documented():
+    assert "SHARING_CONTRACT" in sel.__all__ and "BUFFER_DTYPES" in sel.__all__
+    for text in (sel.SHARING_CONTRACT, sel.__doc__, sel.SharedGateUpCrossInput.__doc__):
+        flat = " ".join(text.split()).replace("``", "")
+        for phrase in ("FastNVFP4Linear", "nn.Linear", "forward hook or forward pre-hook", "submodule of gate",
+                       "fresh mix", "bit for bit", "inputs[0].neg_()", "outside"):
+            assert phrase in flat, phrase
+    block_doc = " ".join(sel.SharedMLPBlock.__doc__.split())
+    assert "SHARING_CONTRACT" in block_doc and "gate -> silu -> up -> mul -> down" in block_doc
+    assert "silu_gate=True" in block_doc and "gate -> silu -> up -> mul -> down" in " ".join(sel.__doc__.split())
+    assert sel.BUFFER_DTYPES == {"h": torch.float32, "mix": torch.float32, "cross_signature": torch.uint8}
+
+
+@needs_fp4
+@pytest.mark.parametrize("exact", (False, True))
+@pytest.mark.parametrize("kind", GATE_HOOKS)
+def test_v3_medium1_gate_hook_inside_one_call_of_the_pair(kind, exact):
+    """Astra v2 MEDIUM: a hook on the inner gate that changes the mixed tensor or the pair input in place.
+    v2: 4096 of 4096 up outputs wrong for ``negate_outer_input`` and ``negate_mixed_input`` (fused and exact)."""
+    shared, gate, want = _audit_pair(exact)
+
+    def unshared(t, silu_gate=False):  # one ``FastCrossInput`` per layer, in the order of ``Block.forward``
+        g = want[0](t)
+        return (F.silu(g) if silu_gate else g), want[1](t)
+
+    with torch.inference_mode():
+        base = torch.randn(64, 384, device="cuda", dtype=torch.bfloat16)
+        plain = base.clone()[:, ::2]  # the audit's input: a stride-two slice of an inference tensor
+        unhooked = shared(plain)
+        for silu_gate in (True, False):  # the block's call, then the plain pair
+            outs = []
+            for call in (shared, unshared):  # the same hook, equal input values
+                x = base.clone()[:, ::2]
+                assert x.is_inference() and not x.is_contiguous() and _bits(x, plain)
+                with _gate_hook(kind, gate, lambda: x):
+                    assert shared._has_gate_hooks()
+                    outs.append(call(x, silu_gate=silu_gate))
+            assert not shared._has_gate_hooks()
+            got, ref = outs
+            assert got[0].numel() == got[1].numel() == 4096
+            assert (_diff(got[0], ref[0]), _diff(got[1], ref[1])) == (0, 0), silu_gate
+        if kind == "negate_outer_input":  # up reads the changed input, as the unshared up does
+            assert _diff(got[0], unhooked[0]) == 0 and _diff(got[1], unhooked[1]) > 4000
+        elif kind == "negate_gate_output":
+            assert _diff(got[0], unhooked[0]) > 4000 and _diff(got[1], unhooked[1]) == 0
+        elif kind in ("negate_mixed_input", "global_negate_mixed_input", "one_shot_negate_mixed_input"):
+            # the gate had already read its input: up must not see the negated mix (v2 gave it to up)
+            assert (_diff(got[0], unhooked[0]), _diff(got[1], unhooked[1])) == (0, 0)
+        elif kind == "pre_negate_mixed_input":  # the gate reads the negated mix, up a fresh one
+            assert _diff(got[0], unhooked[0]) > 4000 and _diff(got[1], unhooked[1]) == 0
+        after = shared(plain)  # without the hook the pair shares one mix again
+        assert _bits(after[0], unhooked[0]) and _bits(after[1], unhooked[1])
+        activated = shared(plain, silu_gate=True)  # the block's call: SiLU of the gate output, the same up
+        assert _bits(activated[0], F.silu(unhooked[0])) and _bits(activated[1], unhooked[1])
+
+
+@needs_fp4
+@pytest.mark.parametrize("exact", (False, True))
+@pytest.mark.parametrize("kind", GATE_HOOKS)
+def test_v3_medium1_gate_hook_inside_one_forward_of_the_shared_block(kind, exact):
+    """The same hooks on a ``SharedMLPBlock`` (64 tokens, width 64). v2: 1485 of 4096 outputs wrong (fused)."""
+    config, dep, tokens = _tiny_model()
+    method = "shared_cross_full_butterfly_b16_gptq"
+    shared_model, reference = b.clone_shared(dep.base), b.clone_shared(dep.base)
+    dep.install(shared_model, method, [], exact=exact)
+    dep.install(reference, b.UNSHARED_OF[method], [], exact=exact)
+    block, unshared = shared_model.blocks[0], reference.blocks[0]
+    gate = block.gate_up.layer
+    assert type(block) is sel.SharedMLPBlock and type(unshared) is Block and unshared.gate.layer is gate
+    assert block.gate_up.exact is exact and unshared.up.exact is exact
+    cos, sin = dep.base.rope_cos[:64], dep.base.rope_sin[:64]
+    with torch.inference_mode():
+        base = torch.randn(1, 64, 2 * config.width, device="cuda", dtype=torch.bfloat16)
+        plain = block(base.clone()[:, :, ::2], cos, sin)
+        outs = []
+        for blk in (block, unshared):
+            x, seen = base.clone()[:, :, ::2], {}
+            norm = blk.mlp_norm.register_forward_hook(lambda module, inputs, output: seen.__setitem__("h", output))
+            try:
+                with _gate_hook(kind, gate, lambda: seen["h"]):  # ``h``: the normalized block activation
+                    outs.append(blk(x, cos, sin))
+            finally:
+                norm.remove()
+        assert outs[0].numel() == 4096 and _diff(outs[0], outs[1]) == 0
+        if kind in ("negate_gate_output", "negate_outer_input", "pre_negate_mixed_input"):
+            assert _diff(outs[0], plain) > 1000  # the hook did change the block output
+        elif kind != "observe":
+            assert _diff(outs[0], plain) == 0  # a change of the mix after the gate has read it reaches nothing
+        assert _diff(block(base.clone()[:, :, ::2], cos, sin), plain) == 0 and not block.gate_up._has_gate_hooks()
+
+
+@needs_fp4
+def test_v3_medium1_hook_detection_and_mix_launches():
+    """``_has_gate_hooks``: hooks on the gate, on its submodules and global ones; not hooks on the pair, on
+    ``up`` or backward hooks. A hook-free call launches one cross mix, a hooked call two (the unshared count)."""
+    def observe(module, inputs, output):
+        return None
+
+    shared, gate, want = _audit_pair()
+    assert not shared._has_gate_hooks()
+    registrations = (
+        lambda: gate.register_forward_hook(observe),
+        lambda: gate.register_forward_pre_hook(lambda module, inputs: None),
+        lambda: gate.register_forward_hook(observe, always_call=True),
+        lambda: gate.register_forward_hook(lambda module, args, kwargs, output: None, with_kwargs=True),
+        lambda: torch.nn.modules.module.register_module_forward_hook(observe),
+        lambda: torch.nn.modules.module.register_module_forward_pre_hook(lambda module, inputs: None))
+    for register in registrations:
+        handle = register()
+        try:
+            assert shared._has_gate_hooks()
+        finally:
+            handle.remove()
+        assert not shared._has_gate_hooks()
+    for other in (shared.register_forward_hook(observe), shared.up.register_forward_hook(observe),
+                  gate.register_full_backward_hook(lambda module, grad_input, grad_output: None)):
+        assert not shared._has_gate_hooks()  # these cannot change the mix between gate and up
+        other.remove()
+    # a hook on a submodule of the gate
+    K = 1408
+    cross = rq.make_cross("full", K)
+    torch.manual_seed(0)
+    nested = torch.nn.Sequential(torch.nn.Linear(K, 64, device="cuda"), torch.nn.Tanh())
+    nested.in_features = K
+    pair = sel.SharedGateUpCrossInput(nested, torch.nn.Linear(K, 64, device="cuda"), cross, exact=True)
+    reference = rq.CrossInput(nested, cross), rq.CrossInput(pair.up, cross)
+    handle = nested[0].register_forward_hook(_negate_gate_input)
+    try:
+        assert pair._has_gate_hooks()
+        with torch.no_grad():
+            first, second = torch.randn(8, K, device="cuda"), None
+            second = first.clone()
+            got, ref = pair(first), (reference[0](second), reference[1](second))
+        assert _bits(got[0], ref[0]) and _bits(got[1], ref[1])
+    finally:
+        handle.remove()
+    assert not pair._has_gate_hooks()
+    # kernel launches of one call
+    rq.prime_cupti()
+    with torch.inference_mode():
+        x = torch.randn(64, 192, device="cuda", dtype=torch.bfloat16)
+    counts = b.kernel_counts(shared, x)
+    handle = gate.register_forward_hook(observe)
+    try:
+        hooked = b.kernel_counts(shared, x)
+    finally:
+        handle.remove()
+    unshared = b.kernel_counts(lambda t: (want[0](t), want[1](t)), x)
+    assert (counts["cross_mix"], hooked["cross_mix"], unshared["cross_mix"]) == (1, 2, 2)
+    assert counts["fp4_gemm"] == hooked["fp4_gemm"] == unshared["fp4_gemm"] == 2
+    assert {k: v for k, v in hooked.items() if k != "cross_mix"} == {k: v for k, v in counts.items() if k != "cross_mix"}
+
+
+@needs_fp4
+def test_v3_a_gate_that_changes_its_input_without_a_hook_is_outside_the_contract():
+    """The boundary of ``SHARING_CONTRACT``: a custom gate whose ``forward`` changes its input in place. Without
+    a hook the shared up reads the changed mix; with any hook on the gate the pair mixes again for up."""
+    class Doubling(torch.nn.Module):
+        def __init__(self, inner):
+            super().__init__()
+            self.inner, self.in_features = inner, inner.in_features
+
+        def forward(self, x):
+            return self.inner(x.mul_(2.0))
+
+    K = 1408
+    cross = rq.make_cross("full", K)
+    torch.manual_seed(0)
+    gate, up = Doubling(torch.nn.Linear(K, 64, device="cuda")), torch.nn.Linear(K, 64, device="cuda")
+    shared = sel.SharedGateUpCrossInput(gate, up, cross, exact=True)
+    reference = rq.CrossInput(gate, cross), rq.CrossInput(up, cross)
+    with torch.no_grad():
+        x = torch.randn(8, K, device="cuda")
+        want = reference[0](x), reference[1](x)
+        got = shared(x)
+        assert _bits(got[0], want[0]) and _diff(got[1], want[1]) > 0  # outside the contract
+        handle = gate.register_forward_hook(lambda module, inputs, output: None)
+        try:
+            got = shared(x)
+        finally:
+            handle.remove()
+        assert _bits(got[0], want[0]) and _bits(got[1], want[1])
+
+
+@needs_fp4
+@pytest.mark.parametrize("family", ("kron_hadamard_full", "cross_full_butterfly_b16"))
+def test_v3_shared_block_launches_silu_in_the_order_of_block_forward(family):
+    """``gate -> silu -> up -> mul -> down``: the kernels of ``Block.forward`` in the same order without the mix
+    of ``up``. The v2 block launched SiLU after the quantizer and the FP4 GEMM of ``up``."""
+    config, dep, tokens = _tiny_model()
+    method = f"shared_{family}_gptq"
+    shared_model, reference = b.clone_shared(dep.base), b.clone_shared(dep.base)
+    dep.install(shared_model, method, [])
+    dep.install(reference, b.UNSHARED_OF[method], [])
+    block, unshared = shared_model.blocks[0], reference.blocks[0]
+    cos, sin = dep.base.rope_cos[:64], dep.base.rope_sin[:64]
+    rq.prime_cupti()
+    with torch.inference_mode():
+        x = torch.randn(1, 64, config.width, device="cuda", dtype=torch.bfloat16)
+        assert _diff(block(x, cos, sin), unshared(x, cos, sin)) == 0
+        ours = _kernel_names(lambda: block(x, cos, sin))
+        theirs = _kernel_names(lambda: unshared(x, cos, sin))
+    roles, want = [_role(n) for n in ours], [_role(n) for n in theirs]
+    assert want.count("silu") == roles.count("silu") == 1 and want.count("cross_mix") == 5
+    silu = want.index("silu")
+    assert want[silu + 1] == "cross_mix"  # ``Block.forward``: the mix of up is the first kernel after SiLU
+    assert ours == theirs[:silu + 1] + theirs[silu + 2:]  # the same kernel names in the same order, minus that mix
+    assert roles.count("cross_mix") == 4 and len(ours) == len(theirs) - 1
+    gemms = [i for i, r in enumerate(roles) if r == "fp4_gemm"]
+    assert len(gemms) == 5 and roles.index("silu") == gemms[2] + 1  # right after the gate GEMM (qkv, out, gate)
+    after = roles[roles.index("silu") + 1:gemms[3] + 1]
+    assert after[-1] == "fp4_gemm" and "cross_mix" not in after and "quant" in after  # then the kernels of up
+    # whole models: the same logits eagerly and from a CUDA graph (the timed path of Part C)
+    assert _bits(_forward(shared_model, tokens), _forward(reference, tokens))
+    out = {}
+    replay = e2e.capture(lambda: out.__setitem__("y", _forward(shared_model, tokens)))
+    replay()
+    assert _bits(out["y"], _forward(reference, tokens))
+    names = _kernel_names(replay), _kernel_names(e2e.capture(lambda: out.__setitem__("z", _forward(reference, tokens))))
+    replayed = [[_role(n) for n in seq] for seq in names]
+    without_up_mix, i = [], 0
+    while i < len(replayed[1]):  # drop the mix that follows each SiLU of the unshared replay
+        without_up_mix.append(names[1][i])
+        i += 2 if replayed[1][i] == "silu" and replayed[1][i + 1] == "cross_mix" else 1
+    assert names[0] == without_up_mix and replayed[0].count("cross_mix") == replayed[1].count("cross_mix") - config.layers
+
+
+def _mixed_width_model():
+    """One block of width 192 (= 3 x 64): the gate/up mix has a block-mixing matrix, as in the audit's census probe."""
+    config = h.ModelConfig(vocab_size=512, width=192, layers=1, heads=4, hidden=256, sequence_length=64,
+                           micro_batch=4, grad_accum=1)
+    dep, tokens = b.random_deployment(torch.device("cuda"), config, 2, 0)
+    return config, dep, tokens
+
+
+@needs_fp4
+def test_v3_low1_census_rejects_a_shared_pair_with_a_damaged_buffer():
+    """Astra v2 LOW: ``block.gate_up.mix = None`` on a full mix left the census at 5 NVFP4 linears, 4 mixes and 1
+    shared pair while 24,539 of 24,576 gate outputs changed."""
+    config, dep, tokens = _mixed_width_model()
+    zero = dict.fromkeys(sel.CENSUS_KEYS, 0)
+    healthy = {**zero, "nvfp4_modules": 5, "cross_mix_modules": 4, "shared_gate_up_modules": 1}
+    damaged = {**zero, "nvfp4_modules": 3, "cross_mix_modules": 3, "other_modules": 2}
+    model = b.clone_shared(dep.base)
+    dep.install(model, "shared_cross_full_butterfly_b16_gptq", [])
+    pair = model.blocks[0].gate_up
+    assert pair.mix is not None and pair.cross._mix is not None and sel.module_census(model) == healthy
+    with torch.inference_mode():
+        x = torch.randn(128, 192, device="cuda", dtype=torch.bfloat16)
+        good = pair(x)
+    h_buffer, mix_buffer, signature = pair.h, pair.mix, pair.cross_signature
+
+    def restore():
+        pair.__dict__.pop("mix", None)
+        pair.__dict__.pop("h", None)
+        pair._buffers.update(h=h_buffer, mix=mix_buffer, cross_signature=signature)
+        assert sel.module_census(model) == healthy and sel._valid_shared(pair)
+
+    pair.mix = None  # the audit's damage: the kernel then leaves out the second stage of the mix
+    assert pair._buffers["mix"] is None and sel.module_census(model) == damaged and not sel._valid_shared(pair)
+    with torch.inference_mode():
+        bad = pair(x)
+    assert _diff(bad[0], good[0]) > 20000 and _diff(bad[1], good[1]) > 20000  # 24,576 outputs each
+    restore()
+    damages = {
+        "h values": lambda: pair._buffers.__setitem__("h", h_buffer * 3.0),
+        "h sign of one entry": lambda: pair._buffers.__setitem__("h", torch.cat([-h_buffer[:1], h_buffer[1:]])),
+        "h dtype": lambda: pair._buffers.__setitem__("h", h_buffer.double()),
+        "h shape": lambda: pair._buffers.__setitem__("h", h_buffer[:-1]),
+        "h missing": lambda: pair._buffers.__setitem__("h", None),
+        "h unregistered": lambda: pair._buffers.pop("h"),
+        "h on another device": lambda: pair._buffers.__setitem__("h", h_buffer.cpu()),
+        "mix values": lambda: pair._buffers.__setitem__("mix", -mix_buffer),
+        "mix one entry": lambda: pair._buffers.__setitem__("mix", mix_buffer + torch.eye(3, device="cuda") * 1e-3),
+        "mix dtype": lambda: pair._buffers.__setitem__("mix", mix_buffer.bfloat16()),
+        "mix shape": lambda: pair._buffers.__setitem__("mix", mix_buffer[:2, :2].contiguous()),
+        "mix unregistered": lambda: pair._buffers.pop("mix"),
+        "mix shadowed by an attribute": lambda: pair.__dict__.__setitem__("mix", -mix_buffer),
+        "all buffers on another device": lambda: pair._buffers.update(
+            h=h_buffer.cpu(), mix=mix_buffer.cpu(), cross_signature=signature.cpu()),
+        "signature values": lambda: pair._buffers.__setitem__("cross_signature", signature + 1),
+        "signature dtype": lambda: pair._buffers.__setitem__("cross_signature", signature.int()),
+        "signature missing": lambda: pair._buffers.__setitem__("cross_signature", None),
+    }
+    for name, damage in damages.items():
+        damage()
+        assert not sel._valid_shared(pair) and sel.module_census(model) == damaged, name
+        restore()
+    # a Hadamard-only mix has no ``mix`` buffer: an extra one is damage as well
+    plain = b.clone_shared(dep.base)
+    dep.install(plain, "shared_kron_hadamard_full_gptq", ["blocks.0.gate", "blocks.0.up"])
+    assert sel.module_census(plain) == {**zero, "nvfp4_modules": 3, "bf16_block_linears": 2, "cross_mix_modules": 3}
+    tiny_config, tiny, _ = _tiny_model(layers=1)
+    hadamard = b.clone_shared(tiny.base)
+    tiny.install(hadamard, "shared_kron_hadamard_full_gptq", [])
+    lone = hadamard.blocks[0].gate_up
+    assert lone.mix is None and lone.cross._mix is None and sel._valid_shared(lone)
+    lone._buffers["mix"] = torch.eye(1, device="cuda")
+    assert not sel._valid_shared(lone) and sel.module_census(hadamard)["other_modules"] == 2
+    lone._buffers["mix"] = None
+    assert sel._valid_shared(lone) and sel.module_census(hadamard)["other_modules"] == 0
+    # the validator refuses a cell whose census holds an invalid module
+    with pytest.raises(ValueError, match="module census"):
+        b._validate_census(damaged, b.asdict(config), "shared_cross_full_butterfly_b16_gptq", [], "x")
+    b._validate_census(healthy, b.asdict(config), "shared_cross_full_butterfly_b16_gptq", [], "x")
+
+
+@needs_fp4
+def test_v3_low1_census_rejects_an_unshared_cross_input_with_a_damaged_buffer():
+    config, dep, tokens = _mixed_width_model()
+    zero = dict.fromkeys(sel.CENSUS_KEYS, 0)
+    healthy = {**zero, "nvfp4_modules": 5, "cross_mix_modules": 5}
+    damaged = {**zero, "nvfp4_modules": 4, "cross_mix_modules": 4, "other_modules": 1}
+    model = b.clone_shared(dep.base)
+    dep.install(model, "cross_full_butterfly_b16_gptq", [])
+    wrapper = model.blocks[0].gate
+    assert type(wrapper) is fs.FastCrossInput and wrapper.mix is not None and sel.module_census(model) == healthy
+    h_buffer, mix_buffer = wrapper.h, wrapper.mix
+
+    def restore():
+        wrapper.__dict__.pop("mix", None)
+        wrapper._buffers.update(h=h_buffer, mix=mix_buffer)
+        assert sel.module_census(model) == healthy and sel._valid_cross_input(wrapper)
+
+    wrapper.mix = None  # the damage of the audit on the unshared wrapper
+    assert sel.module_census(model) == damaged and not sel._valid_cross_input(wrapper)
+    restore()
+    damages = {
+        "h values": lambda: wrapper._buffers.__setitem__("h", h_buffer * 3.0),
+        "h missing": lambda: wrapper._buffers.__setitem__("h", None),
+        "h dtype": lambda: wrapper._buffers.__setitem__("h", h_buffer.half()),
+        "h shape": lambda: wrapper._buffers.__setitem__("h", h_buffer[:, :-1].contiguous()),
+        "h on another device": lambda: wrapper._buffers.__setitem__("h", h_buffer.cpu()),
+        "mix values": lambda: wrapper._buffers.__setitem__("mix", -mix_buffer),
+        "mix dtype": lambda: wrapper._buffers.__setitem__("mix", mix_buffer.double()),
+        "mix unregistered": lambda: wrapper._buffers.pop("mix"),
+        "mix shadowed by an attribute": lambda: wrapper.__dict__.__setitem__("mix", -mix_buffer),
+        "both on another device": lambda: wrapper._buffers.update(h=h_buffer.cpu(), mix=mix_buffer.cpu()),
+    }
+    for name, damage in damages.items():
+        damage()
+        assert not sel._valid_cross_input(wrapper) and sel.module_census(model) == damaged, name
+        restore()
+    wrapper.layer.cpu()  # the layer moved behind the wrapper's back
+    assert sel.module_census(model) == damaged
+    wrapper.layer.cuda()
+    assert sel.module_census(model) == healthy
+    for other in ("qkv", "out", "up", "down"):  # every wrapped slot is checked
+        slot = getattr(model.blocks[0], other)
+        kept = slot.h
+        slot._buffers["h"] = kept.cpu()
+        assert sel.module_census(model) == damaged, other
+        slot._buffers["h"] = kept
+    assert sel.module_census(model) == healthy
+    exact = b.clone_shared(dep.base)  # the reference wrapper has no derived buffer; exact wrappers are checked too
+    dep.install_reference(exact, "cross_full_butterfly_b16_gptq")
+    assert sel.module_census(exact) == healthy
+    assert sel.mix_matrices(wrapper.cross)["h"].dtype == sel.mix_matrices(wrapper.cross)["mix"].dtype == torch.float32
 
 
 # ------------------------------------------------------------------ selective placement on a model
@@ -1016,11 +1481,12 @@ def test_shakedown_is_valid_and_complete(shakedown):
     s = shakedown
     assert b.validate_results(copy.deepcopy(s)) == s and s["canonical"] is False and s["shakedown"] is True
     parity = s["shared_cross_parity"]
-    assert parity["bitwise_failures"] == [] and parity["cases"] == 240 and parity["reference"] == b.PARITY_REFERENCE
+    assert parity["bitwise_failures"] == [] and parity["cases"] == 288 and parity["reference"] == b.PARITY_REFERENCE
     assert parity["case_kinds"] == {"pair_eager": 96, "pair_inference": 96, "inplace_input_change": 32,
-                                    "concurrent_streams": 8, "gate_exception": 8}
-    assert parity["contexts"] == {"eager": 96, "inference_mode": 144} and parity["mixes"] == {"fused": 120, "exact": 120}
-    assert s["schema_version"] == "cycle6_c6_03.v2" and s["meta"]["superseded_receipts"] == list(b.SUPERSEDED_RECEIPTS)
+                                    "concurrent_streams": 8, "gate_exception": 8, "gate_hook": 48}
+    assert parity["contexts"] == {"eager": 96, "inference_mode": 192} and parity["mixes"] == {"fused": 144, "exact": 144}
+    assert len(b.PARITY_GATE_HOOKS) == 6 and parity["case_kinds"]["gate_hook"] == 4 * 2 * len(b.PARITY_GATE_HOOKS)
+    assert s["schema_version"] == "cycle6_c6_03.v3" and s["meta"]["superseded_receipts"] == list(b.SUPERSEDED_RECEIPTS)
     idle = s["meta"]["idle_gpu_check"]
     assert set(idle) == b.IDLE_KEYS and idle["samples_valid"] is True and "median_utilization_pct" not in idle
     ledger = s["scoring_ledger"]
@@ -1058,6 +1524,7 @@ def test_shakedown_is_valid_and_complete(shakedown):
     assert all("frontier_unresolved_pairs" in p for p in s["pareto"].values())
     text = " ".join(s["caveats"])
     assert sel.COMPILE_QUALIFICATION in text and b.FIDELITY_REFERENCE in text and "No other seed or weight set was timed" in text
+    assert sel.SHARING_CONTRACT in text and "hooks on the gate that change the mixed tensor" in text
     assert "latency does not depend on the weight values" not in text and "Study history" not in text
     for preset in s["protocol"]["presets"]:
         assert sorted(s["rankings"][preset]) == sorted(sel.layer_names(3))
@@ -1262,7 +1729,7 @@ def _boolean_protocol_seed(p: dict) -> None:
 
 # Contradictions that survive a recomputation of every derived record: (mutation, the check that rejects it).
 PROBES = {
-    "boolean unit seed": (lambda p: _unit(p).__setitem__("seed", True), "config"),
+    "boolean unit seed": (lambda p: _unit(p).__setitem__("seed", True), "units differ"),
     "boolean protocol seed": (_boolean_protocol_seed, "protocol differs"),
     "boolean kernel count": (lambda p: _unit(p)["bf16_kernels"].__setitem__("other", True), "whole number of kernel"),
     "boolean row count": (lambda p: _row(p, "had_b16_gptq@top_1_val").__setitem__("bf16_layer_count", True),
@@ -1545,27 +2012,30 @@ def test_committed_canonical_result_is_pinned_and_valid(canonical):
     payload = b.validate_results(copy.deepcopy(canonical), canonical=True, output=b.CANONICAL_OUTPUT)
     assert payload["canonical"] is True and payload["meta"]["git_dirty"] is False
     producer = payload["meta"]["git_sha"]
-    assert producer == CANONICAL_PRODUCER and payload["schema_version"] == "cycle6_c6_03.v2"
+    assert producer == CANONICAL_PRODUCER and payload["schema_version"] == "cycle6_c6_03.v3"
     assert b._matches_current_summary_code(producer)
     assert payload["meta"]["code_modules"] == list(b._code_modules_at_commit(producer))
     idle = payload["meta"]["idle_gpu_check"]
     assert idle["idle"] is True and payload["meta"]["argv"] == [] and len(idle["samples"]) == 5
     assert all(0.0 <= x["utilization_pct"] <= 10.0 for x in idle["samples"])  # every sample, not their median
     assert idle["max_sample_utilization_pct"] == max(x["utilization_pct"] for x in idle["samples"])
-    receipt = b.SUPERSEDED_RECEIPTS[0]
-    assert payload["meta"]["superseded_receipts"] == [receipt]
+    receipts = list(b.SUPERSEDED_RECEIPTS)
+    assert payload["meta"]["superseded_receipts"] == receipts and len(receipts) == 2
     assert payload["meta"]["total_seconds"] >= sum(payload["meta"]["part_seconds"].values())
     assert payload["pinned_inputs"] == b.PINNED_INPUTS
     assert [(u["preset"], u["seed"]) for u in payload["units"]] == [(p, s) for p in ("50m", "120m") for s in (1, 2, 3)]
     ledger = payload["scoring_ledger"]
     assert ledger["test_scored_only_after_freeze"] is True and ledger["split_reads_at_freeze"]["test"] == 0
     assert ledger["val_scorings"] == ledger["frozen_after_val_scorings"] == 6 * 124 + 6 * 35 and ledger["test_scorings"] == 6 * 39
-    assert payload["data"]["test_access"]["prior_openings"] == [receipt["test_opening"]]  # the superseded v1 run
+    # the superseded v1 and v2 runs, in the order of the log, and nothing else
+    assert payload["data"]["test_access"]["prior_openings"] == [r["test_opening"] for r in receipts]
+    assert payload["schedules_sha256"] == V1_V2_SCHEDULES_SHA256
     assert payload["data"]["splits"]["test"]["sha256"] == q.EXPECTED_SHA256["test"]
     assert ledger["split_reads_end"]["train"] >= ledger["split_reads_at_freeze"]["train"] >= 1
     parity = payload["shared_cross_parity"]
     assert {k: parity[k] for k in ("cases", "case_kinds", "contexts", "mixes", "reference")} == b.expected_parity()
-    assert parity["cases"] == 240 and parity["bitwise_failures"] == []
+    assert parity["cases"] == 288 and parity["bitwise_failures"] == [] and parity["case_kinds"]["gate_hook"] == 48
+    assert any(sel.SHARING_CONTRACT in c for c in payload["caveats"])
     for u in payload["units"]:
         assert u["bf16"]["test"]["tokens"] == 1_999_872 and len(u["grid"]) == 34
         ref = b.c6_01_reference(b.CANONICAL["presets"][u["preset"]]["c6_01_cell"], u["seed"])
@@ -1654,12 +2124,16 @@ def test_canonical_caveats_disclose_startup_reads_history_and_unresolved_frontie
     assert len(startup) == 1
     for phrase in ("hashes each file", "token range", "leading EOT token", "document boundaries", "mapped read-only",
                    "splits.forbid('test')", "No model scoring and no schedule selection reads test.bin before the freeze",
-                   "the access log holds 1 earlier opening(s) of test.bin"):
+                   "the access log holds 2 earlier opening(s) of test.bin"):
         assert phrase in startup[0], phrase
     history = [c for c in caveats if c.startswith("Study history")]
-    assert len(history) == 1 and "bbbcc0a" in history[0] and "a11e0f5" in history[0] and "06c28d2" in history[0]
-    same = canonical["schedules_sha256"] == b.SUPERSEDED_RECEIPTS[0]["test_opening"]["schedules_sha256"]
-    assert ("their digest equals" if same else "their digest differs from") in history[0]
+    assert len(history) == 2 and "bbbcc0a" in history[0] and "a11e0f5" in history[0] and "06c28d2" in history[0]
+    assert "cycle6_c6_03.v1" in history[0] and "cycle6_c6_03.v2" in history[1]
+    assert "8be081e" in history[1] and "a7419f5" in history[1] and "a804ce9" in history[1]
+    for text, receipt in zip(history, b.SUPERSEDED_RECEIPTS, strict=True):
+        assert receipt["test_opening"]["timestamp"] in text
+        same = canonical["schedules_sha256"] == receipt["test_opening"]["schedules_sha256"]
+        assert ("their digest equals" if same else "their digest differs from") in text
     for preset, p in canonical["pareto"].items():
         by_name = {x["method"]: x for x in p["points"]}
         pairs = p["frontier_unresolved_pairs"]
@@ -1678,14 +2152,19 @@ def test_canonical_caveats_disclose_startup_reads_history_and_unresolved_frontie
 
 
 @needs_fp4
-def test_canonical_result_reproduces_the_superseded_v1_measurements(canonical):
-    """Part A schedules and Part B NLLs of the v1 result (same checkpoints, calibration and selection rule)."""
-    receipt = b.SUPERSEDED_RECEIPTS[0]
+@pytest.mark.parametrize("index", (0, 1))
+def test_canonical_result_reproduces_the_superseded_v1_and_v2_measurements(canonical, index):
+    """The schedule digest, the Part A rankings and the Part A / Part B NLLs of the v1 and the v2 result (same
+    checkpoints, calibration and selection rule; the SiLU launch order does not change a value)."""
+    receipt = b.SUPERSEDED_RECEIPTS[index]
     blob = c503._git("show", f"{receipt['result_commit']}:{b.RESULT_REPO_PATH}")
     assert blob.returncode == 0 and hashlib.sha256(blob.stdout).hexdigest() == receipt["result_sha256"]
     old = json.loads(blob.stdout)
+    assert old["schema_version"] == receipt["schema_version"] == f"cycle6_c6_03.v{index + 1}"
     assert canonical["rankings"] == old["rankings"] and canonical["schedules"] == old["schedules"]
     assert canonical["schedules_sha256"] == old["schedules_sha256"] == receipt["test_opening"]["schedules_sha256"]
+    assert canonical["schedules_sha256"] == V1_V2_SCHEDULES_SHA256
+    assert b.schedules_sha256(canonical["rankings"], canonical["schedules"]) == V1_V2_SCHEDULES_SHA256
     worst = 0.0
     for new, was in zip(canonical["units"], old["units"], strict=True):
         assert (new["preset"], new["seed"], new["training"]) == (was["preset"], was["seed"], was["training"])
@@ -1852,3 +2331,279 @@ def test_canonical_provenance_tampering_is_rejected(canonical):
         b.validate_results(copy.deepcopy(canonical), canonical=False)
     with pytest.raises(ValueError, match="canonical result goes to"):
         b.validate_results(copy.deepcopy(canonical), canonical=True, output=ROOT / "results" / "other.json")
+
+
+# ------------------------------------------------------------------ Astra re-check of v2: validator mutations
+def _shift(text: str, **delta) -> str:
+    """A result timestamp moved by ``timedelta(**delta)``."""
+    from datetime import datetime, timedelta
+    return (datetime.strptime(text, "%Y-%m-%dT%H:%M:%S%z") + timedelta(**delta)).strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
+def _prior(p: dict, **changes) -> dict:
+    """Append an earlier test.bin opening to the record: a well-formed log line at the start of this run (after
+    every recorded earlier opening, before this run's opening), with ``changes``. ``drop=key`` removes a key."""
+    entry = {"git_sha": p["meta"]["git_sha"], "run_config_hash": "0" * 16, "timestamp": p["meta"]["timestamp_start"],
+             "schedules_sha256": "1" * 64, **changes}
+    entry.pop(entry.pop("drop", None), None)
+    p["data"]["test_access"]["prior_openings"].append(entry)
+    return entry
+
+
+def _two_priors(p: dict, first: dict, second: dict) -> None:
+    _prior(p, **first)
+    _prior(p, **second)
+
+
+def _nonzero_fidelity(p: dict, **changes) -> dict:
+    """The fidelity record of one shared path as a consistent non-zero measurement (one unequal logit, relative
+    L2 0.5, maximum 1.5 when the stored record is bit-identical), with ``changes``: only they can be wrong."""
+    f = _model(p)["exact_reference_fidelity"]["shared_cross_full_butterfly_b16_gptq"]
+    if f["unequal_logits"] == 0:
+        f.update(unequal_logits=1, exact_reference_rel_l2=0.5, exact_reference_max_abs_diff=1.5)
+    f.update(changes)
+    return f
+
+
+def _capability_with_a_boolean(p: dict) -> None:
+    p["meta"]["environment"]["capability"][1] = False
+    _rehash(p)
+
+
+def _float_protocol_seed(p: dict) -> None:
+    p["protocol"]["seeds"][0] = 1.0
+    _rehash(p)
+
+
+FP32_MAX = float(np.finfo(np.float32).max)
+FIDELITY = "exact-reference fidelity record"
+NOT_A_LINE = "is not a line of the test-access log"
+NOT_EARLIER = "is not an earlier line of the test-access log"
+# The three mutations that the v2 validator accepted, and their neighbours:
+# name -> (mutation, the check that rejects it, "both" or "canonical", recompute the derived records).
+V3_PROBES = {
+    # MEDIUM 2a: a maximum absolute logit difference is an FP32 value
+    "fidelity maximum 1e100": (lambda p: _nonzero_fidelity(p, exact_reference_max_abs_diff=1e100), FIDELITY, "both", True),
+    "fidelity maximum 1e39": (lambda p: _nonzero_fidelity(p, exact_reference_max_abs_diff=1e39), FIDELITY, "both", True),
+    "fidelity maximum twice the fp32 range": (lambda p: _nonzero_fidelity(p, exact_reference_max_abs_diff=2 * FP32_MAX),
+                                              FIDELITY, "both", True),
+    "fidelity maximum 0.1 is no fp32 value": (lambda p: _nonzero_fidelity(p, exact_reference_max_abs_diff=0.1),
+                                              FIDELITY, "both", True),
+    "fidelity maximum boolean": (lambda p: _nonzero_fidelity(p, exact_reference_max_abs_diff=True), FIDELITY, "both", True),
+    "fidelity maximum integer": (lambda p: _nonzero_fidelity(p, exact_reference_max_abs_diff=1), FIDELITY, "both", True),
+    "fidelity maximum negative": (lambda p: _nonzero_fidelity(p, exact_reference_max_abs_diff=-1.5), FIDELITY, "both", True),
+    "fidelity relative l2 boolean": (lambda p: _nonzero_fidelity(p, exact_reference_rel_l2=True), FIDELITY, "both", True),
+    "fidelity relative l2 integer": (lambda p: _nonzero_fidelity(p, exact_reference_rel_l2=1), FIDELITY, "both", True),
+    "compiled maximum 1e100": (lambda p: _model(p)["bf16_compiled_parity"].__setitem__(
+        "logits_max_abs_diff_vs_bf16_graph", 1e100), "compiled BF16 logits record", "both", True),
+    "compiled maximum boolean": (lambda p: _model(p)["bf16_compiled_parity"].__setitem__(
+        "logits_max_abs_diff_vs_bf16_graph", True), "compiled BF16 logits record", "both", True),
+    "logits relative error true": (lambda p: _model(p)["logits_rel_diff_vs_bf16"].__setitem__("had_b16_gptq@uniform", True),
+                                   "logits errors", "both", True),
+    "logits relative error false": (lambda p: _model(p)["logits_rel_diff_vs_bf16"].__setitem__(
+        "had_b16_gptq_static@uniform", False), "logits errors", "both", True),
+    "logits relative error integer": (lambda p: _model(p)["logits_rel_diff_vs_bf16"].__setitem__("had_b16_gptq@uniform", 1),
+                                      "logits errors", "both", True),
+    # MEDIUM 2b: every earlier test.bin opening has the schema of a log line
+    "prior opening of the re-check (null, false, 3)": (lambda p: _prior(p, git_sha=None, run_config_hash=False,
+                                                                        schedules_sha256=3), NOT_A_LINE, "both", True),
+    "prior opening null git sha": (lambda p: _prior(p, git_sha=None), NOT_A_LINE, "both", True),
+    "prior opening boolean git sha": (lambda p: _prior(p, git_sha=True), NOT_A_LINE, "both", True),
+    "prior opening integer git sha": (lambda p: _prior(p, git_sha=0), NOT_A_LINE, "both", True),
+    "prior opening empty git sha": (lambda p: _prior(p, git_sha=""), NOT_A_LINE, "both", True),
+    "prior opening abbreviated git sha": (lambda p: _prior(p, git_sha=p["meta"]["git_sha"][:7]), NOT_A_LINE,
+                                          "canonical", True),
+    "prior opening uppercase git sha": (lambda p: _prior(p, git_sha=p["meta"]["git_sha"].upper()), NOT_A_LINE,
+                                        "canonical", True),
+    "prior opening of an unknown commit": (lambda p: _prior(p, git_sha="0" * 40), "is not a commit object",
+                                           "canonical", True),
+    "prior opening boolean run config hash": (lambda p: _prior(p, run_config_hash=False), NOT_A_LINE, "both", True),
+    "prior opening short run config hash": (lambda p: _prior(p, run_config_hash="0" * 15), NOT_A_LINE, "both", True),
+    "prior opening long run config hash": (lambda p: _prior(p, run_config_hash="0" * 64), NOT_A_LINE, "both", True),
+    "prior opening integer schedule digest": (lambda p: _prior(p, schedules_sha256=3), NOT_A_LINE, "both", True),
+    "prior opening uppercase schedule digest": (lambda p: _prior(p, schedules_sha256="A" * 64), NOT_A_LINE, "both", True),
+    "prior opening non-hex schedule digest": (lambda p: _prior(p, schedules_sha256="g" * 64), NOT_A_LINE, "both", True),
+    "prior opening extra key": (lambda p: _prior(p, note="x"), NOT_A_LINE, "both", True),
+    "prior opening missing key": (lambda p: _prior(p, drop="run_config_hash"), NOT_A_LINE, "both", True),
+    "prior opening as a list": (lambda p: p["data"]["test_access"]["prior_openings"].append(
+        list(p["data"]["test_access"]["this_opening"].values())), NOT_A_LINE, "both", True),
+    "prior opening integer timestamp": (lambda p: _prior(p, timestamp=0), NOT_A_LINE, "both", True),
+    "prior opening null timestamp": (lambda p: _prior(p, timestamp=None), NOT_A_LINE, "both", True),
+    "prior opening invalid timestamp": (lambda p: _prior(p, timestamp="yesterday"), "invalid ISO timestamp", "both", True),
+    "prior opening after this opening": (lambda p: _prior(p, timestamp=_shift(p["meta"]["timestamp_end"], hours=1)),
+                                         NOT_EARLIER, "both", True),
+    "prior openings duplicated": (lambda p: _two_priors(p, {}, {}), NOT_EARLIER, "both", True),
+    "prior openings out of order": (lambda p: _two_priors(p, {}, {"timestamp": _shift(p["meta"]["timestamp_start"],
+                                                                                    seconds=-1)}), NOT_EARLIER, "both", True),
+    "prior opening equal to this opening": (lambda p: p["data"]["test_access"]["prior_openings"].append(
+        dict(p["data"]["test_access"]["this_opening"])), NOT_EARLIER, "both", True),
+    "this opening integer timestamp": (lambda p: p["data"]["test_access"]["this_opening"].__setitem__("timestamp", 0),
+                                       "this_opening must name this run", "both", True),
+    # LOW 2: ``[False, n] == [0, n]`` in Python
+    "span starts at false": (lambda p: _unit(p)["bf16"]["test"]["span"].__setitem__(0, False), "score record", "both", True),
+    "val span starts at false": (lambda p: _unit(p, 1)["bf16"]["val"]["span"].__setitem__(0, False), "score record",
+                                 "both", True),
+    "compiled span starts at false": (lambda p: _unit(p)["bf16_compiled"]["test"]["span"].__setitem__(0, False),
+                                      "score record", "both", True),
+    "span ends at a float": (lambda p: _unit(p)["bf16"]["test"]["span"].__setitem__(
+        1, float(_unit(p)["bf16"]["test"]["span"][1])), "score record", "both", True),
+    "span with three entries": (lambda p: _unit(p)["bf16"]["test"]["span"].append(0), "score record", "both", True),
+    "span as a mapping": (lambda p: _unit(p)["bf16"]["test"].__setitem__("span", {"0": 0}), "score record", "both", True),
+    "score record extra key": (lambda p: _unit(p)["bf16"]["val"].__setitem__("note", 1), "score record", "both", True),
+    # LOW 2, the same class elsewhere: a Boolean or another number type where the record holds an exact value
+    "numerics integer for false": (lambda p: p["meta"]["numerics"].__setitem__("allow_tf32", 0), "numerics differ",
+                                   "both", True),
+    "idle limit integer for float": (lambda p: p["meta"]["idle_gpu_check"].__setitem__("max_utilization_pct", 10),
+                                     "idle_gpu_check is inconsistent", "both", True),
+    "part seconds integer": (lambda p: p["meta"]["part_seconds"].__setitem__(
+        "shared_cross_parity", int(p["meta"]["part_seconds"]["shared_cross_parity"]) + 1), "meta timestamps", "both", True),
+    "capability with a boolean": (_capability_with_a_boolean, "sm_120", "canonical", True),
+    "protocol seed as float": (_float_protocol_seed, "protocol differs", "both", True),
+    "unit config layers as float": (lambda p: _unit(p)["config"].__setitem__("layers", float(_unit(p)["config"]["layers"])),
+                                    "config", "both", False),
+    "reference windows as float": (lambda p: _unit(p)["reference"]["val"].__setitem__(
+        "windows", float(_unit(p)["reference"]["val"]["windows"])), "reference", "both", True),
+    "reference split tokens as float": (lambda p: _unit(p)["reference"]["test"].__setitem__(
+        "split_tokens", float(_unit(p)["reference"]["test"]["split_tokens"])), "reference", "both", True),
+    "butterfly steps as float": (lambda p: _fit(p).__setitem__("steps", float(_fit(p)["steps"])), "butterfly fit record",
+                                 "both", True),
+    "calibration seed as float": (lambda p: next(iter(p["calibration"].values())).__setitem__(
+        "seed", float(next(iter(p["calibration"].values()))["seed"])), "calibration", "both", True),
+    "boolean test read count": (lambda p: p["scoring_ledger"]["split_reads_at_freeze"].__setitem__("test", False),
+                                "unread at the freeze", "both", True),
+    "timed weights boolean seed": (lambda p: _model(p)["weights"].__setitem__("seed", True),
+                                   "timed weights are not the scored checkpoint", "both", True),
+    "checks integer for true": (lambda p: _model(p)["checks"].__setitem__("bf16_graph_logits_equal_eager_bitwise", 1),
+                                "bitwise logits check", "both", True),
+    "timing record extra key": (lambda p: _model(p)["timing"]["bf16_graph"]["wall"].__setitem__("note", 1.0),
+                                "timing record keys or types", "both", True),
+    "timing rounds boolean": (lambda p: _model(p)["timing"]["bf16_graph"]["gpu"].__setitem__("rounds", True),
+                              "GPU round count", "both", True),
+    "williams order entry not a string": (lambda p: _model(p)["williams_orders"][0].__setitem__(0, 0),
+                                          "Williams orders are invalid", "both", True),
+    "parity failures false for empty": (lambda p: p["shared_cross_parity"].__setitem__("bitwise_failures", False),
+                                        "parity failed", "both", True),
+    "pareto flag integer for true": (lambda p: next(iter(p["pareto"].values()))["points"][0].__setitem__(
+        "on_frontier", int(next(iter(p["pareto"].values()))["points"][0]["on_frontier"])), "pareto", "both", False),
+    "pareto layer count boolean": (lambda p: next(x for x in next(iter(p["pareto"].values()))["points"]
+                                                  if x["bf16_layers"] == 0).__setitem__("bf16_layers", False),
+                                   "pareto", "both", False),
+    "analysis zero count as false": (lambda p: p["analysis"]["hardware"].__setitem__("emulated_modules", False),
+                                     "analysis", "both", False),
+}
+
+
+def _v3_probe(payload, name):
+    fn, match, _, recompute = V3_PROBES[name]
+
+    def mutate(p):
+        fn(p)
+        if recompute:
+            _resummarize(p)
+
+    return _tamper(payload, mutate), match
+
+
+@needs_fp4
+@pytest.mark.parametrize("name", sorted(n for n, x in V3_PROBES.items() if x[2] == "both"))
+def test_v3_validator_rejects_the_recheck_mutations_on_a_shakedown(shakedown, name):
+    bad, match = _v3_probe(shakedown, name)
+    with pytest.raises(ValueError, match=match):
+        b.validate_results(bad)
+
+
+@needs_fp4
+@pytest.mark.parametrize("name", sorted(V3_PROBES))
+def test_v3_validator_rejects_the_recheck_mutations_on_the_canonical_result(canonical, name):
+    bad, match = _v3_probe(canonical, name)
+    with pytest.raises(ValueError, match=match):
+        b.validate_results(bad, canonical=True)
+
+
+def _v3_controls(payload, **kwargs):
+    """The well-formed neighbours of the rejected mutations pass (so each probe fails for its own reason)."""
+    def consistent(fn):
+        def mutate(p):
+            fn(p)
+            _resummarize(p)
+        return _tamper(payload, mutate)
+
+    for value in (1.5, FP32_MAX, float(np.float32(0.1)), 1.3951416015625):  # FP32 values
+        good = consistent(lambda p, value=value: _nonzero_fidelity(p, exact_reference_max_abs_diff=value))
+        assert b.validate_results(good, **kwargs) is good
+    # A well-formed earlier opening passes the offline check (only the retained log can refute it) and is counted.
+    one = consistent(lambda p: _prior(p))
+    assert b.validate_results(one, **kwargs) is one
+    n = len(payload["data"]["test_access"]["prior_openings"])
+    assert any(f"the access log holds {n + 1} earlier opening(s)" in c for c in one["caveats"])
+    two = consistent(lambda p: _two_priors(p, {}, {"run_config_hash": "f" * 16}))  # the same second, distinct lines
+    assert b.validate_results(two, **kwargs) is two
+
+
+@needs_fp4
+def test_v3_validator_accepts_the_well_formed_neighbours_on_a_shakedown(shakedown):
+    _v3_controls(shakedown)
+    assert shakedown["data"]["test_access"]["prior_openings"] == []
+
+
+@needs_fp4
+def test_v3_fp32_and_opening_helpers():
+    for value in (0.0, 1.5, 1.3951416015625, 1.4140625, FP32_MAX, float(np.float32(0.1)), float(np.float32(1e-45))):
+        assert b._fp32_nonneg(value), value
+    for value in (1e100, 1e39, 2 * FP32_MAX, 0.1, 1e-50, -0.5, True, False, 1, 0, None, "1.5", float("inf"),
+                  float("nan"), float("-inf")):
+        assert not b._fp32_nonneg(value), value
+    assert b._nonneg_float(0.1) and b._nonneg_float(0.0) and not b._nonneg_float(True) and not b._nonneg_float(1)
+    assert not b._nonneg_float(float("nan")) and not b._nonneg_float(float("inf")) and not b._nonneg_float(-1.0)
+    line = {"git_sha": "a" * 40, "run_config_hash": "0" * 16, "timestamp": "2026-11-28T12:54:13-0700",
+            "schedules_sha256": "1" * 64}
+    assert b._valid_opening(line, True) and b._valid_opening(line, False) and tuple(line) == b.OPENING_KEYS
+    assert b._valid_opening({**line, "git_sha": "local"}, False) and not b._valid_opening({**line, "git_sha": "local"}, True)
+    for bad in ({**line, "git_sha": None}, {**line, "git_sha": True}, {**line, "git_sha": 0}, {**line, "git_sha": " "},
+                {**line, "run_config_hash": False}, {**line, "run_config_hash": "0" * 17},
+                {**line, "schedules_sha256": 3}, {**line, "schedules_sha256": "1" * 63}, {**line, "timestamp": None},
+                {**line, "extra": ""}, {k: v for k, v in line.items() if k != "timestamp"}, list(line.values()), None):
+        assert not b._valid_opening(bad, False) and not b._valid_opening(bad, True), bad
+    with pytest.raises(ValueError, match="score record"):  # the span check alone
+        b._validate_score({"nll": 1.0, "ppl": math.e, "tokens": 64, "windows": 1, "span": [False, 65],
+                           "split_tokens": 100}, 100, 64, None, "x")
+    b._validate_score({"nll": 1.0, "ppl": math.e, "tokens": 64, "windows": 1, "span": [0, 65], "split_tokens": 100},
+                      100, 64, None, "x")
+    assert [False, 65] == [0, 65] and not b._strict_equal([False, 65], [0, 65])  # why the types are checked
+
+
+@needs_fp4
+def test_v3_canonical_rejects_the_three_accepted_mutations_of_the_v2_recheck(canonical):
+    """The exact mutations that ``validate_results(..., canonical=True)`` of v2 accepted."""
+    butterfly = canonical["part_c"]["models"]["w2048_6l"]["exact_reference_fidelity"]["shared_cross_full_butterfly_b16_gptq"]
+    assert butterfly["unequal_logits"] > 0 and b._fp32_nonneg(butterfly["exact_reference_max_abs_diff"])
+    for row in canonical["part_c"]["models"].values():  # every stored maximum is an FP32 value
+        assert b._fp32_nonneg(row["bf16_compiled_parity"]["logits_max_abs_diff_vs_bf16_graph"])
+        assert all(b._fp32_nonneg(f["exact_reference_max_abs_diff"]) for f in row["exact_reference_fidelity"].values())
+
+    def wide_butterfly_maximum(p):  # MEDIUM: only this number replaced
+        p["part_c"]["models"]["w2048_6l"]["exact_reference_fidelity"]["shared_cross_full_butterfly_b16_gptq"][
+            "exact_reference_max_abs_diff"] = 1e100
+
+    with pytest.raises(ValueError, match=FIDELITY):
+        b.validate_results(_tamper(canonical, wide_butterfly_maximum), canonical=True)
+
+    def fictitious_opening(p):  # MEDIUM: the v1 timestamp, null, false and 3; the caveats count it
+        p["data"]["test_access"]["prior_openings"].append(
+            {"git_sha": None, "run_config_hash": False, "timestamp": b.SUPERSEDED_RECEIPTS[0]["test_opening"]["timestamp"],
+             "schedules_sha256": 3})
+        p["caveats"] = b.caveats(p)
+
+    with pytest.raises(ValueError, match=NOT_A_LINE):
+        b.validate_results(_tamper(canonical, fictitious_opening), canonical=True)
+
+    def boolean_span(p):  # LOW: JSON false for the integer 0 of the first BF16 test score
+        assert p["units"][0]["bf16"]["test"]["span"][0] == 0
+        p["units"][0]["bf16"]["test"]["span"][0] = False
+
+    with pytest.raises(ValueError, match="score record"):
+        b.validate_results(_tamper(canonical, boolean_span), canonical=True)
+    _v3_controls(canonical, canonical=True)
+    if (ROOT / b.TEST_ACCESS_LOG_REPO_PATH).is_file():  # the retained log refutes a well-formed fabrication
+        with pytest.raises(ValueError, match="test-access log"):
+            b.verify_external_evidence(_tamper(canonical, lambda p: _prior(p)))

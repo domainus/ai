@@ -24,6 +24,21 @@ Ownership of the mix (schema v2, after the GPT 6.2 Astra audit of v1)
     leave or reuse a stale mix. The v1 design (a ``gate`` slot that kept ``(x, C x)`` for a later ``up`` slot)
     is removed. ``SharedMLPBlock`` wraps one ``harness_tier2_lm.Block`` and calls the pair once per forward.
 
+Sharing contract inside one call (schema v3, after the Astra audit of v2; ``SHARING_CONTRACT``)
+    Without hooks, one call gives the same tensor ``C x`` to ``gate`` and to ``up``. This is correct for a pure
+    ``gate`` layer (``FastNVFP4Linear`` or ``nn.Linear``): its ``forward`` changes neither its input (the mixed
+    tensor) nor ``x`` in place. A forward hook or forward pre-hook can change them. When one is registered on
+    ``gate``, on a submodule of ``gate``, or globally, the call computes a fresh mix of ``x`` for ``up`` after
+    ``gate`` has returned (one more ``cross_mix`` launch, as the unshared path). Both outputs then equal one
+    ``FastCrossInput`` per layer bit for bit, also when the hook negates its input (``inputs[0].neg_()``) or
+    changes ``x`` (the block activation ``h``) in place. A custom ``gate`` module whose ``forward`` changes its
+    input in place without a hook is outside the contract.
+
+Kernel order (schema v3)
+    ``SharedMLPBlock`` asks the pair for ``silu(gate(C h))`` (``silu_gate=True``). The pair launches SiLU as
+    soon as ``gate`` returns, before the kernels of ``up``: the launch order of ``Block.forward``
+    (``gate -> silu -> up -> mul -> down``) without the second mix. The v2 block launched SiLU after ``up``.
+
 Deployment scope
     Qualified: eager forwards and CUDA-graph capture and replay. ``torch.compile(fullgraph=True)`` traces a
     ``SharedGateUpCrossInput(exact=True)`` around ``nn.Linear`` layers without a graph break (the module has no
@@ -47,6 +62,7 @@ from collections.abc import Iterable
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
+from torch.nn.modules import module as _nn_module
 
 from research.polar_opt import harness_tier2_lm as lm
 from research.quant_ptq import bench_nvfp4_e2e as e2e
@@ -63,6 +79,16 @@ COMPILE_QUALIFICATION = (
     "eager and CUDA-graph deployment are qualified; torch.compile(fullgraph=True) is qualified only for "
     "SharedGateUpCrossInput(exact=True) around nn.Linear layers; full-graph compilation of the native "
     "FastNVFP4Linear path (Triton launches, direct cuBLASLt) is not qualified")
+SHARING_CONTRACT = (
+    "Without hooks, one call of SharedGateUpCrossInput computes one mix C x and gives the same tensor to gate and "
+    "up. This assumes a pure gate layer (FastNVFP4Linear or nn.Linear): its forward() changes neither its input "
+    "(the mixed tensor) nor x in place. With a forward hook or forward pre-hook on gate, on a submodule of gate, or "
+    "registered globally, the call computes a fresh mix of x for up after gate has returned: both outputs then "
+    "equal one FastCrossInput per layer bit for bit, also when the hook negates its input (inputs[0].neg_()) or "
+    "changes x (the block activation h) in place. A custom gate module whose forward() changes its input in place "
+    "without a hook is outside this contract.")
+# Dtype of every derived buffer (``module_census`` checks them against the cross-block mix of the module).
+BUFFER_DTYPES = {"h": torch.float32, "mix": torch.float32, "cross_signature": torch.uint8}
 
 
 def layer_names(layers: int) -> list[str]:
@@ -85,6 +111,13 @@ def cross_signature(cross: rq.CrossMix) -> Tensor:
     if has_mix:
         digest.update(cross._mix.float().contiguous().cpu().numpy().tobytes())
     return torch.frombuffer(bytearray(digest.digest()), dtype=torch.uint8).clone()
+
+
+def mix_matrices(cross: rq.CrossMix) -> dict[str, Tensor | None]:
+    """``h`` and ``mix`` of a ``FastCrossInput`` for ``cross`` (FP32, CPU), as its ``__init__`` builds them."""
+    groups = cross.block // 16
+    h = q.fwht(torch.eye(groups, dtype=torch.float64), groups).float().contiguous()
+    return {"h": h, "mix": None if cross._mix is None else cross._mix.float().contiguous()}
 
 
 def _infer_device(gate: nn.Module, up: nn.Module, buffers: Iterable[Tensor | None] = ()) -> torch.device | None:
@@ -115,8 +148,18 @@ class SharedGateUpCrossInput(fs.FastCrossInput):
     """One FP32 cross-block mix ``C x`` for the ``gate`` and ``up`` layers of an MLP block.
 
     ``forward(x) = (gate(C x), up(C x))``; ``both`` is the same method. The mix is local to the call (no state
-    between calls). ``exact`` selects the reference mix of ``rotated_qat.CrossInput`` (FP32, autocast disabled
-    for the mix only: both inner layers run in the caller's autocast context), as ``FastCrossInput(exact=True)``.
+    between calls). ``silu_gate=True`` returns ``(silu(gate(C x)), up(C x))`` and launches SiLU before the
+    kernels of ``up`` (the order of ``Block.forward``). ``exact`` selects the reference mix of
+    ``rotated_qat.CrossInput`` (FP32, autocast disabled for the mix only: both inner layers run in the caller's
+    autocast context), as ``FastCrossInput(exact=True)``.
+
+    Sharing contract (``SHARING_CONTRACT``). Without hooks, ``gate`` and ``up`` read the same mixed tensor: the
+    ``gate`` layer must be pure (``FastNVFP4Linear`` or ``nn.Linear``: no in-place change of its input or of
+    ``x``). With a forward hook or forward pre-hook on ``gate``, on a submodule of ``gate``, or a global one
+    (``_has_gate_hooks``), the call computes a fresh mix of ``x`` for ``up`` after ``gate`` has returned. A hook
+    that changes the mixed tensor (``inputs[0].neg_()``) or ``x`` in place then gives the outputs of the unshared
+    path, bit for bit. A custom ``gate`` whose ``forward`` changes its input in place without a hook is outside
+    the contract.
 
     Buffers. ``h`` and ``mix`` are the non-persistent FP32 matrices of ``FastCrossInput``: they stay FP32 under
     ``.bfloat16()`` / ``.half()`` / ``.to(dtype)``, follow device moves, and are rebuilt from ``cross`` after
@@ -149,9 +192,7 @@ class SharedGateUpCrossInput(fs.FastCrossInput):
 
     def _matrices(self) -> dict[str, Tensor | None]:
         """The derived buffers of ``cross`` on the CPU (``FastCrossInput.__init__`` and the signature)."""
-        h = q.fwht(torch.eye(self.groups, dtype=torch.float64), self.groups).float().contiguous()
-        mix = None if self.cross._mix is None else self.cross._mix.float().contiguous()
-        return {"h": h, "mix": mix, "cross_signature": cross_signature(self.cross)}
+        return {**mix_matrices(self.cross), "cross_signature": cross_signature(self.cross)}
 
     def _refresh_matrices(self) -> None:
         """Rebuild ``h``, ``mix`` and the signature from ``cross`` on the device of the layers.
@@ -187,9 +228,23 @@ class SharedGateUpCrossInput(fs.FastCrossInput):
                 return self.cross.forward(x.float())
         return self.mixed(x).reshape(*x.shape[:-1], self.n)
 
-    def forward(self, x: Tensor) -> tuple[Tensor, Tensor]:
+    def _has_gate_hooks(self) -> bool:
+        """A forward hook or forward pre-hook can run inside ``gate``: one on ``gate``, on a submodule of
+        ``gate``, or a global one (``register_module_forward_hook`` / ``register_module_forward_pre_hook``)."""
+        if _nn_module._global_forward_hooks or _nn_module._global_forward_pre_hooks:
+            return True
+        return any(m._forward_hooks or m._forward_pre_hooks for m in self.layer.modules())
+
+    def forward(self, x: Tensor, *, silu_gate: bool = False) -> tuple[Tensor, Tensor]:
         mixed = self._mix_input(x)  # local to this call: nothing outlives it
-        return self.layer(mixed), self.up(mixed)
+        hooked = self._has_gate_hooks()  # before ``gate``: a hook can remove itself while it runs
+        gate_out = self.layer(mixed)
+        if silu_gate:  # ``Block.forward`` launches SiLU here, before the kernels of ``up``
+            gate_out = F.silu(gate_out)
+        # A hook in ``gate`` can change ``mixed`` or ``x`` in place: ``up`` then reads a fresh mix of ``x``, as
+        # the unshared path does. Without hooks both layers read the one mix (``SHARING_CONTRACT``).
+        up_mixed = self._mix_input(x) if hooked or self._has_gate_hooks() else mixed
+        return gate_out, self.up(up_mixed)
 
     both = forward
 
@@ -202,7 +257,11 @@ class SharedMLPBlock(nn.Module):
 
     It registers the modules of ``block`` that it calls (``attn_norm``, ``qkv``, ``out``, ``mlp_norm``, ``down``)
     and ``gate_up``; the ``gate`` and ``up`` linears of ``block`` are not part of it. ``forward`` is
-    ``Block.forward`` with ``g, u = gate_up(h)`` in place of ``gate(h)`` and ``up(h)``.
+    ``Block.forward`` with ``a, u = gate_up(h, silu_gate=True)`` in place of ``silu(gate(h))`` and ``up(h)``.
+    ``gate_up`` is called as a module, so its own hooks run. The CUDA kernels launch in the order of
+    ``Block.forward`` (``gate -> silu -> up -> mul -> down``) without the mix of ``up``: no added kernel, no
+    copy, no tensor kept between calls. The hook contract of the pair applies (``SHARING_CONTRACT``): a hook on
+    the inner ``gate`` that changes ``h`` or the mixed tensor in place gives the output of the unshared block.
     """
 
     def __init__(self, block: nn.Module, gate_up: SharedGateUpCrossInput):
@@ -223,8 +282,8 @@ class SharedMLPBlock(nn.Module):
         kh = lm._rope(F.rms_norm(kh, (head_dim,), eps=1e-5), cos, sin)
         attn = F.scaled_dot_product_attention(qh, kh, vh, is_causal=True)
         x = x + self.out(attn.transpose(1, 2).reshape(batch, sequence, width))
-        g, u = self.gate_up(self.mlp_norm(x))
-        return x + self.down(F.silu(g) * u)
+        a, u = self.gate_up(self.mlp_norm(x), silu_gate=True)  # a = silu(gate(C h)), launched before up
+        return x + self.down(a * u)
 
 
 def selective_modules(layers: dict[str, nn.Module], crosses: dict | None = None, bf16: Iterable[str] = (), *,
@@ -300,19 +359,53 @@ def selective(model, layers: dict[str, nn.Module], crosses: dict | None = None, 
         selective_restore(model, previous)
 
 
+def _buffers_match(m: nn.Module, want: dict[str, Tensor | None], device: torch.device | None) -> bool:
+    """Every derived buffer of ``m`` is the one that its cross-block mix gives (``want``, on the CPU).
+
+    Per buffer: registered and not shadowed by a plain attribute, present exactly when ``want`` holds a tensor
+    (a full mix needs ``mix``; a Hadamard-only mix has none), the shape and dtype of ``want``
+    (``BUFFER_DTYPES``) and equal values. All buffers are on one device: ``device`` when the layers hold a tensor.
+    """
+    cross = m.cross
+    if (m.n, m.groups, m.blocks) != (cross.n, cross.block // 16, cross.n // cross.block):
+        return False
+    devices = set()
+    for name, value in want.items():
+        if name not in m._buffers or getattr(m, name, None) is not m._buffers[name]:
+            return False
+        buffer = m._buffers[name]
+        if (buffer is None) != (value is None):
+            return False
+        if buffer is None:
+            continue
+        if not isinstance(buffer, Tensor) or buffer.shape != value.shape \
+                or not buffer.dtype == value.dtype == BUFFER_DTYPES[name]:
+            return False
+        devices.add(buffer.device)
+        if not torch.equal(buffer.cpu(), value):
+            return False
+    return len(devices) == 1 and (device is None or devices == {device})
+
+
 def _valid_shared(m) -> bool:
-    """A ``SharedGateUpCrossInput`` whose signature is that of its ``cross`` and whose tensors share a device."""
+    """A ``SharedGateUpCrossInput`` whose ``h``, ``mix`` and ``cross_signature`` are those of its ``cross``, on
+    the one device of its two layers."""
     if not isinstance(m, SharedGateUpCrossInput):
         return False
     try:
         device = _infer_device(m.layer, m.up)
     except ValueError:
         return False
-    own = [b for b in m._buffers.values() if b is not None]
-    signature = m._buffers.get("cross_signature")
-    return (m._buffers.get("h") is not None and signature is not None
-            and all(device is None or b.device == device for b in own) and len({b.device for b in own}) == 1
-            and torch.equal(signature.cpu(), cross_signature(m.cross)))
+    return _buffers_match(m, m._matrices(), device)
+
+
+def _valid_cross_input(m: fs.FastCrossInput) -> bool:
+    """An unshared ``FastCrossInput`` whose ``h`` and ``mix`` are those of its ``cross``, on its layer's device."""
+    try:
+        device = _infer_device(m.layer, m.layer)
+    except ValueError:
+        return False
+    return _buffers_match(m, mix_matrices(m.cross), device)
 
 
 def module_census(model) -> dict:
@@ -321,8 +414,10 @@ def module_census(model) -> dict:
     ``cross_mix_modules`` is the number of modules that compute a mix per forward: one per ``FastCrossInput`` or
     ``rotated_qat.CrossInput`` and one per valid shared gate/up pair. ``bf16_block_linears`` counts plain
     ``nn.Linear`` modules with BF16 weights only. Anything else is ``other_modules``: an FP32 or FP16
-    ``nn.Linear``, an unknown module, a shared pair outside a ``SharedMLPBlock`` and both slots of an invalid
-    pair (wrong type, a signature that differs from its mix, or tensors on several devices).
+    ``nn.Linear``, an unknown module, a shared pair outside a ``SharedMLPBlock``, both slots of an invalid pair
+    and the slot of an invalid ``FastCrossInput``. A pair or a ``FastCrossInput`` is invalid when a derived
+    buffer is not the one of its cross-block mix (``_buffers_match``: ``h``, ``mix`` and, for a pair,
+    ``cross_signature``; missing, extra, another shape, dtype or value) or its tensors are on several devices.
     """
     counts = dict.fromkeys(CENSUS_KEYS, 0)
     for block in model.blocks:
@@ -339,6 +434,9 @@ def module_census(model) -> dict:
             slots = [getattr(block, kind, None) for kind in LINEAR_KINDS]
         for m in slots:
             if isinstance(m, SharedGateUpCrossInput):  # a pair has no meaning in a single slot
+                counts["other_modules"] += 1
+                continue
+            if isinstance(m, fs.FastCrossInput) and not _valid_cross_input(m):  # a damaged mix buffer
                 counts["other_modules"] += 1
                 continue
             if isinstance(m, (fs.FastCrossInput, rq.CrossInput)):
@@ -384,4 +482,5 @@ def expected_kernels(config: dict, rows: int, rotation: str, bf16: Iterable[str]
 
 __all__ = ["SharedGateUpCrossInput", "SharedMLPBlock", "selective_modules", "selective_swap", "selective_restore",
            "selective", "module_census", "shared_modules", "expected_kernels", "layer_names", "cross_signature",
-           "LINEAR_KINDS", "SHARED_KINDS", "CENSUS_KEYS", "COMPILE_QUALIFICATION"]
+           "mix_matrices", "LINEAR_KINDS", "SHARED_KINDS", "CENSUS_KEYS", "BUFFER_DTYPES", "COMPILE_QUALIFICATION",
+           "SHARING_CONTRACT"]
