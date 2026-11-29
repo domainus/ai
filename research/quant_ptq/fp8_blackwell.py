@@ -97,9 +97,10 @@ Inputs
        buffers and before ``set_extra_state``. Incoming sources overlapping any destination buffer or parameter
        are staged aside before the first write. When a step after the first write raises (one of these loads or
        ``set_extra_state``), the layer rolls back its instance attributes (``__dict__``), registries, readable
-       buffer and parameter values (including non-persistent buffers), and assigned ``Parameter.requires_grad``
-       flags so the layer is unchanged (bytes and ``data_ptr``); mutable Python containers modified in place
-       inside ``set_extra_state`` are outside tensor/attribute rollback.
+       buffer and parameter values (including non-persistent, ``expand()``/strided, and ``torch.inference_mode()``
+       buffers), and ``Parameter.requires_grad`` flags (for both assigned and existing parameters) so the layer is
+       unchanged (bytes and ``data_ptr``); mutable Python containers modified in place inside ``set_extra_state`` are
+       outside tensor/attribute rollback.
 
 Every launch runs on the current stream without a host synchronization or a device-to-host copy, so the
 module is CUDA-graph capturable. Warm up each shape eagerly once before capture (the first call compiles the
@@ -422,6 +423,30 @@ def _span(t: Tensor) -> tuple:
         low, high = (low + reach, high) if reach < 0 else (low, high + reach)
     start, size = t.data_ptr(), t.element_size()
     return t.device, start + low * size, start + (high + 1) * size
+
+
+def _storage_view(t: Tensor) -> tuple[Tensor, Tensor, bool] | None:
+    """Contiguous uint8 view of the storage byte span ``t`` reads, a copy of those bytes, and whether writing
+    them back needs ``torch.inference_mode`` (works for ``expand()`` / overlapping views, subclasses,
+    ``Parameter``s, and inference tensors)."""
+    if not _readable(t) or t.numel() == 0:
+        return None
+    is_inf = bool(t.is_inference())
+    base = t.detach()
+    if type(base) is not Tensor:
+        base = base.as_subclass(Tensor)
+    st = base.untyped_storage()
+    if st.nbytes() == 0:
+        return None
+    low = high = 0
+    for size, stride in zip(base.shape, base.stride()):
+        reach = (size - 1) * stride
+        low, high = (low + reach, high) if reach < 0 else (low, high + reach)
+    es = base.element_size()
+    start = base.storage_offset() * es + low * es
+    nbytes = (high - low + 1) * es
+    view = torch.empty(0, dtype=torch.uint8, device=base.device).set_(st, start, (nbytes,), (1,))
+    return view, view.clone(), bool(is_inf or view.is_inference())
 
 
 def _overlap(a, b) -> bool:
@@ -753,8 +778,9 @@ class FP8Linear(nn.Module):
                     self._buffers[name].copy_(value)
 
     def _snapshot(self, final: dict, sources: dict, given: dict, assign: bool, *, full_state: bool = False) -> tuple:
-        """Instance attributes, registries, readable destination/subclass tensor values (including non-persistent
-        buffers when ``full_state`` is True for ``set_extra_state``), and assigned ``Parameter.requires_grad``."""
+        """Instance attributes, registries, readable destination/subclass storage byte spans (including non-persistent,
+        ``expand()`` / strided, and inference-mode buffers when ``full_state`` is True), and
+        ``Parameter.requires_grad``."""
         buffers = dict(self._buffers)
         parameters = dict(self._parameters)
         non_persistent = set(self._non_persistent_buffers_set)
@@ -765,21 +791,30 @@ class FP8Linear(nn.Module):
             targets.extend(t for t in (*buffers.values(), *parameters.values()) if t is not None)
         elif not assign:
             targets.extend(parameters[n] if n in parameters else buffers[n] for n in given)
-        seen, values = set(), []
+        seen, values = {}, []
         for t in targets:
-            if id(t) not in seen and _readable(t) and not t.is_inference():
-                seen.add(id(t))
-                values.append((t, t.detach().clone()))
-        param_grads = [(v, v.requires_grad) for v in given.values() if assign and isinstance(v, nn.Parameter)]
+            entry = _storage_view(t)
+            if entry is None:
+                continue
+            view, saved, is_inf = entry
+            key = (view.device, view.data_ptr(), view.numel())
+            if key in seen:
+                idx = seen[key]
+                if is_inf and not values[idx][2]:
+                    values[idx] = (values[idx][0], values[idx][1], True)
+            else:
+                seen[key] = len(values)
+                values.append((view, saved, is_inf))
+        seen_params, param_grads = set(), []
+        for p in (*(v for v in given.values() if assign and isinstance(v, nn.Parameter)),
+                  *(p for p in parameters.values() if full_state and isinstance(p, nn.Parameter))):
+            if id(p) not in seen_params:
+                seen_params.add(id(p))
+                param_grads.append((p, p.requires_grad))
         return (buffers, parameters, non_persistent, modules, attrs), values, param_grads
 
     def _restore(self, snapshot: tuple) -> None:
         (buffers, parameters, non_persistent, modules, attrs), values, param_grads = snapshot
-        with torch.no_grad():
-            for t, v in values:
-                t.copy_(v)
-        for p, req in param_grads:
-            p.requires_grad_(req)
         self.__dict__.clear()
         self.__dict__.update(attrs)
         for registry, held in ((self._buffers, buffers), (self._parameters, parameters), (self._modules, modules)):
@@ -787,6 +822,13 @@ class FP8Linear(nn.Module):
             registry.update(held)
         self._non_persistent_buffers_set.clear()
         self._non_persistent_buffers_set.update(non_persistent)
+        for p, req in param_grads:
+            p.requires_grad_(req)
+        for view, saved, is_inf in values:
+            ctx = torch.inference_mode if (is_inf or torch.is_inference_mode_enabled()) else torch.no_grad
+            with ctx():
+                if not torch.equal(view, saved):
+                    view.copy_(saved)
 
     def quantize_input(self, x2: Tensor) -> tuple[Tensor, Tensor]:
         return quantize_activation(x2, self.mode, self.input_scale)

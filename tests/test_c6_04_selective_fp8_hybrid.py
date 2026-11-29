@@ -2821,3 +2821,145 @@ def test_standalone_external_evidence_rejects_empty_or_duplicated_units(v2_canon
     dup_shake["units"][1]["training"]["checkpoint_file_sha256"] = dup_shake["units"][0]["training"]["checkpoint_file_sha256"]
     with pytest.raises(ValueError, match="share a checkpoint"):
         b.verify_external_evidence(dup_shake, log_path=tmp_path / "none.jsonl", checkpoint_dirs={})
+
+
+# ======================================================================================
+# Commit 1e: typed seeds, pre-hash path/inode validation, complete stale-report guard, expand/inference rollback
+# ======================================================================================
+def test_external_evidence_complete_rejects_stale_report_on_malformed_payload(v2_canonical, shakedown):
+    for p in (v2_canonical, shakedown):
+        want = b.expected_evidence_keys(p)
+        report = {k: "verified" if ids is None else dict.fromkeys(ids, "verified") for k, ids in want.items()}
+        assert b.external_evidence_complete(report, p)
+
+        empty = copy.deepcopy(p)
+        empty["units"] = []
+        assert not b.external_evidence_complete(report, empty)
+
+        dup = copy.deepcopy(p)
+        dup["units"][1]["training"] = copy.deepcopy(dup["units"][0]["training"])
+        assert not b.external_evidence_complete(report, dup)
+
+        wrong = copy.deepcopy(p)
+        wrong["units"][0]["training"]["checkpoint_file"] = "other.pt"
+        if p["canonical"]:
+            wrong["units"][0]["training"]["checkpoint_file_sha256"] = "0" * 64
+        assert not b.external_evidence_complete(report, wrong)
+
+        for bad_seed in (1.0, True):
+            fseed = copy.deepcopy(p)
+            fseed["units"][0]["seed"] = bad_seed
+            assert not b.external_evidence_complete(report, fseed)
+
+        bad_key_report = copy.deepcopy(report)
+        bad_key_report["checkpoints"] = {1: "verified"}
+        assert not b.external_evidence_complete(bad_key_report, p)
+
+
+def test_float_and_bool_seeds_are_refused_by_validator_and_external_evidence(v2_canonical, shakedown, tmp_path):
+    for p in (v2_canonical, shakedown):
+        for bad_seed in (1.0, True):
+            bad = copy.deepcopy(p)
+            bad["units"][0]["seed"] = bad_seed
+            with pytest.raises(ValueError, match="units differ"):
+                b.validate_results(copy.deepcopy(bad), canonical=p["canonical"])
+            with pytest.raises(ValueError, match="units differ"):
+                b.verify_external_evidence(bad, log_path=tmp_path / "none.jsonl", checkpoint_dirs={})
+
+
+def test_verify_external_evidence_validates_units_and_paths_before_hashing(v2_canonical, shakedown, tmp_path, monkeypatch):
+    hash_calls = []
+    real_hash = c503.file_sha256
+    monkeypatch.setattr(c503, "file_sha256", lambda path: hash_calls.append(Path(path)) or real_hash(path))
+
+    # Case A: canonical with units=[] refuses before hashing aborted transcript.
+    transcript = tmp_path / "c6_04_canonical_55b784a.log"
+    transcript.write_bytes(b"transcript\n")
+    empty = copy.deepcopy(v2_canonical)
+    empty["units"] = []
+    with pytest.raises(ValueError, match="units differ"):
+        b.verify_external_evidence(empty, log_path=tmp_path / "none.jsonl", checkpoint_dirs={}, transcript_path=transcript)
+    assert hash_calls == []
+
+    # Case B: symlink alias across two units fails before hashing seed 1 (shakedown and canonical).
+    for p in (shakedown, v2_canonical):
+        sub = tmp_path / f"sym_{'can' if p['canonical'] else 'shk'}"
+        sub.mkdir()
+        u0, u1 = p["units"][0], p["units"][1]
+        f0 = sub / u0["training"]["checkpoint_file"]
+        f0.write_bytes(b"ckpt0")
+        f1 = sub / u1["training"]["checkpoint_file"]
+        f1.symlink_to(f0)
+        dirs = {u0["preset"]: sub, u1["preset"]: sub}
+        hash_calls.clear()
+        with pytest.raises(ValueError, match="distinct across units"):
+            b.verify_external_evidence(p, log_path=tmp_path / "none.jsonl", checkpoint_dirs=dirs)
+        assert hash_calls == []
+
+    # Case C: hard-link alias across two units fails before hashing seed 1.
+    hl_dir = tmp_path / "hardlink"
+    hl_dir.mkdir()
+    u0, u1 = shakedown["units"][0], shakedown["units"][1]
+    f0 = hl_dir / u0["training"]["checkpoint_file"]
+    f1 = hl_dir / u1["training"]["checkpoint_file"]
+    f0.write_bytes(b"ckpt_hard")
+    os.link(f0, f1)
+    hash_calls.clear()
+    with pytest.raises(ValueError, match="distinct across units"):
+        b.verify_external_evidence(shakedown, log_path=tmp_path / "none.jsonl",
+                                   checkpoint_dirs={u0["preset"]: hl_dir, u1["preset"]: hl_dir})
+    assert hash_calls == []
+
+
+class _ExpandInferenceFP8Linear(_ParamFP8Linear):
+    """Subclass with untouched/mutated expand() non-persistent buffers and an inference-mode scratch buffer."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        with torch.inference_mode():
+            inf_scratch = torch.tensor([1.5, 2.5])
+        self.register_buffer("scratch", inf_scratch, persistent=False)
+        self.register_buffer("untouched_exp", torch.tensor([3.5]).expand(4), persistent=False)
+        self.register_buffer("mut_exp", torch.tensor([4.5]).expand(4), persistent=False)
+
+    def set_extra_state(self, state):
+        if self._fail_extra:
+            self.tag = "mutated_before_raise"
+            self.new_attr = 42
+            self.frozen.requires_grad_(True)
+            with torch.inference_mode():
+                self.scratch.fill_(99.0)
+            self.mut_exp[0] = 99.0
+            raise RuntimeError("mutated expand and inference buffers before raise")
+        self.tag = state["tag"]
+
+
+@pytest.mark.parametrize("assign", [False, True])
+@pytest.mark.parametrize("inside_inference", [False, True])
+def test_cpu_failed_set_extra_state_rolls_back_expand_and_inference_buffers(assign, inside_inference):
+    codes, scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
+    layer = _ExpandInferenceFP8Linear(codes, scale, mode=f8m.TENSOR_DYN, fail_extra=True)
+    held = _all_held(layer)
+    other_codes, other_scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
+    incoming_param = nn.Parameter(torch.full((2,), 8.0), requires_grad=True)
+    state = {
+        "weight_bytes": other_codes.view(torch.uint8).clone(),
+        "weight_scale": other_scale.clone(),
+        "calibration": torch.arange(4.0) + 11.0,
+        "cal": torch.tensor(12.0),
+        "frozen": incoming_param,
+        "_extra_state": {"tag": "new"},
+    }
+    if inside_inference:
+        with torch.inference_mode():
+            with pytest.raises(RuntimeError, match="mutated expand and inference buffers"):
+                layer.load_state_dict(state, assign=assign)
+    else:
+        with pytest.raises(RuntimeError, match="mutated expand and inference buffers"):
+            layer.load_state_dict(state, assign=assign)
+    assert _all_kept(layer, held) and layer.buffers_valid()
+    assert layer.tag == "init" and not hasattr(layer, "new_attr")
+    assert layer.frozen.requires_grad is False and incoming_param.requires_grad is True
+    assert torch.equal(layer.scratch, torch.tensor([1.5, 2.5]))
+    assert torch.equal(layer.untouched_exp, torch.full((4,), 3.5))
+    assert torch.equal(layer.mut_exp, torch.full((4,), 4.5))

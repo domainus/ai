@@ -1850,19 +1850,22 @@ def _checkpoint_path(directory, name) -> Path:
 
 
 def _validate_unit_identities(payload: dict, canonical: bool) -> list[dict]:
-    """Check unit coverage, checkpoint file naming / identity against C6-03 (canonical) or the deterministic
-    shakedown naming rule, and distinct file names and digests across all units of the protocol."""
+    """Check unit coverage, exact (str, int) preset/seed types, checkpoint file naming / identity against C6-03
+    (canonical) or the deterministic shakedown naming rule, and distinct file names and digests across all units
+    of the protocol."""
     protocol = CANONICAL if canonical else SHAKEDOWN
     units = payload.get("units")
     want_pairs = [(p, s) for p in protocol["presets"] for s in protocol["seeds"]]
     _require(isinstance(units, list) and all(isinstance(u, dict) for u in units)
-             and [(u.get("preset"), u.get("seed")) for u in units] == want_pairs,
+             and all(type(u.get("preset")) is str and type(u.get("seed")) is int for u in units)
+             and [(u["preset"], u["seed"]) for u in units] == want_pairs,
              "units differ from the protocol")
     for u in units:
         preset, seed = u["preset"], u["seed"]
         where = f"unit {preset}/{seed}"
         training = u.get("training")
-        if isinstance(training, dict) and "checkpoint_file" in training:
+        _require(isinstance(training, dict), f"{where}: missing training record")
+        if "checkpoint_file" in training:
             _checkpoint_name_ok(training["checkpoint_file"], where)
         if canonical:
             ref = c6_03_unit(preset, seed)
@@ -1879,49 +1882,21 @@ def _validate_unit_identities(payload: dict, canonical: bool) -> list[dict]:
 
 def verify_external_evidence(payload: dict, *, log_path: Path | None = None, checkpoint_dirs: dict | None = None,
                              transcript_paths: dict | None = None, transcript_path: Path | None = None) -> dict:
-    """The retained files outside git: the test-access log (its lines up to and including this run's opening equal
-    ``data.test_access``; only that prefix is parsed, so a later line cannot change an earlier verdict) and the
-    checkpoints (unit/filename/distinctness checked against the protocol before hashing, then SHA-256 of each
-    training record and distinct resolved file paths). A canonical result also verifies the superseded result blobs in
-    git (``verify_superseded_receipts``), the raw log prefix of every aborted attempt and its transcript
-    (``ABORTED_OPENINGS``; ``transcript_paths`` / ``transcript_path`` override the location, which is otherwise
-    next to a given ``log_path`` or the repo path). Raises ``ValueError`` on a mismatch.
+    """Verify the retained files outside git after pre-hash validation of typed unit identities, checkpoint directory
+    containment, and distinct resolved checkpoint paths/inodes across all protocol units: the test-access log (its
+    lines up to and including this run's opening equal ``data.test_access``; only that prefix is parsed, so a later
+    line cannot change an earlier verdict) and the checkpoints (SHA-256 of each training record). A canonical result
+    also verifies the superseded result blobs in git (``verify_superseded_receipts``), the raw log prefix of every
+    aborted attempt and its transcript (``ABORTED_OPENINGS``; ``transcript_paths`` / ``transcript_path`` override the
+    location, which is otherwise next to a given ``log_path`` or the repo path). Raises ``ValueError`` on a mismatch.
 
     Returns ``{"test_access_log": ..., "checkpoints": {"preset/seed": ...}}`` with ``"verified"`` or ``"absent"``
     values, and for a canonical result ``"superseded_receipts"`` and ``"aborted_transcripts"`` as well.
     """
     canonical = _result_flags(payload)
     protocol = CANONICAL if canonical else SHAKEDOWN
-    custom_log = log_path is not None
-    log_path = ROOT / TEST_ACCESS_LOG_REPO_PATH if log_path is None else Path(log_path)
-    out = {"test_access_log": "absent", "checkpoints": {}}
-    if canonical:
-        if transcript_path is not None:
-            transcript_paths = {**(transcript_paths or {}), ABORTED_OPENINGS[-1]["producer_sha"]: transcript_path}
-        out["superseded_receipts"] = verify_superseded_receipts()
-        out["aborted_transcripts"] = verify_aborted_transcripts(transcript_paths,
-                                                                log_path.parent if custom_log else None)
-    if log_path.is_file():
-        access = payload["data"]["test_access"]
-        n = len(access["prior_openings"])
-        raw = log_path.read_bytes().splitlines(keepends=True)
-        _require(len(raw) > n, f"{log_path}: the test-access log differs from data.test_access (too few lines)")
-        try:
-            lines = [json.loads(line) for line in raw[:n + 1]]
-        except ValueError:
-            raise ValueError(f"{log_path}: the test-access log differs from data.test_access (a line is not "
-                             "JSON)") from None
-        _require(lines[:n] == access["prior_openings"] and lines[n] == access["this_opening"],
-                 f"{log_path}: the test-access log differs from data.test_access")
-        if canonical:
-            for r in ABORTED_OPENINGS:
-                k = r["access_log_prefix_lines"]
-                _require(n >= k and hashlib.sha256(b"".join(raw[:k])).hexdigest() == r["access_log_prefix_sha256"],
-                         f"{log_path}: the raw {k}-line test-access log prefix differs from the receipt of the "
-                         f"aborted run {r['producer_sha'][:7]}")
-        out["test_access_log"] = "verified"
     units = _validate_unit_identities(payload, canonical)
-    seen_paths = set()
+    resolved_units, seen_paths, seen_inodes = [], set(), set()
     for u in units:
         default = protocol["presets"][u["preset"]]["checkpoint_dir"]
         directory = (checkpoint_dirs or {}).get(u["preset"], ROOT / default if default else None)
@@ -1932,6 +1907,47 @@ def verify_external_evidence(payload: dict, *, log_path: Path | None = None, che
             _require(resolved not in seen_paths,
                      f"{path}: checkpoint paths must be distinct across units (reuses {resolved})")
             seen_paths.add(resolved)
+            if path.is_file():
+                st = path.stat()
+                inode = (st.st_dev, st.st_ino)
+                _require(inode not in seen_inodes,
+                         f"{path}: checkpoint files must be distinct across units (shares inode with another unit)")
+                seen_inodes.add(inode)
+        resolved_units.append((key, u, path))
+    custom_log = log_path is not None
+    log_path = ROOT / TEST_ACCESS_LOG_REPO_PATH if log_path is None else Path(log_path)
+    out = {"test_access_log": "absent", "checkpoints": {}}
+    if canonical:
+        if transcript_path is not None:
+            transcript_paths = {**(transcript_paths or {}), ABORTED_OPENINGS[-1]["producer_sha"]: transcript_path}
+        out["superseded_receipts"] = verify_superseded_receipts()
+        out["aborted_transcripts"] = verify_aborted_transcripts(transcript_paths,
+                                                                log_path.parent if custom_log else None)
+    if log_path.is_file():
+        data = payload.get("data")
+        access = data.get("test_access") if isinstance(data, dict) else None
+        _require(isinstance(access, dict) and isinstance(access.get("prior_openings"), list)
+                 and "this_opening" in access,
+                 f"{log_path}: the test-access log cannot be checked against a malformed data.test_access")
+        n = len(access["prior_openings"])
+        raw = log_path.read_bytes().splitlines(keepends=True)
+        _require(len(raw) > n, f"{log_path}: the test-access log differs from data.test_access (too few lines)")
+        try:
+            lines = [json.loads(line) for line in raw[:n + 1]]
+        except ValueError:
+            raise ValueError(f"{log_path}: the test-access log differs from data.test_access (a line is not "
+                             "JSON)") from None
+        _require(_strict_equal(lines[:n], access["prior_openings"])
+                 and _strict_equal(lines[n], access["this_opening"]),
+                 f"{log_path}: the test-access log differs from data.test_access")
+        if canonical:
+            for r in ABORTED_OPENINGS:
+                k = r["access_log_prefix_lines"]
+                _require(n >= k and hashlib.sha256(b"".join(raw[:k])).hexdigest() == r["access_log_prefix_sha256"],
+                         f"{log_path}: the raw {k}-line test-access log prefix differs from the receipt of the "
+                         f"aborted run {r['producer_sha'][:7]}")
+        out["test_access_log"] = "verified"
+    for key, u, path in resolved_units:
         if path is None or not path.is_file():
             out["checkpoints"][key] = "absent"
             continue
@@ -1965,11 +1981,17 @@ def expected_evidence_keys(payload: dict) -> dict:
 
 def external_evidence_complete(report: dict, payload: dict) -> bool:
     """Every item of a ``verify_external_evidence`` report is verified (none absent) and the report holds exactly
-    the expected items (``expected_evidence_keys``): no unit, receipt or transcript is missing or unrelated."""
+    the expected items (``expected_evidence_keys``) for a payload with valid unit identities: no unit, receipt or
+    transcript is missing, malformed or unrelated."""
     want = expected_evidence_keys(payload)
+    try:
+        _validate_unit_identities(payload, payload["canonical"])
+    except (ValueError, TypeError):
+        return False
     if not (isinstance(report, dict) and set(report) == set(want) and report["test_access_log"] == "verified"):
         return False
-    return all(isinstance(report[k], dict) and sorted(report[k]) == sorted(ids) and len(ids) == len(set(ids))
+    return all(isinstance(report[k], dict) and all(type(x) is str for x in report[k])
+               and sorted(report[k]) == sorted(ids) and len(ids) == len(set(ids))
                and set(report[k].values()) <= {"verified"} for k, ids in want.items() if ids is not None)
 
 
