@@ -360,16 +360,17 @@ def test_gnfs_crossover_json_and_report_integrity():
     k14_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq"] if r["solve_rate"] > 0.0]
     gpu_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq_gpu"] if r["solve_rate"] > 0.0]
     assert max(r["bits"] for r in k14_solved) >= 300
-    assert max(r["bits"] for r in gpu_solved) >= 352
+    assert max(r["bits"] for r in gpu_solved) >= 368
     assert ca["live_crossover_observed"] is True
     assert float(ca["min_gnfs_to_siqs_ratio"]) < 0.55
     assert int(ca["highest_k14_solved_bits"]) >= 300
-    assert int(ca["highest_k14_gpu_solved_bits"]) >= 352
+    assert int(ca["highest_k14_gpu_solved_bits"]) >= 368
     assert "baseline_2f20bef_ref" in ca
     assert "baseline_b91ceab_ref" in ca
     assert "baseline_080bd9c_ref" in ca
     assert "baseline_a26717f_ref" in ca
     assert "baseline_4c0abf2_ref" in ca
+    assert "baseline_3b72e45_ref" in ca
 
     html = rpath.read_text()
     assert "<svg" in html
@@ -607,3 +608,25 @@ def test_concurrent_2dep_abort_flag_sqrt_e2e():
     assert verify_factorization(n224, res.factors)
     assert int(res.stats.get("n_rels", 0)) >= 2048
     assert int(res.stats.get("m_act", 0)) >= 2048
+
+
+def test_v9_368b_deg5_auto_and_wide_jq_setup_parity():
+    assert _select_gnfs_params(368, "kleinjung_auto_sq") == (620000, 980000, 2048, 1024)
+    n368, _, _ = generate_balanced_semiprime(368, random.Random(9600 + 368 * 10))
+    auto_p = kleinjung_auto_evolved(n368)
+    assert auto_p["chosen_degree"] == 5
+    f5 = _make_primitive(auto_p["f"])
+    g5 = _make_primitive(auto_p["g"])
+    assert len(f5) == 6 and len(g5) == 2
+    assert _is_irreducible_over_q_small(f5)
+    assert abs(exact_poly_resultant(g5, f5)) == n368
+
+    assert gnfs_gpu_available(), "CUDA/NVRTC GPU unavailable"
+    n128, _, _ = generate_balanced_semiprime(128, random.Random(9482))
+    poly = kleinjung_auto_evolved(n128)
+    b0, b1, _, _ = _select_gnfs_params(128, "kleinjung_auto_sq")
+    for b_lim in (1024, 1280):
+        parity = run_gpu_sieve_parity_c(n128, poly, b0, b1, 2048, b_lim, n_sq_test=4)
+        assert parity["invalid_gpu_hits"] == 0, f"Wide J_q={b_lim} GPU parity hit invalid: {parity}"
+        assert parity["cpu_surv"] > 0
+        assert parity["overlap"] / parity["cpu_surv"] >= 0.99

@@ -2690,13 +2690,17 @@ static int side_init(
         uint64_t mult;
         uint64_t lp1_cap;
         int lp2_bits;
-        if (B_eff >= 740000ULL) {
+        if (B_eff >= 840000ULL) {
+            mult = 24ULL;
+            lp1_cap = 22000000ULL;
+            lp2_bits = 49;
+        } else if (B_eff >= 740000ULL) {
             mult = 19ULL;
             lp1_cap = 15000000ULL;
             lp2_bits = 48;
         } else if (B_eff >= 600000ULL) {
-            mult = 18ULL;
-            lp1_cap = 12500000ULL;
+            mult = 22ULL;
+            lp1_cap = 14000000ULL;
             lp2_bits = 48;
         } else if (B_eff >= 520000ULL) {
             mult = 18ULL;
@@ -5438,8 +5442,9 @@ static int gnfs_filter_and_solve(
         }
         filt_drain_singletons(n_cols, cols, c_act, rdeg, rxor, s_queue, &sq_head, &sq_tail);
 
-        int max_wt_cap = (n_rows > 120000) ? 300 : ((n_rows > 60000) ? 260 : ((n_rows > 12000) ? 220 : 120));
-        for (int outer = 0; outer < 14 && !alloc_err; ++outer) {
+        int max_wt_cap = (n_rows > 350000) ? 340 : ((n_rows > 120000) ? 300 : ((n_rows > 60000) ? 260 : ((n_rows > 12000) ? 220 : 120)));
+        int max_outer = (n_rows > 350000) ? 18 : 14;
+        for (int outer = 0; outer < max_outer && !alloc_err; ++outer) {
             int progress = 0;
 
             /* Pass A: repeated disjoint weight-2 merges + singletons */
@@ -5546,13 +5551,15 @@ static int gnfs_filter_and_solve(
 
             if (m_act <= 2500) break;
             double avg_wt = (n_act > 0) ? ((double)tot_nnz / (double)n_act) : 999.0;
-            if (avg_wt >= 125.0) break;
+            double avg_wt_cap = (m_act > 350000) ? 140.0 : 125.0;
+            if (avg_wt >= avg_wt_cap) break;
 
             /* Pass C: Bounded weight-3..7 Cavallar merges */
-            int max_target_w = (m_act > 140000 && avg_wt < 120.0 && outer >= 4) ? 7
+            int max_target_w = (m_act > 350000 && avg_wt < 135.0 && outer >= 3) ? 7
+                             : ((m_act > 140000 && avg_wt < 120.0 && outer >= 4) ? 7
                              : ((m_act > 80000 && avg_wt < 115.0 && outer >= 3) ? 6
                              : ((m_act > 40000 && avg_wt < 105.0 && outer >= 2) ? 5
-                             : ((m_act > 6000 && avg_wt < 95.0 && outer >= 1) ? 4 : 3)));
+                             : ((m_act > 6000 && avg_wt < 95.0 && outer >= 1) ? 4 : 3))));
             for (int target_w = 3; target_w <= max_target_w && !alloc_err; ++target_w) {
                 memset(w_cnt, 0, (size_t)n_rows);
                 int n_w = 0;
@@ -5571,7 +5578,9 @@ static int gnfs_filter_and_solve(
                     }
                 }
                 if (n_w == 0) continue;
-                int max_piv_wt = (target_w == 3) ? 65 : ((target_w == 4) ? 42 : ((target_w == 5) ? 26 : ((target_w == 6) ? 18 : 14)));
+                int max_piv_wt = (m_act > 350000)
+                    ? ((target_w == 3) ? 70 : ((target_w == 4) ? 46 : ((target_w == 5) ? 30 : ((target_w == 6) ? 22 : 16))))
+                    : ((target_w == 3) ? 65 : ((target_w == 4) ? 42 : ((target_w == 5) ? 26 : ((target_w == 6) ? 18 : 14))));
                 int budget_cols = (n_cols > 10000) ? (n_cols / 3) : n_cols;
                 int merged_k = 0;
                 memset(col_touched, 0, (size_t)n_cols);
@@ -6384,14 +6393,14 @@ static int run_gnfs_core(
     GNFSSqGen sqg;
     memset(&sqg, 0, sizeof(sqg));
     if (use_special_q) {
-        int cap_sq = (B1 >= 740000) ? 5242880 : ((B1 >= 600000) ? 2621440 : ((B1 >= 520000) ? 1400000 : ((B1 >= 450000) ? 800000 : 524288)));
+        int cap_sq = (B1 >= 860000) ? 6000000 : ((B1 >= 740000) ? 5242880 : ((B1 >= 600000) ? 2621440 : ((B1 >= 520000) ? 1400000 : ((B1 >= 450000) ? 800000 : 524288))));
         sq_list = (SQItem *)malloc((size_t)GNFS_SQ_BUF_CAP * sizeof(SQItem));
         if (!sq_list) {
             side_clear(&side0); side_clear(&side1); if (has_field2) side_clear(&side2);
             return -1;
         }
-        uint64_t q_max = (uint64_t)B1 * ((B1 >= 740000) ? 120ULL : ((B1 >= 600000) ? 80ULL : ((B1 >= 520000) ? 48ULL : 40ULL))) + 200000ULL;
-        uint64_t q_cap = (B1 >= 850000) ? 120000000ULL : ((B1 >= 740000) ? 100000000ULL : ((B1 >= 600000) ? 60000000ULL : ((B1 >= 520000) ? 30000000ULL : ((B1 >= 450000) ? 18000000ULL : ((B1 >= 350000) ? 14000000ULL : 10000000ULL)))));
+        uint64_t q_max = (uint64_t)B1 * ((B1 >= 860000) ? 140ULL : ((B1 >= 740000) ? 120ULL : ((B1 >= 600000) ? 80ULL : ((B1 >= 520000) ? 48ULL : 40ULL)))) + 200000ULL;
+        uint64_t q_cap = (B1 >= 860000) ? 140000000ULL : ((B1 >= 740000) ? 100000000ULL : ((B1 >= 600000) ? 60000000ULL : ((B1 >= 520000) ? 30000000ULL : ((B1 >= 450000) ? 18000000ULL : ((B1 >= 350000) ? 14000000ULL : 10000000ULL)))));
         if (q_max > q_cap) q_max = q_cap;
         if (gnfs_sqgen_init(&sqg, B1, q_max, cap_sq, has_field2, thr, &side1, &side2) != 0) {
             free(sq_list);
@@ -6461,7 +6470,9 @@ static int run_gnfs_core(
 
     if (use_special_q && use_2lp) {
         double extra_f = 0.0;
-        if (B1 >= 740000) {
+        if (B1 >= 860000) {
+            extra_f = 15.0;
+        } else if (B1 >= 740000) {
             extra_f = 14.0;
         } else if (B1 >= 600000) {
             extra_f = 13.5;
@@ -7468,15 +7479,17 @@ static int run_gnfs_core(
                 }
             }
             int n_try = (nv < 16) ? nv : 16;
+            int conc_w = (n_act_rels >= 60000 && thr >= 16 && n_try >= 4) ? 4
+                       : ((n_act_rels >= 2048 && thr >= 8 && n_try >= 2) ? 2 : 1);
             int seq_sqrt = (n_act_rels >= 2048 || n_try <= 1 || thr <= 1);
             int sqrt_found = 0;
 
             double tsq0 = omp_get_wtime();
-            if (n_act_rels >= 2048 && thr >= 8 && n_try >= 2) {
-                int sub_thr = thr / 2;
-                if (sub_thr < 1) sub_thr = 1;
-                for (int base = 0; base < n_try && !sqrt_found && omp_get_wtime() < deadline; base += 2) {
-                    if (base + 1 >= n_try) {
+            if (conc_w >= 2) {
+                for (int base = 0; base < n_try && !sqrt_found && omp_get_wtime() < deadline; base += conc_w) {
+                    int rem = n_try - base;
+                    int cur_w = (rem < conc_w) ? rem : conc_w;
+                    if (cur_w <= 1) {
                         mpz_t loc_fac;
                         mpz_init(loc_fac);
                         int *chosen = (int *)malloc((size_t)n_act_rels * sizeof(int));
@@ -7497,10 +7510,12 @@ static int run_gnfs_core(
                         }
                         mpz_clear(loc_fac);
                     } else {
-                        volatile int pair_abort = 0;
+                        int sub_thr = thr / cur_w;
+                        if (sub_thr < 1) sub_thr = 1;
+                        volatile int wave_abort = 0;
                         int prev_lvl = omp_get_max_active_levels();
                         omp_set_max_active_levels(2);
-                        #pragma omp parallel num_threads(2)
+                        #pragma omp parallel num_threads(cur_w)
                         {
                             int tid = omp_get_thread_num();
                             int oi = base + tid;
@@ -7516,7 +7531,7 @@ static int run_gnfs_core(
                                 }
                                 int f_rc = extract_gnfs_factor_from_rel_subset_ex(
                                     N, m_root, &side0, &side1, has_field2 ? &side2 : NULL,
-                                    rels, chosen, nc, use_mont_sqrt, &pair_abort, sub_thr, loc_fac
+                                    rels, chosen, nc, use_mont_sqrt, &wave_abort, sub_thr, loc_fac
                                 );
                                 if (f_rc == 1) {
                                     #pragma omp critical(gnfs_sqrt_win)
@@ -7525,7 +7540,7 @@ static int run_gnfs_core(
                                             mpz_set(factor_out, loc_fac);
                                             sqrt_found = 1;
                                             #pragma omp atomic write
-                                            pair_abort = 1;
+                                            wave_abort = 1;
                                         }
                                     }
                                 }

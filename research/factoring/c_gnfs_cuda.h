@@ -317,8 +317,8 @@ static const char *GNFS_CUDA_KERNEL_SRC =
 "    __shared__ u32 s_cnt[512];\n"
 "    __shared__ u32 s_gbase[512];\n"
 "    u32 tid = (u32)threadIdx.x;\n"
-"    i32 sq = (i32)blockIdx.x;\n"
-"    i32 k = (i32)(blockIdx.y * 512U + tid);\n"
+"    i32 sq = (i32)blockIdx.y;\n"
+"    i32 k = (i32)(blockIdx.x * 256U + tid);\n"
 "    SQDesc d = sqs[sq];\n"
 "    u32 mbase = (u32)sq * 8U + mbase_off;\n"
 "    int fk_mode = 0;\n"
@@ -393,7 +393,7 @@ static const char *GNFS_CUDA_KERNEL_SRC =
 "    }\n"
 "    if (n_reg <= 512) {\n"
 "        u32 base_reg = (u32)(sq * n_reg);\n"
-"        if (tid < (u32)n_reg) s_cnt[tid] = 0U;\n"
+"        for (u32 ri = tid; ri < (u32)n_reg; ri += 256U) s_cnt[ri] = 0U;\n"
 "        __syncthreads();\n"
 "        if (fk_mode == 1) {\n"
 "            i32 c = I_q;\n"
@@ -411,14 +411,14 @@ static const char *GNFS_CUDA_KERNEL_SRC =
 "            }\n"
 "        }\n"
 "        __syncthreads();\n"
-"        if (tid < (u32)n_reg) {\n"
-"            u32 cnt = s_cnt[tid];\n"
+"        for (u32 ri = tid; ri < (u32)n_reg; ri += 256U) {\n"
+"            u32 cnt = s_cnt[ri];\n"
 "            u32 gb = 0U;\n"
 "            if (cnt > 0U) {\n"
-"                gb = atomicAdd(&bkt_cnt[base_reg + tid], cnt);\n"
-"                if (gb + cnt > (u32)cap_bkt) bkt_ovf[base_reg + tid] = 1U;\n"
+"                gb = atomicAdd(&bkt_cnt[base_reg + ri], cnt);\n"
+"                if (gb + cnt > (u32)cap_bkt) bkt_ovf[base_reg + ri] = 1U;\n"
 "            }\n"
-"            s_gbase[tid] = gb;\n"
+"            s_gbase[ri] = gb;\n"
 "        }\n"
 "        __syncthreads();\n"
 "        if (fk_mode == 1) {\n"
@@ -485,7 +485,7 @@ static const char *GNFS_CUDA_KERNEL_SRC =
 "    return mx;\n"
 "}\n"
 "\n"
-"__device__ __forceinline__ void accumulate_side_region(\n"
+"__device__ __noinline__ void accumulate_side_region(\n"
 "    u32 tid, i32 sq, i32 reg, i32 j0, i32 rows, i32 reg_cells, u32 n_segs,\n"
 "    i32 W, i32 I_q, i32 logW, i32 n_reg, i32 cap_bkt,\n"
 "    SQDesc sq_d, const SideConst *sd, float q_sub,\n"
@@ -588,6 +588,8 @@ static const char *GNFS_CUDA_KERNEL_SRC =
 "    const u32 *bp = bkt + (u64)sq_reg * (u64)cap_bkt;\n"
 "    i32 lp_base = sd->lp_base;\n"
 "    i32 lp_use_lut = sd->lp_use_lut;\n"
+"    i32 c0 = sd->lp_cut[0], c1 = sd->lp_cut[1], c2 = sd->lp_cut[2], c3 = sd->lp_cut[3];\n"
+"    i32 c4 = sd->lp_cut[4], c5 = sd->lp_cut[5], c6 = sd->lp_cut[6], c7 = sd->lp_cut[7];\n"
 "    for (u32 bi = tid; bi < bcnt; bi += 256U) {\n"
 "        u32 e = bp[bi];\n"
 "        u32 pp = e & 0x3FFFU;\n"
@@ -596,10 +598,8 @@ static const char *GNFS_CUDA_KERNEL_SRC =
 "            u32 lp;\n"
 "            if (lp_use_lut) {\n"
 "                i32 ki = (i32)k;\n"
-"                lp = (u32)(lp_base + (ki >= sd->lp_cut[0]) + (ki >= sd->lp_cut[1])\n"
-"                                   + (ki >= sd->lp_cut[2]) + (ki >= sd->lp_cut[3])\n"
-"                                   + (ki >= sd->lp_cut[4]) + (ki >= sd->lp_cut[5])\n"
-"                                   + (ki >= sd->lp_cut[6]) + (ki >= sd->lp_cut[7]));\n"
+"                lp = (u32)(lp_base + (ki >= c0) + (ki >= c1) + (ki >= c2) + (ki >= c3)\n"
+"                                   + (ki >= c4) + (ki >= c5) + (ki >= c6) + (ki >= c7));\n"
 "            } else {\n"
 "                lp = (u32)sp_lp[k];\n"
 "            }\n"
@@ -1609,7 +1609,7 @@ static inline GNFSGpuCtx *gnfs_gpu_create_ctx(
 
     size_t vram_free = 0, vram_tot = 0;
     if (g_gpu.cuMemGetInfo(&vram_free, &vram_tot) != 0) vram_free = (size_t)4ULL << 30;
-    size_t budget = (size_t)5800ULL << 20;
+    size_t budget = (size_t)7200ULL << 20;
     if ((vram_free * 6ULL) / 10ULL < budget) budget = (vram_free * 6ULL) / 10ULL;
 
     int B_sq = B_sq_req;
@@ -1781,7 +1781,7 @@ static inline int gnfs_gpu_launch_batch(
     if (ctx->enable_prof && g_gpu.cuEventRecord(sl->ev[0], sl->stream) != 0) return -1;
     if (ctx->s0.bk_e > 0) {
         uint32_t moff0 = 0U;
-        unsigned int gy0 = (unsigned int)((ctx->s0.bk_e + 511) / 512);
+        unsigned int gx0 = (unsigned int)((ctx->s0.bk_e + 255) / 256);
         void *p_setup0[] = {
             &sl->d_sqs,
             &ctx->s0.split_idx, &ctx->s0.bk_e, &moff0,
@@ -1793,14 +1793,14 @@ static inline int gnfs_gpu_launch_batch(
             &sl->d_bkt0, &sl->d_bkt0_cnt, &sl->d_bkt0_ovf
         };
         if (g_gpu.cuLaunchKernel(
-                g_gpu.fn_setup, (unsigned int)n_sq_batch, gy0, 1U,
-                512U, 1U, 1U, 0U, sl->stream, p_setup0, NULL) != 0) {
+                g_gpu.fn_setup, gx0, (unsigned int)n_sq_batch, 1U,
+                256U, 1U, 1U, 0U, sl->stream, p_setup0, NULL) != 0) {
             return -1;
         }
     }
     if (ctx->s1.bk_e > 0) {
         uint32_t moff1 = 4U;
-        unsigned int gy1 = (unsigned int)((ctx->s1.bk_e + 511) / 512);
+        unsigned int gx1 = (unsigned int)((ctx->s1.bk_e + 255) / 256);
         void *p_setup1[] = {
             &sl->d_sqs,
             &ctx->s1.split_idx, &ctx->s1.bk_e, &moff1,
@@ -1812,8 +1812,8 @@ static inline int gnfs_gpu_launch_batch(
             &sl->d_bkt1, &sl->d_bkt1_cnt, &sl->d_bkt1_ovf
         };
         if (g_gpu.cuLaunchKernel(
-                g_gpu.fn_setup, (unsigned int)n_sq_batch, gy1, 1U,
-                512U, 1U, 1U, 0U, sl->stream, p_setup1, NULL) != 0) {
+                g_gpu.fn_setup, gx1, (unsigned int)n_sq_batch, 1U,
+                256U, 1U, 1U, 0U, sl->stream, p_setup1, NULL) != 0) {
             return -1;
         }
     }
