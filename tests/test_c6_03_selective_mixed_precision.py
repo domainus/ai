@@ -45,8 +45,8 @@ if CUDA:
 CANONICAL_RESULT = ROOT / "results" / "cycle6_c6_03_selective_mixed_precision.json"
 # The canonical result and its producer commit. ``None`` only in the producer commit itself, before the
 # canonical run (the result file does not exist there); the result commit pins both.
-CANONICAL_SHA256 = None
-CANONICAL_PRODUCER = None
+CANONICAL_SHA256 = "780da45bb1c2b6022e171d0f4cc69c9fa804a6f97eb6968e5148da234ec3161b"
+CANONICAL_PRODUCER = "87c607ccbb302e0075ec14caa7f61d49284c342a"
 # The schedule digest that the v1 and the v2 canonical runs froze from val.bin (their test-access log lines).
 V1_V2_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
 WIDE = ("hadamard_b64", "kron_hadamard_full", "cross_b64_butterfly_b16", "cross_full_butterfly_b16")
