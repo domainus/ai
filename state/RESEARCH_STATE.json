@@ -2,8 +2,8 @@
   "program": "Autonomous Verifiable AI Research",
   "repo": "https://github.com/domainus/ai",
   "cycle": 6,
-  "phase": "cycle6_c6_02_complete_c6_03_launched",
-  "last_updated": "2026-11-28T09:33:12-07:00",
+  "phase": "cycle6_c6_03_complete_c6_04_launched",
+  "last_updated": "2026-11-29T02:21:00-07:00",
   "fleet": {
     "bazzite": {
       "environment_id": "6fb39dcd-f3b7-4929-a1d5-637d67eb79bb",
@@ -25,14 +25,15 @@
     }
   },
   "kpis": {
-    "experiments_run": 31,
-    "verified_wins": 15,
+    "experiments_run": 32,
+    "verified_wins": 16,
     "best_speedup_vs_pe": 2.7,
     "best_speedup_vs_ps": 2.58,
-    "tests_passing": 1984,
-    "audits_completed": 23
+    "tests_passing": 2598,
+    "audits_completed": 24
   },
   "completed": [
+    "C6-03 SELECTIVE MIXED-PRECISION LAYER PLACEMENT & SHARED GATE/UP CROSS-MIX PARETO (PASS — HOLD LIFTED): schema v4 SHA d40bd895..., 3/3 superseded receipts, 6/6 ckpts & 4-line log, 5/5 idle 0%, 0/108 stalls (max rel IQR 0.009611 < 0.05), 204 cells (10,992 FP4 GEMMs, 1,248 BF16 linears, 0 unintended fallbacks, 267 C6-02 delegated), 1,080/1,080 decodes, 18/18 GPTQ digests, 0.0 C6-01 & 1,158 v1-v3 NLL diff, <=0.000177 hw-vs-emul; blocks.0 (5/60 layers) drives 50.96% W4A4 err @ 50m (gini 0.5570) & 36.65% @ 120m (gini 0.3909), top-5 exact match (top-6 overlap 5/6); 50m had_b16_gptq_static dNLL +0.012059 (uniform 10.3956ms 1.1275x) -> +0.005381 (top_12_val 11.2685ms 1.0402x, -55.4%; top_12 beats all_down -0.004234 p=0.00717 & first_last -0.000712 p=0.04491; top_6 beats bottom_6 -0.005250 p=0.00717); 120m had_b16_gptq_static +0.016642 (8.0862ms 1.3360x) -> +0.013164 (top_2_val 8.2191ms 1.3144x) -> +0.008692 (top_12_val 9.0759ms 1.1903x, -47.8%) while shared_kron@top_12_val (+0.007591, 10.0538ms 1.0746x) & shared_bfly@top_12_val (+0.007150, 10.6000ms 1.0192x, -57.0% vs uniform) beat bf16_compiled (10.8034ms, test 4.624289); SharedGateUpCrossInput cuts cross-mix 60->48 (50m/120m) & 30->24 (w2048_6l), bit-identical logits, Part C speedups 50m 1.0199x/1.0210x (242/271us), 120m 1.0102x/1.0091x (96/91us), w2048_6l 1.0140x/1.0165x (132/163us; had_b16_static@uniform 2.1011x)",
     "C6-02 SMALL-SHAPE NVFP4 QUANTIZER, DIRECT CUBLASLT ALPHA & WIDE CROSS-MIX (PASS — HOLD LIFTED): 300/300 bit-exact quantizer parity, 72/72 direct cublasLtMatmul parity (eliminates torch._scaled_mm_v2 aten::mul), 0 D2H syncs, 0/145 stall-affected cells (max rel IQR 0.0374 A / 0.0095 C); Part A beats BF16 cuBLAS in 31/32 CUDA-graph cells ((1024,512,1408) had_b16 20.686 us = 1.137x C5-03 / 1.104x BF16, none 20.387 us 1.120x, static 18.349 us 1.244x, bfly_b16 24.480 us 0.933x only miss; (2048,8192,8192) static 5.748x / none 5.489x / had 5.412x); 0 non-delegated regressions vs C5-03; Part C FastCrossInput cuts wide cross-mix 1.61-2.56x vs C6-01: at 50m bf16_compiled (11.773 ms, live 3-seed test NLL 5.382034) dominates all 3 wide paths (12.446-13.226 ms) while had_b16 runs 10.713 ms (1.099x); at 120m kron_hadamard_full (9.446 ms, 1.143x) & cross_full_butterfly_b16 (10.094 ms, 1.069x) remain on primary Pareto frontier faster than bf16_compiled (10.794 ms, live test NLL 4.624276); w2048_6l had_b16 8.055 ms (2.072x) & fused butterfly 10.087 ms (1.654x, latency-only non-exact 0.2533 rel logits diff; FastCrossInput(exact=True) bit-exact incl. 16,704/16,704 BF16 autocast)",
     "C6-01 WIDE HADAMARD-ROTATED MUON W4A4 QAT (PASS — HOLD LIFTED; honest partial-support/negative QAT): 27 ckpts (24 trained + 3 C5-03 baselines, 9.08 GB verified), 282 hw rows (114 wide), 60 FP4 GEMMs, 8,460/8,460 decodes, <=0.000242 diff, 42/42 C5-03 rows @ 0.0 nats; Part A 50m val-best cross_full_butterfly_b16_gptq +0.01040 dNLL beats had_b16_gptq (+0.01213, -0.00173, Holm p=0.0225) & ties C5-03 AWQ+bfly (+0.01062, p=0.361), kurtosis 49.51->0.28 yet NVFP4 rel sq err 0.00849->0.00908 (78.7-82.5% act share); Part B/C rotated QAT does not beat Muon+PTQ at matched tokens (50m dual cooldown 5.39366 vs 5.39243 tie p=0.130, 3.75x step; 120m 736-step dual QAT 4.61990 vs bf16_continue 4.62061 tie p=0.152 best-vs-best / -0.00125 same-method p=0.035, 4.31x step); defaults unchanged",
     "C5-03 120M NVFP4 W4A4 & QUANTIZER FUSION (PASS — HOLD LIFTED): Beats C4-02 on 24/24 dyn graph GEMMs (1.0104-1.1551x) & BF16 on 30/32 ((1024,512,1408) none 1.044x, static_gs 1.074x, dyn had 0.959x), 1.023-1.046x C4 fwd graph (1.188-1.291x compiled BF16 120m); 120m 3-seed 20.97M-tok muon_ps3_blackwell val-best awq_w4a4_adaptive_butterfly_b16_gptq test dNLL +0.01521 dyn/+0.01518 static/+0.00311 W4A16 (alpha=0.25 6/6; 80.6% act loss; 63/63 hw, 60 FP4 GEMMs, 1260 decodes, <=0.000166 diff)",
@@ -47,9 +48,10 @@
   ],
   "wip": [
     "C3-04: M5 Max open-lid 4096^2 rerun + live pytest tests/test_mlx.py (waiting for MacBook Pro)",
-    "C6-03: Selective mixed-precision layer placement (BF16/W4A4) & shared gate/up cross-mix Pareto on 50m/120m real checkpoints (launching on RTX 5080, Claude Fable 5.2)"
+    "C6-04: Selective Native Blackwell FP8 (W8A8) vs BF16 Mixed-Precision Tier on Top-k Sensitive Layers (launching on RTX 5080, Claude Opus 5.5)"
   ],
   "blockers": [
+    "C6-03: 3-seed df=2 (0.25 sign-flip floor); 120m sharing gains (91-96 us) near round IQR (49-66 us); w2048_6l fused full-mix latency-only (rel L2 0.2091/0.2533 vs exact ref; exact=True bit-exact); had_b16_gptq val ranking reused without per-schedule GPTQ refit; external aliasing of h/mix rejected by census (graph-safe reload keeps data_ptr); 50m wide paths trail bf16_compiled",
     "C6-02: (1024,512,1408) bfly_b16 trails BF16 cuBLAS (24.480 vs 22.834 us, 0.933x; 31/32 cells); 50m bf16_compiled (11.773 ms) dominates all 3 wide paths (12.446-13.226 ms); w2048_6l full-mix latency-only (0.2091/0.2533 rel logits diff, use FastCrossInput(exact=True) for bit-exact); delegation limits scoped to measured shapes",
     "C6-01: 3-seed df=2 (0.25 sign-flip floor); unequal 50m menus (15 Muon vs 3-4 QAT, use same-method contrasts for training effects); preserved v1 AWQ pinned post-run (v2 freezes all 36 AWQ choices before test); rotated QAT costs 2.22-4.31x step time with no best-vs-best gain",
     "C4-03: SS3_54 w1536 joint p=0.130; C5-01 MMA model verified on RTX 5080 sm_120 m16n8k16 FP16/BF16 only",
@@ -58,6 +60,13 @@
     "MacBook Pro unreachable (C3-04 deferred); 3 Metal-only + 3 large-size tests skipped on Linux"
   ],
   "audits": [
+    {
+      "auditor": "GPT 6.2 Astra (C6-03 live GPU + v2-v4 closed signoff, high)",
+      "verdict": "FAIL -> REMEDIATED -> PASS — HOLD LIFTED",
+      "status": "DONE",
+      "report": "audits/AUDIT_cycle6_c6_03_gpt62_astra.md",
+      "target": "Selective BF16/W4A4 mixed-precision schedules, SharedGateUpCrossInput early-SiLU sharing & contiguous layout/runtime guards (v4 canonical SHA d40bd895..., 3/3 receipts, 6/6 ckpts, 4-line log, 0/108 stalls < 0.05, 24/24 matrix recovery probes, 1,080/1,080 decodes, 18/18 GPTQ digests, 1,038/1,038 targeted & 2,598/2,598 full live pytest)"
+    },
     {
       "auditor": "GPT 6.2 Astra (C6-02 live GPU + v2-v3 closed signoff, high)",
       "verdict": "FAIL -> REMEDIATED -> PASS — HOLD LIFTED",
@@ -216,7 +225,7 @@
   ],
   "next_queue": [
     "C3-04 (MacBook Pro): Open-lid caffeinate 4096^2 Metal SYRK + live pytest tests/test_mlx.py + F5 profile",
-    "C6-03 (RTX 5080, Claude Fable 5.2 launching): Selective Mixed-Precision Layer Placement (BF16/W4A4) & Shared Gate/Up Cross-Mix Pareto on 50m/120m Real Checkpoints",
-    "C6-04 (RTX 5080, queued): NVFP4 Activation Outlier Mitigation / Selective FP8-vs-BF16 Hybrid or Wide w >= 1536 Trained-Checkpoint PTQ"
+    "C6-04 (RTX 5080, Claude Opus 5.5 launching): Selective Native Blackwell FP8 (W8A8) vs BF16 Mixed-Precision Tier on Top-k Sensitive Layers",
+    "C6-05 (RTX 5080, queued): Wide w >= 1536 Trained-Checkpoint PTQ & Native FP8+W4A4 Crossover"
   ]
 }
