@@ -13,9 +13,9 @@ Part B  The six pinned checkpoints of C6-01 / C6-03 (50m and 120m, three seeds e
         linear in FP8, no W4A4). The retained layers run in BF16 (the C6-03 tier, reproduced bit for bit) or in one
         of the three FP8 modes. Static FP8 input scales come from train.bin calibration windows. All tiers are
         scored on val.bin; the primary FP8 mode is frozen from val.bin (``select_primary``); only then is test.bin
-        unlocked (one line in ``artifacts/c6_04_test_access_log.jsonl``) and the BF16 tier, the primary FP8 tier and
-        ``all_fp8`` are scored on the full test.bin, with paired three-seed contrasts, module censuses, CUPTI kernel
-        counts and FP32-emulation rows.
+        unlocked for scoring (one line in ``artifacts/c6_04_test_access_log.jsonl``) and the BF16 tier, the primary
+        FP8 tier and ``all_fp8`` are scored on the full test.bin, with paired three-seed contrasts, module censuses,
+        CUPTI kernel counts and FP32-emulation rows.
 Part C  One Williams-balanced CUDA-graph session per model (50m and 120m seed-1 checkpoints, ``w2048_6l`` random
         weights for latency only): ``bf16_compiled``, ``bf16_graph`` (and an A/A repeat of it), ``all_fp8`` in the
         three modes, every BF16+W4A4 cell and every primary FP8+W4A4 cell. The Pareto analysis joins these
@@ -23,6 +23,19 @@ Part C  One Williams-balanced CUDA-graph session per model (50m and 120m seed-1 
 
 Scoring is the C6-03 scored forward: the BF16-cast model with the modules of the cell, inference mode, no autocast,
 FP32 cross entropy of its logits over the disjoint windows of the split (``bench_c6_03.Ledger``).
+
+Data access. At startup ``Shards(verify=True)`` hashes and validates every shard file on disk, test.bin included
+(SHA-256, token range, document boundaries), and the driver maps train, val and test before it builds the
+``SplitLedger``. The ledger locks test.bin from model scoring and from the mode selection until the val.bin-only
+freeze of the primary FP8 mode; the access log records that unlock, not a first filesystem read. The log is
+cumulative over canonical attempts: a canonical run starts only when it holds the opening of every superseded run
+(``SUPERSEDED_RECEIPTS``), so the result lists them as earlier openings.
+
+Schema v2 supersedes the v1 result after the GPT 6.2 Astra audit (``SUPERSEDED_RECEIPTS``): ``fp8_blackwell``
+checks GEMM operand alignment and buffer overlap, loads a state dict atomically across modes, resolves lazy neg
+views, rejects unusable assigned layouts and guards before any reshape; the validator checks the GPTQ digests
+against the pinned C6-03 result, the raw Part A CUPTI profiles (full kernel names) with the allowed kernel kinds
+of every method, the metric domains, the calibration record and the split-read invariants.
 
 ``cycle6_c6_04*.json`` is reserved: only the canonical protocol, on an idle sm_120+ device, from a clean committed
 tree, in this checkout, may write it, once (atomic no-replace publication). The producer commit must not contain it.
@@ -72,7 +85,7 @@ from research.quant_ptq import rotated_qat as rq
 from research.quant_ptq import selective_nvfp4_blackwell as sel
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMA_VERSION = "cycle6_c6_04.v1"
+SCHEMA_VERSION = "cycle6_c6_04.v2"
 TASK = ("Cycle 6 C6-04: selective native Blackwell FP8 (W8A8) against BF16 as the tier of the retained layers of "
         "NVFP4 W4A4 models, on the frozen C6-03 schedules")
 DRIVER_MODULE = "research.quant_ptq.bench_c6_04_selective_fp8_hybrid"
@@ -93,6 +106,30 @@ PINNED_INPUTS = {
     C6_03_RESULT: "d40bd8951808d29e7a0f042072e1d04d2b032f5aeac40a324e20fb6264721458",
 }
 FROZEN_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
+# The earlier canonical results of this study and why each was superseded. ``test_opening`` is its line of the
+# test-access log: that run scored the same test.bin, so a canonical v2 result lists it as a prior opening.
+SUPERSEDED_RECEIPTS = (
+    {"schema_version": "cycle6_c6_04.v1",
+     "producer_sha": "70f438b0f270ad5c2124bf121df8fa059fa3da0d",
+     "result_commit": "db6066012d90d460c549fb393d772757fba4dc8a",
+     "result_sha256": "6e97e11abd2bef7a3bca6ea9c367a1f13487defa0595eac93077f3d551424dd9",
+     "audit_commit": "00c36ad21a3db177d895f11fca9f42c74c6042f0",
+     "audit_report": "audits/AUDIT_cycle6_c6_04_gpt62_astra.md",
+     "test_opening": {"git_sha": "70f438b0f270ad5c2124bf121df8fa059fa3da0d", "run_config_hash": "3c833b219b224516",
+                      "timestamp": "2026-11-29T04:27:37-0700",
+                      "schedules_sha256": "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216",
+                      "primary_fp8_mode": "fp8_rowwise_dyn"},
+     "reason": "Failed the independent GPT 6.2 Astra RTX 5080 audit (verdict FAIL, hold promotion) on the reusable "
+               "FP8 layer and the offline checks; the audit reproduced the v1 NLLs, kernel counts and frontiers. "
+               "fp8_blackwell accepted unaligned weight bytes that failed in the GEMM (HIGH 1), a strict load between "
+               "the static and a dynamic mode changed live weights and a captured graph before it raised (HIGH 2), "
+               "a lazy neg view gave wrong codes (HIGH 3), assigned transposed, aliased or misplaced buffers left an "
+               "unusable or wrong layer (MEDIUM 6) and a reshape ran before the guard, a dynamic input_scale shadow "
+               "passed and a row-wise K = 0 input failed (LOW 7). The validator accepted a wrong GPTQ digest, an "
+               "erased or contradicting Part A CUPTI profile (HIGH 4), a negative relative L2, an empty calibration "
+               "record and negative split reads (MEDIUM 5); the caveat said test.bin was not opened before the "
+               "freeze, while Shards(verify=True) hashes it at startup. Schema v2 fixes these and repeats the run."},
+)
 DATA_REPO_PATH = c603.DATA_REPO_PATH
 TEST_ACCESS_LOG_REPO_PATH = "artifacts/c6_04_test_access_log.jsonl"
 SHAKEDOWN_TEST_ACCESS_LOG = "<output>.work/c6_04_test_access_log.jsonl"
@@ -360,7 +397,8 @@ def kernel_counts(forward, tokens: Tensor) -> dict:
 
 
 def kernel_profile(replays: dict, flush: Tensor, reps: int) -> dict:
-    """``c602.kernel_profile`` classified on the full kernel name (``kernel_kind``)."""
+    """``c602.kernel_profile`` keyed and classified on the full kernel name (``kernel_kind``): per kernel the mean
+    device time per replay, the CUPTI ``count`` over ``reps`` replays, ``launches = count / reps`` and its kind."""
     out = {}
     for name, replay in replays.items():
         torch.cuda.synchronize()
@@ -372,7 +410,7 @@ def kernel_profile(replays: dict, flush: Tensor, reps: int) -> dict:
         totals, counts, kinds = defaultdict(float), defaultdict(int), {}
         for event in prof.events():
             if event.device_type.name == "CUDA" and "FillFunctor" not in event.name:  # drop the flush
-                key = event.name[:160]
+                key = event.name  # the full name: a truncated CUTLASS name can lose its E4M3 operand
                 totals[key] += event.device_time
                 counts[key] += 1
                 kinds[key] = kernel_kind(event.name)
@@ -1372,14 +1410,34 @@ def caveats(payload: dict) -> list[str]:
         + ", ".join(f"{n} {_fmt(v['aa_control_rel_diff'], 4)}" for n, v in s["part_c"].items()) + "). "
         + c603._timing_caveat(payload),
         *_pareto_caveats(payload),
-        "test.bin: locked in the SplitLedger until the primary FP8 mode was frozen after "
+        "test.bin: Shards(verify=True) hashed and validated every shard file on disk, test.bin included, at startup, "
+        "and the driver mapped train, val and test before it built the SplitLedger. The ledger locked test.bin from "
+        "model scoring and from the mode selection until the primary FP8 mode was frozen after "
         f"{payload['scoring_ledger']['frozen_after_val_scorings']} val.bin scorings ("
-        f"{payload['scoring_ledger']['split_reads_at_freeze']['test']} test reads before the freeze). This run's opening "
+        f"{payload['scoring_ledger']['split_reads_at_freeze']['test']} test reads before the freeze). This run's unlock "
         f"is logged in {payload['data']['test_access']['log']} with "
         f"{len(payload['data']['test_access']['prior_openings'])} earlier C6-04 opening(s). The same test.bin was opened "
         f"by {len(payload['data']['test_access']['c6_03_openings'])} C6-03 runs before: the BF16-tier test NLLs were "
         "known (and are reproduced here); the FP8-tier test NLLs were not.",
+        *_history_caveats(payload),
     ]
+    return out
+
+
+def _history_caveats(payload: dict) -> list[str]:
+    """The superseded canonical results, and whether this run froze the same primary mode from val.bin."""
+    if not payload["canonical"]:
+        return []
+    primary, out = payload["fp8_mode_selection"]["primary"], []
+    for r in payload["meta"]["superseded_receipts"]:
+        then = r["test_opening"]["primary_fp8_mode"]
+        out.append(
+            f"Study history: the {r['schema_version']} canonical result (producer {r['producer_sha'][:7]}, result "
+            f"commit {r['result_commit'][:7]}, SHA-256 {r['result_sha256'][:12]}) scored the same test.bin at "
+            f"{r['test_opening']['timestamp']} and is superseded after the audit at commit {r['audit_commit'][:7]} "
+            f"({r['audit_report']}). This run froze its primary FP8 mode again from val.bin with the same pre-declared "
+            f"rule: {primary} ({'the same as' if primary == then else 'not'} the superseded {then}). The test.bin "
+            "scores of the superseded run were known before this run; no rule, schedule or mode was changed from them.")
     return out
 
 
@@ -1543,8 +1601,36 @@ def require_canonical_host(device, git: dict, output: Path) -> None:
     c603.require_canonical_host(device, git, output)
 
 
+def require_superseded_openings(log_path: Path) -> None:
+    """A canonical run counts the superseded runs as earlier test.bin openings: the log must hold their lines."""
+    lines = [json.loads(line) for line in log_path.read_text().splitlines() if line.strip()] if log_path.is_file() else []
+    missing = [r["producer_sha"][:7] for r in SUPERSEDED_RECEIPTS if r["test_opening"] not in lines]
+    if missing:
+        raise RuntimeError(f"{log_path} does not hold the test.bin opening of the superseded run(s) {missing}: "
+                           "append their c6_04_test_access_log.jsonl lines before the canonical run")
+
+
+def verify_superseded_receipts() -> dict:
+    """SHA-256 of each superseded result blob at its result commit, when git has that commit.
+
+    Returns ``{"<commit>:<path>": "verified" | "absent"}``; raises ``ValueError`` on a mismatch.
+    """
+    out = {}
+    for r in SUPERSEDED_RECEIPTS:
+        key = f"{r['result_commit'][:7]}:{RESULT_REPO_PATH}"
+        blob = c503._git("show", f"{r['result_commit']}:{RESULT_REPO_PATH}")
+        if blob.returncode != 0:
+            out[key] = "absent"
+            continue
+        _require(hashlib.sha256(blob.stdout).hexdigest() == r["result_sha256"],
+                 f"{key}: SHA-256 differs from the superseded receipt")
+        out[key] = "verified"
+    return out
+
+
 def record_test_access(git: dict, cfg_hash: str, frozen_sha: str, primary: str, log_path: Path, label: str) -> dict:
-    """Append this run (its schedules and the frozen primary mode) to the test-access log before test.bin opens."""
+    """Append this run (its schedules and the frozen primary mode) to the test-access log when the ledger unlocks
+    test.bin for scoring (after the val.bin-only freeze; the shard files were hashed at startup)."""
     log_path.parent.mkdir(parents=True, exist_ok=True)
     prior = [json.loads(line) for line in log_path.read_text().splitlines() if line.strip()] if log_path.exists() else []
     entry = {"git_sha": git["git_sha"], "run_config_hash": cfg_hash, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -1629,6 +1715,7 @@ def run(args) -> dict:
     git = h.git_info()
     if canonical:
         require_canonical_host(device, git, args.output)  # before any GPU work and before any shard is read
+        require_superseded_openings(ROOT / TEST_ACCESS_LOG_REPO_PATH)
     idle = c603.idle_gpu_check(device, protocol["idle_gpu"])
     if canonical and not (idle["idle"] and all(s["utilization_pct"] < protocol["idle_gpu"]["max_utilization_pct"]
                                                for s in idle["samples"])):  # the validator's strict rule
@@ -1652,6 +1739,7 @@ def run(args) -> dict:
     meta = {**git, "command": [sys.executable, SCRIPT_REPO_PATH, *args.argv], "argv": list(args.argv),
             "environment": env, "numerics": numerics, "code_sha256": code, "code_modules": list(code_modules()),
             "timestamp_start": timestamp_start, "idle_gpu_check": idle,
+            "superseded_receipts": copy.deepcopy(list(SUPERSEDED_RECEIPTS)),
             "gpu_telemetry": {"start": h.gpu_telemetry(device)}, "part_seconds": {},
             "gpu_memory": {"free_bytes_start": torch.cuda.mem_get_info(device)[0],
                            "total_bytes": torch.cuda.mem_get_info(device)[1], "peak_bytes": {}}}
@@ -1778,14 +1866,21 @@ TOP_KEYS = {"schema_version", "task", "shakedown", "canonical", "meta", "run_con
             "data", "fp8_module_probes", "part_a", "calibration", "scoring_ledger", "rankings", "schedules",
             "schedules_sha256", "fp8_mode_selection", "units", "part_c", "analysis", "pareto", "summary", "caveats"}
 META_KEYS = {"git_sha", "git_dirty", "command", "argv", "environment", "numerics", "code_sha256", "code_modules",
-             "timestamp_start", "idle_gpu_check", "gpu_telemetry", "part_seconds", "gpu_memory", "timestamp_end",
-             "total_seconds"}
+             "timestamp_start", "idle_gpu_check", "superseded_receipts", "gpu_telemetry", "part_seconds", "gpu_memory",
+             "timestamp_end", "total_seconds"}
 PARTS = ("fp8_module_probes", "part_a", "part_b_val", "part_b_test", "part_c")
 UNIT_KEYS = {"preset", "seed", "config", "training", "bf16", "bf16_compiled", "emulation", "seconds", "candidates",
              "static_global_scale_range", "fp8_input_scale_range", "probe_rows", "score_rows", "bf16_kernels", "grid",
              "c6_03"}
 ROW_KEYS = {"key", "method", "schedule", "tier", "retained_layers", "census", "kernels", "lt_fallback_layers"}
 SPLIT_ROW_KEYS = ("nll", "ppl", "tokens", "delta_nll")
+FIDELITY_KEYS = {"total_logits", "unequal_logits", "exact_reference_rel_l2", "exact_reference_max_abs_diff",
+                 "exact_shared_unequal_logits"}
+CANDIDATE_KEYS = {*c603.CANDIDATE_KEYS - {"c6_01_effective_weights_sha256", "matches_c6_01"},
+                  "c6_03_effective_weights_sha256", "matches_c6_03"}
+LEDGER_KEYS = {"val_scorings", "test_scorings", "frozen_after_val_scorings", "test_scored_only_after_freeze",
+               "split_reads_at_freeze", "split_reads_end"}
+READ_SPLITS = ("train", "val", "test")
 PART_C_ROW_KEYS = {"config", "batch", "tokens_per_call", "weights", "schedules", "primary_fp8_mode", "compile_seconds",
                    "checks", "bf16_compiled_parity", "logits_rel_diff_vs_bf16", "census", "lt_fallback_layers",
                    "exact_reference_fidelity", "kernel_kinds_per_forward", "williams_orders", "timing", "summary"}
@@ -1889,6 +1984,8 @@ def _validate_meta(payload: dict, canonical: bool, output) -> None:
              and c502._is_python_executable(meta["command"][0]) and meta["command"][1] == SCRIPT_REPO_PATH
              and meta["command"][2:] == meta["argv"], "meta.command is not an invocation of this driver")
     _require(_strict_equal(meta["numerics"], c503.NUMERICS), "numerics differ")
+    _require(_strict_equal(meta["superseded_receipts"], list(SUPERSEDED_RECEIPTS)),
+             "meta.superseded_receipts differ from the superseded results of this study")
     idle, spec = meta["idle_gpu_check"], payload["protocol"]["idle_gpu"]
     _require(isinstance(idle, dict) and set(idle) == c603.IDLE_KEYS and len(idle["samples"]) == spec["samples"]
              and _strict_equal({k: v for k, v in idle.items() if k != "samples"},
@@ -1960,13 +2057,23 @@ def _validate_data(payload: dict, canonical: bool) -> None:
              and (opened - start).total_seconds() >= parts["part_a"] + parts["part_b_val"] - 2.0
              and (end - opened).total_seconds() >= parts["part_b_test"] + parts["part_c"] - 2.0,
              "the test.bin opening must follow the val.bin scoring and precede the test scoring")
-    previous = None
+    _require(isinstance(access["prior_openings"], list), "data.test_access.prior_openings")
+    previous, seen = None, set()
     for i, entry in enumerate(access["prior_openings"]):
         _require(_valid_opening(entry, canonical) and not _strict_equal(entry, this),
                  f"data.test_access.prior_openings[{i}] is not an earlier line of the C6-04 test-access log")
         at = c502._timestamp(entry["timestamp"], f"prior_openings[{i}]")
-        _require(at <= opened and (previous is None or previous <= at), f"prior_openings[{i}] out of order")
+        key = json.dumps(entry, sort_keys=True)
+        _require(at <= opened and (previous is None or previous <= at) and key not in seen,
+                 f"prior_openings[{i}] out of order or repeated")
+        if canonical:
+            c503._require_git_commit(entry["git_sha"], f"data.test_access.prior_openings[{i}].git_sha")
         previous = at
+        seen.add(key)
+    if canonical:
+        _require(all(any(_strict_equal(r["test_opening"], e) for e in access["prior_openings"])
+                     for r in SUPERSEDED_RECEIPTS),
+                 "data.test_access.prior_openings must hold the test.bin opening of every superseded run")
 
 
 def _validate_row(row: dict, unit: dict, payload: dict, primary: str, where: str) -> None:
@@ -2021,23 +2128,100 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
                      and _strict_equal(e["census"], expected_census(config, cell, payload["schedules"][u["preset"]],
                                                                     emulated=True))
                      and e["hw_nll"] == rows[e["key"]][f"{split}_nll"] and _finite_positive(e["emulated_nll"])
+                     and _nonneg_float(e["abs_diff"])
                      and abs(e["abs_diff"] - abs(e["hw_nll"] - e["emulated_nll"])) <= TOL, f"{where}: emulation row")
-    _require(set(u["candidates"]) == set(c603.FAMILIES), f"{where}: candidate families")
+    # GPTQ candidates: the measured digest of every family against the pinned C6-03 result, read here
+    # independently of the stored comparator copy and of the stored match flag.
+    ref = c6_03_unit(u["preset"], u["seed"]) if canonical else None
+    _require(isinstance(u["candidates"], dict) and list(u["candidates"]) == list(c603.FAMILIES),
+             f"{where}: candidate families")
+    n = 5 * config["layers"]
     for family, c in u["candidates"].items():
-        _require(set(c) == {*c603.CANDIDATE_KEYS - {"c6_01_effective_weights_sha256", "matches_c6_01"},
-                            "c6_03_effective_weights_sha256", "matches_c6_03"}
-                 and c["hw_weights_checked_matrices"] == c["hw_weights_decode_exact_matrices"] == 5 * config["layers"],
-                 f"{where}: {family} candidate record")
+        theirs = ref["effective_weights_sha256"][family] if canonical else None
+        _require(set(c) == CANDIDATE_KEYS and _finite_positive(c["quantize_seconds"])
+                 and _finite_nonneg(c["gptq_damping_max"]) and type(c["hw_weights_checked_matrices"]) is int
+                 and type(c["hw_weights_decode_exact_matrices"]) is int
+                 and c["hw_weights_checked_matrices"] == c["hw_weights_decode_exact_matrices"] == n
+                 and c503._is_hex(c["effective_weights_sha256"], 64)
+                 and (c["butterfly_fits"] is not None) == (rq.kernel_rotation(family) == "adaptive_butterfly_b16"),
+                 f"{where}: {family} candidate record (64-hex GPTQ digest; every NVFP4 weight decodes bit for bit)")
         if canonical:
-            _require(c["matches_c6_03"] is True, f"{where}: {family} GPTQ weights differ from C6-03")
-    lo, hi = u["fp8_input_scale_range"]
-    _require(_finite_positive(lo) and lo <= hi, f"{where}: FP8 input scale range")
+            _require(c["effective_weights_sha256"] == theirs and c["c6_03_effective_weights_sha256"] == theirs
+                     and c["matches_c6_03"] is True,
+                     f"{where}: {family} GPTQ weights differ from the pinned C6-03 digest")
+        else:
+            _require(c["c6_03_effective_weights_sha256"] is None and c["matches_c6_03"] is None,
+                     f"{where}: {family}: a shakedown candidate has no C6-03 GPTQ digest")
+        if c["butterfly_fits"] is not None:
+            fits = c["butterfly_fits"]
+            _require(isinstance(fits, dict) and list(fits) == list(q.LINEAR_KINDS)
+                     and all(isinstance(f, dict) and set(f) == c503.BUTTERFLY_FIT_KEYS and type(f["steps"]) is int
+                             and f["steps"] == protocol["butterfly_steps"] and type(f["layers"]) is int
+                             and f["layers"] == config["layers"] and type(f["layers_improved"]) is int
+                             and 0 <= f["layers_improved"] <= f["layers"] and _finite_positive(f["lr"])
+                             for f in fits.values()), f"{where}: {family} butterfly fit record")
+            for kind, f in fits.items():
+                start, fitted = f["weight_sq_error_hadamard_start"], f["weight_sq_error_fitted"]
+                _require(_finite_positive(start) and _finite_nonneg(fitted) and fitted <= start
+                         and (f["layers_improved"] > 0 or fitted == start) and _number(f["relative_error_reduction"])
+                         and abs(f["relative_error_reduction"] - (start - fitted) / start) <= TOL,
+                         f"{where}: {family}/{kind} butterfly fit errors")
+    for key in ("static_global_scale_range", "fp8_input_scale_range"):
+        rng = u[key]
+        _require(isinstance(rng, list) and len(rng) == 2 and all(_finite_positive(v) for v in rng)
+                 and rng[0] <= rng[1], f"{where}: {key.replace('_', ' ')}")
     if canonical:
-        ref = c6_03_unit(u["preset"], u["seed"])
-        _require(_strict_equal(u["c6_03"], ref) and _strict_equal(u["training"], ref["training"]),
+        _require(_strict_equal(u["c6_03"], ref) and _strict_equal(u["training"], ref["training"])
+                 and _strict_equal(u["static_global_scale_range"], ref["static_global_scale_range"]),
                  f"{where}: the C6-03 comparator record differs from the pinned result")
     else:
         _require(u["c6_03"] is None, f"{where}: a shakedown has no C6-03 comparator")
+
+
+# Allowed CUPTI kernel kinds of one Part A call per method: (required kinds, optional kinds). The FP8 GEMM may launch
+# ``FP8_LAUNCHES_PER_GEMM`` kernels; every other required kind launches once; the row-wise GEMM adds at most one copy.
+PART_A_KINDS = {
+    "bf16_cublas": ({"gemm"}, set()),
+    f8m.ROWWISE: ({"fp8_gemm", "fp8_quant"}, {"memcpy"}),
+    f8m.TENSOR_DYN: ({"fp8_gemm", "fp8_quant", "fp8_amax"}, set()),
+    f8m.TENSOR_STATIC: ({"fp8_gemm", "fp8_quant"}, set()),
+    "fp8_gemm_only_tensor": ({"fp8_gemm"}, set()),
+    "fp8_gemm_only_rowwise": ({"fp8_gemm"}, {"memcpy"}),
+    "nvfp4_had_b16": ({"fp4_gemm", "quant", "amax"}, set()),
+    "nvfp4_had_b16_static_gs": ({"fp4_gemm", "quant"}, set()),
+}
+# Shakedown only: at its tiny shapes cuBLASLt may pick a split-K sm89 E4M3 kernel for a per-tensor FP8 GEMM, which
+# clears its output with one ``Memset (Device)`` (kind ``other``); the canonical shapes launch the GEMM alone.
+SHAKEDOWN_MEMSET_METHODS = (f8m.TENSOR_DYN, f8m.TENSOR_STATIC, "fp8_gemm_only_tensor")
+PROFILE_ENTRY_KEYS = {"us", "launches", "count", "kind"}
+PART_A_ERROR_KEYS = {**{m: {"rel_l2_vs_fp32_emulation", "rel_l2_vs_bf16_inputs_fp32_gemm"} for m in MODES},
+                     **{m: {"rel_l2_vs_bf16_inputs_fp32_gemm"} for m in NVFP4_METHODS}}
+
+
+def _validate_part_a_profile(r: dict, canonical: bool, where: str) -> None:
+    """The raw CUPTI profile of every method: full kernel names that classify to their kind, positive whole counts
+    over ``PROFILE_REPS_A`` replays, the per-call kind totals rebuilt from them, and the allowed kinds."""
+    profile, kinds = r["kernel_profile"], r["kernel_kinds"]
+    _require(isinstance(profile, dict) and list(profile) == list(PART_A_METHODS)
+             and isinstance(kinds, dict) and list(kinds) == list(PART_A_METHODS), f"{where}: profiled methods")
+    for m in PART_A_METHODS:
+        p = profile[m]
+        _require(isinstance(p, dict) and p and list(p) == sorted(p), f"{where}: {m} raw CUPTI profile")
+        for name, e in p.items():
+            _require(isinstance(name, str) and name.strip() and isinstance(e, dict) and set(e) == PROFILE_ENTRY_KEYS
+                     and type(e["count"]) is int and e["count"] > 0 and type(e["launches"]) is float
+                     and e["launches"] == e["count"] / PROFILE_REPS_A and _nonneg_float(e["us"])
+                     and e["kind"] == kernel_kind(name) and (e["kind"] != "other" or name.startswith("Memset")),
+                     f"{where}: {m} kernel {name[:60]!r}")
+        _require(_strict_equal(kinds_of(p), kinds[m]), f"{where}: {m} kernel kinds differ from the raw CUPTI profile")
+        required, optional = PART_A_KINDS[m]
+        if not canonical and m in SHAKEDOWN_MEMSET_METHODS:
+            optional = optional | {"other"}
+        got = {k: _launches(kinds[m], k, PROFILE_REPS_A) for k in kinds[m]}
+        _require(required <= set(got) <= required | optional
+                 and all((1 <= v <= FP8_LAUNCHES_PER_GEMM[canonical]) if k == "fp8_gemm" else v == 1
+                         for k, v in got.items()),
+                 f"{where}: {m} kernels {got} (allowed: {sorted(required)} once, optional {sorted(optional)})")
 
 
 def _validate_part_a(payload: dict) -> None:
@@ -2050,22 +2234,18 @@ def _validate_part_a(payload: dict) -> None:
         want = {*(f"{m}_quantizer_equals_reference_bitwise" for m in MODES),
                 *(f"{m}_graph_equals_eager_bitwise" for m in PART_A_METHODS)}
         _require(set(r["checks"]) == want and all(v is True for v in r["checks"].values()), f"{where}: checks")
-        _require(all(r["errors"][m]["rel_l2_vs_fp32_emulation"] <= 1e-2 for m in MODES), f"{where}: FP8 emulation error")
+        errors = r["errors"]
+        _require(isinstance(errors, dict) and set(errors) == set(PART_A_ERROR_KEYS)
+                 and all(isinstance(errors[m], dict) and set(errors[m]) == keys
+                         and all(_nonneg_float(v) for v in errors[m].values())
+                         for m, keys in PART_A_ERROR_KEYS.items()),
+                 f"{where}: error records (finite non-negative relative L2 norms)")
+        _require(all(errors[m]["rel_l2_vs_fp32_emulation"] <= 1e-2 for m in MODES), f"{where}: FP8 emulation error")
+        _require(_strict_equal(r["plans"], {mode: f8m.quantizer_plan(r["m"], r["k"], mode) for mode in MODES}),
+                 f"{where}: quantizer plans")
         c602._validate_timing(r["cuda_graph"], PART_A_METHODS, protocol["part_a"]["squares"], t["iters"],
                               t["wall_iters"], r["williams_orders"], where)
-        kinds = r["kernel_kinds"]
-        _require(list(kinds) == list(PART_A_METHODS), f"{where}: profiled methods")
-        for m in MODES:
-            per = f8m.KERNELS_PER_MODE[m]
-            _require(1 <= _launches(kinds[m], "fp8_gemm", PROFILE_REPS_A) <= FP8_LAUNCHES_PER_GEMM[payload["canonical"]]
-                     and _launches(kinds[m], "fp8_quant", PROFILE_REPS_A) == per["fp8_quant"]
-                     and _launches(kinds[m], "fp8_amax", PROFILE_REPS_A) == per["fp8_amax"]
-                     and _launches(kinds[m], "gemm", PROFILE_REPS_A) == 0, f"{where}: {m} kernels")
-        for g in GEMM_ONLY:
-            _require(1 <= _launches(kinds[g], "fp8_gemm", PROFILE_REPS_A) <= FP8_LAUNCHES_PER_GEMM[payload["canonical"]],
-                     f"{where}: {g} kernels")
-        for m in NVFP4_METHODS:
-            _require(_launches(kinds[m], "fp4_gemm", PROFILE_REPS_A) == 1, f"{where}: {m} kernels")
+        _validate_part_a_profile(r, payload["canonical"], where)
         _close(summarize_part_a_row(r), r["summary"], f"{where}.summary")
     _close(part_a_summary(pa["shapes"]), pa["summary"], "part_a.summary")
 
@@ -2099,9 +2279,18 @@ def _validate_part_c(payload: dict) -> None:
                 *(f"{k}_graph_logits_equal_eager_bitwise" for k in cells)}
         _require(set(row["checks"]) == want and all(v is True for v in row["checks"].values()),
                  f"{where}: a bitwise logits check failed or is missing")
-        _require(row["bf16_compiled_parity"]["logits_finite"] is True and set(row["logits_rel_diff_vs_bf16"])
-                 == {"bf16_compiled", *cells} and all(_nonneg_float(x) for x in row["logits_rel_diff_vs_bf16"].values()),
-                 f"{where}: logits errors")
+        parity = row["bf16_compiled_parity"]
+        _require(isinstance(parity, dict) and set(parity) == {"logits_finite", "logits_numel",
+                                                              "logits_rel_diff_vs_bf16_graph",
+                                                              "logits_max_abs_diff_vs_bf16_graph"}
+                 and parity["logits_finite"] is True and type(parity["logits_numel"]) is int
+                 and parity["logits_numel"] == row["tokens_per_call"] * config["vocab_size"]
+                 and _nonneg_float(parity["logits_rel_diff_vs_bf16_graph"])
+                 and _nonneg_float(parity["logits_max_abs_diff_vs_bf16_graph"])
+                 and set(row["logits_rel_diff_vs_bf16"]) == {"bf16_compiled", *cells}
+                 and all(_nonneg_float(x) for x in row["logits_rel_diff_vs_bf16"].values())
+                 and row["logits_rel_diff_vs_bf16"]["bf16_compiled"] == parity["logits_rel_diff_vs_bf16_graph"]
+                 and _finite_positive(row["compile_seconds"]), f"{where}: logits errors (finite, non-negative)")
         c602._validate_timing(row["timing"], methods, t["squares"], t["iters"], t["wall_iters"], row["williams_orders"],
                               where)
         kinds = row["kernel_kinds_per_forward"]
@@ -2116,9 +2305,15 @@ def _validate_part_c(payload: dict) -> None:
                                                                                 schedules),
                               row["census"][key], f"{where}/{key}", PROFILE_REPS_C, canonical=payload["canonical"])
             _require(row["lt_fallback_layers"][key] == 0, f"{where}/{key}: cuBLASLt fallback")
-        _require(list(row["exact_reference_fidelity"]) == list(c603.UNSHARED_OF)
-                 and all(f["exact_shared_unequal_logits"] == 0 for f in row["exact_reference_fidelity"].values()),
-                 f"{where}: exact-reference fidelity")
+        fidelity = row["exact_reference_fidelity"]
+        _require(list(fidelity) == list(c603.UNSHARED_OF)
+                 and all(isinstance(f, dict) and set(f) == FIDELITY_KEYS
+                         and all(type(f[k]) is int and f[k] >= 0 for k in ("total_logits", "unequal_logits",
+                                                                            "exact_shared_unequal_logits"))
+                         and f["total_logits"] == parity["logits_numel"] and f["unequal_logits"] <= f["total_logits"]
+                         and _nonneg_float(f["exact_reference_rel_l2"]) and _nonneg_float(f["exact_reference_max_abs_diff"])
+                         and f["exact_shared_unequal_logits"] == 0 for f in fidelity.values()),
+                 f"{where}: exact-reference fidelity (finite, non-negative errors)")
         _close(summarize_part_c_model(row, protocol), row["summary"], f"{where}.summary")
 
 
@@ -2134,15 +2329,49 @@ def _validate_study(payload: dict, canonical: bool) -> None:
              "units differ from the protocol")
     _require(_strict_equal(payload["fp8_mode_selection"], select_primary(units, protocol, payload["part_a"]["summary"])),
              "the primary FP8 mode does not follow the pre-declared val.bin rule")
+    _validate_calibration(payload, canonical)
     for u in units:
         _validate_unit(u, payload, canonical)
-    ledger, want = payload["scoring_ledger"], expected_scorings(protocol)
-    _require(ledger["val_scorings"] == ledger["frozen_after_val_scorings"] == want["val"]
-             and ledger["test_scorings"] == want["test"] and ledger["test_scored_only_after_freeze"] is True
-             and ledger["split_reads_at_freeze"]["test"] == 0, "scoring ledger counts")
+    _validate_ledger(payload["scoring_ledger"], expected_scorings(protocol))
     probes = payload["fp8_module_probes"]
     _require(probes["passed"] is True and probes["failures"] == [] and probes["cases"] == len(MODES) * len(PROBE_KINDS)
              and all(all(probes["modes"][m][k] is True for k in PROBE_KINDS) for m in MODES), "FP8 module probes")
+
+
+def _validate_calibration(payload: dict, canonical: bool) -> None:
+    """One train.bin calibration record per sequence length of the presets, with the protocol's draw (canonical:
+    the record of the pinned C6-03 result, whose GPTQ weights this study reproduces)."""
+    protocol, cal = payload["protocol"], payload["calibration"]
+    seqs = sorted({str(PRESETS[p].sequence_length) for p in protocol["presets"]})
+    _require(isinstance(cal, dict) and sorted(cal) == seqs, f"calibration records (sequence lengths {seqs})")
+    for key, c in cal.items():
+        _require(isinstance(c, dict) and set(c) == c503.CALIBRATION_KEYS
+                 and all(type(c[k]) is int for k in ("seed", "sequences", "seq_len", "tokens"))
+                 and c["split"] == "train" and c["seed"] == protocol["calibration_seed"]
+                 and c["sequences"] == protocol["calibration_sequences"] and c["seq_len"] == int(key)
+                 and c["tokens"] == c["sequences"] * c["seq_len"] > 0 and isinstance(c["starts"], list)
+                 and len(c["starts"]) == c["sequences"] and all(type(x) is int and x >= 0 for x in c["starts"])
+                 and c["starts"] == sorted(set(c["starts"])) and all(x % c["seq_len"] == 0 for x in c["starts"])
+                 and c["starts"][-1] + c["seq_len"] <= payload["data"]["splits"]["train"]["tokens"],
+                 f"calibration {key}: record (train.bin, the protocol's seed and sequence count)")
+    if canonical:
+        _require(_strict_equal(cal, _c6_03_result()["calibration"]), "calibration differs from the pinned C6-03 draw")
+
+
+def _validate_ledger(ledger: dict, want: dict) -> None:
+    """Scoring counts and split reads of the source record: train and val read before the freeze, test only after."""
+    _require(isinstance(ledger, dict) and set(ledger) == LEDGER_KEYS
+             and all(type(ledger[k]) is int for k in ("val_scorings", "test_scorings", "frozen_after_val_scorings")),
+             "scoring ledger keys")
+    at, end = ledger["split_reads_at_freeze"], ledger["split_reads_end"]
+    _require(all(isinstance(r, dict) and set(r) == set(READ_SPLITS)
+                 and all(type(r[k]) is int and r[k] >= 0 for k in READ_SPLITS) for r in (at, end))
+             and at["train"] >= 1 and at["val"] >= 1 and at["test"] == 0
+             and end["train"] >= at["train"] and end["val"] >= at["val"] and end["test"] >= 1,
+             "scoring ledger split reads (train and val before the freeze, test only after it)")
+    _require(ledger["val_scorings"] == ledger["frozen_after_val_scorings"] == want["val"]
+             and ledger["test_scorings"] == want["test"] and ledger["test_scored_only_after_freeze"] is True,
+             "scoring ledger counts")
 
 
 def validate_results(payload: dict, canonical: bool | None = None, output=None) -> dict:
@@ -2152,6 +2381,13 @@ def validate_results(payload: dict, canonical: bool | None = None, output=None) 
     comparator rows) and git. It recomputes the schedules, the primary-mode choice, the analysis, the Pareto
     frontiers, the summary and the caveats, and checks every raw record against the model shapes. In a canonical
     result, every BF16 and BF16-tier NLL must equal the pinned C6-03 value exactly. It does not rerun GPU work.
+
+    Checks added in schema v2 (the gaps of the v1 audit): the measured GPTQ digest of every family and seed, and its
+    stored comparator copy, equal the pinned C6-03 digest (canonical); the raw Part A CUPTI profiles (full kernel
+    names, positive whole counts, ``launches = count / reps``) rebuild the kind totals, and each method launches only
+    its allowed kinds (``PART_A_KINDS``: no BF16 GEMM in an FP8 path); every error, norm and difference is a finite
+    non-negative float; the calibration record has the protocol's draw (canonical: the C6-03 draw); the split reads
+    of the source ledger record hold the freeze order; a canonical result lists every superseded opening.
     """
     try:
         return _validate(payload, canonical, output)

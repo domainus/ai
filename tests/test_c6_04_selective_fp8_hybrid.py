@@ -7,12 +7,19 @@ repairs of damaged buffers, refusal of silent casts), dtype and device conversio
 concurrent streams and the module census. Driver tests cover the cells, the frozen C6-03 schedules, the retention and
 primary-mode rules, the kernel and census expectations, the CLI and writer guards, the validator (on a shakedown run,
 with tampering probes) and the committed canonical result, whose SHA-256 and producer commit are pinned here.
+
+Schema v2 regressions (GPT 6.2 Astra audit of v1, ``audits/AUDIT_cycle6_c6_04_gpt62_astra.md``): unaligned weight
+bytes, strict and non-strict cross-mode loads with a captured graph, lazy neg views of the input and of a static
+scale, aliased, transposed, offset and mixed-device buffers, a missing byte buffer, the guard order before a reshape,
+a dynamic ``input_scale`` shadow, row-wise K = 0, and the validator probes (GPTQ digest, raw CUPTI profile, BF16 GEMM
+injection, negative norms, calibration, split reads), canonical ones on the superseded v1 result from git.
 """
 
 import copy
 import hashlib
 import json
 import math
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -36,8 +43,8 @@ if CUDA:
 CANONICAL_RESULT = ROOT / "results" / "cycle6_c6_04_selective_fp8_hybrid.json"
 # The canonical result and its producer commit. ``None`` only in the producer commit itself, before the canonical run
 # (the result file does not exist there); the result commit pins both.
-CANONICAL_SHA256 = "6e97e11abd2bef7a3bca6ea9c367a1f13487defa0595eac93077f3d551424dd9"
-CANONICAL_PRODUCER = "70f438b0f270ad5c2124bf121df8fa059fa3da0d"
+CANONICAL_SHA256 = None
+CANONICAL_PRODUCER = None
 C6_03_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
 
 
@@ -400,6 +407,260 @@ def test_calibrated_static_scales_cover_the_calibration_inputs():
 
 
 # ======================================================================================
+# fp8_blackwell: schema v2 regressions (the v1 audit probes)
+# ======================================================================================
+MODES3 = ["fp8_rowwise_dyn", "fp8_tensor_dyn", "fp8_tensor_static"]
+
+
+def _cuda_launches(fn):
+    """CUDA kernels and copies that ``fn`` launches (``fn`` may raise)."""
+    torch.cuda.synchronize()
+    with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA]) as prof:
+        try:
+            fn()
+        except (RuntimeError, ValueError):
+            pass
+        torch.cuda.synchronize()
+    return [e.name for e in prof.events() if e.device_type.name == "CUDA"]
+
+
+def _snapshot(layer):
+    return {n: (t.clone(), t.data_ptr()) for n, t in layer.named_buffers()}
+
+
+def _unchanged(layer, snap):
+    now = dict(layer.named_buffers())
+    return set(now) == set(snap) and all(torch.equal(now[n], v) and now[n].data_ptr() == ptr
+                                         for n, (v, ptr) in snap.items())
+
+
+def _offset(t, nbytes=1):
+    """An equal-valued copy of ``t`` whose first byte sits ``nbytes`` past an allocation (unaligned)."""
+    raw = torch.empty(t.numel() * t.element_size() + nbytes, dtype=torch.uint8, device=t.device)
+    return raw[nbytes:].view(t.dtype).view(t.shape).copy_(t)  # ``nbytes``: a multiple of the element size
+
+
+@needs_fp8
+@pytest.mark.parametrize("mode", MODES3)
+def test_unaligned_weight_bytes_are_refused_counted_repaired_and_never_assigned(mode):
+    x = _input(16, 512)
+    layer, _ = _layer(mode, x=x)
+    want, state = layer(x), {k: v.clone() for k, v in layer.state_dict().items()}
+    damaged = copy.deepcopy(layer)
+    damaged._buffers["weight_bytes"] = _offset(layer.weight_bytes)
+    assert damaged.weight_bytes.data_ptr() % 16 == 1 and damaged.weight_bytes.is_contiguous()
+    assert not damaged.buffers_valid()
+    assert _cuda_launches(lambda: damaged(x)) == []  # refused before the TMA / cuBLASLt launch
+    with pytest.raises(RuntimeError, match="contiguous row-major"):
+        damaged(x)
+    damaged.load_state_dict(state)  # assign=False: fresh aligned storage, then the copy
+    assert damaged.buffers_valid() and damaged.weight_bytes.data_ptr() % 16 == 0 and _bits(damaged(x), want)
+    target = copy.deepcopy(layer)
+    snap = _snapshot(target)
+    with pytest.raises(ValueError, match="assign=True"):
+        target.load_state_dict({**state, "weight_bytes": _offset(state["weight_bytes"])}, assign=True)
+    assert _unchanged(target, snap) and target.buffers_valid()
+    if mode == f8m.ROWWISE:  # a row-wise weight scale is a GEMM operand too (16 bytes)
+        scale = copy.deepcopy(layer)
+        scale._buffers["weight_scale"] = _offset(layer.weight_scale, 4)
+        assert scale.weight_scale.data_ptr() % 16 == 4 and not scale.buffers_valid()
+
+
+@needs_fp8
+def test_module_census_counts_an_unaligned_fp8_layer_as_other():
+    from research.quant_ptq import micro_rotated_ptq as q
+    model, _ = _model()
+    linears = dict(q.quantized_linears(model))
+    name = sorted(linears)[0]
+    layer = f8m.FP8Linear.from_linear(linears[name], f8m.ROWWISE)
+    layer._buffers["weight_bytes"] = _offset(layer.weight_bytes)
+    e2e._swap(model, {name: layer})
+    census = f8m.module_census(model)
+    assert census["fp8_modules"] == 0 and census["other_modules"] == 1
+
+
+def _identity(mode, sign=1.0):
+    w = torch.eye(64, device="cuda") * sign
+    return f8m.FP8Linear.from_weight(w, mode, torch.tensor(0.1, device="cuda") if mode in f8m.STATIC_MODES else None)
+
+
+@needs_fp8
+@pytest.mark.parametrize("dst,src", [("fp8_tensor_dyn", "fp8_tensor_static"), ("fp8_tensor_static", "fp8_tensor_dyn")])
+@pytest.mark.parametrize("assign", [False, True])
+def test_strict_cross_mode_load_raises_without_changing_the_layer_or_its_graph(dst, src, assign):
+    x = torch.ones(17, 64, device="cuda")
+    layer, other = _identity(dst), _identity(src, -1.0)
+    layer(x)
+    out = {}
+    graph = e2e.capture(lambda: out.update(y=layer(x)))
+    graph()
+    assert out["y"][0, 0].item() == 1.0
+    snap = _snapshot(layer)
+    with pytest.raises(RuntimeError, match="Unexpected key|Missing key"):
+        layer.load_state_dict(other.state_dict(), strict=True, assign=assign)
+    graph()
+    assert out["y"][0, 0].item() == 1.0 and _unchanged(layer, snap) and layer.buffers_valid()
+    # the same inside a model: the layer's own keys decide, under the model's strict flag
+    model = nn.Sequential(nn.Identity(), _identity(dst))
+    held = _snapshot(model[1])
+    with pytest.raises(RuntimeError, match="Unexpected key|Missing key"):
+        model.load_state_dict({f"1.{k}": v for k, v in other.state_dict().items()}, assign=assign)
+    assert _unchanged(model[1], held)
+
+
+@needs_fp8
+@pytest.mark.parametrize("assign", [False, True])
+def test_non_strict_cross_mode_load_loads_the_shared_keys_and_reports_the_rest(assign):
+    x = torch.ones(17, 64, device="cuda")
+    dyn, static = _identity(f8m.TENSOR_DYN), _identity(f8m.TENSOR_STATIC, -1.0)
+    keys = dyn.load_state_dict(static.state_dict(), strict=False, assign=assign)
+    assert keys.missing_keys == [] and keys.unexpected_keys == ["input_scale"]  # ignored
+    assert dyn.input_scale is None and dyn.buffers_valid() and dyn(x)[0, 0].item() == -1.0
+    static = _identity(f8m.TENSOR_STATIC)
+    kept = static.input_scale.clone()
+    keys = static.load_state_dict(_identity(f8m.TENSOR_DYN, -1.0).state_dict(), strict=False, assign=assign)
+    assert keys.missing_keys == ["input_scale"] and keys.unexpected_keys == []
+    assert torch.equal(static.input_scale, kept) and static.buffers_valid() and static(x)[0, 0].item() == -1.0
+    snap = _snapshot(static)  # a wrong dtype is refused before any change, strict or not
+    bad = {**_identity(f8m.TENSOR_STATIC).state_dict()}
+    bad["input_scale"] = bad["input_scale"].half()
+    with pytest.raises(ValueError, match="no silent cast"):
+        static.load_state_dict(bad, strict=False, assign=assign)
+    assert _unchanged(static, snap)
+
+
+@needs_fp8
+@pytest.mark.parametrize("mode", MODES3)
+@pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float32])
+def test_lazy_neg_views_quantize_and_multiply_as_materialized_inputs(mode, dtype):
+    x = _input(17, 512, dtype=dtype)
+    layer, _ = _layer(mode, x=x)
+    neg = torch._neg_view(x)
+    assert neg.is_neg() and neg.is_contiguous()
+    codes, scale = f8m.quantize_activation(neg, mode, layer.input_scale)
+    want_codes, want_scale = f8m.quantize_activation_ref(-x, mode, layer.input_scale)
+    assert _codes_equal(codes, want_codes) and _bits(scale, want_scale)
+    assert _bits(layer(neg), layer(-x)) and _bits(layer(torch._neg_view(-x).reshape(1, 17, 512))[0], layer(x))
+    assert f8m._resolved(x) is x  # an ordinary input: no copy
+    if mode in f8m.STATIC_MODES:  # a logically positive static scale stored as a neg view of its negation
+        lazy = torch._neg_view(-layer.input_scale)
+        codes, scale = f8m.quantize_activation(x, mode, lazy)
+        want_codes, want_scale = f8m.quantize_activation_ref(x, mode, layer.input_scale)
+        assert _codes_equal(codes, want_codes) and _bits(scale, want_scale)
+        ref_codes, _ = f8m.quantize_activation_ref(x, mode, lazy)
+        assert _codes_equal(codes, ref_codes)
+        built = f8m.FP8Linear(layer.weight_fp8, torch._neg_view(-layer.weight_scale), mode=mode, input_scale=lazy)
+        assert built.buffers_valid() and _bits(built(x), layer(x))
+
+
+def _assign_damage(layer, state):
+    """State dicts whose (correctly shaped and typed) buffers ``assign=True`` cannot install."""
+    out = {"offset": {**state, "weight_bytes": _offset(state["weight_bytes"])},
+           "transposed": {**state, "weight_bytes": state["weight_bytes"].t().contiguous().t()},
+           "padded": {**state, "weight_bytes": _views(state["weight_bytes"])["padded"]},
+           "parameter": {**state, "weight_scale": nn.Parameter(state["weight_scale"].clone(), requires_grad=False)},
+           "neg_view": {**state, "weight_scale": torch._neg_view(-state["weight_scale"])},
+           "mixed_device": {**state, "weight_scale": state["weight_scale"].cpu()}}
+    if "input_scale" in state:
+        out["aliased"] = {**state, "weight_scale": state["input_scale"].clone()}
+        out["aliased"]["input_scale"] = out["aliased"]["weight_scale"]
+    return out
+
+
+@needs_fp8
+@pytest.mark.parametrize("mode", MODES3)
+def test_assign_rejects_unusable_layouts_before_any_change(mode):
+    x = _input(16, 256)
+    layer, _ = _layer(mode, N=256, K=256, x=x)
+    state = {k: v.clone() for k, v in _layer(mode, N=256, K=256, x=x, seed=7)[0].state_dict().items()}
+    for label, bad in _assign_damage(layer, state).items():
+        snap = _snapshot(layer)
+        with pytest.raises(ValueError, match="assign=True"):
+            layer.load_state_dict(bad, assign=True)
+        assert _unchanged(layer, snap) and layer.buffers_valid(), label
+        copied = copy.deepcopy(layer)
+        copied.load_state_dict(bad)  # assign=False copies the values into healthy storage
+        assert copied.buffers_valid(), label
+    layer.load_state_dict(state, assign=True)  # a usable layout is installed as it is
+    assert layer.buffers_valid() and layer.weight_bytes.data_ptr() == state["weight_bytes"].data_ptr()
+
+
+@needs_fp8
+def test_aliased_static_scales_are_invalid_and_get_separate_storage_on_load():
+    layer, _ = _layer(f8m.TENSOR_STATIC)
+    state = copy.deepcopy(layer.state_dict())
+    state["input_scale"].fill_(0.125)
+    layer._buffers["input_scale"] = layer.weight_scale  # both scalars share one storage
+    assert not layer.buffers_valid()
+    with pytest.raises(RuntimeError, match="contiguous row-major"):
+        layer(_input(16, 512))
+    layer.load_state_dict(state)
+    assert layer.buffers_valid() and layer.input_scale.data_ptr() != layer.weight_scale.data_ptr()
+    assert _bits(layer.weight_scale, state["weight_scale"]) and layer.input_scale.item() == 0.125
+
+
+@needs_fp8
+@pytest.mark.parametrize("source_device", ["cuda", "cpu"])
+def test_reload_after_a_missing_byte_buffer_keeps_the_surviving_device(source_device):
+    x = _input(16, 512)
+    layer, _ = _layer(f8m.ROWWISE, x=x)
+    want = layer(x)
+    state = {k: v.to(source_device) for k, v in layer.state_dict().items()}
+    layer._buffers["weight_bytes"] = None
+    assert not layer.buffers_valid()
+    layer.load_state_dict(state)
+    assert all(t.is_cuda for t in layer.buffers()) and layer.buffers_valid() and _bits(layer(x), want)
+    empty, _ = _layer(f8m.ROWWISE, x=x)  # no surviving buffer: the incoming tensors set the device
+    empty._buffers.update(weight_bytes=None, weight_scale=None)
+    empty.load_state_dict(state)
+    assert all(t.device.type == source_device for t in empty.buffers()) and empty.buffers_valid()
+
+
+@needs_fp8
+def test_metadata_guards_run_before_a_copying_reshape():
+    layer, _ = _layer(f8m.ROWWISE, N=64, K=64)
+    z = torch.rand(3, 5, 64, device="cuda").transpose(0, 1)  # non-contiguous: a reshape would copy
+    layer._buffers["weight_scale"] = None
+    assert _cuda_launches(lambda: layer(z)) == []
+    with pytest.raises(RuntimeError, match="contiguous row-major"):
+        layer(z)
+    healthy, _ = _layer(f8m.ROWWISE, N=64, K=64)
+    with pytest.raises(ValueError, match="shape"):
+        healthy(torch.rand(4, 32, device="cuda"))
+    with pytest.raises(ValueError, match="shape"):
+        healthy(torch.tensor(1.0, device="cuda"))
+
+
+@needs_fp8
+@pytest.mark.parametrize("mode", ["fp8_rowwise_dyn", "fp8_tensor_dyn"])
+def test_dynamic_layers_refuse_an_input_scale_shadow_and_a_load_drops_it(mode):
+    x = _input(16, 512)
+    layer, _ = _layer(mode, x=x)
+    want = layer(x)
+    layer.__dict__["input_scale"] = torch.tensor(0.5, device="cuda")
+    assert not layer.buffers_valid()
+    with pytest.raises(RuntimeError):
+        layer(x)
+    layer.load_state_dict(_layer(mode, x=x)[0].state_dict())
+    assert "input_scale" not in layer.__dict__ and layer.input_scale is None
+    assert layer.buffers_valid() and _bits(layer(x), want)
+
+
+@needs_fp8
+@pytest.mark.parametrize("M", [0, 1, 7, 300])
+@pytest.mark.parametrize("mode", MODES3)
+def test_empty_k_matches_the_reference(M, mode):
+    x = torch.randn(M, 0, device="cuda", dtype=torch.bfloat16)
+    scale = torch.tensor(0.01, device="cuda") if mode in f8m.STATIC_MODES else None
+    codes, s = f8m.quantize_activation(x, mode, scale)
+    want_codes, want_s = f8m.quantize_activation_ref(x, mode, scale)
+    assert codes.shape == want_codes.shape == (M, 0) and _bits(s, want_s)
+    if mode == f8m.ROWWISE:
+        triton = {n for names in f8m.KERNEL_NAMES.values() for n in names}
+        assert not triton & set(_cuda_launches(lambda: f8m.quantize_activation(x, mode)))  # only the scale fill
+
+
+# ======================================================================================
 # The driver: cells, schedules, rules
 # ======================================================================================
 @needs_fp8
@@ -621,6 +882,90 @@ def test_test_access_log_appends_and_reports_earlier_openings(tmp_path):
                                                                                     "primary_fp8_mode": "x"}, True)
 
 
+@needs_fp8
+def test_superseded_receipts_and_the_required_openings(tmp_path):
+    (receipt,) = b.SUPERSEDED_RECEIPTS
+    assert receipt["schema_version"] == "cycle6_c6_04.v1" and b.SCHEMA_VERSION == "cycle6_c6_04.v2"
+    assert receipt["result_sha256"] == "6e97e11abd2bef7a3bca6ea9c367a1f13487defa0595eac93077f3d551424dd9"
+    assert b.verify_superseded_receipts() == {f"{receipt['result_commit'][:7]}:{b.RESULT_REPO_PATH}": "verified"}
+    log = tmp_path / "c6_04_test_access_log.jsonl"
+    with pytest.raises(RuntimeError, match="superseded"):
+        b.require_superseded_openings(log)
+    log.write_text(json.dumps(receipt["test_opening"]) + "\n")
+    assert hashlib.sha256(log.read_bytes()).hexdigest() == \
+        "610ea95e886b2637424adfb18d6cc0b822a413039f85c300f7581872a281a540"  # the retained v1 log line
+    b.require_superseded_openings(log)
+    entry = b.record_test_access({"git_sha": "a" * 40}, "1" * 16, "f" * 64, "fp8_rowwise_dyn", log, "label")
+    assert entry["prior_openings"] == [receipt["test_opening"]]
+
+
+@pytest.fixture(scope="module")
+def v1_result():
+    """The superseded v1 canonical result, read from git (its unit, calibration and ledger schema is unchanged)."""
+    (receipt,) = b.SUPERSEDED_RECEIPTS
+    blob = subprocess.run(["git", "show", f"{receipt['result_commit']}:{b.RESULT_REPO_PATH}"], cwd=ROOT,
+                          capture_output=True, check=True).stdout
+    assert hashlib.sha256(blob).hexdigest() == receipt["result_sha256"]
+    return json.loads(blob)
+
+
+def _v1_digest_zero(p):
+    next(iter(p["units"][1]["candidates"].values()))["effective_weights_sha256"] = "0" * 64
+
+
+def _v1_digest_all_copies(p):
+    c = next(iter(p["units"][1]["candidates"].values()))
+    c.update(effective_weights_sha256="0" * 64, c6_03_effective_weights_sha256="0" * 64, matches_c6_03=True)
+
+
+def _v1_comparator_digest(p):
+    next(iter(p["units"][4]["candidates"].values()))["c6_03_effective_weights_sha256"] = "1" * 64
+
+
+V1_UNIT_TAMPERS = {"digest_zero": _v1_digest_zero, "digest_all_copies": _v1_digest_all_copies,
+                   "comparator_digest": _v1_comparator_digest,
+                   "digest_not_hex": lambda p: next(iter(p["units"][0]["candidates"].values())).update(
+                       effective_weights_sha256="xyz"),
+                   "static_range": lambda p: p["units"][2].update(static_global_scale_range=[0.5, 0.25])}
+
+
+@needs_fp8
+def test_canonical_unit_checks_accept_v1_units_and_pin_every_gptq_digest(v1_result):
+    for u in v1_result["units"]:
+        b._validate_unit(u, v1_result, True)
+    b._validate_calibration(v1_result, True)
+    b._validate_ledger(v1_result["scoring_ledger"], b.expected_scorings(v1_result["protocol"]))
+    for name, fn in V1_UNIT_TAMPERS.items():
+        p = copy.deepcopy(v1_result)
+        fn(p)
+        with pytest.raises(ValueError, match="GPTQ|candidate|static global scale range"):
+            for u in p["units"]:
+                b._validate_unit(u, p, True)
+
+
+@needs_fp8
+@pytest.mark.parametrize("name", ["empty", "split", "seed", "sequences", "starts"])
+def test_canonical_calibration_check(v1_result, name):
+    p = copy.deepcopy(v1_result)
+    c = p["calibration"]["512"]
+    {"empty": lambda: p["calibration"].clear(), "split": lambda: c.update(split="val"),
+     "seed": lambda: c.update(seed=c["seed"] + 1), "sequences": lambda: c.update(sequences=0, tokens=0, starts=[]),
+     "starts": lambda: c["starts"].reverse()}[name]()
+    with pytest.raises(ValueError, match="calibration"):
+        b._validate_calibration(p, True)
+
+
+@needs_fp8
+@pytest.mark.parametrize("split,where,value", [("test", "split_reads_end", -111), ("test", "split_reads_end", 0),
+                                               ("val", "split_reads_at_freeze", 0), ("train", "split_reads_end", 0),
+                                               ("test", "split_reads_at_freeze", 1), ("val", "split_reads_end", True)])
+def test_source_ledger_split_reads(v1_result, split, where, value):
+    ledger = copy.deepcopy(v1_result["scoring_ledger"])
+    ledger[where][split] = value
+    with pytest.raises(ValueError, match="split reads"):
+        b._validate_ledger(ledger, b.expected_scorings(v1_result["protocol"]))
+
+
 # ======================================================================================
 # The validator on a shakedown run
 # ======================================================================================
@@ -702,7 +1047,58 @@ TAMPERS = {
     "grid_order": (lambda p: _unit(p)["grid"].reverse(), "grid cells"),
     "memcpy": (lambda p: _row(p, b.cell_key("all_fp8", None, "fp8_tensor_static"))["kernels"].update(memcpy=5),
                "device copies"),
+    # schema v2: the probes of the v1 audit
+    "rel_l2_negative": (lambda p: p["part_a"]["shapes"][0]["errors"][_primary(p)].update(
+        rel_l2_vs_fp32_emulation=-1.0), "error records"),
+    "rel_l2_nvfp4_negative": (lambda p: p["part_a"]["shapes"][0]["errors"]["nvfp4_had_b16"].update(
+        rel_l2_vs_bf16_inputs_fp32_gemm=-1e-9), "error records"),
+    "profile_erased": (lambda p: p["part_a"]["shapes"][0].update(kernel_profile={}), "profiled methods"),
+    "profile_method_erased": (lambda p: p["part_a"]["shapes"][0]["kernel_profile"].update({_primary(p): {}}),
+                              "raw CUPTI"),
+    "profile_negative_count": (lambda p: _profile_gemm(p).update(count=-50000), "kernel"),
+    "profile_launches": (lambda p: _profile_gemm(p).update(launches=_profile_gemm(p)["launches"] * 2), "kernel"),
+    "profile_relabelled": (lambda p: _profile_gemm(p).update(kind="gemm"), "kernel"),
+    "kinds_without_profile": (lambda p: p["part_a"]["shapes"][0]["kernel_kinds"][_primary(p)].update(fp8_gemm=2.0),
+                              "raw CUPTI"),
+    "bf16_gemm_in_fp8_gemm_only_tensor": (lambda p: _inject_bf16_gemm(p, "fp8_gemm_only_tensor"), "allowed"),
+    "bf16_gemm_in_fp8_gemm_only_rowwise": (lambda p: _inject_bf16_gemm(p, "fp8_gemm_only_rowwise"), "allowed"),
+    "bf16_gemm_in_fp8_mode": (lambda p: _inject_bf16_gemm(p, "fp8_tensor_static"), "allowed"),
+    "second_gemm_in_bf16_cublas": (lambda p: _inject_bf16_gemm(p, "bf16_cublas"), "allowed"),
+    "fp8_in_nvfp4": (lambda p: _inject_bf16_gemm(p, "nvfp4_had_b16", "_fp8_amax_kernel"), "allowed"),
+    "candidate_digest_not_hex": (lambda p: _unit(p)["candidates"]["hadamard_b16"].update(
+        effective_weights_sha256="0" * 63), "candidate"),
+    "candidate_c6_03_digest_in_shakedown": (lambda p: _unit(p)["candidates"]["hadamard_b16"].update(
+        c6_03_effective_weights_sha256=_unit(p)["candidates"]["hadamard_b16"]["effective_weights_sha256"],
+        matches_c6_03=True), "shakedown candidate"),
+    "calibration_empty": (lambda p: p["calibration"].clear(), "calibration"),
+    "calibration_split": (lambda p: next(iter(p["calibration"].values())).update(split="val"), "calibration"),
+    "ledger_end_negative_both": (lambda p: [r["split_reads_end"].update(test=-111)
+                                            for r in (p["scoring_ledger"], p["summary"]["scoring_ledger"])],
+                                 "split reads"),
+    "ledger_freeze_val_zero_both": (lambda p: [r["split_reads_at_freeze"].update(val=0)
+                                               for r in (p["scoring_ledger"], p["summary"]["scoring_ledger"])],
+                                    "split reads"),
+    "emulation_abs_diff_negative": (lambda p: _unit(p)["emulation"]["val"][0].update(abs_diff=-1.0), "emulation"),
+    "compiled_max_abs_negative": (lambda p: _part_c(p)["bf16_compiled_parity"].update(
+        logits_max_abs_diff_vs_bf16_graph=-1.0), "logits errors"),
+    "fidelity_negative": (lambda p: next(iter(_part_c(p)["exact_reference_fidelity"].values())).update(
+        exact_reference_max_abs_diff=-1.0), "fidelity"),
+    "superseded_receipts": (lambda p: p["meta"].update(superseded_receipts=[]), "superseded"),
 }
+
+
+def _profile_gemm(p):
+    raw = p["part_a"]["shapes"][0]["kernel_profile"][_primary(p)]
+    return next(v for v in raw.values() if v["kind"] == "fp8_gemm")
+
+
+def _inject_bf16_gemm(p, method, name="nvjet_sm120_tst_mma_128x64x64_injected"):
+    """Ten extra launches per call, recorded consistently in the raw profile and the kind totals."""
+    row = p["part_a"]["shapes"][0]
+    raw = row["kernel_profile"][method]
+    raw[name] = {"us": 1.0, "launches": 10.0, "count": 10 * b.PROFILE_REPS_A, "kind": b.kernel_kind(name)}
+    row["kernel_profile"][method] = dict(sorted(raw.items()))
+    row["kernel_kinds"][method] = b.kinds_of(row["kernel_profile"][method])
 
 
 @needs_fp8
@@ -778,6 +1174,8 @@ def test_committed_canonical_result_is_pinned_and_valid(canonical):
     assert payload["meta"]["git_sha"] == CANONICAL_PRODUCER and payload["schema_version"] == b.SCHEMA_VERSION
     assert payload["schedules_sha256"] == C6_03_SCHEDULES_SHA256
     assert payload["data"]["test_access"]["c6_03_openings"] == b.c6_03_openings()
+    assert payload["data"]["test_access"]["prior_openings"] == [r["test_opening"] for r in b.SUPERSEDED_RECEIPTS]
+    assert payload["meta"]["superseded_receipts"] == list(b.SUPERSEDED_RECEIPTS)
 
 
 @needs_fp8
@@ -807,13 +1205,32 @@ def test_canonical_part_c_covers_three_models_with_every_cell(canonical):
 @needs_fp8
 @pytest.mark.parametrize("name", ["val_nll", "primary_mode", "census_fp8_modules", "bf16_fallback", "emulation_gap",
                                   "schedule", "test_opening_mode", "ledger", "part_c_kernels", "caveat", "summary",
-                                  "pareto", "code_sha"])
+                                  "pareto", "code_sha", "rel_l2_negative", "profile_erased", "profile_negative_count",
+                                  "bf16_gemm_in_fp8_gemm_only_tensor", "calibration_empty", "ledger_end_negative_both",
+                                  "superseded_receipts"])
 def test_validator_rejects_tampering_of_the_canonical_result(canonical, name):
     fn, match = TAMPERS[name]
     payload = copy.deepcopy(canonical)
     fn(payload)
     with pytest.raises(ValueError, match=match + "|producer|git"):
         b.validate_results(json.loads(json.dumps(payload)), canonical=True)
+
+
+@needs_fp8
+@pytest.mark.parametrize("name", sorted(V1_UNIT_TAMPERS))
+def test_validator_rejects_a_canonical_gptq_digest_mismatch(canonical, name):
+    payload = copy.deepcopy(canonical)
+    V1_UNIT_TAMPERS[name](payload)
+    with pytest.raises(ValueError, match="GPTQ|candidate|static global scale range|timed weights"):
+        b.validate_results(payload, canonical=True)
+
+
+@needs_fp8
+def test_validator_requires_the_superseded_opening(canonical):
+    payload = copy.deepcopy(canonical)
+    payload["data"]["test_access"]["prior_openings"] = []
+    with pytest.raises(ValueError, match="superseded run|caveats"):
+        b.validate_results(payload, canonical=True)
 
 
 @needs_fp8
