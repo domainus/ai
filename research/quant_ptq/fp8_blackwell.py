@@ -35,25 +35,41 @@ Buffers and layout (``BUFFERS``)
     through a raw pointer, so every buffer must be a plain dense ``Tensor`` in contiguous row-major storage,
     aligned (``ALIGNMENT``: 16 bytes for ``weight_bytes`` and a row-wise ``weight_scale``, 4 bytes for a scalar
     scale) and not overlapping another buffer. ``forward`` raises ``RuntimeError`` before any launch when a buffer
-    has another dtype, shape, stride, alignment or device, overlaps another buffer, is a view with a conj or neg
-    bit, a ``Tensor`` subclass, or is shadowed by a plain attribute, and when a dynamic layer holds an
-    ``input_scale`` (buffer or attribute). These are metadata checks only: no kernel, no allocation, no
-    synchronization, and they run before the input is reshaped. ``buffers_valid`` is the same check as a
-    Boolean (``module_census`` counts only valid modules).
+    has another dtype, shape, stride, alignment or device, has no storage (meta, sparse, nested), overlaps another
+    buffer, is a view with a conj or neg bit, a ``Tensor`` subclass, is not registered as a persistent buffer or is
+    shadowed by a plain attribute, a ``Parameter`` or a child module of its name, when the mode is not one of
+    ``MODES``, and when a dynamic layer holds anything under ``input_scale`` (its slot must stay the empty
+    buffer). These are metadata checks only: no kernel, no allocation, no synchronization, and they run before
+    the input is reshaped. ``buffers_valid`` is the same check as a Boolean and never raises (``module_census``
+    counts only valid modules). The constructor unwraps a ``Tensor`` subclass, resolves a lazy view and refuses a
+    tensor without storage, so it never returns an invalid layer.
 
 Inputs
     ``quantize_activation`` and ``forward`` resolve a lazy neg or conj view (``torch._neg_view``) before any
-    raw-pointer read, of the activation and of a static ``input_scale`` (a copy only for such a view; an
-    ordinary tensor is read in place). A row-wise input with K = 0 gets the floor scale without a launch.
+    raw-pointer read, of the activation and of a static ``input_scale`` (a copy only for such a view or for a
+    scale off its 4-byte alignment; an ordinary tensor is read in place); a ``Tensor`` subclass is refused. An
+    empty input (M = 0 or K = 0) launches no Triton kernel (``quantizer_plan`` reports 0 launches): a row-wise
+    input with K = 0 gets the floor scale by a fill, and ``forward`` returns zeros (an empty sum) without a GEMM.
+    ``EmulatedFP8Linear`` takes the same input shapes and reads the current buffers of its layer at every call.
 
 ``.to()`` and ``load_state_dict``
-    The FP32 scales stay FP32 under ``.bfloat16()`` / ``.half()`` / ``.to(dtype)`` and follow the device of
-    ``weight_bytes``. ``load_state_dict`` inspects every key under the prefix before it changes anything:
+    The FP32 scales stay FP32 (value for value) under ``.bfloat16()`` / ``.half()`` / ``.to(dtype)``; device and
+    storage operations (``.to(device)``, ``share_memory_()``, ``to_empty(device=...)``) apply to them as to
+    ``weight_bytes``. A conversion that raises restores every buffer registration.
+
+    ``load_state_dict`` reaches a layer through the ordinary ``nn.Module`` traversal (a root layer or one nested
+    in a model, under its prefix). The layer keeps the key rules of ``nn.Module._load_from_state_dict``: its load
+    pre-hooks run first (a hook may migrate old keys), a buffer key matches exactly (a dotted key such as
+    ``weight_bytes.x`` is unexpected unless its head is a child module), and ``<prefix>_extra_state`` is
+    unexpected unless a subclass overrides ``set_extra_state`` (then it is loaded, or reported missing). The
+    layer then inspects every key under its prefix before it changes anything; atomicity is layer-local (PyTorch
+    itself loads module by module, so another module of a model may change before a strict load raises):
 
     1. Every incoming expected key must have the buffer's dtype and shape (``ValueError``: a silent cast of FP8
-       bytes or of a scale would change the layer). With ``assign=True`` every incoming buffer must also be a
-       plain contiguous row-major tensor, aligned, on one device, and not overlap another incoming buffer
-       (``ValueError``): an assigned layout is never left for ``forward`` to refuse.
+       bytes or of a scale would change the layer) and hold values (not meta, sparse or nested). With
+       ``assign=True`` every incoming buffer must also be a plain contiguous row-major tensor, aligned, on one
+       device, and not overlap another incoming buffer or a buffer that the load keeps (``ValueError``): an
+       assigned layout is never left for ``forward`` to refuse.
     2. ``strict=True``: a missing expected key or an unexpected key (for example ``input_scale`` between the
        static and a dynamic mode) is reported and nothing is repaired, copied or assigned, so
        ``load_state_dict`` raises ``RuntimeError`` with every buffer (bytes, ``data_ptr``) and every captured
@@ -62,13 +78,18 @@ Inputs
     3. ``strict=False`` loads the expected keys that are present and returns the missing and the unexpected
        keys in ``IncompatibleKeys``. An omitted key keeps the target's buffer (repaired when needed), so a
        non-strict load of a dynamic state dict into a static layer keeps the target's ``input_scale``, and an
-       unexpected ``input_scale`` (static into dynamic) is ignored.
-    4. Then every buffer that cannot be written in place (another layout, alignment or device, a subclass, an
-       inference tensor, a shadowing attribute, storage that overlaps another buffer) is replaced by a fresh
-       contiguous tensor on the layer's device (that of ``weight_bytes``; when it is missing, that of a
-       surviving scale, then of the incoming tensors, else the CPU), and the healthy buffers are written in
+       unexpected ``input_scale`` (static into dynamic) is ignored. An omitted buffer that cannot be rebuilt
+       value for value (missing, meta, sparse, nested, another dtype or size) is a ``ValueError`` before any
+       change.
+    4. The complete buffer set after the load is planned before the first write. Every buffer that cannot be
+       written in place (another layout, alignment or device, no storage, a subclass, an inference tensor, a
+       shadowing attribute, ``Parameter`` or child module, storage that overlaps another buffer) is replaced by
+       a fresh contiguous tensor on the layer's device (that of ``weight_bytes``; when it has no storage, that
+       of a surviving scale, then of the incoming tensors, else the CPU), and the healthy buffers are written in
        place: a CUDA graph captured before the load replays the loaded values bit for bit, and only repaired
-       buffers get new storage. ``assign=True`` and device moves replace storage: capture again.
+       buffers get new storage. An incoming tensor that shares storage with a buffer written in place is copied
+       aside first (loading swapped scales gives the swapped values). ``assign=True`` and device moves replace
+       storage: capture again.
 
 Every launch runs on the current stream without a host synchronization or a device-to-host copy, so the
 module is CUDA-graph capturable. Warm up each shape eagerly once before capture (the first call compiles the
@@ -77,6 +98,7 @@ Triton kernels). The module keeps no tensor between calls, so concurrent calls o
 
 from __future__ import annotations
 
+import math
 import sys
 
 import torch
@@ -187,7 +209,10 @@ _CONSTANTS = (MIN_AMAX, FP8_MAX)
 def row_plan(M: int, K: int) -> dict:
     """Tile of the row kernel (swept on the RTX 5080 at the C6-02 shapes): a power-of-two K up to
     ``MAX_SINGLE_PASS_K`` stays in registers (one row per program); any other K runs in chunks of its largest
-    power-of-two divisor up to 512 columns (512 with masking when that needs more than 64 chunks)."""
+    power-of-two divisor up to 512 columns (512 with masking when that needs more than 64 chunks). An empty input
+    (M = 0 or K = 0) has no program: K = 0 rows get the floor scale by a fill, not by the kernel."""
+    if K == 0:
+        return {"rows": 1, "chunk": 0, "chunks": 0, "warps": 0, "programs": 0}
     if K & (K - 1) == 0 and K <= MAX_SINGLE_PASS_K:
         ch, nch, rows = K, 1, 1
         warps = min(max(K // 512, 2), 8)
@@ -202,7 +227,11 @@ def row_plan(M: int, K: int) -> dict:
 
 def tensor_plan(numel: int) -> dict:
     """The two per-tensor kernels (swept on the RTX 5080): the amax pass over chunks of power-of-two blocks with at
-    most ``MAX_PARTIALS`` partials, and the code pass over chunks of 1, 2 or 4 blocks by input size."""
+    most ``MAX_PARTIALS`` partials, and the code pass over chunks of 1, 2 or 4 blocks by input size. An empty
+    input has no program."""
+    if numel <= 0:
+        return {"block": TENSOR_BLOCK, "amax_chunk": TENSOR_BLOCK, "amax_programs": 0, "quant_chunk": TENSOR_BLOCK,
+                "quant_programs": 0, "warps": 4}
     blocks = triton.cdiv(numel, TENSOR_BLOCK)
     amax_chunk = triton.next_power_of_2(triton.cdiv(blocks, MAX_PARTIALS)) * TENSOR_BLOCK
     quant_chunk = (1 if numel <= 1 << 21 else 2 if numel <= 1 << 23 else 4) * TENSOR_BLOCK
@@ -211,11 +240,12 @@ def tensor_plan(numel: int) -> dict:
 
 
 def quantizer_plan(M: int, K: int, mode: str) -> dict:
-    """Launches of the activation quantizer of one (M, K) input."""
+    """Triton launches of the activation quantizer of one (M, K) input (none for an empty input)."""
+    empty = M == 0 or K == 0
     if mode == ROWWISE:
-        return {"mode": mode, "launches": 1, "row": row_plan(M, K)}
+        return {"mode": mode, "launches": 0 if empty else 1, "row": row_plan(M, K)}
     _mode(mode)
-    return {"mode": mode, "launches": 2 if mode == TENSOR_DYN else 1, "tensor": tensor_plan(M * K)}
+    return {"mode": mode, "launches": 0 if empty else 2 if mode == TENSOR_DYN else 1, "tensor": tensor_plan(M * K)}
 
 
 def _mode(mode: str) -> str:
@@ -230,9 +260,12 @@ def quantize_activation(x2: Tensor, mode: str, input_scale: Tensor | None = None
     ``input_scale`` (static mode only): the FP32 () scale, read on the device (no synchronization).
     """
     _mode(mode)
-    if x2.dim() != 2 or not x2.is_cuda or x2.dtype not in INPUT_DTYPES or not x2.is_contiguous():
+    if (not _readable(x2) or x2.dim() != 2 or not x2.is_cuda or x2.dtype not in INPUT_DTYPES
+            or not x2.is_contiguous()):
         raise ValueError("the FP8 quantizer needs a contiguous 2-D CUDA float32, bfloat16 or float16 input")
     x2 = _resolved(x2)  # the kernels read storage: a lazy neg view would give the codes of -x
+    if not _plain(x2):
+        raise ValueError("the FP8 quantizer reads a plain dense tensor through a raw pointer (no Tensor subclass)")
     M, K = x2.shape
     q = torch.empty((M, K), dtype=FP8, device=x2.device)
     if mode == ROWWISE:
@@ -245,12 +278,9 @@ def quantize_activation(x2: Tensor, mode: str, input_scale: Tensor | None = None
                        (p["rows"], p["chunk"], p["chunks"], *_CONSTANTS), p["warps"])
         return q, scale
     numel = M * K
-    p = tensor_plan(max(numel, 1))
+    p = tensor_plan(numel)
     if mode == TENSOR_STATIC:
-        if input_scale is None or input_scale.dtype != torch.float32 or input_scale.numel() != 1 \
-                or input_scale.device != x2.device:
-            raise ValueError("the static FP8 mode needs an FP32 scalar input scale on the input's device")
-        scale = _resolved(input_scale).reshape(())
+        scale = static_input_scale(input_scale, x2.device)
         if numel:
             nb._launch(_fp8_tensor_kernel, (p["quant_programs"], 1, 1), (x2, q, scale, scale), (numel, 1),
                        (p["quant_chunk"], p["block"], 1, False, *_CONSTANTS), p["warps"])
@@ -265,6 +295,20 @@ def quantize_activation(x2: Tensor, mode: str, input_scale: Tensor | None = None
                (p["quant_chunk"], p["block"], triton.next_power_of_2(p["amax_programs"]), True, *_CONSTANTS),
                p["warps"])
     return q, scale
+
+
+def static_input_scale(input_scale, device: torch.device) -> Tensor:
+    """The FP32 () static scale that the code kernel reads through a raw pointer: a plain data-bearing tensor on
+    ``device`` with its natural 4-byte alignment. A lazy neg or conj view, or an unaligned scalar, is copied to
+    fresh storage; an ordinary scale is read in place (metadata checks only)."""
+    if not (_readable(input_scale) and input_scale.dtype == torch.float32 and input_scale.numel() == 1
+            and input_scale.device == device):
+        raise ValueError("the static FP8 mode needs an FP32 scalar input scale on the input's device")
+    scale = _resolved(input_scale)
+    if not _plain(scale):
+        raise ValueError("the static FP8 input scale must be a plain dense tensor (no Tensor subclass)")
+    scale = scale.reshape(())
+    return scale if scale.data_ptr() % 4 == 0 else scale.clone()
 
 
 # ======================================================================================
@@ -296,9 +340,13 @@ def quantize_activation_ref(x2: Tensor, mode: str, input_scale: Tensor | None = 
 
 
 def quantize_weight(W: Tensor, rowwise: bool) -> tuple[Tensor, Tensor]:
-    """E4M3 codes (N, K) of ``W`` and its FP32 scale ((N,) per output row, or () per tensor)."""
+    """E4M3 codes (N, K) of ``W`` and its FP32 scale ((N,) per output row, or () per tensor). An empty row or
+    weight gets the floor scale (as an all-zero one)."""
     w = W.detach().float()
-    scale = scale_of(w.abs().amax(dim=1)) if rowwise else scale_of(w.abs().amax())
+    if rowwise:
+        scale = scale_of(w.abs().amax(dim=1) if w.shape[1] else w.new_zeros(w.shape[0]))
+    else:
+        scale = scale_of(w.abs().amax() if w.numel() else w.new_zeros(()))
     return codes_of(w, scale[:, None] if rowwise else scale), scale
 
 
@@ -320,9 +368,23 @@ def _resolved(t: Tensor) -> Tensor:
     return t.resolve_neg().resolve_conj()
 
 
+def _readable(t) -> bool:
+    """A strided ``Tensor`` with storage (any subclass; not meta, sparse or nested): its values can be copied."""
+    return (isinstance(t, Tensor) and not getattr(t, "is_nested", False) and t.layout == torch.strided
+            and not t.is_meta)
+
+
 def _plain(t) -> bool:
-    """A plain dense ``Tensor`` (no subclass, strided, no conj or neg bit)."""
-    return type(t) is Tensor and t.layout == torch.strided and not t.is_conj() and not t.is_neg()
+    """A plain dense ``Tensor`` with storage (no subclass, strided, not meta or nested, no conj or neg bit)."""
+    return type(t) is Tensor and _readable(t) and not t.is_conj() and not t.is_neg()
+
+
+def _source(t, what: str) -> Tensor:
+    """A constructor input as a plain tensor (a subclass is unwrapped, a lazy neg or conj view resolved)."""
+    if not _readable(t):
+        raise ValueError(f"FP8Linear needs a strided {what} tensor with storage (not meta, sparse or nested)")
+    t = t.detach()
+    return _resolved(t if type(t) is Tensor else t.as_subclass(Tensor))
 
 
 _LOAD_STATE_DICT = nn.Module.load_state_dict.__code__
@@ -342,14 +404,19 @@ def _requested_strict() -> bool:
 
 
 def _span(t: Tensor) -> tuple:
-    """(device, first byte, end byte) of the storage a dense tensor reads (metadata only)."""
-    start = t.data_ptr()
-    return t.device, start, start + t.numel() * t.element_size()
+    """(device, first byte, end byte) of the storage a strided tensor can read, from its sizes and strides
+    (metadata only; a padded or transposed view spans more than ``numel`` elements)."""
+    low = high = 0
+    for size, stride in zip(t.shape, t.stride()):
+        reach = (size - 1) * stride
+        low, high = (low + reach, high) if reach < 0 else (low, high + reach)
+    start, size = t.data_ptr(), t.element_size()
+    return t.device, start + low * size, start + (high + 1) * size
 
 
-def _overlap(a: Tensor, b: Tensor) -> bool:
-    """Two non-empty tensors read overlapping bytes of one device (metadata only)."""
-    if a.numel() == 0 or b.numel() == 0:
+def _overlap(a, b) -> bool:
+    """Two non-empty tensors with storage can read overlapping bytes of one device (metadata only)."""
+    if not (_readable(a) and _readable(b)) or a.numel() == 0 or b.numel() == 0:
         return False
     (da, sa, ea), (db, sb, eb) = _span(a), _span(b)
     return da == db and sa < eb and sb < ea
@@ -363,15 +430,28 @@ def _row_major_stride(shape: tuple) -> tuple:
     return tuple(reversed(out))
 
 
+def _dtype_preserving(fn, t: Tensor) -> Tensor:
+    """``fn(t)`` for an FP32 scale: a storage or device operation (``.to(device)``, ``share_memory_()``,
+    ``to_empty``) applies as it is; a dtype cast (``.half()``, ``.to(torch.bfloat16)``) only moves the FP32 values
+    to the device it targets. ``fn`` is probed on an empty tensor first, so the scale is never cast."""
+    probe = fn(t.new_empty(0))
+    return fn(t) if probe.dtype == t.dtype else t.to(probe.device)
+
+
 class FP8Linear(nn.Module):
     """W8A8 ``float8_e4m3fn`` linear layer: ``forward(x) = Q(x) Q(W)^T`` on the FP8 tensor cores (BF16 out)."""
 
     _FP32_BUFFERS = ("weight_scale", "input_scale")
+    _NAMES = ("weight_bytes", *_FP32_BUFFERS)
 
     def __init__(self, weight_codes: Tensor, weight_scale: Tensor, *, mode: str, input_scale: Tensor | None = None,
                  out_dtype: torch.dtype = OUT_DTYPE):
         super().__init__()
         self.mode = _mode(mode)
+        weight_codes, weight_scale = _source(weight_codes, "weight code"), _source(weight_scale, "weight scale")
+        input_scale = None if input_scale is None else _source(input_scale, "input scale")
+        if weight_codes.dim() != 2:
+            raise ValueError(f"FP8Linear needs (N, K) weight codes, not {tuple(weight_codes.shape)}")
         N, K = weight_codes.shape
         if K % 16 or N % 16:
             raise ValueError(f"the FP8 GEMM needs K and N to be multiples of 16, not ({N}, {K})")
@@ -382,13 +462,14 @@ class FP8Linear(nn.Module):
         if (mode in STATIC_MODES) != (input_scale is not None):
             raise ValueError(f"{mode} {'needs' if mode in STATIC_MODES else 'has no'} input scale")
         self.in_features, self.out_features, self.out_dtype = K, N, out_dtype
-        self.register_buffer("weight_bytes", _resolved(weight_codes.detach()).view(torch.uint8).contiguous().clone())
+        self.register_buffer("weight_bytes", weight_codes.view(torch.uint8).contiguous().clone())
         device = self.weight_bytes.device
         want = self._shapes()["weight_scale"]
-        self.register_buffer("weight_scale", _resolved(weight_scale.detach()).float().reshape(want).to(device)
-                             .contiguous().clone())
+        self.register_buffer("weight_scale", weight_scale.float().reshape(want).to(device).contiguous().clone())
         self.register_buffer("input_scale", None if input_scale is None else
-                             _resolved(input_scale.detach()).float().reshape(()).to(device).contiguous().clone())
+                             input_scale.float().reshape(()).to(device).contiguous().clone())
+        if not self.buffers_valid():
+            raise ValueError("FP8Linear: the constructed buffers are not the layout the kernels read")
 
     @classmethod
     def from_weight(cls, W: Tensor, mode: str, input_scale: Tensor | None = None, **kwargs) -> "FP8Linear":
@@ -434,18 +515,27 @@ class FP8Linear(nn.Module):
                 and t.is_contiguous() and t.stride() == _row_major_stride(shape)
                 and t.data_ptr() % self._alignment(name, shape) == 0)
 
+    def _registered(self, name: str) -> bool:
+        """``name`` lives in ``_buffers`` only (a persistent buffer): no attribute, ``Parameter`` or child module of
+        that name hides or replaces it in attribute lookup or in the state dict."""
+        return (name in self._buffers and name not in self.__dict__ and name not in self._parameters
+                and name not in self._modules and name not in self._non_persistent_buffers_set)
+
     def _healthy(self, name: str, shape: tuple, device: torch.device | None, writable: bool = False) -> bool:
         """The buffer is a plain contiguous row-major aligned tensor of the expected dtype and shape on ``device``,
         registered and not shadowed. ``writable``: also not an inference tensor (``load_state_dict`` copies
         into it outside inference mode)."""
         t = self._buffers.get(name)
-        return (self._layout_ok(name, t, shape) and not (writable and t.is_inference())
-                and name not in self.__dict__ and (device is None or t.device == device))
+        return (self._layout_ok(name, t, shape) and not (writable and t.is_inference()) and self._registered(name)
+                and (device is None or t.device == device))
 
     def buffers_valid(self, device: torch.device | None = None) -> bool:
-        """Every buffer is the plain contiguous row-major aligned tensor that the kernels read, on one device
-        (``device`` when given), no two buffers overlap, a static layer has its input scale and a dynamic layer
-        has none (no buffer and no attribute)."""
+        """The mode is one of ``MODES``; every buffer is the plain contiguous row-major aligned tensor that the
+        kernels read, on one device (``device`` when given), registered as a buffer only (no attribute,
+        ``Parameter`` or child module under its name); no two buffers overlap; a static layer has its input scale
+        and a dynamic layer has the empty ``input_scale`` slot (``None``) and nothing else under that name."""
+        if self.__dict__.get("mode") not in MODES:
+            return False
         weight = self._buffers.get("weight_bytes")
         if not _plain(weight):
             return False
@@ -453,8 +543,8 @@ class FP8Linear(nn.Module):
         shapes = self._shapes()
         if any(not self._healthy(n, s, device) for n, s in shapes.items()):
             return False
-        if self.mode not in STATIC_MODES and (self._buffers.get("input_scale") is not None
-                                              or "input_scale" in self.__dict__):
+        if self.mode not in STATIC_MODES and not (self._registered("input_scale")
+                                                  and self._buffers["input_scale"] is None):
             return False
         held = [self._buffers[n] for n in shapes]
         return not any(_overlap(a, b) for i, a in enumerate(held) for b in held[i + 1:])
@@ -466,103 +556,156 @@ class FP8Linear(nn.Module):
                                f"expected dtype and shape on {device} (reload the state dict to rebuild it)")
 
     def _apply(self, fn, recurse=True):
-        # ``model.to(torch.bfloat16)`` must not cast the FP32 scales: hold them out of ``fn`` and follow the
-        # device of the (never dtype-cast) uint8 weight bytes.
-        held = {n: self._buffers.pop(n) for n in self._FP32_BUFFERS if self._buffers.get(n) is not None}
+        # ``model.to(torch.bfloat16)`` must not cast the FP32 scales, while device and storage operations
+        # (``.to(device)``, ``share_memory_()``, ``to_empty``) apply to them as to the uint8 weight bytes. A failed
+        # conversion restores every registration.
+        scales = {id(t) for n in self._FP32_BUFFERS if isinstance(t := self._buffers.get(n), Tensor)}
+        saved = dict(self._buffers), dict(self._parameters)
         try:
-            super()._apply(fn, recurse)
-        finally:
-            for name, value in held.items():
-                self._buffers[name] = value.to(self.weight_bytes.device)
-        return self
+            return super()._apply(lambda t: _dtype_preserving(fn, t) if id(t) in scales else fn(t), recurse)
+        except BaseException:
+            for registry, held in zip((self._buffers, self._parameters), saved):
+                registry.clear()
+                registry.update(held)
+            raise
 
     def _device(self, incoming: dict) -> torch.device:
-        """The layer's device: ``weight_bytes``, else a surviving scale, else the incoming tensors, else the CPU."""
-        for name in ("weight_bytes", *self._FP32_BUFFERS):
-            t = self._buffers.get(name)
-            if isinstance(t, Tensor):
+        """The layer's device: that of ``weight_bytes``, else of a surviving scale, else of the incoming tensors,
+        else the CPU (a meta, sparse or nested tensor has no storage to follow)."""
+        shapes = self._shapes()
+        names = ("weight_bytes", *(n for n in self._FP32_BUFFERS if n in shapes))
+        for t in (*(self._buffers.get(n) for n in names), *incoming.values()):
+            if _readable(t):
                 return t.device
-        return next((t.device for t in incoming.values()), torch.device("cpu"))
+        return torch.device("cpu")
 
-    def _repair(self, incoming: dict | None = None, assign: bool = False) -> None:
-        """Replace every buffer that cannot be written in place, or that overlaps another buffer, by a fresh
-        contiguous tensor (same values when they fit) on the layer's device; healthy buffers keep their storage.
-        ``assign``: the ``incoming`` buffers (validated by ``_load_from_state_dict``) are installed as they are
-        and set the device. A dynamic layer drops any ``input_scale``."""
-        incoming = incoming or {}
-        if self.mode not in STATIC_MODES:
-            self.__dict__.pop("input_scale", None)
-            self._buffers["input_scale"] = None
+    def _surviving(self, name: str):
+        """The current values of a buffer that a load does not replace: the tensor in ``_buffers``, else one a
+        ``Parameter`` or attribute holds under the name (``None`` when nothing readable is there)."""
+        for registry in (self._buffers, self._parameters, self.__dict__):
+            t = registry.get(name)
+            if _readable(t):
+                return t
+        return None
+
+    def _plan(self, incoming: dict, assign: bool, where: str) -> tuple[dict, dict, torch.device]:
+        """The complete buffer set after a load, decided before any change: ``final`` maps every buffer to the
+        tensor it keeps or is assigned (``None``: fresh storage on the device) and ``sources`` to the values
+        copied into it. Raises ``ValueError`` when the set cannot be built value for value."""
+        shapes = self._shapes()
         device = next(iter(incoming.values())).device if assign and incoming else self._device(incoming)
-        kept = []
-        for name, shape in self._shapes().items():
-            self.__dict__.pop(name, None)
-            if assign and name in incoming:
-                self._buffers[name] = incoming[name]
-                kept.append(incoming[name])
+        final = {n: incoming[n] for n in shapes if assign and n in incoming}
+        sources = {}
+        for name, shape in shapes.items():
+            if name in final:
                 continue
             current = self._buffers.get(name)
-            if self._healthy(name, shape, device, writable=True) and not any(_overlap(current, k) for k in kept):
-                kept.append(current)
-                continue
-            fresh = torch.zeros(shape, dtype=self._dtype(name), device=device)
-            if isinstance(current, Tensor) and current.dtype == fresh.dtype and current.numel() == fresh.numel():
-                fresh.copy_(current.detach().as_subclass(Tensor).reshape(shape))
-            self._buffers.pop(name, None)
-            self.register_buffer(name, fresh)
-            kept.append(fresh)
+            keep = (self._healthy(name, shape, device, writable=True)
+                    and not any(_overlap(current, t) for t in final.values() if t is not None))
+            final[name] = current if keep else None
+            if name in incoming:
+                sources[name] = incoming[name]
+            elif not keep:  # an omitted key (strict=False): rebuild the current values in fresh storage
+                old = self._surviving(name)
+                if old is None or old.dtype != self._dtype(name) or old.numel() != math.prod(shape):
+                    raise ValueError(f"{where}: {name} is not in the state dict and its current buffer cannot be "
+                                     "rebuilt value for value (missing, meta, sparse, nested, or another dtype or "
+                                     "size); load a state dict that holds it")
+                sources[name] = old.detach().reshape(shape)
+        if assign:
+            kept = [self._surviving(n) for n in shapes if n not in incoming]
+            if any(_overlap(incoming[n], k) for n in incoming for k in kept):
+                raise ValueError(f"{where}: assign=True would install a buffer that shares storage with a buffer "
+                                 "the load keeps; load with assign=False to copy it")
+        return final, sources, device
+
+    def _commit(self, final: dict, sources: dict, device: torch.device) -> None:
+        """Install a ``_plan``: copy the sources (a source that overlaps a kept buffer is copied aside first, so a
+        swap of two buffers loads both), then register every buffer under its name only. A dynamic layer keeps the
+        empty ``input_scale`` slot."""
+        shapes = self._shapes()
+        kept = [t for t in final.values() if t is not None]
+        sources = {n: s.detach().clone() if any(_overlap(s, k) for k in kept) else s for n, s in sources.items()}
+        staged = {n: torch.empty(s, dtype=self._dtype(n), device=device) if final[n] is None else final[n]
+                  for n, s in shapes.items()}
+        order = sorted(sources, key=lambda n: final[n] is not None)  # fresh storage first, live buffers last
+        with torch.no_grad():
+            for name in order:
+                staged[name].copy_(sources[name])
+        for name in self._NAMES:
+            self.__dict__.pop(name, None)
+            self._parameters.pop(name, None)
+            self._modules.pop(name, None)
+            self._non_persistent_buffers_set.discard(name)
+        self._buffers.update(staged)
+        if self.mode not in STATIC_MODES:
+            self._buffers["input_scale"] = None
 
     def _load_from_state_dict(self, state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys,
                               error_msgs):
-        """The ``load_state_dict`` contract of the module docstring: validate every key first, then (strict)
-        refuse an incompatible schema without any change, else repair and load the present expected keys."""
+        """The ``load_state_dict`` contract of the module docstring: run the load pre-hooks, validate every key,
+        then (strict) refuse an incompatible schema without any change, else plan the complete buffer set and
+        install it."""
+        for hook in self._load_state_dict_pre_hooks.values():  # as nn.Module: a hook may migrate old keys first
+            hook(state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs)
+        _mode(self.mode)
+        where = f"FP8Linear ({self.mode}) at {prefix!r}"
         assign = bool(local_metadata.get("assign_to_params_buffers", False))
         shapes = self._shapes()
         incoming = {n: state_dict[prefix + n] for n in shapes if prefix + n in state_dict}
         for name, value in incoming.items():
             shape = shapes[name]
+            if isinstance(value, Tensor) and not _readable(value):  # checked first: a nested tensor has no shape
+                raise ValueError(f"{where}: {name} is a meta, sparse or nested tensor (no values to load)")
             if not isinstance(value, Tensor) or value.dtype != self._dtype(name) or tuple(value.shape) != shape:
-                raise ValueError(f"FP8Linear ({self.mode}) at {prefix!r}: {name} must be {self._dtype(name)} "
-                                 f"{shape}, not {getattr(value, 'dtype', type(value))} "
-                                 f"{tuple(getattr(value, 'shape', ()))} (no silent cast of FP8 bytes or scales)")
+                raise ValueError(f"{where}: {name} must be {self._dtype(name)} {shape}, not "
+                                 f"{getattr(value, 'dtype', type(value))} {tuple(getattr(value, 'shape', ()))} "
+                                 "(no silent cast of FP8 bytes or scales)")
         if assign:
             values = list(incoming.values())
             bad = [n for n, v in incoming.items() if not self._layout_ok(n, v, shapes[n])]
             if bad or len({v.device for v in values}) > 1 or any(
                     _overlap(a, b) for i, a in enumerate(values) for b in values[i + 1:]):
-                raise ValueError(f"FP8Linear ({self.mode}) at {prefix!r}: assign=True needs plain contiguous "
-                                 f"row-major, aligned, non-overlapping buffers on one device (not {bad or 'these'}); "
-                                 "load with assign=False to copy them")
-        missing = [prefix + n for n in shapes if n not in incoming]
+                raise ValueError(f"{where}: assign=True needs plain contiguous row-major, aligned, non-overlapping "
+                                 f"buffers on one device (not {bad or 'these'}); load with assign=False to copy them")
         extra = prefix + nn.modules.module._EXTRA_STATE_KEY_SUFFIX
-        unexpected = [k for k in state_dict if k.startswith(prefix) and k != extra
-                      and k[len(prefix):].split(".", 1)[0] not in (*shapes, *self._modules)]
+        has_extra = type(self).set_extra_state is not nn.Module.set_extra_state
+
+        def expected(key: str) -> bool:  # the key rule of nn.Module._load_from_state_dict
+            if key == extra:
+                return has_extra
+            local = key[len(prefix):]
+            head, dot, _ = local.partition(".")
+            return head in self._modules if dot else local in shapes
+
+        missing = [prefix + n for n in shapes if n not in incoming] + (
+            [extra] if has_extra and extra not in state_dict else [])
+        unexpected = [k for k in state_dict if k.startswith(prefix) and not expected(k)]
         if missing or unexpected:
             missing_keys.extend(missing)
             unexpected_keys.extend(unexpected)
             if strict and _requested_strict():  # load_state_dict raises; nothing has changed
                 return
-        self._repair(incoming, assign)
-        # The repaired buffers match ``shapes``: the base loader copies (or assigns) the present keys; its own
-        # strict key checks find nothing more.
-        super()._load_from_state_dict({prefix + n: v for n, v in incoming.items()}, prefix, local_metadata, False,
-                                      missing_keys, unexpected_keys, error_msgs)
+        self._commit(*self._plan(incoming, assign, where))
+        if has_extra and extra in state_dict:
+            self.set_extra_state(state_dict[extra])
 
     def quantize_input(self, x2: Tensor) -> tuple[Tensor, Tensor]:
         return quantize_activation(x2, self.mode, self.input_scale)
 
     def forward(self, x: Tensor) -> Tensor:
         # Metadata guards first: a reshape of a non-contiguous input would copy before a damaged layer is refused.
-        if not x.is_cuda or x.dtype not in INPUT_DTYPES:
+        if not isinstance(x, Tensor) or not x.is_cuda or x.dtype not in INPUT_DTYPES:
             raise ValueError("FP8Linear needs a CUDA float32, bfloat16 or float16 input")
         if x.dim() < 1 or x.shape[-1] != self.in_features:
             raise ValueError(f"FP8Linear needs an input of shape (..., {self.in_features}), not {tuple(x.shape)}")
         self._check(x.device)
         x = _resolved(x)
         lead = x.shape[:-1]
-        x2 = x.reshape(-1, self.in_features)
-        if x2.shape[0] == 0:
-            return x.new_empty(*lead, self.out_features, dtype=self.out_dtype)
+        rows = math.prod(lead)
+        if rows == 0 or self.in_features == 0 or self.out_features == 0:  # an empty sum: zeros, no GEMM
+            return x.new_zeros((*lead, self.out_features), dtype=self.out_dtype)
+        x2 = x.reshape(rows, self.in_features)
         if not x2.is_contiguous():
             x2 = x2.contiguous()
         a, scale_a = quantize_activation(x2, self.mode, self.input_scale)
@@ -576,28 +719,30 @@ class FP8Linear(nn.Module):
 
 class EmulatedFP8Linear(nn.Module):
     """FP32 emulation of an ``FP8Linear``: the same codes and scales (PyTorch reference quantizer), an FP32
-    GEMM of the dequantized operands, rounded to the layer's output dtype; no FP8 hardware."""
+    GEMM of the dequantized operands, rounded to the layer's output dtype; no FP8 hardware. The dequantized
+    weight is computed from ``layer`` at every call, so a later ``layer.load_state_dict`` is followed."""
 
     def __init__(self, layer: FP8Linear):
         super().__init__()
         self.layer = layer
-        self.register_buffer("weight_values", dequantized(layer.weight_fp8, layer.weight_scale, layer.rowwise))
 
-    def _apply(self, fn, recurse=True):
-        held = self._buffers.pop("weight_values")
-        try:
-            super()._apply(fn, recurse)
-        finally:
-            self._buffers["weight_values"] = held.to(self.layer.weight_bytes.device)
-        return self
+    @property
+    def weight_values(self) -> Tensor:
+        """FP32 (N, K) dequantized weight of the current ``layer`` buffers."""
+        return dequantized(self.layer.weight_fp8, self.layer.weight_scale, self.layer.rowwise)
 
     def forward(self, x: Tensor) -> Tensor:
+        layer = self.layer
+        if not isinstance(x, Tensor) or x.dim() < 1 or x.shape[-1] != layer.in_features:
+            raise ValueError(f"EmulatedFP8Linear needs an input of shape (..., {layer.in_features}), not "
+                             f"{tuple(getattr(x, 'shape', ()))}")
+        layer._check(x.device)
         lead = x.shape[:-1]
         with torch.autocast(device_type=x.device.type, enabled=False):
-            x2 = x.reshape(-1, self.layer.in_features)
-            codes, scale = quantize_activation_ref(x2, self.layer.mode, self.layer.input_scale)
-            values = dequantized(codes, scale, self.layer.rowwise)
-            return (values @ self.weight_values.T).to(self.layer.out_dtype).reshape(*lead, -1)
+            x2 = x.reshape(math.prod(lead), layer.in_features)
+            codes, scale = quantize_activation_ref(x2, layer.mode, layer.input_scale)
+            values = dequantized(codes, scale, layer.rowwise)
+            return (values @ self.weight_values.T).to(layer.out_dtype).reshape(*lead, layer.out_features)
 
 
 # ======================================================================================
@@ -606,7 +751,7 @@ class EmulatedFP8Linear(nn.Module):
 def fp8_layers(linears: dict[str, nn.Linear], mode: str, input_scales: dict[str, Tensor] | None = None) -> dict:
     """``blocks.i.kind`` -> ``FP8Linear`` of every BF16 linear (static mode: its calibrated input scale)."""
     static = _mode(mode) in STATIC_MODES
-    if static and (input_scales is None or set(input_scales) < set(linears)):
+    if static and (input_scales is None or not set(linears) <= set(input_scales)):
         raise ValueError("the static FP8 mode needs an input scale for every layer")
     return {n: FP8Linear.from_linear(m, mode, input_scales[n] if static else None) for n, m in linears.items()}
 
@@ -665,4 +810,4 @@ __all__ = ["FP8Linear", "EmulatedFP8Linear", "quantize_activation", "quantize_ac
            "static_scale", "dequantized", "scale_of", "codes_of", "fp8_layers", "calibrate_input_amax",
            "module_census", "quantizer_plan", "row_plan", "tensor_plan", "MODES", "ROWWISE", "TENSOR_DYN",
            "TENSOR_STATIC", "FP8", "FP8_MAX", "MIN_AMAX", "KERNEL_NAMES", "KERNELS_PER_MODE", "CENSUS_KEYS",
-           "GEMM_ALIGNMENT"]
+           "GEMM_ALIGNMENT", "static_input_scale"]

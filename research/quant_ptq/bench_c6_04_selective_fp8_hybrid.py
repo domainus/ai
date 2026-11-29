@@ -27,15 +27,23 @@ FP32 cross entropy of its logits over the disjoint windows of the split (``bench
 Data access. At startup ``Shards(verify=True)`` hashes and validates every shard file on disk, test.bin included
 (SHA-256, token range, document boundaries), and the driver maps train, val and test before it builds the
 ``SplitLedger``. The ledger locks test.bin from model scoring and from the mode selection until the val.bin-only
-freeze of the primary FP8 mode; the access log records that unlock, not a first filesystem read. The log is
-cumulative over canonical attempts: a canonical run starts only when it holds the opening of every superseded run
-(``SUPERSEDED_RECEIPTS``), so the result lists them as earlier openings.
+freeze of the primary FP8 mode; the access log records that scoring unlock, not a first filesystem read. The log
+is cumulative over canonical attempts: a canonical run starts only when the log is exactly the openings of the
+superseded run (``SUPERSEDED_RECEIPTS``) and of the aborted attempt (``ABORTED_OPENINGS``: 55b784a unlocked test.bin
+scoring and printed test summaries before it was stopped), byte for byte (526 bytes, SHA-256 pinned). The append of
+its own line repeats that check under an exclusive file lock, and the result lists both as earlier openings in log
+order.
 
 Schema v2 supersedes the v1 result after the GPT 6.2 Astra audit (``SUPERSEDED_RECEIPTS``): ``fp8_blackwell``
 checks GEMM operand alignment and buffer overlap, loads a state dict atomically across modes, resolves lazy neg
 views, rejects unusable assigned layouts and guards before any reshape; the validator checks the GPTQ digests
 against the pinned C6-03 result, the raw Part A CUPTI profiles (full kernel names) with the allowed kernel kinds
-of every method, the metric domains, the calibration record and the split-read invariants.
+of every method, the metric domains, the calibration record and the split-read invariants. Commit 1b of schema v2
+(the GPT 6.2 Astra pre-regeneration audit) adds the aborted-opening receipt, layer-local atomic loads that plan the
+whole buffer set (aliasing, meta and sparse tensors, exact PyTorch key rules, pre-hooks, extra state), dtype-safe
+storage and device conversions, empty-axis contracts, and validator checks of every recorded field (Part C weights,
+probes, kernel identities, sampling-unit counts, the pinned BF16 baselines, environment, telemetry, memory, data,
+exact split reads, calibration draws, checkpoint paths and the producer's pinned inputs).
 
 ``cycle6_c6_04*.json`` is reserved: only the canonical protocol, on an idle sm_120+ device, from a clean committed
 tree, in this checkout, may write it, once (atomic no-replace publication). The producer commit must not contain it.
@@ -53,9 +61,12 @@ from __future__ import annotations
 
 import argparse
 import copy
+import fcntl
 import fnmatch
 import functools
+import gc
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -67,6 +78,7 @@ from dataclasses import asdict
 from datetime import timedelta
 from pathlib import Path
 
+import numpy as np
 import torch
 from torch import Tensor
 
@@ -130,12 +142,36 @@ SUPERSEDED_RECEIPTS = (
                "record and negative split reads (MEDIUM 5); the caveat said test.bin was not opened before the "
                "freeze, while Shards(verify=True) hashes it at startup. Schema v2 fixes these and repeats the run."},
 )
+# Canonical attempts that unlocked test.bin scoring and stopped before a result, in log order after the superseded
+# runs. A canonical result lists their openings after those of ``SUPERSEDED_RECEIPTS`` (``prior_openings``); the raw
+# log prefix through the last of them and each transcript are pinned by SHA-256.
+ABORTED_OPENINGS = (
+    {"schema_version": "cycle6_c6_04.v2",
+     "status": "aborted_after_test_scoring_began",
+     "producer_sha": "55b784aaf51ee88b656d13ca64572726ec4b3421",
+     "test_opening": {"git_sha": "55b784aaf51ee88b656d13ca64572726ec4b3421", "run_config_hash": "5940af583272fa38",
+                      "timestamp": "2026-11-29T08:00:55-0700",
+                      "schedules_sha256": "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216",
+                      "primary_fp8_mode": "fp8_rowwise_dyn"},
+     "access_log_prefix_lines": 2,
+     "access_log_prefix_sha256": "aea9b74824d26f08ab274079458561811a0598c4f5ffe05465374abe7a639f66",
+     "transcript": "artifacts/c6_04_canonical_55b784a.log",
+     "transcript_sha256": "4f4266a6ee1807096d5d20a4aee4af47c4fe861f267e1ef1d325567d74f478fe"},
+)
+# What each aborted attempt printed after its unlock (its transcript), for the study-history caveat.
+ABORTED_EXPOSURE = {
+    "55b784aaf51ee88b656d13ca64572726ec4b3421":
+        "test-score summaries for 50m seeds 1-3 and 120m seed 1 (BF16 and primary-mode FP8 test delta NLLs of "
+        "had_b16_gptq and the all_fp8 test delta NLL), with the completed 50m Part C session and the profiling "
+        "after it",
+}
 DATA_REPO_PATH = c603.DATA_REPO_PATH
 TEST_ACCESS_LOG_REPO_PATH = "artifacts/c6_04_test_access_log.jsonl"
 SHAKEDOWN_TEST_ACCESS_LOG = "<output>.work/c6_04_test_access_log.jsonl"
 ROLES = {"calibration": "train", "static_scales": "train", "fp8_static_scales": "train", "timing_tokens": "train",
          "fp8_mode_selection": "val", "evaluation": "test", "schedules": "c6_03 (frozen on val.bin)"}
 TOL = 1e-9
+BUTTERFLY_LR = inspect.signature(q.fit_butterfly).parameters["lr"].default  # rq.make_rotation passes no lr
 N_SEEDS = 3
 SIGN_FLIP_MIN_P = 2 / 2 ** N_SEEDS
 SPLITS = ("val", "test")
@@ -180,6 +216,11 @@ PART_C_DESIGN = (
     "primary FP8 mode. Trained models: the scored seed-1 checkpoint, its GPTQ NVFP4 layers and its FP8 layers (static "
     "scales from train.bin windows), on train.bin windows. Embedding, norms, attention and the tied head stay BF16.")
 TIMING_TOKENS = c603.TIMING_TOKENS
+PART_A_DESIGN = (
+    "CUDA graphs of one call per method, Williams-balanced orders, CUDA events, mean of `iters` flushed samples per "
+    "round, 4x L2 flush before every sample, median over rounds. FP8 modes are fp8_blackwell.FP8Linear on the C6-02 "
+    "inputs (static scale: the amax of the timed input); fp8_gemm_only_* time torch._scaled_mm on pre-quantized "
+    "operands; nvfp4_* are the C6-02 FastNVFP4Linear paths with the C6-02 static global scale.")
 
 CANONICAL = {
     "device": "cuda", "seed": 1, "seeds": [1, 2, 3], "data": "real_text",
@@ -396,9 +437,53 @@ def kernel_counts(forward, tokens: Tensor) -> dict:
     return dict(sorted(counts.items()))
 
 
+def flush_kernels(flush: Tensor) -> dict:
+    """CUPTI launches of one ``flush.zero_()`` by full kernel name: the L2 flush that ``kernel_profile`` subtracts."""
+    torch.cuda.synchronize()
+    with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA]) as prof:
+        flush.zero_()
+        torch.cuda.synchronize()
+    counts = defaultdict(int)
+    for event in prof.events():
+        if event.device_type.name == "CUDA":
+            counts[event.name] += 1
+    if not counts:
+        raise RuntimeError("CUPTI recorded no kernel of the L2 flush (prime CUPTI before any CPU-only profiler session)")
+    return dict(counts)
+
+
+def profile_entries(events, flush_launches: dict, reps: int) -> dict:
+    """Per full kernel name of ``reps`` profiled (flush, replay) iterations: the mean device time per replay, the
+    CUPTI ``count``, ``launches = count / reps`` and the kind, with exactly the ``reps`` flushes taken out. Each
+    flush kernel must appear at least ``reps`` times its launches per flush; its count drops by that number and its
+    device time in proportion, so a kernel of the same name that the replayed method launches (a fill, say) stays
+    in the profile."""
+    totals, counts = defaultdict(float), defaultdict(int)
+    for event in events:
+        if event.device_type.name == "CUDA":
+            key = event.name  # the full name: a truncated CUTLASS name can lose its E4M3 operand
+            totals[key] += event.device_time
+            counts[key] += 1
+    for key, per_flush in flush_launches.items():
+        flushes = per_flush * reps
+        if counts.get(key, 0) < flushes:
+            raise RuntimeError(f"CUPTI recorded {counts.get(key, 0)} launches of the L2 flush kernel {key[:60]!r}, "
+                               f"fewer than the {flushes} flushes of the profiled loop")
+        left = counts[key] - flushes
+        if left:
+            totals[key], counts[key] = totals[key] * left / counts[key], left
+        else:
+            del totals[key], counts[key]
+    if not totals:
+        raise RuntimeError("CUPTI recorded no CUDA kernel (prime CUPTI before any CPU-only profiler session)")
+    return {k: {"us": totals[k] / reps, "launches": counts[k] / reps, "count": counts[k], "kind": kernel_kind(k)}
+            for k in sorted(totals)}
+
+
 def kernel_profile(replays: dict, flush: Tensor, reps: int) -> dict:
-    """``c602.kernel_profile`` keyed and classified on the full kernel name (``kernel_kind``): per kernel the mean
-    device time per replay, the CUPTI ``count`` over ``reps`` replays, ``launches = count / reps`` and its kind."""
+    """``c602.kernel_profile`` keyed and classified on the full kernel name (``kernel_kind``), with the L2 flushes
+    of the profiled loop attributed by name (``flush_kernels``) and subtracted (``profile_entries``)."""
+    per_flush = flush_kernels(flush)
     out = {}
     for name, replay in replays.items():
         torch.cuda.synchronize()
@@ -407,17 +492,7 @@ def kernel_profile(replays: dict, flush: Tensor, reps: int) -> dict:
                 flush.zero_()
                 replay()
             torch.cuda.synchronize()
-        totals, counts, kinds = defaultdict(float), defaultdict(int), {}
-        for event in prof.events():
-            if event.device_type.name == "CUDA" and "FillFunctor" not in event.name:  # drop the flush
-                key = event.name  # the full name: a truncated CUTLASS name can lose its E4M3 operand
-                totals[key] += event.device_time
-                counts[key] += 1
-                kinds[key] = kernel_kind(event.name)
-        if not totals:
-            raise RuntimeError("CUPTI recorded no CUDA kernel (prime CUPTI before any CPU-only profiler session)")
-        out[name] = {k: {"us": totals[k] / reps, "launches": counts[k] / reps, "count": counts[k], "kind": kinds[k]}
-                     for k in sorted(totals)}
+        out[name] = profile_entries(prof.events(), per_flush, reps)
     return out
 
 
@@ -755,12 +830,7 @@ def part_a(device, protocol: dict, flush: Tensor, log) -> dict:
     for M, N, K in pa["shapes"]:
         rows.append(part_a_shape(device, M, N, K, t, pa["squares"], flush, protocol["seed"], log))
         torch.cuda.empty_cache()
-    return {"design": "CUDA graphs of one call per method, Williams-balanced orders, CUDA events, mean of `iters` "
-                      "flushed samples per round, 4x L2 flush before every sample, median over rounds. FP8 modes are "
-                      "fp8_blackwell.FP8Linear on the C6-02 inputs (static scale: the amax of the timed input); "
-                      "fp8_gemm_only_* time torch._scaled_mm on pre-quantized operands; nvfp4_* are the C6-02 "
-                      "FastNVFP4Linear paths with the C6-02 static global scale.",
-            "l2_flush_bytes": flush.numel(), "shapes": rows, "summary": part_a_summary(rows)}
+    return {"design": PART_A_DESIGN, "l2_flush_bytes": flush.numel(), "shapes": rows, "summary": part_a_summary(rows)}
 
 
 def part_a_summary(rows: list[dict]) -> dict:
@@ -915,6 +985,7 @@ def timing_session(device, name: str, config, hyb: Hybrid, tokens: Tensor, sched
                 return m(tokens)
         return run
 
+    gc.collect()  # release the previous session's graphs before the allocator returns its blocks (not timed)
     torch.cuda.empty_cache()
     compiled = torch.compile(base)
     began = time.perf_counter()
@@ -1410,22 +1481,33 @@ def caveats(payload: dict) -> list[str]:
         + ", ".join(f"{n} {_fmt(v['aa_control_rel_diff'], 4)}" for n, v in s["part_c"].items()) + "). "
         + c603._timing_caveat(payload),
         *_pareto_caveats(payload),
-        "test.bin: Shards(verify=True) hashed and validated every shard file on disk, test.bin included, at startup, "
-        "and the driver mapped train, val and test before it built the SplitLedger. The ledger locked test.bin from "
-        "model scoring and from the mode selection until the primary FP8 mode was frozen after "
-        f"{payload['scoring_ledger']['frozen_after_val_scorings']} val.bin scorings ("
-        f"{payload['scoring_ledger']['split_reads_at_freeze']['test']} test reads before the freeze). This run's unlock "
-        f"is logged in {payload['data']['test_access']['log']} with "
-        f"{len(payload['data']['test_access']['prior_openings'])} earlier C6-04 opening(s). The same test.bin was opened "
-        f"by {len(payload['data']['test_access']['c6_03_openings'])} C6-03 runs before: the BF16-tier test NLLs were "
-        "known (and are reproduced here); the FP8-tier test NLLs were not.",
+        _test_access_caveat(payload),
         *_history_caveats(payload),
     ]
     return out
 
 
+def _test_access_caveat(payload: dict) -> str:
+    """How test.bin was read: the startup hashing (not a scoring read), the logged scoring unlock, and what earlier
+    openings had already shown."""
+    ledger, access = payload["scoring_ledger"], payload["data"]["test_access"]
+    prior = len(access["prior_openings"])
+    return (
+        "test.bin: Shards(verify=True) hashed and validated every shard file on disk, test.bin included, at startup, "
+        "and the driver mapped train, val and test before it built the SplitLedger; that hashing read no score. The "
+        "ledger locked test.bin from model scoring and from the mode selection until the primary FP8 mode was frozen "
+        f"after {ledger['frozen_after_val_scorings']} val.bin scorings ({ledger['split_reads_at_freeze']['test']} "
+        f"test reads before the freeze). This run's scoring unlock is logged in {access['log']} after {prior} earlier "
+        "C6-04 scoring unlock(s)"
+        + (" (the superseded and aborted runs of the study history): FP8-tier test.bin scores of these checkpoints "
+           "were therefore known before this run, and no rule, schedule or mode was changed from them" if prior else "")
+        + f". The same test.bin was scored by {len(access['c6_03_openings'])} C6-03 runs before: the BF16-tier test "
+        "NLLs were known (and are reproduced here).")
+
+
 def _history_caveats(payload: dict) -> list[str]:
-    """The superseded canonical results, and whether this run froze the same primary mode from val.bin."""
+    """The superseded canonical results and the aborted canonical attempts, and whether this run froze the same
+    primary mode from val.bin."""
     if not payload["canonical"]:
         return []
     primary, out = payload["fp8_mode_selection"]["primary"], []
@@ -1438,6 +1520,17 @@ def _history_caveats(payload: dict) -> list[str]:
             f"({r['audit_report']}). This run froze its primary FP8 mode again from val.bin with the same pre-declared "
             f"rule: {primary} ({'the same as' if primary == then else 'not'} the superseded {then}). The test.bin "
             "scores of the superseded run were known before this run; no rule, schedule or mode was changed from them.")
+    for r in payload["meta"]["aborted_openings"]:
+        o = r["test_opening"]
+        then = o["primary_fp8_mode"]
+        out.append(
+            f"Study history: the {r['schema_version']} canonical attempt of producer {r['producer_sha'][:7]} froze "
+            f"{then} on val.bin, unlocked test.bin scoring at {o['timestamp']} (line {r['access_log_prefix_lines']} of "
+            f"the test-access log) and exposed {ABORTED_EXPOSURE[r['producer_sha']]}, printed in {r['transcript']} "
+            f"(SHA-256 {r['transcript_sha256'][:12]}); it was stopped ({r['status']}) and published no canonical "
+            f"result. This run froze its primary FP8 mode again from val.bin with the same pre-declared rule: {primary} "
+            f"({'the same as' if primary == then else 'not'} the aborted {then}). No rule, schedule or mode was changed "
+            "from those test.bin summaries.")
     return out
 
 
@@ -1601,17 +1694,43 @@ def require_canonical_host(device, git: dict, output: Path) -> None:
     c603.require_canonical_host(device, git, output)
 
 
+def required_prior_openings() -> list[dict]:
+    """The test.bin openings that a canonical v2 run finds before its own, in log order: every superseded run,
+    then every aborted attempt."""
+    return [copy.deepcopy(r["test_opening"]) for r in (*SUPERSEDED_RECEIPTS, *ABORTED_OPENINGS)]
+
+
+def opening_prefix_bytes() -> bytes:
+    """The raw test-access log through the last aborted attempt: one ``json.dumps`` line per opening."""
+    return "".join(json.dumps(e) + "\n" for e in required_prior_openings()).encode()
+
+
+def _require_opening_prefix(raw: bytes, log_path: Path) -> None:
+    """``raw`` is exactly the pinned log prefix (``ABORTED_OPENINGS``: its line count and SHA-256), so no line is
+    missing, altered, swapped, repeated or already appended. Raises ``RuntimeError``."""
+    lines = raw.splitlines(keepends=True)
+    pins_hold = all(len(lines) >= r["access_log_prefix_lines"] and hashlib.sha256(
+        b"".join(lines[:r["access_log_prefix_lines"]])).hexdigest() == r["access_log_prefix_sha256"]
+        for r in ABORTED_OPENINGS)
+    if not (raw == opening_prefix_bytes() and pins_hold
+            and len(lines) == ABORTED_OPENINGS[-1]["access_log_prefix_lines"]):
+        names = [r["producer_sha"][:7] for r in (*SUPERSEDED_RECEIPTS, *ABORTED_OPENINGS)]
+        raise RuntimeError(
+            f"{log_path} must hold exactly the test.bin openings of the superseded and aborted runs {names} "
+            f"({ABORTED_OPENINGS[-1]['access_log_prefix_lines']} lines, SHA-256 "
+            f"{ABORTED_OPENINGS[-1]['access_log_prefix_sha256'][:12]}) and no later line before a canonical run")
+
+
 def require_superseded_openings(log_path: Path) -> None:
-    """A canonical run counts the superseded runs as earlier test.bin openings: the log must hold their lines."""
-    lines = [json.loads(line) for line in log_path.read_text().splitlines() if line.strip()] if log_path.is_file() else []
-    missing = [r["producer_sha"][:7] for r in SUPERSEDED_RECEIPTS if r["test_opening"] not in lines]
-    if missing:
-        raise RuntimeError(f"{log_path} does not hold the test.bin opening of the superseded run(s) {missing}: "
-                           "append their c6_04_test_access_log.jsonl lines before the canonical run")
+    """A canonical run counts the superseded and the aborted runs as earlier test.bin openings: the log must be
+    exactly their lines, in order (the preflight; ``record_test_access`` repeats it under the file lock)."""
+    log_path = Path(log_path)
+    _require_opening_prefix(log_path.read_bytes() if log_path.is_file() else b"", log_path)
 
 
 def verify_superseded_receipts() -> dict:
-    """SHA-256 of each superseded result blob at its result commit, when git has that commit.
+    """Each superseded result blob at its result commit, when git has that commit: its SHA-256, and its own
+    ``meta.git_sha`` and ``data.test_access.this_opening`` against the receipt.
 
     Returns ``{"<commit>:<path>": "verified" | "absent"}``; raises ``ValueError`` on a mismatch.
     """
@@ -1624,44 +1743,122 @@ def verify_superseded_receipts() -> dict:
             continue
         _require(hashlib.sha256(blob.stdout).hexdigest() == r["result_sha256"],
                  f"{key}: SHA-256 differs from the superseded receipt")
+        result = json.loads(blob.stdout)
+        _require(_strict_equal(result["schema_version"], r["schema_version"])
+                 and _strict_equal(result["meta"]["git_sha"], r["producer_sha"])
+                 and _strict_equal(result["data"]["test_access"]["this_opening"], r["test_opening"]),
+                 f"{key}: the superseded result does not name the receipt's producer and test.bin opening")
         out[key] = "verified"
     return out
 
 
-def record_test_access(git: dict, cfg_hash: str, frozen_sha: str, primary: str, log_path: Path, label: str) -> dict:
+def verify_aborted_transcripts(transcript_paths: dict | None = None, default_dir: Path | None = None) -> dict:
+    """SHA-256 of the transcript of each aborted attempt (``ABORTED_OPENINGS``). ``transcript_paths`` maps a
+    producer SHA (full or 7-hex) to a file; otherwise the file is ``default_dir`` / its name, or its repo path.
+
+    Returns ``{"<producer>": "verified" | "absent"}``; raises ``ValueError`` on a mismatch.
+    """
+    out = {}
+    for r in ABORTED_OPENINGS:
+        sha = r["producer_sha"]
+        given = (transcript_paths or {}).get(sha, (transcript_paths or {}).get(sha[:7]))
+        path = Path(given) if given is not None else (
+            Path(default_dir) / Path(r["transcript"]).name if default_dir is not None else ROOT / r["transcript"])
+        if not path.is_file():
+            out[sha[:7]] = "absent"
+            continue
+        _require(c503.file_sha256(path) == r["transcript_sha256"],
+                 f"{path}: SHA-256 differs from the transcript receipt of the aborted run {sha[:7]}")
+        out[sha[:7]] = "verified"
+    return out
+
+
+def record_test_access(git: dict, cfg_hash: str, frozen_sha: str, primary: str, log_path: Path, label: str, *,
+                       canonical: bool = False) -> dict:
     """Append this run (its schedules and the frozen primary mode) to the test-access log when the ledger unlocks
-    test.bin for scoring (after the val.bin-only freeze; the shard files were hashed at startup)."""
+    test.bin for scoring (after the val.bin-only freeze; the shard files were hashed at startup). The read and the
+    append hold an exclusive ``flock``; a canonical run first checks again that the log is exactly the pinned
+    prefix (``require_superseded_openings``), so its line is the next one and the prefix bytes stay as they are."""
+    log_path = Path(log_path)
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    prior = [json.loads(line) for line in log_path.read_text().splitlines() if line.strip()] if log_path.exists() else []
-    entry = {"git_sha": git["git_sha"], "run_config_hash": cfg_hash, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-             "schedules_sha256": frozen_sha, "primary_fp8_mode": primary}
-    with log_path.open("a") as handle:
-        handle.write(json.dumps(entry) + "\n")
-        handle.flush()
-        os.fsync(handle.fileno())
+    with log_path.open("a+b") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            handle.seek(0)
+            raw = handle.read()
+            if canonical:
+                _require_opening_prefix(raw, log_path)
+            if raw and not raw.endswith(b"\n"):
+                raise RuntimeError(f"{log_path}: the last line is incomplete; refusing to append")
+            prior = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
+            entry = {"git_sha": git["git_sha"], "run_config_hash": cfg_hash,
+                     "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "schedules_sha256": frozen_sha,
+                     "primary_fp8_mode": primary}
+            handle.write((json.dumps(entry) + "\n").encode())
+            handle.flush()
+            os.fsync(handle.fileno())
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
     return {"log": label, "prior_openings": prior, "this_opening": entry, "c6_03_openings": None}
 
 
-def verify_external_evidence(payload: dict, *, log_path: Path | None = None, checkpoint_dirs: dict | None = None) -> dict:
-    """The retained files outside git: the test-access log (its lines up to and including this run's opening equal
-    ``data.test_access``) and the checkpoints (SHA-256 of each training record). Raises ``ValueError`` on a mismatch.
+def _checkpoint_path(directory, name) -> Path:
+    """``directory`` / ``name`` for a plain relative file name that stays inside ``directory`` (``ValueError``)."""
+    _require(isinstance(name, str) and name not in ("", ".", "..") and Path(name).name == name
+             and "/" not in name and "\\" not in name and not Path(name).is_absolute(),
+             f"checkpoint_file {name!r} must be a plain file name inside its checkpoint directory")
+    path = Path(directory) / name
+    _require(path.resolve().parent == Path(directory).resolve(),
+             f"{path}: the checkpoint resolves outside its checkpoint directory")
+    return path
 
-    Returns ``{"test_access_log": "verified" | "absent", "checkpoints": {"preset/seed": "verified" | "absent"}}``.
+
+def verify_external_evidence(payload: dict, *, log_path: Path | None = None, checkpoint_dirs: dict | None = None,
+                             transcript_paths: dict | None = None, transcript_path: Path | None = None) -> dict:
+    """The retained files outside git: the test-access log (its lines up to and including this run's opening equal
+    ``data.test_access``; only that prefix is parsed, so a later line cannot change an earlier verdict) and the
+    checkpoints (SHA-256 of each training record). A canonical result also verifies the superseded result blobs in
+    git (``verify_superseded_receipts``), the raw log prefix of every aborted attempt and its transcript
+    (``ABORTED_OPENINGS``; ``transcript_paths`` / ``transcript_path`` override the location, which is otherwise
+    next to a given ``log_path`` or the repo path). Raises ``ValueError`` on a mismatch.
+
+    Returns ``{"test_access_log": ..., "checkpoints": {"preset/seed": ...}}`` with ``"verified"`` or ``"absent"``
+    values, and for a canonical result ``"superseded_receipts"`` and ``"aborted_transcripts"`` as well.
     """
+    canonical = payload["canonical"] is True
+    custom_log = log_path is not None
     log_path = ROOT / TEST_ACCESS_LOG_REPO_PATH if log_path is None else Path(log_path)
     out = {"test_access_log": "absent", "checkpoints": {}}
+    if canonical:
+        if transcript_path is not None:
+            transcript_paths = {**(transcript_paths or {}), ABORTED_OPENINGS[-1]["producer_sha"]: transcript_path}
+        out["superseded_receipts"] = verify_superseded_receipts()
+        out["aborted_transcripts"] = verify_aborted_transcripts(transcript_paths,
+                                                                log_path.parent if custom_log else None)
     if log_path.is_file():
-        lines = [json.loads(line) for line in log_path.read_text().splitlines() if line.strip()]
         access = payload["data"]["test_access"]
         n = len(access["prior_openings"])
-        _require(lines[:n] == access["prior_openings"] and len(lines) > n and lines[n] == access["this_opening"],
+        raw = log_path.read_bytes().splitlines(keepends=True)
+        _require(len(raw) > n, f"{log_path}: the test-access log differs from data.test_access (too few lines)")
+        try:
+            lines = [json.loads(line) for line in raw[:n + 1]]
+        except ValueError:
+            raise ValueError(f"{log_path}: the test-access log differs from data.test_access (a line is not "
+                             "JSON)") from None
+        _require(lines[:n] == access["prior_openings"] and lines[n] == access["this_opening"],
                  f"{log_path}: the test-access log differs from data.test_access")
+        if canonical:
+            for r in ABORTED_OPENINGS:
+                k = r["access_log_prefix_lines"]
+                _require(n >= k and hashlib.sha256(b"".join(raw[:k])).hexdigest() == r["access_log_prefix_sha256"],
+                         f"{log_path}: the raw {k}-line test-access log prefix differs from the receipt of the "
+                         f"aborted run {r['producer_sha'][:7]}")
         out["test_access_log"] = "verified"
     for u in payload["units"]:
         default = payload["protocol"]["presets"][u["preset"]]["checkpoint_dir"]
         directory = (checkpoint_dirs or {}).get(u["preset"], ROOT / default if default else None)
-        path = None if directory is None else Path(directory) / u["training"]["checkpoint_file"]
         key = f"{u['preset']}/{u['seed']}"
+        path = None if directory is None else _checkpoint_path(directory, u["training"]["checkpoint_file"])
         if path is None or not path.is_file():
             out["checkpoints"][key] = "absent"
             continue
@@ -1669,6 +1866,19 @@ def verify_external_evidence(payload: dict, *, log_path: Path | None = None, che
                  f"{path}: SHA-256 differs from the training record")
         out["checkpoints"][key] = "verified"
     return out
+
+
+def external_evidence_complete(report: dict, payload: dict) -> bool:
+    """Every item of a ``verify_external_evidence`` report is verified (none absent), for every unit and (canonical)
+    every superseded receipt and aborted transcript."""
+    units = {f"{u['preset']}/{u['seed']}" for u in payload["units"]}
+    ok = (report["test_access_log"] == "verified" and set(report["checkpoints"]) == units
+          and set(report["checkpoints"].values()) == {"verified"})
+    if payload["canonical"] is True:
+        receipts, transcripts = report.get("superseded_receipts", {}), report.get("aborted_transcripts", {})
+        ok = (ok and len(receipts) == len(SUPERSEDED_RECEIPTS) and set(receipts.values()) == {"verified"}
+              and len(transcripts) == len(ABORTED_OPENINGS) and set(transcripts.values()) == {"verified"})
+    return ok
 
 
 def work_dir(output: Path) -> Path:
@@ -1716,6 +1926,9 @@ def run(args) -> dict:
     if canonical:
         require_canonical_host(device, git, args.output)  # before any GPU work and before any shard is read
         require_superseded_openings(ROOT / TEST_ACCESS_LOG_REPO_PATH)
+        history = {"superseded_receipts": verify_superseded_receipts(), "aborted_transcripts": verify_aborted_transcripts()}
+        if any(set(v.values()) != {"verified"} for v in history.values()):
+            raise RuntimeError(f"The canonical run needs every superseded receipt and aborted transcript: {history}")
     idle = c603.idle_gpu_check(device, protocol["idle_gpu"])
     if canonical and not (idle["idle"] and all(s["utilization_pct"] < protocol["idle_gpu"]["max_utilization_pct"]
                                                for s in idle["samples"])):  # the validator's strict rule
@@ -1725,6 +1938,7 @@ def run(args) -> dict:
     log = (lambda *a, **k: None) if args.silent else (lambda *a, **k: print(*a, **k, flush=True))
     started, timestamp_start = time.perf_counter(), time.strftime("%Y-%m-%dT%H:%M:%S%z")
     env, code = q.environment(device), code_sha256()
+    env["l2_cache_bytes"] = torch.cuda.get_device_properties(device).L2_cache_size  # the flush is a multiple of it
     shards, directory, verified = c603._shards(protocol, args.output)
     summary = shards.summary()
     synthetic = summary["source"].get("name") == rq.SYNTHETIC_SOURCE
@@ -1740,6 +1954,7 @@ def run(args) -> dict:
             "environment": env, "numerics": numerics, "code_sha256": code, "code_modules": list(code_modules()),
             "timestamp_start": timestamp_start, "idle_gpu_check": idle,
             "superseded_receipts": copy.deepcopy(list(SUPERSEDED_RECEIPTS)),
+            "aborted_openings": copy.deepcopy(list(ABORTED_OPENINGS)),
             "gpu_telemetry": {"start": h.gpu_telemetry(device)}, "part_seconds": {},
             "gpu_memory": {"free_bytes_start": torch.cuda.mem_get_info(device)[0],
                            "total_bytes": torch.cuda.mem_get_info(device)[1], "peak_bytes": {}}}
@@ -1764,8 +1979,8 @@ def run(args) -> dict:
         f"{len(payload['fp8_module_probes']['failures'])} failures")
     if not payload["fp8_module_probes"]["passed"]:
         raise RuntimeError(f"FP8 module probes failed: {payload['fp8_module_probes']['failures']}")
-    flush = torch.empty(protocol["timing"]["l2_flush_multiple"] * torch.cuda.get_device_properties(device).L2_cache_size,
-                        dtype=torch.uint8, device=device)
+    flush = torch.empty(protocol["timing"]["l2_flush_multiple"] * env["l2_cache_bytes"], dtype=torch.uint8,
+                        device=device)
     t0 = time.perf_counter()
     payload["part_a"] = part_a(device, protocol, flush, log)
     meta["part_seconds"]["part_a"] = time.perf_counter() - t0
@@ -1793,7 +2008,8 @@ def run(args) -> dict:
         f"{selection['pooled_val_retention']}")
     log_path = ROOT / TEST_ACCESS_LOG_REPO_PATH if canonical else work_dir(args.output) / "c6_04_test_access_log.jsonl"
     data["test_access"] = record_test_access(git, cfg_hash, frozen_sha, primary, log_path,
-                                             TEST_ACCESS_LOG_REPO_PATH if canonical else SHAKEDOWN_TEST_ACCESS_LOG)
+                                             TEST_ACCESS_LOG_REPO_PATH if canonical else SHAKEDOWN_TEST_ACCESS_LOG,
+                                             canonical=canonical)
     data["test_access"]["c6_03_openings"] = c6_03_openings() if canonical else []
     pc, models, part_c_seconds = protocol["part_c"], {}, [0.0]
 
@@ -1851,8 +2067,7 @@ def run(args) -> dict:
         validate_results(payload, canonical=canonical, output=args.output if canonical else None)
         external = verify_external_evidence(payload, log_path=log_path, checkpoint_dirs=None if protocol["training"]
                                             is None else {p: work_dir(args.output) / "checkpoints" for p in names})
-        _require(external["test_access_log"] == "verified" and set(external["checkpoints"].values()) == {"verified"},
-                 f"external evidence is incomplete: {external}")
+        _require(external_evidence_complete(external, payload), f"external evidence is incomplete: {external}")
     except Exception:
         write_json_atomic(rejected_path(args.output), payload)
         raise
@@ -1866,8 +2081,8 @@ TOP_KEYS = {"schema_version", "task", "shakedown", "canonical", "meta", "run_con
             "data", "fp8_module_probes", "part_a", "calibration", "scoring_ledger", "rankings", "schedules",
             "schedules_sha256", "fp8_mode_selection", "units", "part_c", "analysis", "pareto", "summary", "caveats"}
 META_KEYS = {"git_sha", "git_dirty", "command", "argv", "environment", "numerics", "code_sha256", "code_modules",
-             "timestamp_start", "idle_gpu_check", "superseded_receipts", "gpu_telemetry", "part_seconds", "gpu_memory",
-             "timestamp_end", "total_seconds"}
+             "timestamp_start", "idle_gpu_check", "superseded_receipts", "aborted_openings", "gpu_telemetry",
+             "part_seconds", "gpu_memory", "timestamp_end", "total_seconds"}
 PARTS = ("fp8_module_probes", "part_a", "part_b_val", "part_b_test", "part_c")
 UNIT_KEYS = {"preset", "seed", "config", "training", "bf16", "bf16_compiled", "emulation", "seconds", "candidates",
              "static_global_scale_range", "fp8_input_scale_range", "probe_rows", "score_rows", "bf16_kernels", "grid",
@@ -1881,6 +2096,7 @@ CANDIDATE_KEYS = {*c603.CANDIDATE_KEYS - {"c6_01_effective_weights_sha256", "mat
 LEDGER_KEYS = {"val_scorings", "test_scorings", "frozen_after_val_scorings", "test_scored_only_after_freeze",
                "split_reads_at_freeze", "split_reads_end"}
 READ_SPLITS = ("train", "val", "test")
+DATA_RECORD_KEYS = ("source", "encoding", "splits", "directory", "sha256_verified", "synthetic")
 PART_C_ROW_KEYS = {"config", "batch", "tokens_per_call", "weights", "schedules", "primary_fp8_mode", "compile_seconds",
                    "checks", "bf16_compiled_parity", "logits_rel_diff_vs_bf16", "census", "lt_fallback_layers",
                    "exact_reference_fidelity", "kernel_kinds_per_forward", "williams_orders", "timing", "summary"}
@@ -1898,10 +2114,20 @@ def _require_finite(value, where: str) -> None:
 
 
 def _launches(kmap: dict, kind: str, reps: int = 1) -> int:
+    """Launches per forward of ``kind`` (0 when absent): a whole number whose total over the ``reps`` sampled
+    forwards (the CUPTI count) is a whole number too."""
     value = kmap.get(kind, 0)
     _require(_finite_nonneg(value) and abs(value * reps - round(value * reps)) <= TOL
              and abs(value - round(value)) <= TOL, f"launch count of {kind} is not a whole number")
     return round(value)
+
+
+def _require_counts(kmap, reps: int, where: str) -> None:
+    """A kernel-kind record: known kinds only, each a positive whole number of launches per forward over its
+    ``reps`` sampled forwards (no 0, negative, fractional or Boolean count)."""
+    _require(isinstance(kmap, dict) and kmap and set(kmap) <= VALID_KERNEL_KINDS
+             and all(type(v) in (int, float) for v in kmap.values())
+             and all(_launches(kmap, k, reps) >= 1 for k in kmap), f"{where}: kernel kinds")
 
 
 FP8_LAUNCHES_PER_GEMM = {True: 1, False: 2}  # canonical shapes: one nvjet / CUTLASS launch; tiny shakedown shapes:
@@ -1913,8 +2139,7 @@ def _validate_kernels(kmap: dict, base: dict, expected: dict, census: dict, wher
     """Launches of one forward of a cell against the model shape and the BF16 forward of the same model. The BF16
     GEMM count must drop by exactly one per W4A4 or FP8 layer (no BF16 fallback); every FP8 layer launches its FP8
     GEMM (``FP8_LAUNCHES_PER_GEMM``)."""
-    _require(isinstance(kmap, dict) and kmap and set(kmap) <= VALID_KERNEL_KINDS
-             and all(_number(v) and v > 0 for v in kmap.values()), f"{where}: kernel kinds")
+    _require_counts(kmap, reps, where)
     got = {k: _launches(kmap, k, reps) for k in ("fp4_gemm", "fp8_gemm", "gemm", "amax", "quant", "fp8_quant",
                                                   "fp8_amax", "cross_mix", "scale_product")}
     replaced = expected["fp4_gemm"] + expected["fp8_gemm"]
@@ -1935,11 +2160,30 @@ def _validate_kernels(kmap: dict, base: dict, expected: dict, census: dict, wher
              f"{where}: device copies beyond one per row-wise FP8 GEMM")
 
 
-def _validate_bf16_kernels(kmap: dict, config: dict, where: str, reps: int = 1) -> None:
-    _require(isinstance(kmap, dict) and kmap and set(kmap) <= VALID_KERNEL_KINDS, f"{where}: kernel kinds")
+def _validate_bf16_kernels(kmap: dict, config: dict, where: str, reps: int = 1, baseline: dict | None = None,
+                           min_gemm: int | None = None) -> None:
+    """A BF16 forward: no quantized kind, at least one BF16 GEMM per block linear plus the head (``min_gemm`` for
+    the compiled model, whose fused kernels count differently) and, when given, exactly the ``baseline`` record
+    (canonical: the pinned C6-03 profile of the same model and call shape)."""
+    _require_counts(kmap, reps, where)
     _require(all(_launches(kmap, k, reps) == 0 for k in ("fp4_gemm", "fp8_gemm", "amax", "quant", "fp8_quant",
                                                            "fp8_amax", "cross_mix"))
-             and _launches(kmap, "gemm", reps) >= 5 * config["layers"] + 1, f"{where}: BF16 kernel profile")
+             and _launches(kmap, "gemm", reps) >= (5 * config["layers"] + 1 if min_gemm is None else min_gemm),
+             f"{where}: BF16 kernel profile")
+    if baseline is not None:
+        _require(_strict_equal(kmap, baseline), f"{where}: BF16 kernel profile differs from the pinned C6-03 profile")
+
+
+def c6_03_bf16_kernels(preset: str, seed: int) -> dict:
+    """The eager BF16 probe-forward kernel kinds of one checkpoint in the pinned C6-03 result."""
+    found = [u for u in _c6_03_result()["units"] if (u["preset"], u["seed"]) == (preset, seed)]
+    _require(len(found) == 1, f"C6-03 has no unique unit {preset} seed {seed}")
+    return found[0]["bf16_kernels"]
+
+
+def c6_03_part_c_bf16_graph(name: str) -> dict:
+    """The ``bf16_graph`` kernel kinds per forward of one Part C model in the pinned C6-03 result."""
+    return _c6_03_result()["part_c"]["models"][name]["kernel_kinds_per_forward"]["bf16_graph"]
 
 
 def _validate_score(score: dict, split_tokens: int, seq: int, max_windows, where: str, extra: tuple = ()) -> None:
@@ -1953,16 +2197,51 @@ def _validate_score(score: dict, split_tokens: int, seq: int, max_windows, where
              and _finite_positive(score["nll"]) and c603._ppl_of(score["ppl"], score["nll"]), f"{where}: score record")
 
 
+ENV_KEYS = {"python", "platform", "torch", "cuda", "cudnn", "host_cpus", "numpy", "env", "triton", "device",
+            "capability", "driver", "l2_cache_bytes"}
+ENV_VARS = {"CUDA_VISIBLE_DEVICES", "PYTHONPATH", "OMP_NUM_THREADS"}
+TELEMETRY_NUMBERS = ("time", "clocks.sm", "clocks.mem", "temperature.gpu", "power.draw", "utilization.gpu",
+                     "memory.used")
+TELEMETRY_TEXT = ("pstate", "clocks_event_reasons.active")
+
+
+def _validate_environment(env, canonical: bool) -> None:
+    """``q.environment`` of a CUDA device plus its L2 size: every key, a ``[major, minor]`` capability."""
+    _require(isinstance(env, dict) and set(env) == ENV_KEYS
+             and all(isinstance(env[k], str) and env[k] for k in ("python", "platform", "torch", "numpy", "device"))
+             and isinstance(env["env"], dict) and set(env["env"]) == ENV_VARS
+             and all(v is None or isinstance(v, str) for v in env["env"].values())
+             and type(env["host_cpus"]) is int and env["host_cpus"] > 0
+             and type(env["l2_cache_bytes"]) is int and env["l2_cache_bytes"] > 0
+             and isinstance(env["capability"], list) and len(env["capability"]) == 2
+             and all(type(x) is int and x >= 0 for x in env["capability"]), "meta.environment record")
+    if canonical:
+        _require(tuple(env["capability"]) >= (12, 0), "a canonical result needs an sm_120+ device")
+
+
+def _validate_telemetry(telemetry) -> None:
+    """Three ``h.gpu_telemetry`` samples (start, after Part B, end) in time order with numeric clocks, power,
+    temperature, utilization and memory."""
+    _require(isinstance(telemetry, dict) and set(telemetry) == {"start", "after_part_b", "end"}
+             and all(isinstance(x, dict) and set(x) == {*TELEMETRY_NUMBERS, *TELEMETRY_TEXT}
+                     and all(type(x[k]) is float and math.isfinite(x[k]) and x[k] >= 0 for k in TELEMETRY_NUMBERS)
+                     and all(isinstance(x[k], str) and x[k] for k in TELEMETRY_TEXT) for x in telemetry.values())
+             and telemetry["start"]["time"] <= telemetry["after_part_b"]["time"] <= telemetry["end"]["time"],
+             "meta.gpu_telemetry samples")
+
+
 def _validate_meta(payload: dict, canonical: bool, output) -> None:
     meta = payload["meta"]
     _require(set(meta) == META_KEYS, "meta keys differ")
     env, modules = meta["environment"], meta["code_modules"]
+    _validate_environment(env, canonical)
     if canonical:
         _require(c503._is_hex(meta["git_sha"], 40) and meta["git_dirty"] is False,
                  "a canonical result needs a 40-hex git_sha and a clean tree (git_dirty False)")
         c503._require_git_commit(meta["git_sha"], "meta.git_sha")
-        _require(isinstance(env["capability"], list) and tuple(env["capability"]) >= (12, 0),
-                 "a canonical result needs an sm_120+ device")
+        _require(all(hashlib.sha256(c503._git_blob(meta["git_sha"], path)).hexdigest() == sha
+                     for path, sha in PINNED_INPUTS.items()),
+                 "a pinned input at meta.git_sha differs from PINNED_INPUTS (the producer read other inputs)")
         _require(_strict_equal(modules, list(_code_modules_at_commit(meta["git_sha"]))),
                  "meta.code_modules differ from the import closure at meta.git_sha")
         _require(meta["code_sha256"] == c503._code_sha256_at_commit(meta["git_sha"], tuple(modules)),
@@ -1979,13 +2258,15 @@ def _validate_meta(payload: dict, canonical: bool, output) -> None:
     else:
         _require(_strict_equal(modules, list(code_modules())), "meta.code_modules differ from this driver's closure")
         _require(meta["code_sha256"] == code_sha256(), "meta.code_sha256 differs from this checkout")
-        _require("--synthetic-shakedown" in meta["argv"], "a shakedown records its flag")
+        _require(_shakedown_argv(meta["argv"]), "a shakedown records its flag, --output PATH and at most --silent")
     _require(isinstance(meta["command"], list) and all(type(x) is str for x in meta["command"])
              and c502._is_python_executable(meta["command"][0]) and meta["command"][1] == SCRIPT_REPO_PATH
              and meta["command"][2:] == meta["argv"], "meta.command is not an invocation of this driver")
     _require(_strict_equal(meta["numerics"], c503.NUMERICS), "numerics differ")
     _require(_strict_equal(meta["superseded_receipts"], list(SUPERSEDED_RECEIPTS)),
              "meta.superseded_receipts differ from the superseded results of this study")
+    _require(_strict_equal(meta["aborted_openings"], list(ABORTED_OPENINGS)),
+             "meta.aborted_openings differ from the aborted canonical attempts of this study")
     idle, spec = meta["idle_gpu_check"], payload["protocol"]["idle_gpu"]
     _require(isinstance(idle, dict) and set(idle) == c603.IDLE_KEYS and len(idle["samples"]) == spec["samples"]
              and _strict_equal({k: v for k, v in idle.items() if k != "samples"},
@@ -1996,11 +2277,13 @@ def _validate_meta(payload: dict, canonical: bool, output) -> None:
         _require(idle["idle"] is True and all(s["utilization_pct"] < spec["max_utilization_pct"] for s in idle["samples"]),
                  f"a canonical result needs an idle GPU at the start (every sample below "
                  f"{spec['max_utilization_pct']} percent)")
-    _require(set(meta["gpu_telemetry"]) == {"start", "after_part_b", "end"}, "meta.gpu_telemetry samples")
+    _validate_telemetry(meta["gpu_telemetry"])
     mem = meta["gpu_memory"]
     parts = ["fp8_module_probes", "part_a", "part_b_val", "part_b_test",
              *(f"part_c_{name}" for name in payload["protocol"]["part_c"]["models"])]
     _require(set(mem) == {"free_bytes_start", "total_bytes", "peak_bytes"} and sorted(mem["peak_bytes"]) == sorted(parts)
+             and type(mem["free_bytes_start"]) is int and type(mem["total_bytes"]) is int
+             and 0 < mem["free_bytes_start"] <= mem["total_bytes"]
              and all(isinstance(v, list) and len(v) == 2 and all(type(x) is int for x in v)
                      and 0 < v[0] <= v[1] <= mem["total_bytes"] for v in mem["peak_bytes"].values()),
              "meta.gpu_memory is inconsistent")
@@ -2018,6 +2301,17 @@ def _validate_meta(payload: dict, canonical: bool, output) -> None:
              "run_config_hash differs")
 
 
+def _shakedown_argv(argv) -> bool:
+    """``--synthetic-shakedown --output PATH`` in any order, with at most ``--silent`` besides."""
+    if not (isinstance(argv, list) and all(type(x) is str for x in argv) and argv.count("--output") == 1):
+        return False
+    i = argv.index("--output")
+    if i + 1 >= len(argv) or not argv[i + 1].strip() or argv[i + 1].startswith("--"):
+        return False
+    rest = argv[:i] + argv[i + 2:]
+    return sorted(rest) in (["--synthetic-shakedown"], ["--silent", "--synthetic-shakedown"])
+
+
 def _valid_opening(entry, canonical: bool) -> bool:
     if not (isinstance(entry, dict) and set(entry) == set(OPENING_KEYS) and all(type(entry[k]) is str for k in entry)):
         return False
@@ -2031,23 +2325,38 @@ def _validate_data(payload: dict, canonical: bool) -> None:
     _require(set(data) == c603.DATA_KEYS and _strict_equal(data["roles"], ROLES), "data record")
     found = {k: v["sha256"] for k, v in data["splits"].items()}
     if canonical:
+        pinned = _c6_03_result()["data"]
         _require(data["sha256_verified"] is True and data["synthetic"] is False
                  and _strict_equal(found, q.EXPECTED_SHA256) and _strict_equal(data["directory"], DATA_REPO_PATH)
-                 and _strict_equal({k: v["tokens"] for k, v in data["splits"].items()}, c502.CANONICAL_DATA["tokens"]),
-                 "canonical shards must be the SHA-256 verified pinned FineWeb-Edu shards")
+                 and _strict_equal({k: v["tokens"] for k, v in data["splits"].items()}, c502.CANONICAL_DATA["tokens"])
+                 and all(_strict_equal(data[k], pinned[k]) for k in DATA_RECORD_KEYS),
+                 "canonical shards must be the SHA-256 verified pinned FineWeb-Edu shards (the C6-03 data record)")
     else:
+        spec = SYNTHETIC_SHARDS
+        source = {"name": rq.SYNTHETIC_SOURCE, **{k: spec[k] for k in ("seed", "vocab", "branching",
+                                                                         "document_tokens")}}
+        argv = meta["argv"]
+        output = argv[argv.index("--output") + 1] if _shakedown_argv(argv) else None
         _require(data["synthetic"] is True and data["sha256_verified"] is False
-                 and not set(found.values()) & set(q.EXPECTED_SHA256.values()), "a shakedown reads synthetic shards only")
+                 and not set(found.values()) & set(q.EXPECTED_SHA256.values())
+                 and _strict_equal(data["source"], source) and data["encoding"] == rq.SYNTHETIC_ENCODING
+                 and isinstance(data["splits"], dict) and list(data["splits"]) == list(READ_SPLITS)
+                 and all(isinstance(v, dict) and set(v) == {"tokens", "sha256"} and c503._is_hex(v["sha256"], 64)
+                         and _strict_equal(v["tokens"], spec["documents"][k] * spec["document_tokens"])
+                         for k, v in data["splits"].items())
+                 and output is not None and data["directory"] == str(work_dir(Path(output)) / "shards"),
+                 "a shakedown reads the generated synthetic shards only (source, encoding, 64-hex SHA-256, tokens)")
     access = data["test_access"]
     _require(isinstance(access, dict) and set(access) == {"log", "prior_openings", "this_opening", "c6_03_openings"}
              and _strict_equal(access["log"], TEST_ACCESS_LOG_REPO_PATH if canonical else SHAKEDOWN_TEST_ACCESS_LOG)
              and _strict_equal(access["c6_03_openings"], c6_03_openings() if canonical else []),
              "data.test_access record")
     this = access["this_opening"]
+    primary = select_primary(payload["units"], payload["protocol"], payload["part_a"]["summary"])["primary"]
     _require(_valid_opening(this, canonical) and _strict_equal(this["git_sha"], meta["git_sha"])
              and this["run_config_hash"] == payload["run_config_hash"]
-             and this["schedules_sha256"] == payload["schedules_sha256"]
-             and this["primary_fp8_mode"] == payload["fp8_mode_selection"]["primary"],
+             and this["schedules_sha256"] == payload["schedules_sha256"] == frozen_schedules(payload["protocol"])[2]
+             and this["primary_fp8_mode"] == primary == payload["fp8_mode_selection"]["primary"],
              "data.test_access.this_opening must name this run, its schedules and its frozen primary mode")
     opened = c502._timestamp(this["timestamp"], "this_opening.timestamp")
     start = c502._timestamp(meta["timestamp_start"], "meta.timestamp_start")
@@ -2071,9 +2380,12 @@ def _validate_data(payload: dict, canonical: bool) -> None:
         previous = at
         seen.add(key)
     if canonical:
-        _require(all(any(_strict_equal(r["test_opening"], e) for e in access["prior_openings"])
-                     for r in SUPERSEDED_RECEIPTS),
-                 "data.test_access.prior_openings must hold the test.bin opening of every superseded run")
+        _require(_strict_equal(access["prior_openings"], required_prior_openings()),
+                 "data.test_access.prior_openings must be the test.bin openings of the superseded run and of the "
+                 "aborted attempt, in log order")
+        _require(all(e["git_sha"] != this["git_sha"] for e in access["prior_openings"])
+                 and not any(_strict_equal(e, c) for e in access["prior_openings"] for c in access["c6_03_openings"]),
+                 "data.test_access.this_opening must be a new producer, and the C6-03 openings stay separate")
 
 
 def _validate_row(row: dict, unit: dict, payload: dict, primary: str, where: str) -> None:
@@ -2098,6 +2410,20 @@ def _validate_row(row: dict, unit: dict, payload: dict, primary: str, where: str
                  and _finite_positive(row[f"seconds_{split}"]), f"{where}: {split} score")
 
 
+SHAKEDOWN_TRAINING_KEYS = {"source", "c6_01_cell", "checkpoint_file", "checkpoint_sha256", "checkpoint_file_sha256"}
+
+
+def _validate_shakedown_training(training, where: str) -> None:
+    """The training record of a checkpoint trained in a shakedown (``_units``)."""
+    _require(isinstance(training, dict) and set(training) == SHAKEDOWN_TRAINING_KEYS
+             and training["source"] == "trained_in_shakedown" and training["c6_01_cell"] is None
+             and isinstance(training["checkpoint_file"], str) and training["checkpoint_file"]
+             and Path(training["checkpoint_file"]).name == training["checkpoint_file"]
+             and training["checkpoint_file"] not in (".", "..")
+             and c503._is_hex(training["checkpoint_sha256"], 64) and c503._is_hex(training["checkpoint_file_sha256"], 64),
+             f"{where}: shakedown training record")
+
+
 def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
     protocol, primary = payload["protocol"], payload["fp8_mode_selection"]["primary"]
     where = f"unit {u.get('preset')}/{u.get('seed')}"
@@ -2108,10 +2434,17 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
         _validate_score(u["bf16"][split], splits[split]["tokens"], seq, protocol["max_eval_windows"], f"{where} bf16 {split}")
     _validate_score(u["bf16_compiled"]["test"], splits["test"]["tokens"], seq, protocol["max_eval_windows"],
                     f"{where} compiled", ("seconds",))
-    _require(set(u["bf16_compiled"]) == {"test"} and set(u["bf16"]) == set(SPLITS), f"{where}: BF16 records")
+    _require(set(u["bf16_compiled"]) == {"test"} and set(u["bf16"]) == set(SPLITS)
+             and type(u["bf16_compiled"]["test"]["seconds"]) is float
+             and _finite_positive(u["bf16_compiled"]["test"]["seconds"]), f"{where}: BF16 records")
+    _require(isinstance(u["seconds"], dict) and set(u["seconds"]) == {"part_b_val", "part_b_test"}
+             and all(type(v) is float and _finite_positive(v) for v in u["seconds"].values()), f"{where}: seconds")
     _require(type(u["probe_rows"]) is int and u["probe_rows"] == protocol["probe_windows"] * seq
              and u["score_rows"] == config["micro_batch"] * seq, f"{where}: probe rows")
-    _validate_bf16_kernels(u["bf16_kernels"], config, f"{where} bf16 kernels")
+    _validate_bf16_kernels(u["bf16_kernels"], config, f"{where} bf16 kernels",
+                           baseline=c6_03_bf16_kernels(u["preset"], u["seed"]) if canonical else None)
+    if not canonical:
+        _validate_shakedown_training(u["training"], where)
     want = [cell_key(*c) for c in val_cells(protocol)]
     _require([r["key"] for r in u["grid"]] == want, f"{where}: grid cells")
     for row in u["grid"]:
@@ -2158,7 +2491,8 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
                      and all(isinstance(f, dict) and set(f) == c503.BUTTERFLY_FIT_KEYS and type(f["steps"]) is int
                              and f["steps"] == protocol["butterfly_steps"] and type(f["layers"]) is int
                              and f["layers"] == config["layers"] and type(f["layers_improved"]) is int
-                             and 0 <= f["layers_improved"] <= f["layers"] and _finite_positive(f["lr"])
+                             and 0 <= f["layers_improved"] <= f["layers"] and type(f["lr"]) is float
+                             and f["lr"] == BUTTERFLY_LR
                              for f in fits.values()), f"{where}: {family} butterfly fit record")
             for kind, f in fits.items():
                 start, fitted = f["weight_sq_error_hadamard_start"], f["weight_sq_error_fitted"]
@@ -2193,7 +2527,15 @@ PART_A_KINDS = {
 # Shakedown only: at its tiny shapes cuBLASLt may pick a split-K sm89 E4M3 kernel for a per-tensor FP8 GEMM, which
 # clears its output with one ``Memset (Device)`` (kind ``other``); the canonical shapes launch the GEMM alone.
 SHAKEDOWN_MEMSET_METHODS = (f8m.TENSOR_DYN, f8m.TENSOR_STATIC, "fp8_gemm_only_tensor")
+# The Triton kernels each FP8 mode must launch under its quantizer kinds (the row kernel only for the row-wise mode).
+QUANTIZER_KERNELS = {
+    f8m.ROWWISE: {"fp8_quant": {f8m._fp8_row_kernel.fn.__name__}},
+    f8m.TENSOR_DYN: {"fp8_quant": {f8m._fp8_tensor_kernel.fn.__name__}, "fp8_amax": {f8m._fp8_amax_kernel.fn.__name__}},
+    f8m.TENSOR_STATIC: {"fp8_quant": {f8m._fp8_tensor_kernel.fn.__name__}},
+}
 PROFILE_ENTRY_KEYS = {"us", "launches", "count", "kind"}
+PART_A_ROW_KEYS = {"m", "n", "k", "label", "checks", "errors", "plans", "williams_orders", "cuda_graph", "kernel_kinds",
+                   "kernel_profile", "summary"}
 PART_A_ERROR_KEYS = {**{m: {"rel_l2_vs_fp32_emulation", "rel_l2_vs_bf16_inputs_fp32_gemm"} for m in MODES},
                      **{m: {"rel_l2_vs_bf16_inputs_fp32_gemm"} for m in NVFP4_METHODS}}
 
@@ -2222,6 +2564,9 @@ def _validate_part_a_profile(r: dict, canonical: bool, where: str) -> None:
                  and all((1 <= v <= FP8_LAUNCHES_PER_GEMM[canonical]) if k == "fp8_gemm" else v == 1
                          for k, v in got.items()),
                  f"{where}: {m} kernels {got} (allowed: {sorted(required)} once, optional {sorted(optional)})")
+        for kind, names in QUANTIZER_KERNELS.get(m, {}).items():
+            launched = {n for n, e in p.items() if e["kind"] == kind}
+            _require(launched == names, f"{where}: {m} launches {sorted(launched)} as {kind}, not {sorted(names)}")
 
 
 def _validate_part_a(payload: dict) -> None:
@@ -2229,8 +2574,13 @@ def _validate_part_a(payload: dict) -> None:
     t = protocol["timing"]
     _require(set(pa) == {"design", "l2_flush_bytes", "shapes", "summary"}
              and [[r["m"], r["n"], r["k"]] for r in pa["shapes"]] == protocol["part_a"]["shapes"], "part_a shapes")
+    _require(pa["design"] == PART_A_DESIGN and type(pa["l2_flush_bytes"]) is int
+             and pa["l2_flush_bytes"] == t["l2_flush_multiple"] * payload["meta"]["environment"]["l2_cache_bytes"] > 0,
+             "part_a design and L2 flush size (l2_flush_multiple times the device L2 cache)")
     for r in pa["shapes"]:
         where = f"part_a ({r['m']},{r['n']},{r['k']})"
+        _require(set(r) == PART_A_ROW_KEYS and _strict_equal(r["label"], PART_A_LABELS.get((r["m"], r["n"], r["k"]), "")),
+                 f"{where}: record keys and shape label")
         want = {*(f"{m}_quantizer_equals_reference_bitwise" for m in MODES),
                 *(f"{m}_graph_equals_eager_bitwise" for m in PART_A_METHODS)}
         _require(set(r["checks"]) == want and all(v is True for v in r["checks"].values()), f"{where}: checks")
@@ -2268,12 +2618,16 @@ def _validate_part_c(payload: dict) -> None:
         w = row["weights"]
         if trained:
             unit = next(u for u in payload["units"] if (u["preset"], u["seed"]) == (name, pc["trained_seed"]))
-            _require(w["kind"] == "trained_gptq" and w["checkpoint_sha256"] == unit["training"]["checkpoint_sha256"]
-                     and _strict_equal(w["effective_weights_sha256"],
-                                       {f: x["effective_weights_sha256"] for f, x in unit["candidates"].items()}),
+            _require(_strict_equal(w, {"kind": "trained_gptq", "seed": pc["trained_seed"],
+                                       "checkpoint_sha256": unit["training"]["checkpoint_sha256"],
+                                       "effective_weights_sha256": {f: x["effective_weights_sha256"]
+                                                                    for f, x in unit["candidates"].items()},
+                                       "tokens": TIMING_TOKENS["trained_gptq"]}),
                      f"{where}: the timed weights are not the scored checkpoint")
         else:
-            _require(w["kind"] == "random_rtn" and w["checkpoint_sha256"] is None, f"{where}: latency-only weights")
+            _require(_strict_equal(w, {"kind": "random_rtn", "seed": protocol["seed"], "checkpoint_sha256": None,
+                                       "effective_weights_sha256": None, "tokens": TIMING_TOKENS["random_rtn"]}),
+                     f"{where}: latency-only weights")
         cells = [k for k in methods if k not in (*BF16_METHODS, AA_CONTROL)]
         want = {"bf16_graph_logits_equal_eager_bitwise", f"{AA_CONTROL}_logits_equal_eager_bitwise",
                 *(f"{k}_graph_logits_equal_eager_bitwise" for k in cells)}
@@ -2287,6 +2641,7 @@ def _validate_part_c(payload: dict) -> None:
                  and parity["logits_numel"] == row["tokens_per_call"] * config["vocab_size"]
                  and _nonneg_float(parity["logits_rel_diff_vs_bf16_graph"])
                  and _nonneg_float(parity["logits_max_abs_diff_vs_bf16_graph"])
+                 and (parity["logits_rel_diff_vs_bf16_graph"] == 0) == (parity["logits_max_abs_diff_vs_bf16_graph"] == 0)
                  and set(row["logits_rel_diff_vs_bf16"]) == {"bf16_compiled", *cells}
                  and all(_nonneg_float(x) for x in row["logits_rel_diff_vs_bf16"].values())
                  and row["logits_rel_diff_vs_bf16"]["bf16_compiled"] == parity["logits_rel_diff_vs_bf16_graph"]
@@ -2295,8 +2650,11 @@ def _validate_part_c(payload: dict) -> None:
                               where)
         kinds = row["kernel_kinds_per_forward"]
         _require(list(kinds) == methods, f"{where}: profiled methods")
-        for m in (*BF16_METHODS, AA_CONTROL):
-            _validate_bf16_kernels(kinds[m], config, f"{where}/{m}", PROFILE_REPS_C)
+        _validate_bf16_kernels(kinds["bf16_graph"], config, f"{where}/bf16_graph", PROFILE_REPS_C,
+                               baseline=c6_03_part_c_bf16_graph(name) if payload["canonical"] else None)
+        _require(_strict_equal(kinds[AA_CONTROL], kinds["bf16_graph"]),
+                 f"{where}: the A/A repeat of bf16_graph launches other kernels than bf16_graph")
+        _validate_bf16_kernels(kinds["bf16_compiled"], config, f"{where}/bf16_compiled", PROFILE_REPS_C, min_gemm=1)
         _require(set(row["census"]) == set(cells) == set(row["lt_fallback_layers"]), f"{where}: census cells")
         for key in cells:
             cell = parse_key(key)
@@ -2304,7 +2662,8 @@ def _validate_part_c(payload: dict) -> None:
             _validate_kernels(kinds[key], kinds["bf16_graph"], expected_kernels(config, row["tokens_per_call"], cell,
                                                                                 schedules),
                               row["census"][key], f"{where}/{key}", PROFILE_REPS_C, canonical=payload["canonical"])
-            _require(row["lt_fallback_layers"][key] == 0, f"{where}/{key}: cuBLASLt fallback")
+            _require(type(row["lt_fallback_layers"][key]) is int and row["lt_fallback_layers"][key] == 0,
+                     f"{where}/{key}: cuBLASLt fallback")
         fidelity = row["exact_reference_fidelity"]
         _require(list(fidelity) == list(c603.UNSHARED_OF)
                  and all(isinstance(f, dict) and set(f) == FIDELITY_KEYS
@@ -2312,6 +2671,8 @@ def _validate_part_c(payload: dict) -> None:
                                                                             "exact_shared_unequal_logits"))
                          and f["total_logits"] == parity["logits_numel"] and f["unequal_logits"] <= f["total_logits"]
                          and _nonneg_float(f["exact_reference_rel_l2"]) and _nonneg_float(f["exact_reference_max_abs_diff"])
+                         and (f["unequal_logits"] == 0) == (f["exact_reference_max_abs_diff"] == 0)
+                         == (f["exact_reference_rel_l2"] == 0)
                          and f["exact_shared_unequal_logits"] == 0 for f in fidelity.values()),
                  f"{where}: exact-reference fidelity (finite, non-negative errors)")
         _close(summarize_part_c_model(row, protocol), row["summary"], f"{where}.summary")
@@ -2332,10 +2693,31 @@ def _validate_study(payload: dict, canonical: bool) -> None:
     _validate_calibration(payload, canonical)
     for u in units:
         _validate_unit(u, payload, canonical)
-    _validate_ledger(payload["scoring_ledger"], expected_scorings(protocol))
-    probes = payload["fp8_module_probes"]
-    _require(probes["passed"] is True and probes["failures"] == [] and probes["cases"] == len(MODES) * len(PROBE_KINDS)
-             and all(all(probes["modes"][m][k] is True for k in PROBE_KINDS) for m in MODES), "FP8 module probes")
+    _validate_ledger(payload["scoring_ledger"], protocol)
+    _validate_probes(payload["fp8_module_probes"])
+
+
+SYNC_KEYS = ("sync_debug_error_raised", "host_syncs_in_region", "d2h_copies")
+
+
+def _validate_probes(probes) -> None:
+    """The ``fp8_module_probes`` record: its keys and probe shape, every mode and case, and ``sync_free``
+    recomputed from its three observations."""
+    _require(isinstance(probes, dict) and set(probes) == {"shape", "modes", "cases", "failures", "passed"}
+             and _strict_equal(probes["shape"], list(PROBE_SHAPE)) and isinstance(probes["modes"], dict)
+             and list(probes["modes"]) == list(MODES) and type(probes["cases"]) is int
+             and probes["cases"] == len(MODES) * len(PROBE_KINDS) and _strict_equal(probes["failures"], [])
+             and probes["passed"] is True, "FP8 module probes (record)")
+    for mode, rec in probes["modes"].items():
+        _require(isinstance(rec, dict) and set(rec) == {*PROBE_KINDS, "sync"}
+                 and all(rec[k] is True for k in PROBE_KINDS), f"FP8 module probes: {mode} cases")
+        sync = rec["sync"]
+        _require(isinstance(sync, dict) and set(sync) == set(SYNC_KEYS)
+                 and type(sync["sync_debug_error_raised"]) is bool
+                 and _is_count(sync["host_syncs_in_region"]) and _is_count(sync["d2h_copies"]),
+                 f"FP8 module probes: {mode} sync observations")
+        free = (not sync["sync_debug_error_raised"] and sync["host_syncs_in_region"] == 0 and sync["d2h_copies"] == 0)
+        _require(rec["sync_free"] is free, f"FP8 module probes: {mode} sync_free contradicts its observations {sync}")
 
 
 def _validate_calibration(payload: dict, canonical: bool) -> None:
@@ -2354,12 +2736,36 @@ def _validate_calibration(payload: dict, canonical: bool) -> None:
                  and c["starts"] == sorted(set(c["starts"])) and all(x % c["seq_len"] == 0 for x in c["starts"])
                  and c["starts"][-1] + c["seq_len"] <= payload["data"]["splits"]["train"]["tokens"],
                  f"calibration {key}: record (train.bin, the protocol's seed and sequence count)")
+        _require(c["starts"] == calibration_starts(c["seed"], c["sequences"], c["seq_len"],
+                                                   payload["data"]["splits"]["train"]["tokens"]),
+                 f"calibration {key}: starts differ from the seeded draw of q.calibration_windows")
     if canonical:
         _require(_strict_equal(cal, _c6_03_result()["calibration"]), "calibration differs from the pinned C6-03 draw")
 
 
-def _validate_ledger(ledger: dict, want: dict) -> None:
-    """Scoring counts and split reads of the source record: train and val read before the freeze, test only after."""
+def calibration_starts(seed: int, sequences: int, seq_len: int, train_tokens: int) -> list[int]:
+    """The window starts that ``q.calibration_windows`` draws from a train split of ``train_tokens`` tokens
+    (the same generator and draw; no shard is read)."""
+    available = train_tokens // seq_len
+    _require(0 < sequences <= available, "calibration: more windows than the train split holds")
+    rng = np.random.default_rng(seed)
+    return [int(x) for x in np.sort(rng.choice(available, size=sequences, replace=False)) * seq_len]
+
+
+def expected_split_reads(protocol: dict) -> tuple[dict, dict]:
+    """Split reads of the ``SplitLedger`` at the freeze and at the end: the scorer and the calibration read each
+    split once per sequence length (cached windows), a shakedown also reads train.bin once per trained checkpoint,
+    and test.bin is read only after the freeze. Canonical: (1, 1, 0) and (1, 1, 1)."""
+    seqs = len({PRESETS[p].sequence_length for p in protocol["presets"]})
+    trained = len(protocol["presets"]) * len(protocol["seeds"]) if protocol["training"] is not None else 0
+    at = {"train": seqs + trained, "val": seqs, "test": 0}
+    return at, {**at, "test": seqs}
+
+
+def _validate_ledger(ledger: dict, protocol: dict) -> None:
+    """Scoring counts and split reads of the source record: train and val read before the freeze, test only after,
+    each exactly as often as the protocol reads it (``expected_split_reads``)."""
+    want = expected_scorings(protocol)
     _require(isinstance(ledger, dict) and set(ledger) == LEDGER_KEYS
              and all(type(ledger[k]) is int for k in ("val_scorings", "test_scorings", "frozen_after_val_scorings")),
              "scoring ledger keys")
@@ -2369,6 +2775,8 @@ def _validate_ledger(ledger: dict, want: dict) -> None:
              and at["train"] >= 1 and at["val"] >= 1 and at["test"] == 0
              and end["train"] >= at["train"] and end["val"] >= at["val"] and end["test"] >= 1,
              "scoring ledger split reads (train and val before the freeze, test only after it)")
+    _require(_strict_equal([at, end], list(expected_split_reads(protocol))),
+             f"scoring ledger split reads {at} / {end} differ from the protocol's {expected_split_reads(protocol)}")
     _require(ledger["val_scorings"] == ledger["frozen_after_val_scorings"] == want["val"]
              and ledger["test_scorings"] == want["test"] and ledger["test_scored_only_after_freeze"] is True,
              "scoring ledger counts")
@@ -2388,6 +2796,16 @@ def validate_results(payload: dict, canonical: bool | None = None, output=None) 
     its allowed kinds (``PART_A_KINDS``: no BF16 GEMM in an FP8 path); every error, norm and difference is a finite
     non-negative float; the calibration record has the protocol's draw (canonical: the C6-03 draw); the split reads
     of the source ledger record hold the freeze order; a canonical result lists every superseded opening.
+
+    Commit 1b: the canonical prior openings are exactly the superseded and the aborted ones in log order
+    (``meta.aborted_openings`` too); ``this_opening`` names the producer, its run hash, schedules and the
+    independently recomputed primary mode; the Part C weights and the probe records are rebuilt key for key
+    (``sync_free`` from its observations); each FP8 mode launches its own quantizer kernels; every kernel count is a
+    positive whole number in its sampling unit; the canonical BF16 profiles equal the pinned C6-03 ones and the A/A
+    repeat equals ``bf16_graph``; environment, telemetry, memory, data, Part A design, labels and L2 flush size,
+    timing seconds, butterfly learning rate, Part C error pairs, the exact split reads and the calibration starts are
+    checked; a canonical producer commit holds the pinned inputs. Files outside git (the test-access log, the
+    aborted transcript, the checkpoints) are ``verify_external_evidence``'s.
     """
     try:
         return _validate(payload, canonical, output)
