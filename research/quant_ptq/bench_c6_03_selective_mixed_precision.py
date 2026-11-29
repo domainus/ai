@@ -38,6 +38,13 @@ a forward hook can run in ``gate`` (``sel.SHARING_CONTRACT``), ``SharedMLPBlock`
 ``Block.forward``, the module census checks every derived mix buffer, and the validator checks the FP32 range of
 the maximum logit errors, the schema of every earlier test.bin opening and the type of every compared value.
 
+Schema v4 supersedes the v3 result after the Astra re-check of v3 (one open finding): the fused mix kernel reads
+``h`` and ``mix`` through raw pointers as contiguous row-major matrices, and a padded view with equal logical
+values passed the module census. The census now requires that layout for every derived buffer of a shared pair
+and of an unshared ``FastCrossInput``, the shared pair raises before the kernel launch on another layout, and
+its refresh after ``load_state_dict`` replaces such a buffer (``selective_nvfp4_blackwell``, "Buffer layout").
+The measurement protocol and the validator rules are those of v3.
+
 ``cycle6_c6_03*.json`` is reserved: only the canonical protocol, on an idle sm_120+ device, from a clean
 committed tree, in this checkout, without ``..`` or a symlink, may write it, and it is written once (atomic
 no-replace publication). The producer commit must not contain the result file.
@@ -92,7 +99,7 @@ from research.quant_ptq import rotated_qat as rq
 from research.quant_ptq import selective_nvfp4_blackwell as sel
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMA_VERSION = "cycle6_c6_03.v3"
+SCHEMA_VERSION = "cycle6_c6_03.v4"
 TASK = ("Cycle 6 C6-03: selective mixed-precision NVFP4 W4A4 layer placement and a shared gate/up cross-block mix "
         "against compiled BF16, on trained checkpoints")
 DRIVER_MODULE = "research.quant_ptq.bench_c6_03_selective_mixed_precision"
@@ -131,9 +138,9 @@ PINNED_INPUTS = {
     C6_01_RESULT: "c490a415568244bd1e2489d0004adc025d856e92452cb976c05efc2dcdf66bf9",
     C6_02_RESULT: "eefdda21cb9caff0660b52e2fe94bb4a99b690fcff70a1c1d874009df368bcbc",
 }
-# The earlier canonical results of this study (schema v1, then v2) and why each was superseded. ``test_opening``
-# is its line of the test-access log: that run scored the same test.bin, so a canonical v3 result lists both as
-# prior openings.
+# The earlier canonical results of this study (schema v1, v2, then v3) and why each was superseded.
+# ``test_opening`` is its line of the test-access log: that run scored the same test.bin, so a canonical v4 result
+# lists all three as prior openings.
 SUPERSEDED_RECEIPTS = (
     {"schema_version": "cycle6_c6_03.v1",
      "producer_sha": "bbbcc0ad287ec85ac522ee24abe0a6b5a5848ccf",
@@ -173,6 +180,26 @@ SUPERSEDED_RECEIPTS = (
                "records and frontiers. Schema v3 mixes again for up when a hook can run in gate, restores the SiLU "
                "launch order of Block.forward, checks every derived buffer in the census, closes the three "
                "validator gaps and repeats the run."},
+    {"schema_version": "cycle6_c6_03.v3",
+     "producer_sha": "87c607ccbb302e0075ec14caa7f61d49284c342a",
+     "result_commit": "055edffedf23dee1fb4ea4deedbb7d311170178c",
+     "result_sha256": "780da45bb1c2b6022e171d0f4cc69c9fa804a6f97eb6968e5148da234ec3161b",
+     "audit_commit": "1f0b3a20dc2cb18b172f6ebf3a6a3c13ddeddcd7",
+     "audit_report": "audits/AUDIT_cycle6_c6_03_gpt62_astra.md",
+     "test_opening": {"git_sha": "87c607ccbb302e0075ec14caa7f61d49284c342a", "run_config_hash": "111d10c7d5095749",
+                      "timestamp": "2026-11-28T20:45:50-0700",
+                      "schedules_sha256": "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"},
+     "reason": "Failed the GPT 6.2 Astra RTX 5080 re-check of v3 (verdict FAIL, hold promotion; one finding open, "
+               "three of the four v2 findings closed). The module census compared the logical values of the "
+               "derived mix buffers only. The fused kernel reads h and mix through raw pointers as contiguous "
+               "row-major matrices. A strided view with equal values (h with stride (8, 2), mix with stride "
+               "(6, 2)) passed both census paths (shared pair and unshared FastCrossInput: zero other_modules) "
+               "while 32,713 to 32,744 of 32,768 gate and up outputs changed, and a strict load_state_dict kept "
+               "the bad strides because the post-load refresh copied into the existing storage. The producer "
+               "models of v3 used healthy contiguous buffers; the re-check reproduced the v3 NLLs, kernel counts, "
+               "launch order and fidelity records. Schema v4 requires the contiguous row-major layout in both "
+               "census paths, raises in the shared pair before the kernel launch on another layout, replaces such "
+               "a buffer in the refresh after every load_state_dict and repeats the run."},
 )
 DATA_REPO_PATH = "artifacts/real_text"
 EVIDENCE_REPO_DIR = "artifacts/c6_03_run_evidence"
@@ -2837,6 +2864,10 @@ def validate_results(payload: dict, canonical: bool | None = None, output=None) 
     or an explicit type check), so ``False`` never passes as ``0`` and ``True`` never as ``1`` (the span of a
     score, the numerics, the timing statistics, the reference counts). A well-formed opening that no run wrote
     passes this offline check: ``verify_external_evidence`` compares the record with the retained log.
+
+    Schema v4 adds no validator rule: the open finding of the v3 re-check is in the module census
+    (``selective_nvfp4_blackwell.module_census``: the contiguous row-major layout of every derived mix buffer),
+    whose counts this function already checks in every cell. The v3 receipt joins ``SUPERSEDED_RECEIPTS``.
     """
     try:
         return _validate(payload, canonical, output)

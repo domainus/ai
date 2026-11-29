@@ -1,10 +1,12 @@
-"""Checks for Cycle 6 C6-03 (schema v3): selective mixed-precision NVFP4 placement and the shared gate/up mix.
+"""Checks for Cycle 6 C6-03 (schema v4): selective mixed-precision NVFP4 placement and the shared gate/up mix.
 
 Module tests compare ``SharedGateUpCrossInput`` and ``SharedMLPBlock`` bit for bit with one ``FastCrossInput``
 per layer (fused and exact mixes, dtype conversions, state-dict loads, CUDA graphs, kernel launch counts) and
 repeat every probe of the GPT 6.2 Astra audit of v1 (``test_high*``, ``test_medium*``, ``AUDIT_PROBES``) and of
 its re-check of v2 (``test_v3_*``, ``V3_PROBES``: hooks on the gate inside one call, the SiLU launch order,
-damaged mix buffers in the census, and the three validator mutations).
+damaged mix buffers in the census, and the three validator mutations) and of its re-check of v3 (``test_v4_*``:
+``h`` and ``mix`` as padded, transposed, row-strided or negated views with equal logical values, in the census of
+the shared pair and of the unshared wrapper, in the forward of the shared pair, and across ``load_state_dict``).
 Driver tests cover the schedule and statistics functions, the split ledger, the CLI and writer guards, the
 validator (on a shakedown run, with tampering probes) and the committed canonical result, whose SHA-256 and
 producer commit are pinned here.
@@ -45,10 +47,10 @@ if CUDA:
 CANONICAL_RESULT = ROOT / "results" / "cycle6_c6_03_selective_mixed_precision.json"
 # The canonical result and its producer commit. ``None`` only in the producer commit itself, before the
 # canonical run (the result file does not exist there); the result commit pins both.
-CANONICAL_SHA256 = "780da45bb1c2b6022e171d0f4cc69c9fa804a6f97eb6968e5148da234ec3161b"
-CANONICAL_PRODUCER = "87c607ccbb302e0075ec14caa7f61d49284c342a"
-# The schedule digest that the v1 and the v2 canonical runs froze from val.bin (their test-access log lines).
-V1_V2_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
+CANONICAL_SHA256 = None
+CANONICAL_PRODUCER = None
+# The schedule digest that the v1, v2 and v3 canonical runs froze from val.bin (their test-access log lines).
+SUPERSEDED_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
 WIDE = ("hadamard_b64", "kron_hadamard_full", "cross_b64_butterfly_b16", "cross_full_butterfly_b16")
 STREAM_DELAY_CYCLES = 500_000_000  # the ``torch.cuda._sleep`` of the audit's two-stream probe
 
@@ -182,9 +184,9 @@ def test_pinned_inputs_are_unchanged():
 
 
 @needs_fp4
-def test_superseded_v1_and_v2_receipts_are_recorded_and_match_git():
-    assert b.SCHEMA_VERSION == "cycle6_c6_03.v3" and len(b.SUPERSEDED_RECEIPTS) == 2
-    v1, v2 = b.SUPERSEDED_RECEIPTS
+def test_superseded_v1_v2_and_v3_receipts_are_recorded_and_match_git():
+    assert b.SCHEMA_VERSION == "cycle6_c6_03.v4" and len(b.SUPERSEDED_RECEIPTS) == 3
+    v1, v2, v3 = b.SUPERSEDED_RECEIPTS
     assert v1["schema_version"] == "cycle6_c6_03.v1"
     assert v1["producer_sha"] == "bbbcc0ad287ec85ac522ee24abe0a6b5a5848ccf"
     assert v1["result_commit"] == "a11e0f5b99b8113959808a78f676bc1cf62a5a1f"
@@ -192,22 +194,39 @@ def test_superseded_v1_and_v2_receipts_are_recorded_and_match_git():
     assert v1["audit_commit"] == "06c28d27dde6b93cfd54b9545f3385c9973d5eff"
     assert "SharedGateUpCrossInput" in v1["reason"] and "audit" in v1["reason"]
     assert v1["test_opening"] == {"git_sha": v1["producer_sha"], "run_config_hash": "e31d91294aff742b",
-                                  "timestamp": "2026-11-28T12:54:13-0700", "schedules_sha256": V1_V2_SCHEDULES_SHA256}
+                                  "timestamp": "2026-11-28T12:54:13-0700", "schedules_sha256": SUPERSEDED_SCHEDULES_SHA256}
     assert v2["schema_version"] == "cycle6_c6_03.v2"
     assert v2["producer_sha"] == "8be081efe658a4c3789a04ff437447e21d19c603"
     assert v2["result_commit"] == "a7419f51b98c1194077b4612f256d133e5957af7"
     assert v2["result_sha256"] == "8c315212bd1daf2a9a23ac1c0dd39c234539610883974d1559ce4fe9c9cfa4a5"
     assert v2["audit_commit"] == "a804ce9cc4436dee9d43bb2150c4fd9e988fdc9b"
     assert v2["test_opening"] == {"git_sha": v2["producer_sha"], "run_config_hash": "c1ce83568ebfe400",
-                                  "timestamp": "2026-11-28T16:56:19-0700", "schedules_sha256": V1_V2_SCHEDULES_SHA256}
+                                  "timestamp": "2026-11-28T16:56:19-0700", "schedules_sha256": SUPERSEDED_SCHEDULES_SHA256}
     for phrase in ("hook", "1e100", "span", "census", "SiLU"):  # the four findings of the re-check and the launch order
         assert phrase in v2["reason"], phrase
-    assert set(v1) == set(v2) and v1["audit_report"] == v2["audit_report"] == "audits/AUDIT_cycle6_c6_03_gpt62_astra.md"
-    assert all(b._valid_opening(r["test_opening"], True) for r in (v1, v2))
+    assert v3["schema_version"] == "cycle6_c6_03.v3"
+    assert v3["producer_sha"] == "87c607ccbb302e0075ec14caa7f61d49284c342a"
+    assert v3["result_commit"] == "055edffedf23dee1fb4ea4deedbb7d311170178c"
+    assert v3["result_sha256"] == "780da45bb1c2b6022e171d0f4cc69c9fa804a6f97eb6968e5148da234ec3161b"
+    assert v3["audit_commit"] == "1f0b3a20dc2cb18b172f6ebf3a6a3c13ddeddcd7"
+    assert v3["test_opening"] == {"git_sha": v3["producer_sha"], "run_config_hash": "111d10c7d5095749",
+                                  "timestamp": "2026-11-28T20:45:50-0700",
+                                  "schedules_sha256": SUPERSEDED_SCHEDULES_SHA256}
+    # the open finding of the re-check of v3: strided views in both census paths, and the strict load kept them
+    for phrase in ("strided view", "(8, 2)", "(6, 2)", "both census paths", "32,713 to 32,744 of 32,768",
+                   "load_state_dict", "contiguous row-major"):
+        assert phrase in v3["reason"], phrase
+    assert set(v1) == set(v2) == set(v3)
+    assert {r["audit_report"] for r in (v1, v2, v3)} == {"audits/AUDIT_cycle6_c6_03_gpt62_astra.md"}
+    assert [r["schema_version"] for r in b.SUPERSEDED_RECEIPTS] == [f"cycle6_c6_03.v{i}" for i in (1, 2, 3)]
+    assert len({r[k] for r in (v1, v2, v3) for k in ("producer_sha", "result_commit", "audit_commit")}) == 9
+    stamps = [r["test_opening"]["timestamp"] for r in (v1, v2, v3)]
+    assert stamps == sorted(stamps) and len(set(stamps)) == 3  # the order of the test-access log
+    assert all(b._valid_opening(r["test_opening"], True) for r in (v1, v2, v3))
     report = b.verify_superseded_receipts()
-    assert set(report.values()) <= {"verified", "absent"} and len(report) == 2
+    assert set(report.values()) <= {"verified", "absent"} and len(report) == 3
     earlier = []
-    for r in (v1, v2):
+    for r in (v1, v2, v3):
         blob = c503._git("show", f"{r['result_commit']}:{b.RESULT_REPO_PATH}")
         if blob.returncode == 0:  # the superseded result commit is in this clone
             assert report[f"{r['result_commit'][:7]}:{b.RESULT_REPO_PATH}"] == "verified"
@@ -215,7 +234,7 @@ def test_superseded_v1_and_v2_receipts_are_recorded_and_match_git():
             assert old["data"]["test_access"]["this_opening"] == r["test_opening"]  # the exact log line of that run
             assert old["data"]["test_access"]["prior_openings"] == earlier
             assert old["meta"]["git_sha"] == r["producer_sha"] and old["schema_version"] == r["schema_version"]
-            assert old["schedules_sha256"] == V1_V2_SCHEDULES_SHA256
+            assert old["schedules_sha256"] == SUPERSEDED_SCHEDULES_SHA256
         earlier.append(r["test_opening"])
 
 
@@ -228,8 +247,12 @@ def test_canonical_run_needs_the_superseded_opening_in_the_access_log(tmp_path):
     with pytest.raises(RuntimeError, match="superseded run"):
         b.require_superseded_openings(log)
     log.write_text(json.dumps(b.SUPERSEDED_RECEIPTS[0]["test_opening"]) + "\n")
-    with pytest.raises(RuntimeError, match="8be081e"):  # the v1 line alone: the v2 opening is missing
+    with pytest.raises(RuntimeError, match="8be081e.*87c607c"):  # the v1 line alone: v2 and v3 are missing
         b.require_superseded_openings(log)
+    log.write_text("".join(json.dumps(r["test_opening"]) + "\n" for r in b.SUPERSEDED_RECEIPTS[:2]))
+    with pytest.raises(RuntimeError, match="87c607c") as missing:  # the v1 and v2 lines: the v3 opening is missing
+        b.require_superseded_openings(log)
+    assert "8be081e" not in str(missing.value) and "bbbcc0a" not in str(missing.value)
     log.write_text("".join(json.dumps(r["test_opening"]) + "\n" for r in b.SUPERSEDED_RECEIPTS))
     b.require_superseded_openings(log)
 
@@ -936,10 +959,16 @@ def test_v3_low1_census_rejects_a_shared_pair_with_a_damaged_buffer():
 
     pair.mix = None  # the audit's damage: the kernel then leaves out the second stage of the mix
     assert pair._buffers["mix"] is None and sel.module_census(model) == damaged and not sel._valid_shared(pair)
-    with torch.inference_mode():
-        bad = pair(x)
-    assert _diff(bad[0], good[0]) > 20000 and _diff(bad[1], good[1]) > 20000  # 24,576 outputs each
+    with pytest.raises(RuntimeError, match="mix buffer is missing"):  # schema v4: the pair refuses to run
+        pair(x)
+    with torch.inference_mode():  # what v2 and v3 computed: the pinned kernel path without the block mix
+        mixed = fs.FastCrossInput.mixed(pair, x)
+        bad = pair.layer(mixed), pair.up(mixed)
+    assert _diff(bad[0], good[0]) > 20000 and _diff(bad[1], good[1]) > 20000  # 32,768 outputs each
     restore()
+    with torch.inference_mode():
+        again = pair(x)
+    assert (_diff(again[0], good[0]), _diff(again[1], good[1])) == (0, 0)
     damages = {
         "h values": lambda: pair._buffers.__setitem__("h", h_buffer * 3.0),
         "h sign of one entry": lambda: pair._buffers.__setitem__("h", torch.cat([-h_buffer[:1], h_buffer[1:]])),
@@ -1034,6 +1063,467 @@ def test_v3_low1_census_rejects_an_unshared_cross_input_with_a_damaged_buffer():
     dep.install_reference(exact, "cross_full_butterfly_b16_gptq")
     assert sel.module_census(exact) == healthy
     assert sel.mix_matrices(wrapper.cross)["h"].dtype == sel.mix_matrices(wrapper.cross)["mix"].dtype == torch.float32
+
+
+# ------------------------------------------------------------------ Astra re-check of v3: the layout of h and mix
+def _padded_columns(t):
+    """The probe of the Astra re-check of v3: the values of ``t`` in every second column of a zero-filled
+    allocation. Device, dtype, shape and logical values are those of ``t``; the stride is (2 * columns, 2)."""
+    wide = torch.zeros(t.shape[0], 2 * t.shape[1], dtype=t.dtype, device=t.device)
+    wide[:, ::2] = t
+    return wide[:, ::2]
+
+
+def _padded_rows(t):
+    """The values of ``t`` in every second row (or element) of a zero-filled allocation: a ``[::2]`` view."""
+    tall = torch.zeros(2 * t.shape[0], *t.shape[1:], dtype=t.dtype, device=t.device)
+    tall[::2] = t
+    return tall[::2]
+
+
+# view -> (construction, the raw storage differs from the row-major matrix). ``h`` and ``mix`` are symmetric: the
+# storage of ``t.T`` is the row-major matrix itself, so the kernel output is right and the layout is still refused.
+LAYOUT_VIEWS = {
+    "padded_columns": (_padded_columns, True),
+    "every_second_row": (_padded_rows, True),
+    "transposed": (lambda t: t.T, False),
+    "negated_view": (lambda t: torch._neg_view(-t), True),
+}
+ASTRA_PADDED_STRIDES = {"h": (8, 2), "mix": (6, 2)}  # the two strides of the re-check
+LAYOUT_OUTPUTS = 128 * 256  # 32,768 BF16 outputs per projection, as in the re-check
+SHARED_BUTTERFLY, UNSHARED_BUTTERFLY = "shared_cross_full_butterfly_b16_gptq", "cross_full_butterfly_b16_gptq"
+
+
+@pytest.fixture(scope="module")
+def layout_models():
+    """The width-192 full-mix deployment of the census probes: ``h`` is 4 x 4 and ``mix`` is 3 x 3. Every test
+    installs its own wrappers and changes only their derived buffers (the NVFP4 layers are shared)."""
+    return _mixed_width_model()
+
+
+def _installed(dep, method):
+    model = b.clone_shared(dep.base)
+    dep.install(model, method, [])
+    return model
+
+
+def _layout_input():
+    g = torch.Generator(device="cuda").manual_seed(0)
+    return torch.randn(128, 192, generator=g, device="cuda").to(torch.bfloat16)
+
+
+def _strided(original, view):
+    """``original`` as ``view``: the same device, dtype, shape and logical values in another storage layout."""
+    make, storage_differs = LAYOUT_VIEWS[view]
+    bad = make(original)
+    assert bad.shape == original.shape and bad.dtype == original.dtype and bad.device == original.device
+    assert torch.equal(bad, original) and type(bad) is torch.Tensor
+    assert not sel._row_major(bad, original.stride()) and sel._row_major(original, original.stride())
+    return bad, storage_differs
+
+
+@needs_fp4
+@pytest.mark.parametrize("view", sorted(LAYOUT_VIEWS))
+@pytest.mark.parametrize("name", ("h", "mix"))
+def test_v4_shared_pair_refuses_a_strided_matrix_and_a_load_restores_it(layout_models, name, view):
+    """Astra v3: ``h`` with stride (8, 2) or ``mix`` with stride (6, 2) kept the census at 5 NVFP4 linears, 1
+    shared pair and 0 ``other_modules`` while 32,713 to 32,744 of 32,768 gate and up outputs changed, and a strict
+    load of the pair's own state kept the strides. v4: the census refuses the pair, the pair raises before the
+    kernel launch, and every load restores the contiguous row-major matrix and 0 of 32,768 mismatches."""
+    config, dep, tokens = layout_models
+    zero = dict.fromkeys(sel.CENSUS_KEYS, 0)
+    healthy = {**zero, "nvfp4_modules": 5, "cross_mix_modules": 4, "shared_gate_up_modules": 1}
+    damaged = {**zero, "nvfp4_modules": 3, "cross_mix_modules": 3, "other_modules": 2}
+    model = _installed(dep, SHARED_BUTTERFLY)
+    reference = _installed(dep, UNSHARED_BUTTERFLY).blocks[0]  # one ``FastCrossInput`` per projection
+    pair = model.blocks[0].gate_up
+    x = _layout_input()
+    with torch.inference_mode():
+        want, logits = (reference.gate(x), reference.up(x)), model(tokens)
+    assert want[0].numel() == want[1].numel() == LAYOUT_OUTPUTS
+    original = pair._buffers[name]
+    size = {"h": pair.groups, "mix": pair.blocks}[name]
+    assert (pair.groups, pair.blocks) == (4, 3) and original.stride() == (size, 1) and original.is_contiguous()
+
+    def mismatches():
+        with torch.inference_mode():
+            got = pair(x)
+        return _diff(got[0], want[0]), _diff(got[1], want[1])
+
+    assert mismatches() == (0, 0) and sel.module_census(model) == healthy and sel._valid_shared(pair)
+    for load in ("pair strict", "pair non-strict", "model strict"):
+        bad, storage_differs = _strided(original, view)
+        if view == "padded_columns":
+            assert bad.stride() == ASTRA_PADDED_STRIDES[name]
+        pair._buffers[name] = bad
+        kept = {k: v for k, v in pair._buffers.items() if k != name}
+        # the census refuses the pair: both of its slots are ``other_modules``
+        assert not sel._valid_shared(pair) and sel.module_census(model) == damaged, load
+        assert (damaged["other_modules"], damaged["shared_gate_up_modules"]) == (2, 0)
+        # the pair refuses to run, alone and inside its block
+        with pytest.raises(RuntimeError, match=f"the {name} buffer must be a contiguous row-major float32"):
+            pair(x)
+        with pytest.raises(RuntimeError, match="contiguous row-major"), torch.inference_mode():
+            model(tokens)
+        with torch.inference_mode():  # what v3 computed: the pinned kernel path reads the raw storage
+            mixed = fs.FastCrossInput.mixed(pair, x)
+            v3 = _diff(pair.layer(mixed), want[0]), _diff(pair.up(mixed), want[1])
+        assert (min(v3) > 32000) if storage_differs else v3 == (0, 0), (load, v3)
+        # the load rebuilds the matrix (v3 copied into the strided storage and kept the mismatches)
+        if load == "model strict":
+            result = model.load_state_dict(model.state_dict(), strict=True)
+        else:
+            result = pair.load_state_dict(pair.state_dict(), strict=load == "pair strict")
+        assert not result.missing_keys and not result.unexpected_keys
+        fixed = pair._buffers[name]
+        assert fixed is not bad and type(fixed) is torch.Tensor and fixed.layout == torch.strided
+        assert fixed.is_contiguous() and fixed.stride() == (size, 1) and not fixed.is_neg() and not fixed.is_conj()
+        assert fixed.dtype == torch.float32 and fixed.is_cuda and tuple(fixed.shape) == (size, size)
+        assert torch.equal(fixed, original) and name not in pair.state_dict() and name not in pair.__dict__
+        assert all(pair._buffers[k] is v for k, v in kept.items()), load  # healthy buffers are written in place
+        assert sel._valid_shared(pair) and sel.module_census(model) == healthy, load
+        assert (healthy["other_modules"], healthy["shared_gate_up_modules"]) == (0, 1)
+        assert mismatches() == (0, 0), load  # 0 of 32,768 on the gate and on the up projection
+    with torch.inference_mode():
+        assert _bits(model(tokens), logits)
+
+
+@needs_fp4
+@pytest.mark.parametrize("view", sorted(LAYOUT_VIEWS))
+@pytest.mark.parametrize("name", ("h", "mix"))
+def test_v4_census_refuses_an_unshared_cross_input_with_a_strided_matrix(layout_models, name, view):
+    """Astra v3: the unshared wrapper with the padded ``h`` or ``mix`` changed 32,713 / 32,744 of 32,768 gate
+    outputs under a census of 5 mixes and 0 ``other_modules``. The pinned ``FastCrossInput`` has no guard of its
+    own (its bytes are pinned): the census is the check, and it refuses the slot."""
+    config, dep, tokens = layout_models
+    zero = dict.fromkeys(sel.CENSUS_KEYS, 0)
+    healthy = {**zero, "nvfp4_modules": 5, "cross_mix_modules": 5}
+    damaged = {**zero, "nvfp4_modules": 4, "cross_mix_modules": 4, "other_modules": 1}
+    model = _installed(dep, UNSHARED_BUTTERFLY)
+    block = model.blocks[0]
+    x = _layout_input()
+    with torch.inference_mode():
+        want = block.gate(x)
+    assert want.numel() == LAYOUT_OUTPUTS and sel.module_census(model) == healthy
+    checked = 0
+    for kind in sel.LINEAR_KINDS:  # every wrapped slot is checked
+        wrapper = getattr(block, kind)
+        assert type(wrapper) is fs.FastCrossInput
+        original = wrapper._buffers[name]
+        if original is None:  # a Hadamard-only mix has no ``mix`` buffer
+            continue
+        bad, storage_differs = _strided(original, view)
+        if view == "padded_columns" and kind == "gate":
+            assert bad.stride() == ASTRA_PADDED_STRIDES[name]
+        wrapper._buffers[name] = bad
+        assert not sel._valid_cross_input(wrapper) and sel.module_census(model) == damaged, kind
+        if kind == "gate":  # the wrapper runs and reads the raw storage: why the census must refuse it
+            with torch.inference_mode():
+                wrong = _diff(wrapper(x), want)
+            assert (wrong > 32000) if storage_differs else wrong == 0, wrong
+        wrapper._buffers[name] = original
+        assert sel._valid_cross_input(wrapper) and sel.module_census(model) == healthy, kind
+        checked += 1
+    assert checked >= 4  # qkv, out, gate and up read the width-192 full mix
+    with torch.inference_mode():
+        assert _diff(block.gate(x), want) == 0
+
+
+@needs_fp4
+def test_v4_strided_cross_signature_is_refused_and_loads_restore_every_buffer(layout_models):
+    """A ``[::2]`` view as ``cross_signature`` (no kernel reads it; the census contract is the plain layout), a
+    strict load of the pair's own state, and ``assign=True`` with a strided signature inside the state dict."""
+    config, dep, tokens = layout_models
+    zero = dict.fromkeys(sel.CENSUS_KEYS, 0)
+    healthy = {**zero, "nvfp4_modules": 5, "cross_mix_modules": 4, "shared_gate_up_modules": 1}
+    damaged = {**zero, "nvfp4_modules": 3, "cross_mix_modules": 3, "other_modules": 2}
+    model = _installed(dep, SHARED_BUTTERFLY)
+    reference = _installed(dep, UNSHARED_BUTTERFLY).blocks[0]
+    pair = model.blocks[0].gate_up
+    x = _layout_input()
+    with torch.inference_mode():
+        want = reference.gate(x), reference.up(x)
+    signature = pair.cross_signature
+    assert signature.stride() == (1,) and torch.equal(signature.cpu(), sel.cross_signature(pair.cross))
+
+    def mismatches():
+        with torch.inference_mode():
+            got = pair(x)
+        return _diff(got[0], want[0]), _diff(got[1], want[1])
+
+    def plain(buffer, stride):
+        return type(buffer) is torch.Tensor and buffer.is_contiguous() and buffer.stride() == stride \
+            and not buffer.is_neg() and buffer.is_cuda
+
+    def restored():
+        return plain(pair.h, (4, 1)) and plain(pair.mix, (3, 1)) and plain(pair.cross_signature, (1,)) \
+            and torch.equal(pair.cross_signature, signature) and sel._valid_shared(pair) \
+            and sel.module_census(model) == healthy and mismatches() == (0, 0)
+
+    bad = _padded_rows(signature)
+    assert bad.stride() == (2,) and bad.shape == signature.shape and torch.equal(bad, signature)
+    pair._buffers["cross_signature"] = bad
+    assert not sel._valid_shared(pair) and sel.module_census(model) == damaged
+    assert mismatches() == (0, 0)  # the signature is no kernel input
+    state = pair.state_dict()
+    assert state["cross_signature"].stride() == (2,) and state["cross_signature"].data_ptr() == bad.data_ptr()
+    h_before, mix_before = pair.h, pair.mix
+    result = pair.load_state_dict(state, strict=True)  # the default load copies into the strided buffer first
+    assert not result.missing_keys and not result.unexpected_keys
+    assert pair.cross_signature is not bad and pair.h is h_before and pair.mix is mix_before and restored()
+    assert "cross_signature" in pair.state_dict()  # the replaced signature is still persistent
+    # assign=True makes the state-dict tensor the buffer: a strided signature in the state dict
+    for target, strict in ((pair, True), (pair, False), (model, True)):
+        prefix = "" if target is pair else "blocks.0.gate_up."
+        state = dict(target.state_dict())
+        state[prefix + "cross_signature"] = strided = _padded_rows(pair.cross_signature)
+        result = target.load_state_dict(state, strict=strict, assign=True)
+        assert not result.missing_keys and not result.unexpected_keys
+        assert pair.cross_signature is not strided and restored(), (prefix, strict)
+    # all three derived buffers strided at once, repaired by one strict load and by one assign load
+    for assign in (False, True):
+        for name, view in (("h", "padded_columns"), ("mix", "padded_columns")):
+            pair._buffers[name] = _strided(pair._buffers[name], view)[0]
+        pair._buffers["cross_signature"] = _padded_rows(pair.cross_signature)
+        assert (pair.h.stride(), pair.mix.stride(), pair.cross_signature.stride()) == ((8, 2), (6, 2), (2,))
+        assert sel.module_census(model) == damaged
+        with pytest.raises(RuntimeError, match="contiguous row-major"):
+            pair(x)
+        result = model.load_state_dict(model.state_dict(), strict=True, assign=assign)
+        assert not result.missing_keys and not result.unexpected_keys and restored(), assign
+    # a signature of another mix is still refused before anything changes, also as a strided view
+    other = sel.cross_signature(rq.make_cross("b64", 192)).cuda()
+    with pytest.raises(ValueError, match="cross-block mix mismatch"):
+        pair.load_state_dict({**pair.state_dict(), "cross_signature": _padded_rows(other)}, assign=True)
+    assert restored()
+
+
+@needs_fp4
+def test_v4_refresh_keeps_healthy_storage_and_replaces_what_it_cannot_write():
+    """``_refresh_matrices``: a healthy buffer keeps its storage (a captured CUDA graph reads the restored
+    values); a shadowed buffer, an inference tensor and a tensor subclass are replaced by a plain tensor."""
+    family = "cross_full_butterfly_b16"
+    shared, gate, up, cross = _pair(family, 192, 256)
+    reference = fs.FastCrossInput(gate, cross), fs.FastCrossInput(up, cross)
+    x = _layout_input()
+    want = reference[0](x), reference[1](x)
+
+    def mismatches():
+        got = shared(x)
+        return _diff(got[0], want[0]), _diff(got[1], want[1])
+
+    names = ("h", "mix", "cross_signature")
+    objects = {k: shared._buffers[k] for k in names}
+    storage = {k: v.data_ptr() for k, v in objects.items()}
+    shared.h.mul_(3.0)  # wrong values in a healthy layout: rewritten in place
+    assert not sel._valid_shared(shared)
+    shared.load_state_dict(shared.state_dict())
+    shared._refresh_matrices()
+    assert all(shared._buffers[k] is objects[k] and shared._buffers[k].data_ptr() == storage[k] for k in names)
+    assert sel._valid_shared(shared) and mismatches() == (0, 0)
+
+    def shadow(name):
+        shared.__dict__[name] = -shared._buffers[name]  # ``shared.mix`` then reads the attribute, not the buffer
+
+    def inference(name):
+        with torch.inference_mode():
+            shared._buffers[name] = shared._buffers[name].clone()
+        assert shared._buffers[name].is_inference()
+
+    def subclass(name):
+        shared._buffers[name] = torch.nn.Parameter(shared._buffers[name].clone(), requires_grad=False)
+
+    # damage -> (the census refuses it, the pair raises). An inference tensor holds the right values in the right
+    # layout (the census and the kernel accept it), but v3 could not write it outside inference mode.
+    damages = {"shadowed": (shadow, True, False), "inference tensor": (inference, False, False),
+               "tensor subclass": (subclass, True, True)}
+    for label, (damage, refused, raises) in damages.items():
+        for name in ("h", "mix"):
+            for strict in (True, False):
+                damage(name)
+                before = shared._buffers[name]
+                assert sel._valid_shared(shared) is not refused, (label, name)
+                if raises:
+                    with pytest.raises(RuntimeError, match=f"the {name} buffer must be"):
+                        shared(x)
+                result = shared.load_state_dict(shared.state_dict(), strict=strict)
+                assert not result.missing_keys and not result.unexpected_keys
+                fixed = shared._buffers[name]
+                assert fixed is not before and type(fixed) is torch.Tensor and not fixed.is_inference(), (label, name)
+                assert name not in shared.__dict__ and getattr(shared, name) is fixed
+                assert fixed.is_contiguous() and fixed.is_cuda and name not in shared.state_dict()
+                assert sel._valid_shared(shared) and mismatches() == (0, 0), (label, name)
+    shadow("cross_signature")
+    assert not sel._valid_shared(shared)
+    shared.load_state_dict(shared.state_dict())
+    assert "cross_signature" not in shared.__dict__ and sel._valid_shared(shared)
+    assert "cross_signature" in shared.state_dict()
+    # a Hadamard-only mix: an extra ``mix`` (also a shadowing one) is removed
+    lone = _pair("hadamard_b64", 192, 64)[0]
+    assert lone.mix is None and lone.cross._mix is None and sel._valid_shared(lone)
+    lone.__dict__["mix"] = torch.eye(3, device="cuda")
+    assert not sel._valid_shared(lone)
+    lone.load_state_dict(lone.state_dict())
+    assert "mix" not in lone.__dict__ and lone.mix is None and sel._valid_shared(lone)
+
+
+@needs_fp4
+def test_v4_mixed_guard_raises_before_the_kernel_launch():
+    """``SharedGateUpCrossInput.mixed`` refuses every ``h`` / ``mix`` that the fused kernel would misread."""
+    family = "cross_full_butterfly_b16"
+    shared, gate, up, cross = _pair(family, 192, 256)
+    assert "mixed" in vars(sel.SharedGateUpCrossInput) and "mixed" in vars(fs.FastCrossInput)
+    x = _layout_input()
+    good = shared(x)
+    h_buffer, mix_buffer = shared.h, shared.mix
+    assert (h_buffer.stride(), mix_buffer.stride()) == ((4, 1), (3, 1))
+    refused = {
+        "mix missing": ("mix", None, "mix buffer is missing"),
+        "h missing": ("h", None, "the h buffer must be"),
+        "h double": ("h", h_buffer.double(), "the h buffer must be"),
+        "mix bfloat16": ("mix", mix_buffer.bfloat16(), "the mix buffer must be"),
+        "h with a row less": ("h", h_buffer[:-1], "the h buffer must be"),
+        "mix 2 x 2": ("mix", mix_buffer[:2, :2].contiguous(), "the mix buffer must be"),
+        "h expanded": ("h", h_buffer[:1].expand(4, 4), "the h buffer must be"),
+        "mix tensor subclass": ("mix", torch.nn.Parameter(mix_buffer.clone(), requires_grad=False),
+                                "the mix buffer must be"),
+        "h not a tensor": ("h", h_buffer.tolist(), "the h buffer must be"),
+        "h sparse": ("h", h_buffer.to_sparse(), "the h buffer must be"),
+    }
+    for name, buffer in (("h", h_buffer), ("mix", mix_buffer)):
+        for view in LAYOUT_VIEWS:
+            refused[f"{name} {view}"] = (name, _strided(buffer, view)[0], f"the {name} buffer must be")
+
+    def launches(fn):
+        def refusing():
+            with pytest.raises(RuntimeError):
+                fn()
+        return _kernel_names(refusing)
+
+    for label, (name, value, match) in refused.items():
+        shared._buffers[name] = value
+        for call in (lambda: shared(x), lambda: shared(x, silu_gate=True), lambda: shared.both(x),
+                     lambda: shared.mixed(x)):
+            with pytest.raises(RuntimeError, match=match):
+                call()
+        assert launches(lambda: shared(x)) == [], label  # refused before any kernel
+        shared._buffers.update(h=h_buffer, mix=mix_buffer)
+    shared._buffers.pop("h")  # unregistered
+    with pytest.raises(RuntimeError, match="the h buffer must be"):
+        shared(x)
+    shared._buffers.update(h=h_buffer, mix=mix_buffer)
+    again = shared(x)
+    assert (_diff(again[0], good[0]), _diff(again[1], good[1])) == (0, 0)
+    # a Hadamard-only mix must not hold a block matrix
+    lone = _pair("hadamard_b64", 192, 64)[0]
+    assert lone.mix is None and lone.h.stride() == (4, 1)
+    lone(x)
+    lone._buffers["mix"] = torch.eye(3, device="cuda")
+    with pytest.raises(RuntimeError, match="mix buffer is extra"):
+        lone(x)
+    # the exact mix does not read the buffers: no guard there (the census still refuses the pair)
+    exact, exact_gate, exact_up, exact_cross = _pair(family, 192, 256, exact=True)
+    want = fs.FastCrossInput(exact_gate, exact_cross, True)(x), fs.FastCrossInput(exact_up, exact_cross, True)(x)
+    exact._buffers["h"] = _padded_columns(exact.h)
+    exact._buffers["mix"] = None
+    got = exact(x)
+    assert (_diff(got[0], want[0]), _diff(got[1], want[1])) == (0, 0) and not sel._valid_shared(exact)
+    assert _bits(exact.mixed(x), fs.FastCrossInput(exact_gate, exact_cross, True).mixed(x))
+
+
+@needs_fp4
+def test_v4_mixed_guard_adds_no_cuda_kernel_allocation_or_synchronization():
+    """The guard reads tensor metadata only: the kernels, the CUDA allocations and the bits of the pinned
+    ``FastCrossInput.mixed``, and no graph break in the compiled exact pair."""
+    family = "cross_full_butterfly_b16"
+    shared, gate, up, cross = _pair(family, 512, 1408)
+    unshared = fs.FastCrossInput(gate, cross), fs.FastCrossInput(up, cross)
+    x = torch.randn(1024, 512, device="cuda", dtype=torch.bfloat16)
+    guarded, pinned = (lambda: shared.mixed(x)), (lambda: fs.FastCrossInput.mixed(shared, x))
+    names = _kernel_names(guarded), _kernel_names(pinned)
+    assert names[0] == names[1] and [_role(n) for n in names[0]] == ["cross_mix"]
+    pair_names = _kernel_names(lambda: shared(x))
+    both_names = _kernel_names(lambda: (unshared[0](x), unshared[1](x)))
+    assert [_role(n) for n in pair_names].count("cross_mix") == 1
+    assert len(pair_names) == len(both_names) - 1  # the unshared path minus one mix, nothing added
+
+    def allocations(fn):
+        fn()
+        torch.cuda.synchronize()
+        before = torch.cuda.memory_stats()
+        torch.cuda.reset_peak_memory_stats()
+        base = torch.cuda.memory_allocated()
+        out = fn()
+        torch.cuda.synchronize()
+        after = torch.cuda.memory_stats()
+        peak = torch.cuda.max_memory_allocated() - base
+        del out
+        return after["allocation.all.allocated"] - before["allocation.all.allocated"], peak
+
+    assert allocations(guarded) == allocations(pinned) == (1, 1024 * 512 * 4)  # the FP32 output only
+    torch.cuda.synchronize()
+    torch.cuda.set_sync_debug_mode("error")
+    try:
+        mixed = shared.mixed(x)
+        out = shared(x, silu_gate=True)
+    finally:
+        torch.cuda.set_sync_debug_mode("default")
+    assert _bits(mixed, fs.FastCrossInput.mixed(shared, x)) and _bits(mixed, unshared[0].mixed(x))
+    assert _bits(out[0], F.silu(unshared[0](x))) and _bits(out[1], unshared[1](x))
+    # the compiled exact pair (the qualified ``fullgraph=True`` scope) still has one graph and no break
+    K = 1408
+    exact_cross = rq.make_cross("full", K)
+    torch.manual_seed(0)
+    exact = sel.SharedGateUpCrossInput(torch.nn.Linear(K, 64, device="cuda"), torch.nn.Linear(K, 64, device="cuda"),
+                                       exact_cross, exact=True)
+    y = torch.randn(4, 16, K, device="cuda")
+    try:
+        for fn in (lambda t: exact(t), lambda t: exact(t, silu_gate=True), lambda t: exact.mixed(t)):
+            report = torch._dynamo.explain(fn)(y)
+            assert (report.graph_count, report.graph_break_count) == (1, 0), report.break_reasons
+        got, want = torch.compile(exact, fullgraph=True)(y), exact(y)
+        assert _bits(got[0], want[0]) and _bits(got[1], want[1])
+    finally:
+        torch._dynamo.reset()
+
+
+@needs_fp4
+def test_v4_census_guards_the_cross_mix_and_the_exact_flag_and_documents_the_layout(layout_models):
+    config, dep, tokens = layout_models
+    zero = dict.fromkeys(sel.CENSUS_KEYS, 0)
+    model = _installed(dep, SHARED_BUTTERFLY)
+    pair = model.blocks[0].gate_up
+    healthy = {**zero, "nvfp4_modules": 5, "cross_mix_modules": 4, "shared_gate_up_modules": 1}
+    assert sel.module_census(model) == healthy and sel._mixing_cross(pair)
+    cross = pair.cross
+    for label, change in {"no cross": ("cross", None), "another object as cross": ("cross", object()),
+                          "identity cross": ("cross", rq.CrossMix(192, 16)), "integer exact": ("exact", 0),
+                          "string exact": ("exact", "False"), "tensor exact": ("exact", torch.zeros(()))}.items():
+        setattr(pair, *change)
+        assert not sel._mixing_cross(pair) and not sel._valid_shared(pair), label
+        assert not sel._buffers_match(pair, {}, None), label
+        census = sel.module_census(model)
+        assert (census["other_modules"], census["shared_gate_up_modules"]) == (2, 0), label
+        pair.cross, pair.exact = cross, False
+    assert sel.module_census(model) == healthy
+    unshared = _installed(dep, UNSHARED_BUTTERFLY)
+    wrapper = unshared.blocks[0].gate
+    for label, change in {"no cross": ("cross", None), "identity cross": ("cross", rq.CrossMix(192, 16)),
+                          "integer exact": ("exact", 1)}.items():
+        setattr(wrapper, *change)
+        assert not sel._valid_cross_input(wrapper) and sel.module_census(unshared)["other_modules"] == 1, label
+        wrapper.cross, wrapper.exact = cross, False
+    assert sel.module_census(unshared)["other_modules"] == 0
+    # ``_row_major``: the layout that the kernel assumes
+    t = torch.arange(12.0, device="cuda").reshape(3, 4)
+    assert sel._row_major(t, (4, 1)) and sel._row_major(t.cpu(), (4, 1)) and not sel._row_major(t, (3, 1))
+    for other in (t.T, t[:, ::2], t[::2], torch._neg_view(t), t.to_sparse(), torch.nn.Parameter(t), t.tolist(), None):
+        assert not sel._row_major(other, (4, 1))
+    for text in (sel._buffers_match.__doc__, sel.module_census.__doc__, sel.SharedGateUpCrossInput.__doc__,
+                 sel.SharedGateUpCrossInput.mixed.__doc__, sel.SharedGateUpCrossInput._refresh_matrices.__doc__,
+                 sel.__doc__, b.__doc__):
+        assert "contiguous row-major" in " ".join(text.split()), text[:60]
+    assert "Buffer layout (schema v4" in sel.__doc__ and "raw pointers" in " ".join(sel.module_census.__doc__.split())
 
 
 # ------------------------------------------------------------------ selective placement on a model
@@ -1486,7 +1976,7 @@ def test_shakedown_is_valid_and_complete(shakedown):
                                     "concurrent_streams": 8, "gate_exception": 8, "gate_hook": 48}
     assert parity["contexts"] == {"eager": 96, "inference_mode": 192} and parity["mixes"] == {"fused": 144, "exact": 144}
     assert len(b.PARITY_GATE_HOOKS) == 6 and parity["case_kinds"]["gate_hook"] == 4 * 2 * len(b.PARITY_GATE_HOOKS)
-    assert s["schema_version"] == "cycle6_c6_03.v3" and s["meta"]["superseded_receipts"] == list(b.SUPERSEDED_RECEIPTS)
+    assert s["schema_version"] == "cycle6_c6_03.v4" and s["meta"]["superseded_receipts"] == list(b.SUPERSEDED_RECEIPTS)
     idle = s["meta"]["idle_gpu_check"]
     assert set(idle) == b.IDLE_KEYS and idle["samples_valid"] is True and "median_utilization_pct" not in idle
     ledger = s["scoring_ledger"]
@@ -2012,7 +2502,7 @@ def test_committed_canonical_result_is_pinned_and_valid(canonical):
     payload = b.validate_results(copy.deepcopy(canonical), canonical=True, output=b.CANONICAL_OUTPUT)
     assert payload["canonical"] is True and payload["meta"]["git_dirty"] is False
     producer = payload["meta"]["git_sha"]
-    assert producer == CANONICAL_PRODUCER and payload["schema_version"] == "cycle6_c6_03.v3"
+    assert producer == CANONICAL_PRODUCER and payload["schema_version"] == "cycle6_c6_03.v4"
     assert b._matches_current_summary_code(producer)
     assert payload["meta"]["code_modules"] == list(b._code_modules_at_commit(producer))
     idle = payload["meta"]["idle_gpu_check"]
@@ -2020,16 +2510,16 @@ def test_committed_canonical_result_is_pinned_and_valid(canonical):
     assert all(0.0 <= x["utilization_pct"] <= 10.0 for x in idle["samples"])  # every sample, not their median
     assert idle["max_sample_utilization_pct"] == max(x["utilization_pct"] for x in idle["samples"])
     receipts = list(b.SUPERSEDED_RECEIPTS)
-    assert payload["meta"]["superseded_receipts"] == receipts and len(receipts) == 2
+    assert payload["meta"]["superseded_receipts"] == receipts and len(receipts) == 3
     assert payload["meta"]["total_seconds"] >= sum(payload["meta"]["part_seconds"].values())
     assert payload["pinned_inputs"] == b.PINNED_INPUTS
     assert [(u["preset"], u["seed"]) for u in payload["units"]] == [(p, s) for p in ("50m", "120m") for s in (1, 2, 3)]
     ledger = payload["scoring_ledger"]
     assert ledger["test_scored_only_after_freeze"] is True and ledger["split_reads_at_freeze"]["test"] == 0
     assert ledger["val_scorings"] == ledger["frozen_after_val_scorings"] == 6 * 124 + 6 * 35 and ledger["test_scorings"] == 6 * 39
-    # the superseded v1 and v2 runs, in the order of the log, and nothing else
+    # the superseded v1, v2 and v3 runs, in the order of the log, and nothing else
     assert payload["data"]["test_access"]["prior_openings"] == [r["test_opening"] for r in receipts]
-    assert payload["schedules_sha256"] == V1_V2_SCHEDULES_SHA256
+    assert payload["schedules_sha256"] == SUPERSEDED_SCHEDULES_SHA256
     assert payload["data"]["splits"]["test"]["sha256"] == q.EXPECTED_SHA256["test"]
     assert ledger["split_reads_end"]["train"] >= ledger["split_reads_at_freeze"]["train"] >= 1
     parity = payload["shared_cross_parity"]
@@ -2124,12 +2614,13 @@ def test_canonical_caveats_disclose_startup_reads_history_and_unresolved_frontie
     assert len(startup) == 1
     for phrase in ("hashes each file", "token range", "leading EOT token", "document boundaries", "mapped read-only",
                    "splits.forbid('test')", "No model scoring and no schedule selection reads test.bin before the freeze",
-                   "the access log holds 2 earlier opening(s) of test.bin"):
+                   "the access log holds 3 earlier opening(s) of test.bin"):
         assert phrase in startup[0], phrase
     history = [c for c in caveats if c.startswith("Study history")]
-    assert len(history) == 2 and "bbbcc0a" in history[0] and "a11e0f5" in history[0] and "06c28d2" in history[0]
-    assert "cycle6_c6_03.v1" in history[0] and "cycle6_c6_03.v2" in history[1]
+    assert len(history) == 3 and "bbbcc0a" in history[0] and "a11e0f5" in history[0] and "06c28d2" in history[0]
+    assert "cycle6_c6_03.v1" in history[0] and "cycle6_c6_03.v2" in history[1] and "cycle6_c6_03.v3" in history[2]
     assert "8be081e" in history[1] and "a7419f5" in history[1] and "a804ce9" in history[1]
+    assert "87c607c" in history[2] and "055edff" in history[2] and "1f0b3a2" in history[2]
     for text, receipt in zip(history, b.SUPERSEDED_RECEIPTS, strict=True):
         assert receipt["test_opening"]["timestamp"] in text
         same = canonical["schedules_sha256"] == receipt["test_opening"]["schedules_sha256"]
@@ -2152,10 +2643,11 @@ def test_canonical_caveats_disclose_startup_reads_history_and_unresolved_frontie
 
 
 @needs_fp4
-@pytest.mark.parametrize("index", (0, 1))
-def test_canonical_result_reproduces_the_superseded_v1_and_v2_measurements(canonical, index):
-    """The schedule digest, the Part A rankings and the Part A / Part B NLLs of the v1 and the v2 result (same
-    checkpoints, calibration and selection rule; the SiLU launch order does not change a value)."""
+@pytest.mark.parametrize("index", (0, 1, 2))
+def test_canonical_result_reproduces_the_superseded_v1_v2_and_v3_measurements(canonical, index):
+    """The schedule digest, the Part A rankings and the Part A / Part B NLLs of the v1, v2 and v3 results (same
+    checkpoints, calibration and selection rule; neither the SiLU launch order nor the layout guard changes a
+    value)."""
     receipt = b.SUPERSEDED_RECEIPTS[index]
     blob = c503._git("show", f"{receipt['result_commit']}:{b.RESULT_REPO_PATH}")
     assert blob.returncode == 0 and hashlib.sha256(blob.stdout).hexdigest() == receipt["result_sha256"]
@@ -2163,8 +2655,8 @@ def test_canonical_result_reproduces_the_superseded_v1_and_v2_measurements(canon
     assert old["schema_version"] == receipt["schema_version"] == f"cycle6_c6_03.v{index + 1}"
     assert canonical["rankings"] == old["rankings"] and canonical["schedules"] == old["schedules"]
     assert canonical["schedules_sha256"] == old["schedules_sha256"] == receipt["test_opening"]["schedules_sha256"]
-    assert canonical["schedules_sha256"] == V1_V2_SCHEDULES_SHA256
-    assert b.schedules_sha256(canonical["rankings"], canonical["schedules"]) == V1_V2_SCHEDULES_SHA256
+    assert canonical["schedules_sha256"] == SUPERSEDED_SCHEDULES_SHA256
+    assert b.schedules_sha256(canonical["rankings"], canonical["schedules"]) == SUPERSEDED_SCHEDULES_SHA256
     worst = 0.0
     for new, was in zip(canonical["units"], old["units"], strict=True):
         assert (new["preset"], new["seed"], new["training"]) == (was["preset"], was["seed"], was["training"])

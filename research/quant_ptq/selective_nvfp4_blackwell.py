@@ -39,6 +39,16 @@ Kernel order (schema v3)
     soon as ``gate`` returns, before the kernels of ``up``: the launch order of ``Block.forward``
     (``gate -> silu -> up -> mul -> down``) without the second mix. The v2 block launched SiLU after ``up``.
 
+Buffer layout (schema v4, after the Astra re-check of v3)
+    The fused ``cross_mix`` kernel reads ``h`` and ``mix`` through raw pointers: ``h[a, c]`` at
+    ``h_ptr + a * groups + c`` and ``mix[i, j]`` at ``m_ptr + i * blocks + j``. Both matrices must therefore be
+    plain FP32 tensors in contiguous row-major storage. A padded, transposed or row-strided view (and a negated
+    view) has the same logical values and gives other outputs. Three guards (``_row_major``): ``module_census``
+    counts a shared pair and an unshared ``FastCrossInput`` only when every derived buffer has that layout;
+    ``SharedGateUpCrossInput.mixed`` raises ``RuntimeError`` before the kernel launch when ``h`` or ``mix`` has
+    another layout or ``mix`` is missing (Python checks only: no kernel, no allocation); and the refresh after
+    every ``load_state_dict`` replaces a buffer with another layout by a contiguous one.
+
 Deployment scope
     Qualified: eager forwards and CUDA-graph capture and replay. ``torch.compile(fullgraph=True)`` traces a
     ``SharedGateUpCrossInput(exact=True)`` around ``nn.Linear`` layers without a graph break (the module has no
@@ -120,6 +130,22 @@ def mix_matrices(cross: rq.CrossMix) -> dict[str, Tensor | None]:
     return {"h": h, "mix": None if cross._mix is None else cross._mix.float().contiguous()}
 
 
+def _row_major(t, stride: tuple[int, ...]) -> bool:
+    """``t`` is a plain dense ``Tensor`` in contiguous row-major storage with ``stride``, not a conj or neg view.
+
+    The layout that the fused ``cross_mix`` kernel assumes for ``h`` and ``mix`` (it reads them through raw
+    pointers). A view with another stride holds the same logical values at other addresses.
+    """
+    return (type(t) is Tensor and t.layout == torch.strided and t.is_contiguous() and t.stride() == tuple(stride)
+            and not t.is_conj() and not t.is_neg())
+
+
+def _mixing_cross(m) -> bool:
+    """``m`` holds a mixing ``rotated_qat.CrossMix`` and a Boolean ``exact`` flag, as ``FastCrossInput`` builds them."""
+    cross = getattr(m, "cross", None)
+    return isinstance(cross, rq.CrossMix) and not cross.identity and isinstance(getattr(m, "exact", None), bool)
+
+
 def _infer_device(gate: nn.Module, up: nn.Module, buffers: Iterable[Tensor | None] = ()) -> torch.device | None:
     """The one device of the parameters and buffers of ``gate`` and ``up``.
 
@@ -163,13 +189,17 @@ class SharedGateUpCrossInput(fs.FastCrossInput):
 
     Buffers. ``h`` and ``mix`` are the non-persistent FP32 matrices of ``FastCrossInput``: they stay FP32 under
     ``.bfloat16()`` / ``.half()`` / ``.to(dtype)``, follow device moves, and are rebuilt from ``cross`` after
-    every ``load_state_dict`` on the device of the two layers (their parameters and buffers). ``cross_signature``
+    every ``load_state_dict`` on the device of the two layers (their parameters and buffers). The fused kernel
+    reads them through raw pointers, so they must be contiguous row-major tensors: ``mixed`` raises
+    ``RuntimeError`` for another layout (a padded, transposed, row-strided or negated view) and for a ``mix``
+    that is missing or extra, and the rebuild after a load replaces such a buffer. ``cross_signature``
     is persistent: a state dict whose signature differs from this module's ``cross`` raises ``ValueError``
     before any buffer of this module changes, with ``strict=True`` and ``strict=False`` (a parent model may
     already have loaded earlier modules). ``strict=True`` also reports a missing signature.
 
     CUDA graphs. The default ``load_state_dict`` (``assign=False``) copies in place, so a graph captured before
-    the load replays the loaded values. ``assign=True`` and device moves replace storage: capture again.
+    the load replays the loaded values. ``assign=True`` and device moves replace storage: capture again. A load
+    that repairs a damaged buffer (another layout, shadowed, an inference tensor) replaces that buffer as well.
     """
 
     def __init__(self, gate: nn.Module, up: nn.Module, cross: rq.CrossMix, exact: bool = False,
@@ -197,21 +227,27 @@ class SharedGateUpCrossInput(fs.FastCrossInput):
     def _refresh_matrices(self) -> None:
         """Rebuild ``h``, ``mix`` and the signature from ``cross`` on the device of the layers.
 
-        A buffer with the right shape, dtype and device is overwritten in place (earlier CUDA-graph captures
-        read the restored values); a missing, cast or misplaced one is replaced.
+        A registered buffer with the right shape, dtype, device and contiguous row-major layout is overwritten
+        in place (earlier CUDA-graph captures read the restored values). Any other one is replaced by a fresh
+        contiguous tensor: a missing, cast or misplaced buffer, a view with another stride (padded, transposed,
+        row-strided), a conj or neg view, an inference tensor (it cannot be written outside inference mode) and
+        a buffer that a plain attribute of the same name shadows (the attribute is removed).
         """
         device = _infer_device(self.layer, self.up, self._buffers.values()) or torch.device("cpu")
         for name, value in self._matrices().items():
             current = self._buffers.get(name)
             if value is None:
+                self.__dict__.pop(name, None)
                 self._buffers[name] = None
-            elif current is not None and current.shape == value.shape and current.dtype == value.dtype \
-                    and current.device == device:
+            elif _row_major(current, value.stride()) and current.shape == value.shape \
+                    and current.dtype == value.dtype and current.device == device \
+                    and not current.is_inference() and name not in self.__dict__:
                 with torch.no_grad():
                     current.copy_(value)
             else:
+                self.__dict__.pop(name, None)
                 self._buffers.pop(name, None)
-                self.register_buffer(name, value.to(device), persistent=name == "cross_signature")
+                self.register_buffer(name, value.to(device).contiguous(), persistent=name == "cross_signature")
 
     def _load_from_state_dict(self, state_dict, prefix, *args, **kwargs):
         theirs = state_dict.get(prefix + "cross_signature")
@@ -221,6 +257,32 @@ class SharedGateUpCrossInput(fs.FastCrossInput):
                 raise ValueError(f"cross-block mix mismatch: the state dict at {prefix!r} was saved with another "
                                  f"cross-block mix than this module's (n={self.n}, block={self.cross.block})")
         super()._load_from_state_dict(state_dict, prefix, *args, **kwargs)
+
+    def mixed(self, x: Tensor) -> Tensor:
+        """``FastCrossInput.mixed`` behind a layout guard of the fused path (``exact=False``).
+
+        The fused kernel reads ``h`` as ``h_ptr + a * groups + c`` and ``mix`` as ``m_ptr + i * blocks + j``.
+        ``RuntimeError`` before the launch unless ``h`` (groups x groups) and, for a full mix, ``mix``
+        (blocks x blocks) are plain FP32 tensors in contiguous row-major storage (``_row_major``) and ``mix`` is
+        present exactly when the cross-block mix has a block matrix. The guard reads tensor metadata only: it
+        adds no CUDA kernel, no allocation and no synchronization. It does not compare values (``module_census``
+        does).
+        """
+        if not self.exact:
+            mix = getattr(self, "mix", None)
+            if (mix is None) != (self.cross._mix is None):
+                raise RuntimeError(f"SharedGateUpCrossInput: the mix buffer is {'missing' if mix is None else 'extra'} "
+                                   "for this cross-block mix (reload the state dict to rebuild it)")
+            matrices = [("h", getattr(self, "h", None), self.groups)]
+            if mix is not None:
+                matrices.append(("mix", mix, self.blocks))
+            for name, t, size in matrices:
+                if not (_row_major(t, (size, 1)) and t.dtype == torch.float32 and tuple(t.shape) == (size, size)):
+                    raise RuntimeError(
+                        f"SharedGateUpCrossInput: the {name} buffer must be a contiguous row-major float32 "
+                        f"({size}, {size}) tensor with stride ({size}, 1) for the fused mix kernel (reload the "
+                        "state dict to rebuild it)")
+        return super().mixed(x)
 
     def _mix_input(self, x: Tensor) -> Tensor:
         if self.exact:  # ``rotated_qat.CrossInput``: FP32 mix without autocast; the layers run outside this block
@@ -362,10 +424,17 @@ def selective(model, layers: dict[str, nn.Module], crosses: dict | None = None, 
 def _buffers_match(m: nn.Module, want: dict[str, Tensor | None], device: torch.device | None) -> bool:
     """Every derived buffer of ``m`` is the one that its cross-block mix gives (``want``, on the CPU).
 
-    Per buffer: registered and not shadowed by a plain attribute, present exactly when ``want`` holds a tensor
-    (a full mix needs ``mix``; a Hadamard-only mix has none), the shape and dtype of ``want``
-    (``BUFFER_DTYPES``) and equal values. All buffers are on one device: ``device`` when the layers hold a tensor.
+    ``m`` holds a mixing ``rotated_qat.CrossMix`` and a Boolean ``exact`` flag (``_mixing_cross``). Per buffer:
+    registered and not shadowed by a plain attribute, present exactly when ``want`` holds a tensor (a full mix
+    needs ``mix``; a Hadamard-only mix has none), the shape and dtype of ``want`` (``BUFFER_DTYPES``), equal
+    values, and the contiguous row-major layout of ``want`` (``_row_major``: a plain strided ``Tensor``,
+    contiguous, the strides of ``want``, no conj or neg view). The layout is part of the contract because the
+    fused kernel reads ``h`` and ``mix`` through raw pointers: a padded, transposed or row-strided view with
+    equal logical values gives other outputs. All buffers are on one device: ``device`` when the layers hold a
+    tensor. Used for the shared pair (``_valid_shared``) and the unshared wrapper (``_valid_cross_input``).
     """
+    if not _mixing_cross(m):
+        return False
     cross = m.cross
     if (m.n, m.groups, m.blocks) != (cross.n, cross.block // 16, cross.n // cross.block):
         return False
@@ -378,7 +447,7 @@ def _buffers_match(m: nn.Module, want: dict[str, Tensor | None], device: torch.d
             return False
         if buffer is None:
             continue
-        if not isinstance(buffer, Tensor) or buffer.shape != value.shape \
+        if not _row_major(buffer, value.stride()) or buffer.shape != value.shape \
                 or not buffer.dtype == value.dtype == BUFFER_DTYPES[name]:
             return False
         devices.add(buffer.device)
@@ -388,9 +457,9 @@ def _buffers_match(m: nn.Module, want: dict[str, Tensor | None], device: torch.d
 
 
 def _valid_shared(m) -> bool:
-    """A ``SharedGateUpCrossInput`` whose ``h``, ``mix`` and ``cross_signature`` are those of its ``cross``, on
-    the one device of its two layers."""
-    if not isinstance(m, SharedGateUpCrossInput):
+    """A ``SharedGateUpCrossInput`` whose ``h``, ``mix`` and ``cross_signature`` are those of its ``cross`` in
+    contiguous row-major storage, on the one device of its two layers."""
+    if not isinstance(m, SharedGateUpCrossInput) or not _mixing_cross(m):
         return False
     try:
         device = _infer_device(m.layer, m.up)
@@ -400,7 +469,10 @@ def _valid_shared(m) -> bool:
 
 
 def _valid_cross_input(m: fs.FastCrossInput) -> bool:
-    """An unshared ``FastCrossInput`` whose ``h`` and ``mix`` are those of its ``cross``, on its layer's device."""
+    """An unshared ``FastCrossInput`` whose ``h`` and ``mix`` are those of its ``cross`` in contiguous row-major
+    storage, on its layer's device."""
+    if not _mixing_cross(m):
+        return False
     try:
         device = _infer_device(m.layer, m.layer)
     except ValueError:
@@ -417,7 +489,9 @@ def module_census(model) -> dict:
     ``nn.Linear``, an unknown module, a shared pair outside a ``SharedMLPBlock``, both slots of an invalid pair
     and the slot of an invalid ``FastCrossInput``. A pair or a ``FastCrossInput`` is invalid when a derived
     buffer is not the one of its cross-block mix (``_buffers_match``: ``h``, ``mix`` and, for a pair,
-    ``cross_signature``; missing, extra, another shape, dtype or value) or its tensors are on several devices.
+    ``cross_signature``; missing, extra, another shape, dtype or value), when a derived buffer is not a plain
+    tensor in contiguous row-major storage (a padded, transposed or row-strided view, a conj or neg view: the
+    fused kernel reads ``h`` and ``mix`` through raw pointers), or when its tensors are on several devices.
     """
     counts = dict.fromkeys(CENSUS_KEYS, 0)
     for block in model.blocks:
