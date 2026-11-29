@@ -36,8 +36,8 @@ if CUDA:
 CANONICAL_RESULT = ROOT / "results" / "cycle6_c6_04_selective_fp8_hybrid.json"
 # The canonical result and its producer commit. ``None`` only in the producer commit itself, before the canonical run
 # (the result file does not exist there); the result commit pins both.
-CANONICAL_SHA256 = None
-CANONICAL_PRODUCER = None
+CANONICAL_SHA256 = "6e97e11abd2bef7a3bca6ea9c367a1f13487defa0595eac93077f3d551424dd9"
+CANONICAL_PRODUCER = "70f438b0f270ad5c2124bf121df8fa059fa3da0d"
 C6_03_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
 
 
