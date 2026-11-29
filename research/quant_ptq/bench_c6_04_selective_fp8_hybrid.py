@@ -446,10 +446,8 @@ def kernel_counts(forward, tokens: Tensor) -> dict:
     return dict(sorted(counts.items()))
 
 
-def profile_entries(events, reps: int) -> dict:
-    """Per full kernel name of ``reps`` profiled replays: the mean device time per replay, the CUPTI ``count``,
-    ``launches = count / reps`` and the kind. ``events`` hold the replays only (``kernel_profile`` flushes the L2
-    outside the profiler), so every recorded kernel belongs to the replayed method."""
+def _session_profile(events) -> tuple[dict[str, float], dict[str, int]]:
+    """Totals and launch counts by full CUDA kernel name of one profiled replay; raises when empty."""
     totals, counts = defaultdict(float), defaultdict(int)
     for event in events:
         if event.device_type.name == "CUDA":
@@ -458,26 +456,59 @@ def profile_entries(events, reps: int) -> dict:
             counts[key] += 1
     if not totals:
         raise RuntimeError("CUPTI recorded no CUDA kernel (prime CUPTI before any CPU-only profiler session)")
+    return dict(totals), dict(counts)
+
+
+def profile_entries(events, reps: int) -> dict:
+    """Per full kernel name of ``reps`` profiled replays: the mean device time per replay, the CUPTI ``count``,
+    ``launches = count / reps`` and the kind. ``events`` hold the replays only (``kernel_profile`` flushes the L2
+    outside the profiler), so every recorded kernel belongs to the replayed method."""
+    totals, counts = _session_profile(events)
     return {k: {"us": totals[k] / reps, "launches": counts[k] / reps, "count": counts[k], "kind": kernel_kind(k)}
             for k in sorted(totals)}
 
 
-def kernel_profile(replays: dict, flush: Tensor, reps: int) -> dict:
+def profile_sessions(sessions, *, fixed_graph: bool = True, where: str = "replay") -> dict:
+    """Per full kernel name over per-replay profiler ``sessions`` (one event list per replay): every session must
+    record at least one CUDA kernel, and for a fixed graph every session must launch the exact same kernel names and
+    counts (device durations stay free to vary)."""
+    if not sessions:
+        raise ValueError(f"{where}: profile_sessions needs at least one replay session")
+    reps = len(sessions)
+    totals, counts = defaultdict(float), defaultdict(int)
+    first_counts = None
+    for i, events in enumerate(sessions):
+        s_totals, s_counts = _session_profile(events)
+        if first_counts is None:
+            first_counts = s_counts
+        elif fixed_graph and s_counts != first_counts:
+            raise RuntimeError(f"{where}: replay {i} launched {sorted(s_counts.items())}, not "
+                               f"{sorted(first_counts.items())}")
+        for k, v in s_totals.items():
+            totals[k] += v
+            counts[k] += s_counts[k]
+    return {k: {"us": totals[k] / reps, "launches": counts[k] / reps, "count": counts[k], "kind": kernel_kind(k)}
+            for k in sorted(totals)}
+
+
+def kernel_profile(replays: dict, flush: Tensor, reps: int, *, fixed_graphs=None) -> dict:
     """``c602.kernel_profile`` keyed and classified on the full kernel name (``kernel_kind``). Each of the ``reps``
     iterations flushes the L2 (``flush.zero_()``) and synchronizes before its own profiler session, which records
-    only ``replay()``: no flush kernel enters the trace, so a kernel of the same name that the method launches (a
-    fill or a memset) keeps its exact count and device time."""
+    only ``replay()``: no flush kernel enters the trace, every session must record CUDA kernels, and fixed graphs
+    (all replays unless ``fixed_graphs`` narrows them, e.g. excluding compiled eager) must match per-session kernel
+    names and counts."""
+    fixed = set(replays) if fixed_graphs is None else set(fixed_graphs)
     out = {}
     for name, replay in replays.items():
-        events = []
+        sessions = []
         for _ in range(reps):
             flush.zero_()
             torch.cuda.synchronize()
             with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA]) as prof:
                 replay()
                 torch.cuda.synchronize()
-            events.extend(prof.events())
-        out[name] = profile_entries(events, reps)
+            sessions.append(list(prof.events()))
+        out[name] = profile_sessions(sessions, fixed_graph=(name in fixed), where=name)
     return out
 
 
@@ -1020,7 +1051,8 @@ def timing_session(device, name: str, config, hyb: Hybrid, tokens: Tensor, sched
     del reference
     torch.cuda.empty_cache()
     functions = {k: functions[k] for k in methods}
-    profile = {k: kinds_of(p) for k, p in kernel_profile(functions, flush, PROFILE_REPS_C).items()}
+    profile = {k: kinds_of(p) for k, p in kernel_profile(
+        functions, flush, PROFILE_REPS_C, fixed_graphs={k for k in functions if k != "bf16_compiled"}).items()}
     timed, orders = c602.timing(functions, t, t["squares"], flush)
     row = {"config": asdict(config), "batch": tokens.shape[0], "tokens_per_call": rows, "weights": weights,
            "schedules": schedules, "primary_fp8_mode": primary, "compile_seconds": compile_seconds, "checks": checks,
@@ -1800,22 +1832,57 @@ def record_test_access(git: dict, cfg_hash: str, frozen_sha: str, primary: str, 
     return {"log": label, "prior_openings": prior, "this_opening": entry, "c6_03_openings": None}
 
 
-def _checkpoint_path(directory, name) -> Path:
-    """``directory`` / ``name`` for a plain relative file name that stays inside ``directory`` (``ValueError``)."""
+def _checkpoint_name_ok(name, where: str = "") -> str:
+    prefix = f"{where}: " if where else ""
     _require(isinstance(name, str) and name not in ("", ".", "..") and Path(name).name == name
              and "/" not in name and "\\" not in name and not Path(name).is_absolute(),
-             f"checkpoint_file {name!r} must be a plain file name inside its checkpoint directory")
+             f"{prefix}checkpoint_file {name!r} must be a plain file name inside its checkpoint directory")
+    return name
+
+
+def _checkpoint_path(directory, name) -> Path:
+    """``directory`` / ``name`` for a plain relative file name that stays inside ``directory`` (``ValueError``)."""
+    _checkpoint_name_ok(name)
     path = Path(directory) / name
     _require(path.resolve().parent == Path(directory).resolve(),
              f"{path}: the checkpoint resolves outside its checkpoint directory")
     return path
 
 
+def _validate_unit_identities(payload: dict, canonical: bool) -> list[dict]:
+    """Check unit coverage, checkpoint file naming / identity against C6-03 (canonical) or the deterministic
+    shakedown naming rule, and distinct file names and digests across all units of the protocol."""
+    protocol = CANONICAL if canonical else SHAKEDOWN
+    units = payload.get("units")
+    want_pairs = [(p, s) for p in protocol["presets"] for s in protocol["seeds"]]
+    _require(isinstance(units, list) and all(isinstance(u, dict) for u in units)
+             and [(u.get("preset"), u.get("seed")) for u in units] == want_pairs,
+             "units differ from the protocol")
+    for u in units:
+        preset, seed = u["preset"], u["seed"]
+        where = f"unit {preset}/{seed}"
+        training = u.get("training")
+        if isinstance(training, dict) and "checkpoint_file" in training:
+            _checkpoint_name_ok(training["checkpoint_file"], where)
+        if canonical:
+            ref = c6_03_unit(preset, seed)
+            _require(_strict_equal(training, ref["training"]),
+                     f"{where}: the training record differs from the pinned C6-03 result")
+        else:
+            _validate_shakedown_training(training, where, shakedown_checkpoint_name(protocol, preset, seed))
+    identities = [tuple(u["training"][k] for k in ("checkpoint_file", "checkpoint_sha256", "checkpoint_file_sha256"))
+                  for u in units]
+    _require(all(len({x[i] for x in identities}) == len(units) for i in range(3)),
+             "units share a checkpoint file name or digest: every (preset, seed) is its own checkpoint")
+    return units
+
+
 def verify_external_evidence(payload: dict, *, log_path: Path | None = None, checkpoint_dirs: dict | None = None,
                              transcript_paths: dict | None = None, transcript_path: Path | None = None) -> dict:
     """The retained files outside git: the test-access log (its lines up to and including this run's opening equal
     ``data.test_access``; only that prefix is parsed, so a later line cannot change an earlier verdict) and the
-    checkpoints (SHA-256 of each training record). A canonical result also verifies the superseded result blobs in
+    checkpoints (unit/filename/distinctness checked against the protocol before hashing, then SHA-256 of each
+    training record and distinct resolved file paths). A canonical result also verifies the superseded result blobs in
     git (``verify_superseded_receipts``), the raw log prefix of every aborted attempt and its transcript
     (``ABORTED_OPENINGS``; ``transcript_paths`` / ``transcript_path`` override the location, which is otherwise
     next to a given ``log_path`` or the repo path). Raises ``ValueError`` on a mismatch.
@@ -1824,6 +1891,7 @@ def verify_external_evidence(payload: dict, *, log_path: Path | None = None, che
     values, and for a canonical result ``"superseded_receipts"`` and ``"aborted_transcripts"`` as well.
     """
     canonical = _result_flags(payload)
+    protocol = CANONICAL if canonical else SHAKEDOWN
     custom_log = log_path is not None
     log_path = ROOT / TEST_ACCESS_LOG_REPO_PATH if log_path is None else Path(log_path)
     out = {"test_access_log": "absent", "checkpoints": {}}
@@ -1852,11 +1920,18 @@ def verify_external_evidence(payload: dict, *, log_path: Path | None = None, che
                          f"{log_path}: the raw {k}-line test-access log prefix differs from the receipt of the "
                          f"aborted run {r['producer_sha'][:7]}")
         out["test_access_log"] = "verified"
-    for u in payload["units"]:
-        default = payload["protocol"]["presets"][u["preset"]]["checkpoint_dir"]
+    units = _validate_unit_identities(payload, canonical)
+    seen_paths = set()
+    for u in units:
+        default = protocol["presets"][u["preset"]]["checkpoint_dir"]
         directory = (checkpoint_dirs or {}).get(u["preset"], ROOT / default if default else None)
         key = f"{u['preset']}/{u['seed']}"
         path = None if directory is None else _checkpoint_path(directory, u["training"]["checkpoint_file"])
+        if path is not None:
+            resolved = path.resolve()
+            _require(resolved not in seen_paths,
+                     f"{path}: checkpoint paths must be distinct across units (reuses {resolved})")
+            seen_paths.add(resolved)
         if path is None or not path.is_file():
             out["checkpoints"][key] = "absent"
             continue
@@ -1876,10 +1951,13 @@ def _result_flags(payload) -> bool:
 
 
 def expected_evidence_keys(payload: dict) -> dict:
-    """The item IDs of a complete ``verify_external_evidence`` report: one checkpoint per unit and (canonical) one
-    entry per superseded receipt and per aborted transcript."""
-    keys = {"test_access_log": None, "checkpoints": [f"{u['preset']}/{u['seed']}" for u in payload["units"]]}
-    if _result_flags(payload):
+    """The item IDs of a complete ``verify_external_evidence`` report: one checkpoint per protocol unit and
+    (canonical) one entry per superseded receipt and per aborted transcript."""
+    canonical = _result_flags(payload)
+    protocol = CANONICAL if canonical else SHAKEDOWN
+    keys = {"test_access_log": None,
+            "checkpoints": [f"{p}/{s}" for p in protocol["presets"] for s in protocol["seeds"]]}
+    if canonical:
         keys["superseded_receipts"] = [f"{r['result_commit'][:7]}:{RESULT_REPO_PATH}" for r in SUPERSEDED_RECEIPTS]
         keys["aborted_transcripts"] = [r["producer_sha"][:7] for r in ABORTED_OPENINGS]
     return keys
@@ -2748,18 +2826,12 @@ def _validate_study(payload: dict, canonical: bool) -> None:
              and payload["schedules_sha256"] == digest, "rankings or schedules differ from the frozen ones")
     if canonical:
         _require(digest == FROZEN_SCHEDULES_SHA256, "the schedules are not the frozen C6-03 schedules")
-    units = payload["units"]
-    _require([(u["preset"], u["seed"]) for u in units] == [(p, s) for p in protocol["presets"] for s in protocol["seeds"]],
-             "units differ from the protocol")
+    units = _validate_unit_identities(payload, canonical)
     _require(_strict_equal(payload["fp8_mode_selection"], select_primary(units, protocol, payload["part_a"]["summary"])),
              "the primary FP8 mode does not follow the pre-declared val.bin rule")
     _validate_calibration(payload, canonical)
     for u in units:
         _validate_unit(u, payload, canonical)
-    identities = [tuple(u["training"][k] for k in ("checkpoint_file", "checkpoint_sha256", "checkpoint_file_sha256"))
-                  for u in units]
-    _require(all(len({x[i] for x in identities}) == len(units) for i in range(3)),
-             "units share a checkpoint file name or digest: every (preset, seed) is its own checkpoint")
     _validate_seconds(payload)
     _validate_ledger(payload["scoring_ledger"], protocol)
     _validate_probes(payload["fp8_module_probes"])

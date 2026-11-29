@@ -2093,6 +2093,45 @@ def test_kernel_profile_records_only_the_replays(monkeypatch):
     assert b.kinds_of(out) == {"fp8_gemm": 1.0, "other": 2.0}
     with pytest.raises(RuntimeError, match="no CUDA kernel"):  # a replay that launches nothing
         b.kernel_profile({"m": lambda: None}, flush, reps)
+    half_idx = [0]
+
+    def half_empty_replay():  # 10 sessions with 2 launches + 10 empty sessions: never passes as 1 launch/replay
+        if half_idx[0] < 10:
+            _launch("nvjet_sm120_qqtst_mma_128x64x64_TNNN", 1.0)
+            _launch("nvjet_sm120_qqtst_mma_128x64x64_TNNN", 1.0)
+        half_idx[0] += 1
+
+    with pytest.raises(RuntimeError, match="no CUDA kernel"):
+        b.kernel_profile({"m": half_empty_replay}, flush, reps)
+    mismatch_idx = [0]
+
+    def mismatched_replay():  # fixed graph whose kernel counts differ across replays
+        _launch("nvjet_sm120_qqtst_mma_128x64x64_TNNN", 1.0)
+        if mismatch_idx[0] == 1:
+            _launch(memset, 1.0)
+        mismatch_idx[0] += 1
+
+    with pytest.raises(RuntimeError, match="replay 1 launched"):
+        b.kernel_profile({"m": mismatched_replay}, flush, reps)
+    var_idx = [0]
+
+    def varying_duration_replay():  # fixed kernel-count map with varying device durations passes
+        _launch("nvjet_sm120_qqtst_mma_128x64x64_TNNN", 1.0 + var_idx[0])
+        var_idx[0] += 1
+
+    varied = b.kernel_profile({"m": varying_duration_replay}, flush, 4)["m"]
+    assert varied["nvjet_sm120_qqtst_mma_128x64x64_TNNN"] == {"us": 2.5, "launches": 1.0, "count": 4, "kind": "fp8_gemm"}
+    # Dynamic compiled mode (fixed_graphs excludes bf16_compiled) still checks every session is non-empty.
+    dyn_idx = [0]
+
+    def compiled_replay():
+        _launch("gemm_a", 1.0)
+        if dyn_idx[0] == 1:
+            _launch("gemm_b", 2.0)
+        dyn_idx[0] += 1
+
+    dyn = b.kernel_profile({"bf16_compiled": compiled_replay}, flush, 2, fixed_graphs=set())["bf16_compiled"]
+    assert dyn["gemm_a"]["count"] == 2 and dyn["gemm_b"]["count"] == 1
     entries = b.profile_entries([_event("k", 2.0)] * 3 + [SimpleNamespace(name="cpu op", device_time=9.0,
                                                                           device_type=SimpleNamespace(name="CPU"))], 3)
     assert entries == {"k": {"us": 2.0, "launches": 1.0, "count": 3, "kind": "other"}}
@@ -2437,6 +2476,11 @@ def test_external_evidence_of_the_adapted_canonical_fixture(v2_canonical, tmp_pa
         d.mkdir(exist_ok=True)
         (d / u["training"]["checkpoint_file"]).write_bytes(u["training"]["checkpoint_file"].encode())
         u["training"]["checkpoint_file_sha256"] = hashlib.sha256(u["training"]["checkpoint_file"].encode()).hexdigest()
+    real_unit = b.c6_03_unit
+    monkeypatch.setattr(b, "c6_03_unit", lambda preset, seed: {
+        **real_unit(preset, seed),
+        "training": next(u["training"] for u in p["units"] if (u["preset"], u["seed"]) == (preset, seed)),
+    })
     report = b.verify_external_evidence(p, log_path=log, checkpoint_dirs=dirs)
     assert b.external_evidence_complete(report, p), report
     (dirs["50m"] / p["units"][0]["training"]["checkpoint_file"]).write_bytes(b"tampered")
@@ -2676,3 +2720,104 @@ def test_cpu_conversions_read_the_converted_scale():
                                              for n, t in layer.named_buffers())
         layer._apply(lambda t: t.to(torch.bfloat16) if t.is_floating_point() and t.dim() > 0 else t)
         assert layer.buffers_valid() and layer.weight_scale.dtype == torch.float32
+
+
+# ======================================================================================
+# Commit 1d: standalone evidence identity, subclass aliasing / requires_grad / rollback
+# ======================================================================================
+class _ParamFP8Linear(_CalibratedFP8Linear):
+    """Subclass with a scalar calibration buffer, non-persistent scratch buffer, frozen Parameter and extra state."""
+
+    def __init__(self, *args, fail_extra=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.register_buffer("cal", torch.tensor(7.0))
+        self.frozen = nn.Parameter(torch.ones(2), requires_grad=False)
+        self.tag = "init"
+        self._fail_extra = fail_extra
+
+    def get_extra_state(self):
+        return {"tag": self.tag}
+
+    def set_extra_state(self, state):
+        if self._fail_extra:
+            self.tag = "mutated_before_raise"
+            self.new_attr = 42
+            with torch.no_grad():
+                self.scratch.fill_(99.0)
+            raise RuntimeError("mutated and refused")
+        self.tag = state["tag"]
+
+
+def test_cpu_subclass_swap_aliasing_and_assign_requires_grad():
+    codes, _ = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
+    layer = _ParamFP8Linear(codes, torch.tensor(0.00223214), mode=f8m.TENSOR_DYN)
+    ptrs = {n: t.data_ptr() for n, t in (*layer._buffers.items(), *layer._parameters.items()) if t is not None}
+    # Swap scalar subclass buffer ``cal`` (7.0) with ``weight_scale`` (0.00223214) via a shallow state_dict.
+    shallow = layer.state_dict()
+    swapped = {**shallow, "cal": shallow["weight_scale"], "weight_scale": shallow["cal"]}
+    layer.load_state_dict(swapped)
+    assert layer.weight_scale.item() == pytest.approx(7.0)
+    assert layer.cal.item() == pytest.approx(0.00223214)
+    assert {n: t.data_ptr() for n, t in (*layer._buffers.items(), *layer._parameters.items()) if t is not None} == ptrs
+    assert layer.buffers_valid()
+    # assign=True keeps the destination Parameter's requires_grad (False) even when incoming is a requires_grad=True Param.
+    fresh_codes, fresh_scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
+    incoming = {
+        "weight_bytes": fresh_codes.view(torch.uint8).clone(),
+        "weight_scale": fresh_scale.clone(),
+        "calibration": torch.arange(4.0) + 3.0,
+        "cal": torch.tensor(9.0),
+        "frozen": nn.Parameter(torch.full((2,), 5.0), requires_grad=True),
+        "_extra_state": {"tag": "ok"},
+    }
+    layer.load_state_dict(incoming, assign=True)
+    assert layer.frozen is incoming["frozen"] and layer.frozen.requires_grad is False
+    assert torch.equal(layer.frozen, torch.full((2,), 5.0)) and layer.tag == "ok"
+
+
+@pytest.mark.parametrize("assign", [False, True])
+def test_cpu_failed_set_extra_state_rolls_back_attributes_and_scratch(assign):
+    codes, scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
+    layer = _ParamFP8Linear(codes, scale, mode=f8m.TENSOR_DYN, fail_extra=True)
+    with torch.no_grad():
+        layer.scratch.copy_(torch.tensor([1.5, 2.5]))
+    held = _all_held(layer)
+    other_codes, other_scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
+    incoming_param = nn.Parameter(torch.full((2,), 8.0), requires_grad=True)
+    state = {
+        "weight_bytes": other_codes.view(torch.uint8).clone(),
+        "weight_scale": other_scale.clone(),
+        "calibration": torch.arange(4.0) + 11.0,
+        "cal": torch.tensor(12.0),
+        "frozen": incoming_param,
+        "_extra_state": {"tag": "new"},
+    }
+    with pytest.raises(RuntimeError, match="mutated and refused"):
+        layer.load_state_dict(state, assign=assign)
+    assert _all_kept(layer, held) and layer.buffers_valid()
+    assert layer.tag == "init" and not hasattr(layer, "new_attr")
+    assert torch.equal(layer.scratch, torch.tensor([1.5, 2.5]))
+    assert layer.frozen.requires_grad is False and incoming_param.requires_grad is True
+
+
+def test_standalone_external_evidence_rejects_empty_or_duplicated_units(v2_canonical, shakedown, tmp_path):
+    for p in (v2_canonical, shakedown):
+        empty = copy.deepcopy(p)
+        empty["units"] = []
+        assert not b.external_evidence_complete({"test_access_log": "verified", "checkpoints": {},
+                                                 **({"superseded_receipts": {f"{b.SUPERSEDED_RECEIPTS[0]['result_commit'][:7]}:{b.RESULT_REPO_PATH}": "verified"},
+                                                     "aborted_transcripts": {b.ABORTED_OPENINGS[0]["producer_sha"][:7]: "verified"}}
+                                                    if p["canonical"] else {})},
+                                                empty)
+        with pytest.raises(ValueError, match="units differ"):
+            b.verify_external_evidence(empty, log_path=tmp_path / "none.jsonl", checkpoint_dirs={})
+        dup = copy.deepcopy(p)
+        dup["units"][1]["training"] = copy.deepcopy(dup["units"][0]["training"])
+        with pytest.raises(ValueError, match="differs from the pinned C6-03|shakedown training record|share a checkpoint"):
+            b.verify_external_evidence(dup, log_path=tmp_path / "none.jsonl", checkpoint_dirs={})
+    # Even when canonical C6-03 training check is bypassed, standalone external verification rejects reused files/digests.
+    dup_shake = copy.deepcopy(shakedown)
+    dup_shake["units"][1]["training"]["checkpoint_sha256"] = dup_shake["units"][0]["training"]["checkpoint_sha256"]
+    dup_shake["units"][1]["training"]["checkpoint_file_sha256"] = dup_shake["units"][0]["training"]["checkpoint_file_sha256"]
+    with pytest.raises(ValueError, match="share a checkpoint"):
+        b.verify_external_evidence(dup_shake, log_path=tmp_path / "none.jsonl", checkpoint_dirs={})

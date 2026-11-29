@@ -92,10 +92,14 @@ Inputs
        aside first (loading swapped scales gives the swapped values). ``assign=True`` and device moves replace
        storage: capture again.
     5. A subclass's own persistent parameters and buffers load under their names as in ``nn.Module`` (copied in
-       place, or installed with ``assign=True``; a missing one is reported, a tensor of another shape is a
-       ``ValueError`` before any change), after the FP8 buffers and before ``set_extra_state``. When a step after
-       the first write raises (one of these loads or ``set_extra_state``), the layer restores every registration
-       and the values of every tensor written in place, so it is unchanged (bytes and ``data_ptr``).
+       place, or installed with ``assign=True``, where a ``Parameter`` keeps the destination's ``requires_grad``;
+       a missing one is reported, a tensor of another shape is a ``ValueError`` before any change), after the FP8
+       buffers and before ``set_extra_state``. Incoming sources overlapping any destination buffer or parameter
+       are staged aside before the first write. When a step after the first write raises (one of these loads or
+       ``set_extra_state``), the layer rolls back its instance attributes (``__dict__``), registries, readable
+       buffer and parameter values (including non-persistent buffers), and assigned ``Parameter.requires_grad``
+       flags so the layer is unchanged (bytes and ``data_ptr``); mutable Python containers modified in place
+       inside ``set_extra_state`` are outside tensor/attribute rollback.
 
 Every launch runs on the current stream without a host synchronization or a device-to-host copy, so the
 module is CUDA-graph capturable. Warm up each shape eagerly once before capture (the first call compiles the
@@ -700,13 +704,19 @@ class FP8Linear(nn.Module):
             if strict and _requested_strict():  # load_state_dict raises; nothing has changed
                 return
         final, sources, device = self._plan(incoming, assign, where)
+        full_state = has_extra and extra in state_dict
         # A step after the first write can still raise (a subclass's state, ``set_extra_state``): keep what is
         # needed to put the layer back, so a failed load leaves it as it was (registrations, values, pointers).
-        rollback = self._snapshot(final, sources, given, assign) if given or has_extra else None
+        rollback = self._snapshot(final, sources, given, assign, full_state=full_state) if given or full_state else None
+        if not assign and (sources or given):
+            dests = ([t for t in final.values() if t is not None]
+                     + [self._parameters[n] if n in self._parameters else self._buffers[n] for n in given])
+            sources = {n: s.detach().clone() if any(_overlap(s, d) for d in dests) else s for n, s in sources.items()}
+            given = {n: v.detach().clone() if any(_overlap(v, d) for d in dests) else v for n, v in given.items()}
         try:
             self._commit(final, sources, device)
             self._load_other_state(given, assign)
-            if has_extra and extra in state_dict:
+            if full_state:
                 self.set_extra_state(state_dict[extra])
         except BaseException:
             if rollback is not None:
@@ -723,13 +733,16 @@ class FP8Linear(nn.Module):
 
     def _load_other_state(self, given: dict, assign: bool) -> None:
         """Load a subclass's own parameters and buffers as ``nn.Module`` does: copied in place, or (``assign``)
-        installed, a ``Parameter`` keeping its ``requires_grad``."""
+        installed, a ``Parameter`` keeping the destination's ``requires_grad``."""
         for name, value in given.items():
             if name in self._parameters:
                 old = self._parameters[name]
                 if assign:
-                    self._parameters[name] = value if isinstance(value, nn.Parameter) else nn.Parameter(
-                        value, requires_grad=old.requires_grad)
+                    if isinstance(value, nn.Parameter):
+                        value.requires_grad_(old.requires_grad)
+                        self._parameters[name] = value
+                    else:
+                        self._parameters[name] = nn.Parameter(value, requires_grad=old.requires_grad)
                 else:
                     with torch.no_grad():
                         old.copy_(value)
@@ -739,32 +752,41 @@ class FP8Linear(nn.Module):
                 with torch.no_grad():
                     self._buffers[name].copy_(value)
 
-    def _snapshot(self, final: dict, sources: dict, given: dict, assign: bool) -> tuple:
-        """Every registration under the layer's names and a copy of each tensor that the load writes in place."""
-        registries = (dict(self._buffers), dict(self._parameters), set(self._non_persistent_buffers_set),
-                      {n: self.__dict__[n] for n in self._NAMES if n in self.__dict__},
-                      {n: self._modules[n] for n in self._NAMES if n in self._modules})
-        inplace = [final[n] for n in sources if final[n] is not None]
-        if not assign:
-            inplace += [self._parameters[n] if n in self._parameters else self._buffers[n] for n in given]
-        return registries, [(t, t.detach().clone()) for t in inplace]
+    def _snapshot(self, final: dict, sources: dict, given: dict, assign: bool, *, full_state: bool = False) -> tuple:
+        """Instance attributes, registries, readable destination/subclass tensor values (including non-persistent
+        buffers when ``full_state`` is True for ``set_extra_state``), and assigned ``Parameter.requires_grad``."""
+        buffers = dict(self._buffers)
+        parameters = dict(self._parameters)
+        non_persistent = set(self._non_persistent_buffers_set)
+        modules = dict(self._modules)
+        attrs = dict(self.__dict__)
+        targets = [final[n] for n in sources if final[n] is not None]
+        if full_state:
+            targets.extend(t for t in (*buffers.values(), *parameters.values()) if t is not None)
+        elif not assign:
+            targets.extend(parameters[n] if n in parameters else buffers[n] for n in given)
+        seen, values = set(), []
+        for t in targets:
+            if id(t) not in seen and _readable(t) and not t.is_inference():
+                seen.add(id(t))
+                values.append((t, t.detach().clone()))
+        param_grads = [(v, v.requires_grad) for v in given.values() if assign and isinstance(v, nn.Parameter)]
+        return (buffers, parameters, non_persistent, modules, attrs), values, param_grads
 
     def _restore(self, snapshot: tuple) -> None:
-        (buffers, parameters, non_persistent, attributes, modules), values = snapshot
+        (buffers, parameters, non_persistent, modules, attrs), values, param_grads = snapshot
         with torch.no_grad():
             for t, v in values:
                 t.copy_(v)
-        for name in self._NAMES:
-            self.__dict__.pop(name, None)
-        self.__dict__.update(attributes)
-        for registry, held in ((self._buffers, buffers), (self._parameters, parameters)):
+        for p, req in param_grads:
+            p.requires_grad_(req)
+        self.__dict__.clear()
+        self.__dict__.update(attrs)
+        for registry, held in ((self._buffers, buffers), (self._parameters, parameters), (self._modules, modules)):
             registry.clear()
             registry.update(held)
         self._non_persistent_buffers_set.clear()
         self._non_persistent_buffers_set.update(non_persistent)
-        for name in self._NAMES:
-            self._modules.pop(name, None)
-        self._modules.update(modules)
 
     def quantize_input(self, x2: Tensor) -> tuple[Tensor, Tensor]:
         return quantize_activation(x2, self.mode, self.input_scale)
