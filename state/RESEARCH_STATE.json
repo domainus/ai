@@ -2,8 +2,8 @@
   "program": "Autonomous Verifiable AI Research",
   "repo": "https://github.com/domainus/ai",
   "cycle": 6,
-  "phase": "cycle6_c6_03_complete_c6_04_launched",
-  "last_updated": "2026-11-29T02:21:00-07:00",
+  "phase": "cycle6_c3_04_merged_c6_04_v2_queued",
+  "last_updated": "2026-11-29T10:12:00-07:00",
   "fleet": {
     "bazzite": {
       "environment_id": "6fb39dcd-f3b7-4929-a1d5-637d67eb79bb",
@@ -14,8 +14,8 @@
     "macbook_pro": {
       "environment_id": "fbc39183-5d33-4276-af14-3cb027511e92",
       "hardware": "macOS arm64 | Apple M5 Max (40 GPU cores, 128 GiB unified, MLX 0.32.5)",
-      "status": "unreachable",
-      "role": "Sole Apple Silicon host — 64x64 Metal 4 SYRK/symprod verified <= 2048^2 FP16/BF16 (C3-04 open-lid 4096^2 & post-merge pytest queued once reachable)"
+      "status": "online_closed_lid",
+      "role": "Sole Apple Silicon host — Cycle 3/4 MLX SS3, 64x64 Metal SYRK/symprod, F5 primitives & tall inputs verified and merged (109/109 live M5 Max tests); open-lid 4096^2 replication pending AppleClamshellState=No"
     },
     "macbook_air": {
       "environment_id": "01096d9f-87f1-432f-b1d9-49c309d1458f",
@@ -25,14 +25,15 @@
     }
   },
   "kpis": {
-    "experiments_run": 32,
-    "verified_wins": 16,
+    "experiments_run": 33,
+    "verified_wins": 17,
     "best_speedup_vs_pe": 2.7,
     "best_speedup_vs_ps": 2.58,
-    "tests_passing": 2598,
-    "audits_completed": 24
+    "tests_passing": 2609,
+    "audits_completed": 25
   },
   "completed": [
+    "C3-04 M5 MAX MLX SCHATTEN SWITCH, 64x64 METAL PRIMITIVES (F5) & TALL INPUTS (PASS_WITH_CAVEATS — HOLD LIFTED): fe47379/44390ad + Opus re-check 8d13a06 merged at 29f668a (10/10 findings M1-L10 closed; 109/109 live M5 Max pytest; 2609/2609 Linux RTX 5080 pytest with 15 skipped; 0 divergences; 0/5,140 & 0/320 sleep flags); F5 primitives 64x64 up to 2.99x FP16 / 3.04x BF16 dense-affine/fused at 4096^2; 3-seed x 20-block PS3_55 vs dense 1.257x/1.242x (512x2048), 1.662x/1.662x (1024x4096), 2.489x/2.461x (2048^2), 2.484x/2.505x (4096^2); SS3_54 cuts 4096^2 FP16 error 0.1259->0.0539 (2.139x dense / 0.89x Metal PS3_55); SS3_35 BF16 verified (2.127x at 4096^2, SS3_54/53 BF16-gated); FP32 10/10 dense (0.88x PE at 2048^2); tall inputs m5_max_tall_cycle4.json (1 seed x 10 blocks) PS3_55 1.361x/1.248x (2048x512) & 1.610x/1.698x (4096x1024)",
     "C6-03 SELECTIVE MIXED-PRECISION LAYER PLACEMENT & SHARED GATE/UP CROSS-MIX PARETO (PASS — HOLD LIFTED): schema v4 SHA d40bd895..., 3/3 superseded receipts, 6/6 ckpts & 4-line log, 5/5 idle 0%, 0/108 stalls (max rel IQR 0.009611 < 0.05), 204 cells (10,992 FP4 GEMMs, 1,248 BF16 linears, 0 unintended fallbacks, 267 C6-02 delegated), 1,080/1,080 decodes, 18/18 GPTQ digests, 0.0 C6-01 & 1,158 v1-v3 NLL diff, <=0.000177 hw-vs-emul; blocks.0 (5/60 layers) drives 50.96% W4A4 err @ 50m (gini 0.5570) & 36.65% @ 120m (gini 0.3909), top-5 exact match (top-6 overlap 5/6); 50m had_b16_gptq_static dNLL +0.012059 (uniform 10.3956ms 1.1275x) -> +0.005381 (top_12_val 11.2685ms 1.0402x, -55.4%; top_12 beats all_down -0.004234 p=0.00717 & first_last -0.000712 p=0.04491; top_6 beats bottom_6 -0.005250 p=0.00717); 120m had_b16_gptq_static +0.016642 (8.0862ms 1.3360x) -> +0.013164 (top_2_val 8.2191ms 1.3144x) -> +0.008692 (top_12_val 9.0759ms 1.1903x, -47.8%) while shared_kron@top_12_val (+0.007591, 10.0538ms 1.0746x) & shared_bfly@top_12_val (+0.007150, 10.6000ms 1.0192x, -57.0% vs uniform) beat bf16_compiled (10.8034ms, test 4.624289); SharedGateUpCrossInput cuts cross-mix 60->48 (50m/120m) & 30->24 (w2048_6l), bit-identical logits, Part C speedups 50m 1.0199x/1.0210x (242/271us), 120m 1.0102x/1.0091x (96/91us), w2048_6l 1.0140x/1.0165x (132/163us; had_b16_static@uniform 2.1011x)",
     "C6-02 SMALL-SHAPE NVFP4 QUANTIZER, DIRECT CUBLASLT ALPHA & WIDE CROSS-MIX (PASS — HOLD LIFTED): 300/300 bit-exact quantizer parity, 72/72 direct cublasLtMatmul parity (eliminates torch._scaled_mm_v2 aten::mul), 0 D2H syncs, 0/145 stall-affected cells (max rel IQR 0.0374 A / 0.0095 C); Part A beats BF16 cuBLAS in 31/32 CUDA-graph cells ((1024,512,1408) had_b16 20.686 us = 1.137x C5-03 / 1.104x BF16, none 20.387 us 1.120x, static 18.349 us 1.244x, bfly_b16 24.480 us 0.933x only miss; (2048,8192,8192) static 5.748x / none 5.489x / had 5.412x); 0 non-delegated regressions vs C5-03; Part C FastCrossInput cuts wide cross-mix 1.61-2.56x vs C6-01: at 50m bf16_compiled (11.773 ms, live 3-seed test NLL 5.382034) dominates all 3 wide paths (12.446-13.226 ms) while had_b16 runs 10.713 ms (1.099x); at 120m kron_hadamard_full (9.446 ms, 1.143x) & cross_full_butterfly_b16 (10.094 ms, 1.069x) remain on primary Pareto frontier faster than bf16_compiled (10.794 ms, live test NLL 4.624276); w2048_6l had_b16 8.055 ms (2.072x) & fused butterfly 10.087 ms (1.654x, latency-only non-exact 0.2533 rel logits diff; FastCrossInput(exact=True) bit-exact incl. 16,704/16,704 BF16 autocast)",
     "C6-01 WIDE HADAMARD-ROTATED MUON W4A4 QAT (PASS — HOLD LIFTED; honest partial-support/negative QAT): 27 ckpts (24 trained + 3 C5-03 baselines, 9.08 GB verified), 282 hw rows (114 wide), 60 FP4 GEMMs, 8,460/8,460 decodes, <=0.000242 diff, 42/42 C5-03 rows @ 0.0 nats; Part A 50m val-best cross_full_butterfly_b16_gptq +0.01040 dNLL beats had_b16_gptq (+0.01213, -0.00173, Holm p=0.0225) & ties C5-03 AWQ+bfly (+0.01062, p=0.361), kurtosis 49.51->0.28 yet NVFP4 rel sq err 0.00849->0.00908 (78.7-82.5% act share); Part B/C rotated QAT does not beat Muon+PTQ at matched tokens (50m dual cooldown 5.39366 vs 5.39243 tie p=0.130, 3.75x step; 120m 736-step dual QAT 4.61990 vs bf16_continue 4.62061 tie p=0.152 best-vs-best / -0.00125 same-method p=0.035, 4.31x step); defaults unchanged",
@@ -47,8 +48,8 @@
     "CYCLE 2: M5 Max 64x64 Metal SYRK <=2048^2 (2.58x FP16/2.57x BF16 vs PS3) & 50m 5-seed (+3.10-3.18% vs PE, -0.026..-0.033 75s loss, p<0.05)"
   ],
   "wip": [
-    "C3-04: M5 Max open-lid 4096^2 rerun + live pytest tests/test_mlx.py (waiting for MacBook Pro)",
-    "C6-04: Selective Native Blackwell FP8 (W8A8) vs BF16 Mixed-Precision Tier on Top-k Sensitive Layers (launching on RTX 5080, Claude Opus 5.5)"
+    "C3-04 open-lid follow-up: M5 Max open-lid 4096^2 replication with powermetrics & recorded caffeinate wrapper (pending AppleClamshellState=No on Ryan's MacBook Pro)",
+    "C6-04 v2: 7/7 GPT 6.2 Astra audit findings closed in 55b784a (origin/exp/c6-04-remediate-v2); canonical RTX 5080 regeneration queued for Gemini 4 Neon once RTX 5080 is idle"
   ],
   "blockers": [
     "C6-03: 3-seed df=2 (0.25 sign-flip floor); 120m sharing gains (91-96 us) near round IQR (49-66 us); w2048_6l fused full-mix latency-only (rel L2 0.2091/0.2533 vs exact ref; exact=True bit-exact); had_b16_gptq val ranking reused without per-schedule GPTQ refit; external aliasing of h/mix rejected by census (graph-safe reload keeps data_ptr); 50m wide paths trail bf16_compiled",
@@ -57,9 +58,16 @@
     "C4-03: SS3_54 w1536 joint p=0.130; C5-01 MMA model verified on RTX 5080 sm_120 m16n8k16 FP16/BF16 only",
     "C5-02 recipe-scoped (50m 5-seed df=4, 0.0625 sign-flip floor, seed-0 shakedowns scored test.bin, weight-only AWQ proxy, no spectral penalty tested); C4-01a fixed LRs (ps3_blackwell stays 120m default)",
     "C5-03: 120m 3-seed df=2 (0.25 sign-flip floor; butterfly & AWQ Holm6 p=0.052/0.062); dyn had_b16 (1024,512,1408) 0.9594x vs BF16 (static_gs 1.0739x); SS3_54 @ (512,2048) 0.987x vs PS3",
-    "MacBook Pro unreachable (C3-04 deferred); 3 Metal-only + 3 large-size tests skipped on Linux"
+    "C3-04: All M5 Max runs used closed lid (AppleClamshellState=Yes), so open-lid 4096^2 replication remains pending; closed-lid 4096^2 thermal ramp +10.5%/+8.5% (paired ratio drift <=1.4%); tall inputs 1 seed x 10 blocks (2048x512 FP16 PS3_55 spread 0.945-1.858x); T2-02 FP32 dense 0.88x PE at 2048^2; 12 Metal-only + 3 large-size = 15 tests skipped on Linux RTX 5080"
   ],
   "audits": [
+    {
+      "auditor": "Claude Opus 5.5 (C3-04 CPU + post-remediation v2 re-check, high)",
+      "verdict": "PASS_WITH_CAVEATS -> REMEDIATED (fe47379/44390ad) -> PASS_WITH_CAVEATS — HOLD LIFTED",
+      "status": "DONE",
+      "report": "audits/AUDIT_cycle3_c3_04_m5_max_claude_opus.md",
+      "target": "M5 Max MLX Schatten Switch port, 64x64 Metal SYRK/symprod, F5 primitives & tall inputs (8d13a06, 10/10 findings M1-L10 closed, 109/109 live M5 Max & 2609/2609 Linux RTX 5080 pytest with 15 skipped, 0 divergences, 0/5140 & 0/320 sleep flags)"
+    },
     {
       "auditor": "GPT 6.2 Astra (C6-03 live GPU + v2-v4 closed signoff, high)",
       "verdict": "FAIL -> REMEDIATED -> PASS — HOLD LIFTED",
@@ -224,8 +232,8 @@
     }
   ],
   "next_queue": [
-    "C3-04 (MacBook Pro): Open-lid caffeinate 4096^2 Metal SYRK + live pytest tests/test_mlx.py + F5 profile",
-    "C6-04 (RTX 5080, Claude Opus 5.5 launching): Selective Native Blackwell FP8 (W8A8) vs BF16 Mixed-Precision Tier on Top-k Sensitive Layers",
+    "C6-04 v2 (RTX 5080, Gemini 4 Neon queued pending idle GPU): Disclose aborted 55b784a opening, run canonical v2 RTX 5080 regeneration, then dispatch GPT 6.2 Astra live-GPU v2 re-check",
+    "C3-04 open-lid follow-up (MacBook Pro): Open-lid caffeinate 4096^2 Metal replication when AppleClamshellState=No",
     "C6-05 (RTX 5080, queued): Wide w >= 1536 Trained-Checkpoint PTQ & Native FP8+W4A4 Crossover"
   ]
 }
