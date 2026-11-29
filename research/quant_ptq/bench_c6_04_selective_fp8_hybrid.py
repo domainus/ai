@@ -43,7 +43,11 @@ of every method, the metric domains, the calibration record and the split-read i
 whole buffer set (aliasing, meta and sparse tensors, exact PyTorch key rules, pre-hooks, extra state), dtype-safe
 storage and device conversions, empty-axis contracts, and validator checks of every recorded field (Part C weights,
 probes, kernel identities, sampling-unit counts, the pinned BF16 baselines, environment, telemetry, memory, data,
-exact split reads, calibration draws, checkpoint paths and the producer's pinned inputs).
+exact split reads, calibration draws, checkpoint paths and the producer's pinned inputs). Commit 1c (the GPT 6.2
+Astra CPU re-check) profiles each replay without its L2 flush (the flush runs before each profiler session), binds
+the L2 size in the run hash, reads argv with one grammar, pins the synthetic shards and checkpoint names of a
+shakedown and tightens the Boolean flags, the evidence IDs, the fidelity, count, environment, telemetry and
+duration checks.
 
 ``cycle6_c6_04*.json`` is reserved: only the canonical protocol, on an idle sm_120+ device, from a clean committed
 tree, in this checkout, may write it, once (atomic no-replace publication). The producer commit must not contain it.
@@ -251,6 +255,11 @@ SHAKEDOWN = {
     "idle_gpu": {"samples": 2, "interval_seconds": 0.05, "max_utilization_pct": 10.0},
 }
 SYNTHETIC_SHARDS = c603.SYNTHETIC_SHARDS
+# SHA-256 of the shards that ``rq.write_synthetic_shards(**SYNTHETIC_SHARDS)`` writes (seeded; the tests regenerate
+# them on the CPU): a shakedown reads exactly these.
+SYNTHETIC_SHARD_SHA256 = {"train": "7124b98973e7b5c1866b088db9aee36d6d872a3fe838ec9cf70439337bc73639",
+                          "val": "4890d7937349fb7eb3d0a81a73867c4205ee61c44f9c9da5f1980dbb7a07dcf9",
+                          "test": "2faa60e6881f2c21d0311f2f5d13f1227af16cb0834e346d422e97d33b4571e6"}
 
 
 def _require(condition, message: str) -> None:
@@ -437,43 +446,16 @@ def kernel_counts(forward, tokens: Tensor) -> dict:
     return dict(sorted(counts.items()))
 
 
-def flush_kernels(flush: Tensor) -> dict:
-    """CUPTI launches of one ``flush.zero_()`` by full kernel name: the L2 flush that ``kernel_profile`` subtracts."""
-    torch.cuda.synchronize()
-    with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA]) as prof:
-        flush.zero_()
-        torch.cuda.synchronize()
-    counts = defaultdict(int)
-    for event in prof.events():
-        if event.device_type.name == "CUDA":
-            counts[event.name] += 1
-    if not counts:
-        raise RuntimeError("CUPTI recorded no kernel of the L2 flush (prime CUPTI before any CPU-only profiler session)")
-    return dict(counts)
-
-
-def profile_entries(events, flush_launches: dict, reps: int) -> dict:
-    """Per full kernel name of ``reps`` profiled (flush, replay) iterations: the mean device time per replay, the
-    CUPTI ``count``, ``launches = count / reps`` and the kind, with exactly the ``reps`` flushes taken out. Each
-    flush kernel must appear at least ``reps`` times its launches per flush; its count drops by that number and its
-    device time in proportion, so a kernel of the same name that the replayed method launches (a fill, say) stays
-    in the profile."""
+def profile_entries(events, reps: int) -> dict:
+    """Per full kernel name of ``reps`` profiled replays: the mean device time per replay, the CUPTI ``count``,
+    ``launches = count / reps`` and the kind. ``events`` hold the replays only (``kernel_profile`` flushes the L2
+    outside the profiler), so every recorded kernel belongs to the replayed method."""
     totals, counts = defaultdict(float), defaultdict(int)
     for event in events:
         if event.device_type.name == "CUDA":
             key = event.name  # the full name: a truncated CUTLASS name can lose its E4M3 operand
             totals[key] += event.device_time
             counts[key] += 1
-    for key, per_flush in flush_launches.items():
-        flushes = per_flush * reps
-        if counts.get(key, 0) < flushes:
-            raise RuntimeError(f"CUPTI recorded {counts.get(key, 0)} launches of the L2 flush kernel {key[:60]!r}, "
-                               f"fewer than the {flushes} flushes of the profiled loop")
-        left = counts[key] - flushes
-        if left:
-            totals[key], counts[key] = totals[key] * left / counts[key], left
-        else:
-            del totals[key], counts[key]
     if not totals:
         raise RuntimeError("CUPTI recorded no CUDA kernel (prime CUPTI before any CPU-only profiler session)")
     return {k: {"us": totals[k] / reps, "launches": counts[k] / reps, "count": counts[k], "kind": kernel_kind(k)}
@@ -481,18 +463,21 @@ def profile_entries(events, flush_launches: dict, reps: int) -> dict:
 
 
 def kernel_profile(replays: dict, flush: Tensor, reps: int) -> dict:
-    """``c602.kernel_profile`` keyed and classified on the full kernel name (``kernel_kind``), with the L2 flushes
-    of the profiled loop attributed by name (``flush_kernels``) and subtracted (``profile_entries``)."""
-    per_flush = flush_kernels(flush)
+    """``c602.kernel_profile`` keyed and classified on the full kernel name (``kernel_kind``). Each of the ``reps``
+    iterations flushes the L2 (``flush.zero_()``) and synchronizes before its own profiler session, which records
+    only ``replay()``: no flush kernel enters the trace, so a kernel of the same name that the method launches (a
+    fill or a memset) keeps its exact count and device time."""
     out = {}
     for name, replay in replays.items():
-        torch.cuda.synchronize()
-        with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA]) as prof:
-            for _ in range(reps):
-                flush.zero_()
-                replay()
+        events = []
+        for _ in range(reps):
+            flush.zero_()
             torch.cuda.synchronize()
-        out[name] = profile_entries(prof.events(), per_flush, reps)
+            with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA]) as prof:
+                replay()
+                torch.cuda.synchronize()
+            events.extend(prof.events())
+        out[name] = profile_entries(events, reps)
     return out
 
 
@@ -1492,6 +1477,16 @@ def _test_access_caveat(payload: dict) -> str:
     openings had already shown."""
     ledger, access = payload["scoring_ledger"], payload["data"]["test_access"]
     prior = len(access["prior_openings"])
+    if payload["data"]["synthetic"]:
+        return (
+            "test.bin (synthetic shakedown): the run generated its train, val and test shards in the work directory "
+            f"(rq.write_synthetic_shards, seed {payload['data']['source']['seed']}) and read them with "
+            "Shards(verify=False): no pinned FineWeb-Edu file was hashed or read. The ledger locked test.bin from "
+            "model scoring and from the mode selection until the primary FP8 mode was frozen after "
+            f"{ledger['frozen_after_val_scorings']} val.bin scorings ({ledger['split_reads_at_freeze']['test']} test "
+            f"reads before the freeze). This run's scoring unlock is logged in {access['log']} after {prior} earlier "
+            "unlock(s) in the same work directory. No C6-03 run and no canonical C6-04 run scored these shards; this "
+            "file is not a canonical result.")
     return (
         "test.bin: Shards(verify=True) hashed and validated every shard file on disk, test.bin included, at startup, "
         "and the driver mapped train, val and test before it built the SplitLedger; that hashing read no score. The "
@@ -1612,9 +1607,12 @@ def pinned_inputs() -> dict:
     return {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in PINNED_INPUTS}
 
 
+RUN_ENV_KEYS = (*c503.ENV_KEYS, "l2_cache_bytes")  # the L2 size sets the flush of every timed and profiled sample
+
+
 def run_config_hash(shakedown: bool, protocol: dict, code: str, git_sha, env: dict, data_sha256: dict) -> str:
     return c503._digest({"schema": SCHEMA_VERSION, "shakedown": shakedown, "protocol": protocol, "code_sha256": code,
-                         "git_sha": git_sha, "env": {k: env.get(k) for k in c503.ENV_KEYS}, "data": data_sha256})
+                         "git_sha": git_sha, "env": {k: env.get(k) for k in RUN_ENV_KEYS}, "data": data_sha256})
 
 
 def _guarded_relative(path: Path, *, canonical_dest: bool = False) -> Path:
@@ -1825,7 +1823,7 @@ def verify_external_evidence(payload: dict, *, log_path: Path | None = None, che
     Returns ``{"test_access_log": ..., "checkpoints": {"preset/seed": ...}}`` with ``"verified"`` or ``"absent"``
     values, and for a canonical result ``"superseded_receipts"`` and ``"aborted_transcripts"`` as well.
     """
-    canonical = payload["canonical"] is True
+    canonical = _result_flags(payload)
     custom_log = log_path is not None
     log_path = ROOT / TEST_ACCESS_LOG_REPO_PATH if log_path is None else Path(log_path)
     out = {"test_access_log": "absent", "checkpoints": {}}
@@ -1868,17 +1866,33 @@ def verify_external_evidence(payload: dict, *, log_path: Path | None = None, che
     return out
 
 
+def _result_flags(payload) -> bool:
+    """``payload["canonical"]``, after checking that ``canonical`` and ``shakedown`` are the Booleans ``True`` /
+    ``False`` and opposite (an integer ``1`` is not a canonical flag). Raises ``ValueError``."""
+    _require(isinstance(payload, dict) and type(payload.get("canonical")) is bool
+             and type(payload.get("shakedown")) is bool and payload["shakedown"] is not payload["canonical"],
+             "canonical flags: canonical and shakedown must be opposite Booleans")
+    return payload["canonical"]
+
+
+def expected_evidence_keys(payload: dict) -> dict:
+    """The item IDs of a complete ``verify_external_evidence`` report: one checkpoint per unit and (canonical) one
+    entry per superseded receipt and per aborted transcript."""
+    keys = {"test_access_log": None, "checkpoints": [f"{u['preset']}/{u['seed']}" for u in payload["units"]]}
+    if _result_flags(payload):
+        keys["superseded_receipts"] = [f"{r['result_commit'][:7]}:{RESULT_REPO_PATH}" for r in SUPERSEDED_RECEIPTS]
+        keys["aborted_transcripts"] = [r["producer_sha"][:7] for r in ABORTED_OPENINGS]
+    return keys
+
+
 def external_evidence_complete(report: dict, payload: dict) -> bool:
-    """Every item of a ``verify_external_evidence`` report is verified (none absent), for every unit and (canonical)
-    every superseded receipt and aborted transcript."""
-    units = {f"{u['preset']}/{u['seed']}" for u in payload["units"]}
-    ok = (report["test_access_log"] == "verified" and set(report["checkpoints"]) == units
-          and set(report["checkpoints"].values()) == {"verified"})
-    if payload["canonical"] is True:
-        receipts, transcripts = report.get("superseded_receipts", {}), report.get("aborted_transcripts", {})
-        ok = (ok and len(receipts) == len(SUPERSEDED_RECEIPTS) and set(receipts.values()) == {"verified"}
-              and len(transcripts) == len(ABORTED_OPENINGS) and set(transcripts.values()) == {"verified"})
-    return ok
+    """Every item of a ``verify_external_evidence`` report is verified (none absent) and the report holds exactly
+    the expected items (``expected_evidence_keys``): no unit, receipt or transcript is missing or unrelated."""
+    want = expected_evidence_keys(payload)
+    if not (isinstance(report, dict) and set(report) == set(want) and report["test_access_log"] == "verified"):
+        return False
+    return all(isinstance(report[k], dict) and sorted(report[k]) == sorted(ids) and len(ids) == len(set(ids))
+               and set(report[k].values()) <= {"verified"} for k, ids in want.items() if ids is not None)
 
 
 def work_dir(output: Path) -> Path:
@@ -1934,19 +1948,22 @@ def run(args) -> dict:
                                                for s in idle["samples"])):  # the validator's strict rule
         raise RuntimeError(f"The canonical run needs an idle GPU (every sample below the limit): {idle}")
     _require(pinned_inputs() == PINNED_INPUTS, "a pinned input (kernel module, C6-03 driver or earlier result) changed")
+    l2_cache_bytes = torch.cuda.get_device_properties(device).L2_cache_size  # the flush is a multiple of it
+    if not (type(l2_cache_bytes) is int and l2_cache_bytes > 0):
+        raise RuntimeError(f"The L2 flush needs a positive integer L2 cache size, not {l2_cache_bytes!r}")
     numerics = c503.set_numerics()
     log = (lambda *a, **k: None) if args.silent else (lambda *a, **k: print(*a, **k, flush=True))
     started, timestamp_start = time.perf_counter(), time.strftime("%Y-%m-%dT%H:%M:%S%z")
     env, code = q.environment(device), code_sha256()
-    env["l2_cache_bytes"] = torch.cuda.get_device_properties(device).L2_cache_size  # the flush is a multiple of it
+    env["l2_cache_bytes"] = l2_cache_bytes
     shards, directory, verified = c603._shards(protocol, args.output)
     summary = shards.summary()
     synthetic = summary["source"].get("name") == rq.SYNTHETIC_SOURCE
     found = {k: v["sha256"] for k, v in summary["splits"].items()}
     if canonical and (synthetic or found != q.EXPECTED_SHA256):
         raise RuntimeError("The canonical run reads the pinned FineWeb-Edu shards only")
-    if not canonical and (not synthetic or set(found.values()) & set(q.EXPECTED_SHA256.values())):
-        raise RuntimeError("The shakedown reads generated synthetic shards only")
+    if not canonical and (not synthetic or found != SYNTHETIC_SHARD_SHA256):
+        raise RuntimeError("The shakedown reads the generated synthetic shards only (SYNTHETIC_SHARD_SHA256)")
     cfg_hash = run_config_hash(not canonical, protocol, code, git["git_sha"], env, found)
     data = {**summary, "directory": directory, "sha256_verified": verified, "synthetic": synthetic,
             "roles": dict(ROLES), "test_access": None}
@@ -2114,11 +2131,12 @@ def _require_finite(value, where: str) -> None:
 
 
 def _launches(kmap: dict, kind: str, reps: int = 1) -> int:
-    """Launches per forward of ``kind`` (0 when absent): a whole number whose total over the ``reps`` sampled
-    forwards (the CUPTI count) is a whole number too."""
+    """Launches per forward of ``kind`` (0 when absent): exactly a whole number (``1 + 1e-12`` is not), whose
+    total over the ``reps`` sampled forwards (the CUPTI count ``k``) is exact in its sampling unit too:
+    ``value == k / reps`` to within 1e-15."""
     value = kmap.get(kind, 0)
-    _require(_finite_nonneg(value) and abs(value * reps - round(value * reps)) <= TOL
-             and abs(value - round(value)) <= TOL, f"launch count of {kind} is not a whole number")
+    _require(_finite_nonneg(value) and float(value).is_integer() and abs(value - round(value * reps) / reps) <= 1e-15,
+             f"launch count of {kind} is not a whole number")
     return round(value)
 
 
@@ -2206,28 +2224,36 @@ TELEMETRY_TEXT = ("pstate", "clocks_event_reasons.active")
 
 
 def _validate_environment(env, canonical: bool) -> None:
-    """``q.environment`` of a CUDA device plus its L2 size: every key, a ``[major, minor]`` capability."""
+    """``q.environment`` of a CUDA device plus its L2 size: every key with its primitive JSON type (a non-empty
+    string for the names, a string or ``None`` for the versions and the driver, an ``int`` or ``None`` for cuDNN,
+    positive ``int`` CPU and L2 counts) and a ``[major, minor]`` capability."""
     _require(isinstance(env, dict) and set(env) == ENV_KEYS
-             and all(isinstance(env[k], str) and env[k] for k in ("python", "platform", "torch", "numpy", "device"))
-             and isinstance(env["env"], dict) and set(env["env"]) == ENV_VARS
-             and all(v is None or isinstance(v, str) for v in env["env"].values())
+             and all(type(env[k]) is str and env[k] for k in ("python", "platform", "torch", "numpy", "device"))
+             and all(env[k] is None or (type(env[k]) is str and env[k]) for k in ("cuda", "triton", "driver"))
+             and (env["cudnn"] is None or (type(env["cudnn"]) is int and env["cudnn"] > 0))
+             and type(env["env"]) is dict and set(env["env"]) == ENV_VARS
+             and all(v is None or type(v) is str for v in env["env"].values())
              and type(env["host_cpus"]) is int and env["host_cpus"] > 0
              and type(env["l2_cache_bytes"]) is int and env["l2_cache_bytes"] > 0
-             and isinstance(env["capability"], list) and len(env["capability"]) == 2
+             and type(env["capability"]) is list and len(env["capability"]) == 2
              and all(type(x) is int and x >= 0 for x in env["capability"]), "meta.environment record")
     if canonical:
         _require(tuple(env["capability"]) >= (12, 0), "a canonical result needs an sm_120+ device")
 
 
-def _validate_telemetry(telemetry) -> None:
-    """Three ``h.gpu_telemetry`` samples (start, after Part B, end) in time order with numeric clocks, power,
-    temperature, utilization and memory."""
+def _validate_telemetry(telemetry, start, end) -> None:
+    """Three ``h.gpu_telemetry`` samples (start, after Part B, end) in time order inside the run's clock interval
+    ``[start, end]`` (``datetime``; ``c603.CLOCK_TOLERANCE_SECONDS``), with finite non-negative clocks, power,
+    temperature and memory and a utilization percentage in [0, 100]."""
+    tol = c603.CLOCK_TOLERANCE_SECONDS
     _require(isinstance(telemetry, dict) and set(telemetry) == {"start", "after_part_b", "end"}
              and all(isinstance(x, dict) and set(x) == {*TELEMETRY_NUMBERS, *TELEMETRY_TEXT}
                      and all(type(x[k]) is float and math.isfinite(x[k]) and x[k] >= 0 for k in TELEMETRY_NUMBERS)
-                     and all(isinstance(x[k], str) and x[k] for k in TELEMETRY_TEXT) for x in telemetry.values())
-             and telemetry["start"]["time"] <= telemetry["after_part_b"]["time"] <= telemetry["end"]["time"],
-             "meta.gpu_telemetry samples")
+                     and x["utilization.gpu"] <= 100.0
+                     and all(type(x[k]) is str and x[k] for k in TELEMETRY_TEXT) for x in telemetry.values())
+             and start.timestamp() - tol <= telemetry["start"]["time"] <= telemetry["after_part_b"]["time"]
+             <= telemetry["end"]["time"] <= end.timestamp() + tol,
+             "meta.gpu_telemetry samples (in time order inside meta.timestamp_start .. meta.timestamp_end)")
 
 
 def _validate_meta(payload: dict, canonical: bool, output) -> None:
@@ -2258,7 +2284,10 @@ def _validate_meta(payload: dict, canonical: bool, output) -> None:
     else:
         _require(_strict_equal(modules, list(code_modules())), "meta.code_modules differ from this driver's closure")
         _require(meta["code_sha256"] == code_sha256(), "meta.code_sha256 differs from this checkout")
-        _require(_shakedown_argv(meta["argv"]), "a shakedown records its flag, --output PATH and at most --silent")
+    args = recorded_args(meta["argv"])
+    _require(args.validate is None and args.synthetic_shakedown is (not canonical),
+             "meta.argv is not a run of this mode (a shakedown records --synthetic-shakedown and --output PATH, a "
+             "canonical run no argument)")
     _require(isinstance(meta["command"], list) and all(type(x) is str for x in meta["command"])
              and c502._is_python_executable(meta["command"][0]) and meta["command"][1] == SCRIPT_REPO_PATH
              and meta["command"][2:] == meta["argv"], "meta.command is not an invocation of this driver")
@@ -2277,7 +2306,9 @@ def _validate_meta(payload: dict, canonical: bool, output) -> None:
         _require(idle["idle"] is True and all(s["utilization_pct"] < spec["max_utilization_pct"] for s in idle["samples"]),
                  f"a canonical result needs an idle GPU at the start (every sample below "
                  f"{spec['max_utilization_pct']} percent)")
-    _validate_telemetry(meta["gpu_telemetry"])
+    start = c502._timestamp(meta["timestamp_start"], "meta.timestamp_start")
+    end = c502._timestamp(meta["timestamp_end"], "meta.timestamp_end")
+    _validate_telemetry(meta["gpu_telemetry"], start, end)
     mem = meta["gpu_memory"]
     parts = ["fp8_module_probes", "part_a", "part_b_val", "part_b_test",
              *(f"part_c_{name}" for name in payload["protocol"]["part_c"]["models"])]
@@ -2287,8 +2318,6 @@ def _validate_meta(payload: dict, canonical: bool, output) -> None:
              and all(isinstance(v, list) and len(v) == 2 and all(type(x) is int for x in v)
                      and 0 < v[0] <= v[1] <= mem["total_bytes"] for v in mem["peak_bytes"].values()),
              "meta.gpu_memory is inconsistent")
-    start = c502._timestamp(meta["timestamp_start"], "meta.timestamp_start")
-    end = c502._timestamp(meta["timestamp_end"], "meta.timestamp_end")
     _require(start <= end and type(meta["total_seconds"]) is float and _finite_positive(meta["total_seconds"])
              and set(meta["part_seconds"]) == set(PARTS)
              and all(type(v) is float and _finite_positive(v) for v in meta["part_seconds"].values())
@@ -2301,15 +2330,13 @@ def _validate_meta(payload: dict, canonical: bool, output) -> None:
              "run_config_hash differs")
 
 
-def _shakedown_argv(argv) -> bool:
-    """``--synthetic-shakedown --output PATH`` in any order, with at most ``--silent`` besides."""
-    if not (isinstance(argv, list) and all(type(x) is str for x in argv) and argv.count("--output") == 1):
-        return False
-    i = argv.index("--output")
-    if i + 1 >= len(argv) or not argv[i + 1].strip() or argv[i + 1].startswith("--"):
-        return False
-    rest = argv[:i] + argv[i + 2:]
-    return sorted(rest) in (["--synthetic-shakedown"], ["--silent", "--synthetic-shakedown"])
+def recorded_args(argv) -> argparse.Namespace:
+    """``meta.argv`` read with the driver's own grammar (``check_argv``, as ``parse_args`` at startup), so the
+    validator and the startup accept exactly the same argument lists. Raises ``ValueError``."""
+    try:
+        return check_argv(argv)
+    except ArgvError as exc:
+        raise ValueError(f"meta.argv {argv!r} is not an invocation of this driver: {exc}") from None
 
 
 def _valid_opening(entry, canonical: bool) -> bool:
@@ -2335,17 +2362,17 @@ def _validate_data(payload: dict, canonical: bool) -> None:
         spec = SYNTHETIC_SHARDS
         source = {"name": rq.SYNTHETIC_SOURCE, **{k: spec[k] for k in ("seed", "vocab", "branching",
                                                                          "document_tokens")}}
-        argv = meta["argv"]
-        output = argv[argv.index("--output") + 1] if _shakedown_argv(argv) else None
+        output = recorded_args(meta["argv"]).output
         _require(data["synthetic"] is True and data["sha256_verified"] is False
-                 and not set(found.values()) & set(q.EXPECTED_SHA256.values())
+                 and _strict_equal(found, SYNTHETIC_SHARD_SHA256) and len(set(found.values())) == len(found)
                  and _strict_equal(data["source"], source) and data["encoding"] == rq.SYNTHETIC_ENCODING
                  and isinstance(data["splits"], dict) and list(data["splits"]) == list(READ_SPLITS)
                  and all(isinstance(v, dict) and set(v) == {"tokens", "sha256"} and c503._is_hex(v["sha256"], 64)
                          and _strict_equal(v["tokens"], spec["documents"][k] * spec["document_tokens"])
                          for k, v in data["splits"].items())
                  and output is not None and data["directory"] == str(work_dir(Path(output)) / "shards"),
-                 "a shakedown reads the generated synthetic shards only (source, encoding, 64-hex SHA-256, tokens)")
+                 "a shakedown reads the generated synthetic shards only (source, encoding, the pinned "
+                 "SYNTHETIC_SHARD_SHA256 digests, tokens)")
     access = data["test_access"]
     _require(isinstance(access, dict) and set(access) == {"log", "prior_openings", "this_opening", "c6_03_openings"}
              and _strict_equal(access["log"], TEST_ACCESS_LOG_REPO_PATH if canonical else SHAKEDOWN_TEST_ACCESS_LOG)
@@ -2411,17 +2438,43 @@ def _validate_row(row: dict, unit: dict, payload: dict, primary: str, where: str
 
 
 SHAKEDOWN_TRAINING_KEYS = {"source", "c6_01_cell", "checkpoint_file", "checkpoint_sha256", "checkpoint_file_sha256"}
+SECONDS_TOL = 1e-3  # seconds: separate perf_counter reads of nested intervals
 
 
-def _validate_shakedown_training(training, where: str) -> None:
-    """The training record of a checkpoint trained in a shakedown (``_units``)."""
+def shakedown_checkpoint_name(protocol: dict, preset: str, seed: int) -> str:
+    """The file that ``_units`` trains for (preset, seed): ``c503.train_seed`` names it ``c503.checkpoint_name``."""
+    return c503.checkpoint_name(seed, {"preset": preset, **protocol["training"]})
+
+
+def _validate_shakedown_training(training, where: str, name: str | None = None) -> None:
+    """The training record of a checkpoint trained in a shakedown (``_units``); ``name``: the file name the producer
+    gives that preset and seed (``shakedown_checkpoint_name``)."""
     _require(isinstance(training, dict) and set(training) == SHAKEDOWN_TRAINING_KEYS
              and training["source"] == "trained_in_shakedown" and training["c6_01_cell"] is None
              and isinstance(training["checkpoint_file"], str) and training["checkpoint_file"]
              and Path(training["checkpoint_file"]).name == training["checkpoint_file"]
              and training["checkpoint_file"] not in (".", "..")
+             and (name is None or training["checkpoint_file"] == name)
              and c503._is_hex(training["checkpoint_sha256"], 64) and c503._is_hex(training["checkpoint_file_sha256"], 64),
-             f"{where}: shakedown training record")
+             f"{where}: shakedown training record (the producer's checkpoint name and 64-hex digests)")
+
+
+def _validate_seconds(payload: dict) -> None:
+    """Every per-unit duration lies inside its enclosing interval: the compiled BF16 scoring inside its unit's
+    test scoring, each unit's val (test) scoring and their sum inside ``meta.part_seconds.part_b_val``
+    (``part_b_test``), which lies inside ``meta.total_seconds`` (``SECONDS_TOL`` for the clock reads)."""
+    meta, units = payload["meta"], payload["units"]
+    parts, total = meta["part_seconds"], meta["total_seconds"]
+    for u in units:
+        where = f"unit {u['preset']}/{u['seed']}"
+        _require(u["bf16_compiled"]["test"]["seconds"] <= u["seconds"]["part_b_test"] + SECONDS_TOL,
+                 f"{where}: the compiled BF16 scoring outlasts the unit's test scoring (seconds)")
+    for key in ("part_b_val", "part_b_test"):
+        each = [u["seconds"][key] for u in units]
+        _require(max(each) <= math.fsum(each) <= parts[key] + SECONDS_TOL and parts[key] <= total,
+                 f"unit seconds ({key}) exceed meta.part_seconds.{key} or meta.total_seconds")
+    _require(math.fsum(u["bf16_compiled"]["test"]["seconds"] for u in units) <= parts["part_b_test"] + SECONDS_TOL,
+             "compiled BF16 seconds exceed meta.part_seconds.part_b_test")
 
 
 def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
@@ -2444,7 +2497,7 @@ def _validate_unit(u: dict, payload: dict, canonical: bool) -> None:
     _validate_bf16_kernels(u["bf16_kernels"], config, f"{where} bf16 kernels",
                            baseline=c6_03_bf16_kernels(u["preset"], u["seed"]) if canonical else None)
     if not canonical:
-        _validate_shakedown_training(u["training"], where)
+        _validate_shakedown_training(u["training"], where, shakedown_checkpoint_name(protocol, u["preset"], u["seed"]))
     want = [cell_key(*c) for c in val_cells(protocol)]
     _require([r["key"] for r in u["grid"]] == want, f"{where}: grid cells")
     for row in u["grid"]:
@@ -2541,8 +2594,9 @@ PART_A_ERROR_KEYS = {**{m: {"rel_l2_vs_fp32_emulation", "rel_l2_vs_bf16_inputs_f
 
 
 def _validate_part_a_profile(r: dict, canonical: bool, where: str) -> None:
-    """The raw CUPTI profile of every method: full kernel names that classify to their kind, positive whole counts
-    over ``PROFILE_REPS_A`` replays, the per-call kind totals rebuilt from them, and the allowed kinds."""
+    """The raw CUPTI profile of every method: full kernel names that classify to their kind, positive counts that
+    are whole multiples of ``PROFILE_REPS_A`` (a fixed graph launches every kernel in every replay, so no name holds
+    a fraction of a replay), the per-call kind totals rebuilt from them, and the allowed kinds."""
     profile, kinds = r["kernel_profile"], r["kernel_kinds"]
     _require(isinstance(profile, dict) and list(profile) == list(PART_A_METHODS)
              and isinstance(kinds, dict) and list(kinds) == list(PART_A_METHODS), f"{where}: profiled methods")
@@ -2551,7 +2605,8 @@ def _validate_part_a_profile(r: dict, canonical: bool, where: str) -> None:
         _require(isinstance(p, dict) and p and list(p) == sorted(p), f"{where}: {m} raw CUPTI profile")
         for name, e in p.items():
             _require(isinstance(name, str) and name.strip() and isinstance(e, dict) and set(e) == PROFILE_ENTRY_KEYS
-                     and type(e["count"]) is int and e["count"] > 0 and type(e["launches"]) is float
+                     and type(e["count"]) is int and e["count"] > 0 and e["count"] % PROFILE_REPS_A == 0
+                     and type(e["launches"]) is float
                      and e["launches"] == e["count"] / PROFILE_REPS_A and _nonneg_float(e["us"])
                      and e["kind"] == kernel_kind(name) and (e["kind"] != "other" or name.startswith("Memset")),
                      f"{where}: {m} kernel {name[:60]!r}")
@@ -2598,6 +2653,15 @@ def _validate_part_a(payload: dict) -> None:
         _validate_part_a_profile(r, payload["canonical"], where)
         _close(summarize_part_a_row(r), r["summary"], f"{where}.summary")
     _close(part_a_summary(pa["shapes"]), pa["summary"], "part_a.summary")
+
+
+def fidelity_consistent(f: dict) -> bool:
+    """The bit count and the two error norms of an exact-reference record agree: no unequal bit means both norms are
+    0, a positive error means some unequal bit, and the relative L2 is 0 exactly when the maximum difference is. A
+    BF16 ``+0.0`` against ``-0.0`` differs in its bits only (``c602._mismatches``), so unequal bits with both norms
+    0 are consistent."""
+    unequal, rel, max_abs = f["unequal_logits"], f["exact_reference_rel_l2"], f["exact_reference_max_abs_diff"]
+    return (rel == 0.0) == (max_abs == 0.0) and (unequal > 0 or max_abs == 0.0)
 
 
 def _validate_part_c(payload: dict) -> None:
@@ -2671,9 +2735,8 @@ def _validate_part_c(payload: dict) -> None:
                                                                             "exact_shared_unequal_logits"))
                          and f["total_logits"] == parity["logits_numel"] and f["unequal_logits"] <= f["total_logits"]
                          and _nonneg_float(f["exact_reference_rel_l2"]) and _nonneg_float(f["exact_reference_max_abs_diff"])
-                         and (f["unequal_logits"] == 0) == (f["exact_reference_max_abs_diff"] == 0)
-                         == (f["exact_reference_rel_l2"] == 0)
-                         and f["exact_shared_unequal_logits"] == 0 for f in fidelity.values()),
+                         and fidelity_consistent(f) and f["exact_shared_unequal_logits"] == 0
+                         for f in fidelity.values()),
                  f"{where}: exact-reference fidelity (finite, non-negative errors)")
         _close(summarize_part_c_model(row, protocol), row["summary"], f"{where}.summary")
 
@@ -2693,6 +2756,11 @@ def _validate_study(payload: dict, canonical: bool) -> None:
     _validate_calibration(payload, canonical)
     for u in units:
         _validate_unit(u, payload, canonical)
+    identities = [tuple(u["training"][k] for k in ("checkpoint_file", "checkpoint_sha256", "checkpoint_file_sha256"))
+                  for u in units]
+    _require(all(len({x[i] for x in identities}) == len(units) for i in range(3)),
+             "units share a checkpoint file name or digest: every (preset, seed) is its own checkpoint")
+    _validate_seconds(payload)
     _validate_ledger(payload["scoring_ledger"], protocol)
     _validate_probes(payload["fp8_module_probes"])
 
@@ -2806,6 +2874,15 @@ def validate_results(payload: dict, canonical: bool | None = None, output=None) 
     timing seconds, butterfly learning rate, Part C error pairs, the exact split reads and the calibration starts are
     checked; a canonical producer commit holds the pinned inputs. Files outside git (the test-access log, the
     aborted transcript, the checkpoints) are ``verify_external_evidence``'s.
+
+    Commit 1c: ``canonical`` and ``shakedown`` must be Booleans (an integer ``1`` is refused, here and in the
+    external-evidence checks, whose complete report holds exactly the expected IDs); a Part C exact-reference
+    record may count signed-zero bit differences with both norms 0 (``fidelity_consistent``); ``l2_cache_bytes``
+    is in ``run_config_hash``; a shakedown names each checkpoint by the producer's rule, keeps every checkpoint
+    distinct and reads the pinned synthetic shards (``SYNTHETIC_SHARD_SHA256``); ``meta.argv`` is read with the
+    startup grammar (``check_argv``); launch counts are exact in their sampling unit and every Part A kernel count
+    is a multiple of ``PROFILE_REPS_A``; the environment fields have their primitive types, telemetry lies in the
+    run's clock interval with a utilization percentage, and unit durations lie inside their part.
     """
     try:
         return _validate(payload, canonical, output)
@@ -2816,9 +2893,11 @@ def validate_results(payload: dict, canonical: bool | None = None, output=None) 
 def _validate(payload: dict, canonical: bool | None, output) -> dict:
     _require(isinstance(payload, dict) and set(payload) == TOP_KEYS, "top-level keys differ")
     _require(_strict_equal([payload["schema_version"], payload["task"]], [SCHEMA_VERSION, TASK]), "schema or task")
+    _require(canonical is None or type(canonical) is bool, "canonical flags: the requested mode must be a Boolean")
+    recorded = _result_flags(payload)
     if canonical is None:
-        canonical = payload["canonical"]
-    _require(payload["canonical"] is canonical and payload["shakedown"] is (not canonical), "canonical flags")
+        canonical = recorded
+    _require(recorded is canonical, "canonical flags: the result is not of the requested mode")
     _require(_strict_equal(payload["protocol"], CANONICAL if canonical else SHAKEDOWN), "protocol differs")
     _require(_strict_equal(payload["pinned_inputs"], PINNED_INPUTS) and PINNED_INPUTS == pinned_inputs(),
              "pinned inputs differ")
@@ -2847,8 +2926,17 @@ def _validate(payload: dict, canonical: bool | None, output) -> dict:
 # ======================================================================================
 # CLI
 # ======================================================================================
+class ArgvError(ValueError):
+    """An argument list outside the driver's grammar (``check_argv``)."""
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):  # raise instead of printing and exiting, for the validator
+        raise ArgvError(message)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description=__doc__.split("\n")[0], allow_abbrev=False)
+    p = _Parser(description=__doc__.split("\n")[0], allow_abbrev=False)
     p.add_argument("--synthetic-shakedown", action="store_true",
                    help="synthetic shards and small models trained in the run (non-canonical)")
     p.add_argument("--output", type=Path, default=None)
@@ -2857,22 +2945,47 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    argv = list(sys.argv[1:] if argv is None else argv)
+OPTIONS = ("--synthetic-shakedown", "--output", "--validate", "--silent")
+
+
+def check_argv(argv) -> argparse.Namespace:
+    """The one argument grammar of the driver, shared by ``parse_args`` (startup) and the validator
+    (``recorded_args``): ``--validate PATH`` alone (``--silent`` allowed); ``--synthetic-shakedown`` with one
+    ``--output PATH`` (``--output=PATH`` too; a non-blank path outside the reserved pattern) and at most
+    ``--silent``; the canonical run with no argument. No option may repeat. Raises ``ArgvError``.
+
+    The namespace keeps ``argv``; the canonical output path is set by ``parse_args``, not here."""
+    if not (isinstance(argv, list) and all(type(x) is str for x in argv)):
+        raise ArgvError("the argument list must be a list of strings")
+    if any(a in ("-h", "--help") for a in argv):
+        raise ArgvError("--help is not a run")
     args = build_parser().parse_args(argv)
-    args.argv = argv
+    args.argv = list(argv)
+    for option in OPTIONS:
+        if sum(a == option or a.startswith(option + "=") for a in argv) > 1:
+            raise ArgvError(f"{option} is given more than once")
     if args.validate is not None:
         if args.synthetic_shakedown or args.output is not None:
-            raise SystemExit("--validate takes no other option")
-        return args
-    if args.synthetic_shakedown:
-        if args.output is None:
-            raise SystemExit("--synthetic-shakedown needs --output (a non-canonical path)")
+            raise ArgvError("--validate takes no other option")
+    elif args.synthetic_shakedown:
+        if args.output is None or args.output.name in ("", ".", "..") or str(args.output).startswith("-"):
+            raise ArgvError("--synthetic-shakedown needs --output (a non-canonical path)")
         if reserved(args.output):
-            raise SystemExit(f"{args.output.name} matches the reserved {RESERVED_PATTERN}: a shakedown never writes it")
-    else:
-        if args.output is not None or args.silent:
-            raise SystemExit("the canonical run takes no options; it writes " + RESULT_REPO_PATH)
+            raise ArgvError(f"{args.output.name} matches the reserved {RESERVED_PATTERN}: a shakedown never writes it")
+    elif args.output is not None or args.silent:
+        raise ArgvError("the canonical run takes no options; it writes " + RESULT_REPO_PATH)
+    return args
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if any(a in ("-h", "--help") for a in argv):
+        build_parser().parse_args(["--help"])  # prints the usage and exits
+    try:
+        args = check_argv(argv)
+    except ArgvError as exc:
+        raise SystemExit(str(exc)) from None
+    if args.validate is None and not args.synthetic_shakedown:
         args.output = CANONICAL_OUTPUT
         try:
             verify_canonical_output_path(args.output)

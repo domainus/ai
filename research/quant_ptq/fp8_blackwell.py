@@ -55,7 +55,8 @@ Inputs
 ``.to()`` and ``load_state_dict``
     The FP32 scales stay FP32 (value for value) under ``.bfloat16()`` / ``.half()`` / ``.to(dtype)``; device and
     storage operations (``.to(device)``, ``share_memory_()``, ``to_empty(device=...)``) apply to them as to
-    ``weight_bytes``. A conversion that raises restores every buffer registration.
+    ``weight_bytes``. The decision reads each converted scale, so a callback that casts only some tensors cannot
+    leave a cast scale. A conversion that raises restores every buffer registration.
 
     ``load_state_dict`` reaches a layer through the ordinary ``nn.Module`` traversal (a root layer or one nested
     in a model, under its prefix). The layer keeps the key rules of ``nn.Module._load_from_state_dict``: its load
@@ -90,6 +91,11 @@ Inputs
        buffers get new storage. An incoming tensor that shares storage with a buffer written in place is copied
        aside first (loading swapped scales gives the swapped values). ``assign=True`` and device moves replace
        storage: capture again.
+    5. A subclass's own persistent parameters and buffers load under their names as in ``nn.Module`` (copied in
+       place, or installed with ``assign=True``; a missing one is reported, a tensor of another shape is a
+       ``ValueError`` before any change), after the FP8 buffers and before ``set_extra_state``. When a step after
+       the first write raises (one of these loads or ``set_extra_state``), the layer restores every registration
+       and the values of every tensor written in place, so it is unchanged (bytes and ``data_ptr``).
 
 Every launch runs on the current stream without a host synchronization or a device-to-host copy, so the
 module is CUDA-graph capturable. Warm up each shape eagerly once before capture (the first call compiles the
@@ -433,9 +439,10 @@ def _row_major_stride(shape: tuple) -> tuple:
 def _dtype_preserving(fn, t: Tensor) -> Tensor:
     """``fn(t)`` for an FP32 scale: a storage or device operation (``.to(device)``, ``share_memory_()``,
     ``to_empty``) applies as it is; a dtype cast (``.half()``, ``.to(torch.bfloat16)``) only moves the FP32 values
-    to the device it targets. ``fn`` is probed on an empty tensor first, so the scale is never cast."""
-    probe = fn(t.new_empty(0))
-    return fn(t) if probe.dtype == t.dtype else t.to(probe.device)
+    to the device it targets. The decision reads the converted scale itself, so a callback that casts only some
+    tensors (only non-empty ones, say) cannot leave a cast scale."""
+    out = fn(t)
+    return out if out.dtype == t.dtype else t.to(out.device)
 
 
 class FP8Linear(nn.Module):
@@ -668,6 +675,12 @@ class FP8Linear(nn.Module):
                     _overlap(a, b) for i, a in enumerate(values) for b in values[i + 1:]):
                 raise ValueError(f"{where}: assign=True needs plain contiguous row-major, aligned, non-overlapping "
                                  f"buffers on one device (not {bad or 'these'}); load with assign=False to copy them")
+        others = self._other_state()
+        given = {n: state_dict[prefix + n] for n in others if prefix + n in state_dict}
+        for name, value in given.items():  # PyTorch's shape rule for the persistent state of a subclass
+            if not (_readable(value) and tuple(value.shape) == tuple(others[name].shape)):
+                raise ValueError(f"{where}: {name} must be a tensor of shape {tuple(others[name].shape)}, not "
+                                 f"{getattr(value, 'dtype', type(value))} {tuple(getattr(value, 'shape', ()))}")
         extra = prefix + nn.modules.module._EXTRA_STATE_KEY_SUFFIX
         has_extra = type(self).set_extra_state is not nn.Module.set_extra_state
 
@@ -676,9 +689,9 @@ class FP8Linear(nn.Module):
                 return has_extra
             local = key[len(prefix):]
             head, dot, _ = local.partition(".")
-            return head in self._modules if dot else local in shapes
+            return head in self._modules if dot else local in shapes or local in others
 
-        missing = [prefix + n for n in shapes if n not in incoming] + (
+        missing = [prefix + n for n in (*shapes, *others) if n not in incoming and n not in given] + (
             [extra] if has_extra and extra not in state_dict else [])
         unexpected = [k for k in state_dict if k.startswith(prefix) and not expected(k)]
         if missing or unexpected:
@@ -686,9 +699,72 @@ class FP8Linear(nn.Module):
             unexpected_keys.extend(unexpected)
             if strict and _requested_strict():  # load_state_dict raises; nothing has changed
                 return
-        self._commit(*self._plan(incoming, assign, where))
-        if has_extra and extra in state_dict:
-            self.set_extra_state(state_dict[extra])
+        final, sources, device = self._plan(incoming, assign, where)
+        # A step after the first write can still raise (a subclass's state, ``set_extra_state``): keep what is
+        # needed to put the layer back, so a failed load leaves it as it was (registrations, values, pointers).
+        rollback = self._snapshot(final, sources, given, assign) if given or has_extra else None
+        try:
+            self._commit(final, sources, device)
+            self._load_other_state(given, assign)
+            if has_extra and extra in state_dict:
+                self.set_extra_state(state_dict[extra])
+        except BaseException:
+            if rollback is not None:
+                self._restore(rollback)
+            raise
+
+    def _other_state(self) -> dict:
+        """The persistent parameters and buffers of a subclass besides the FP8 buffers (``nn.Module`` saves and
+        loads them under their names)."""
+        out = {n: p for n, p in self._parameters.items() if p is not None and n not in self._NAMES}
+        out.update({n: b for n, b in self._buffers.items() if b is not None and n not in self._NAMES
+                    and n not in self._non_persistent_buffers_set})
+        return out
+
+    def _load_other_state(self, given: dict, assign: bool) -> None:
+        """Load a subclass's own parameters and buffers as ``nn.Module`` does: copied in place, or (``assign``)
+        installed, a ``Parameter`` keeping its ``requires_grad``."""
+        for name, value in given.items():
+            if name in self._parameters:
+                old = self._parameters[name]
+                if assign:
+                    self._parameters[name] = value if isinstance(value, nn.Parameter) else nn.Parameter(
+                        value, requires_grad=old.requires_grad)
+                else:
+                    with torch.no_grad():
+                        old.copy_(value)
+            elif assign:
+                self._buffers[name] = value
+            else:
+                with torch.no_grad():
+                    self._buffers[name].copy_(value)
+
+    def _snapshot(self, final: dict, sources: dict, given: dict, assign: bool) -> tuple:
+        """Every registration under the layer's names and a copy of each tensor that the load writes in place."""
+        registries = (dict(self._buffers), dict(self._parameters), set(self._non_persistent_buffers_set),
+                      {n: self.__dict__[n] for n in self._NAMES if n in self.__dict__},
+                      {n: self._modules[n] for n in self._NAMES if n in self._modules})
+        inplace = [final[n] for n in sources if final[n] is not None]
+        if not assign:
+            inplace += [self._parameters[n] if n in self._parameters else self._buffers[n] for n in given]
+        return registries, [(t, t.detach().clone()) for t in inplace]
+
+    def _restore(self, snapshot: tuple) -> None:
+        (buffers, parameters, non_persistent, attributes, modules), values = snapshot
+        with torch.no_grad():
+            for t, v in values:
+                t.copy_(v)
+        for name in self._NAMES:
+            self.__dict__.pop(name, None)
+        self.__dict__.update(attributes)
+        for registry, held in ((self._buffers, buffers), (self._parameters, parameters)):
+            registry.clear()
+            registry.update(held)
+        self._non_persistent_buffers_set.clear()
+        self._non_persistent_buffers_set.update(non_persistent)
+        for name in self._NAMES:
+            self._modules.pop(name, None)
+        self._modules.update(modules)
 
     def quantize_input(self, x2: Tensor) -> tuple[Tensor, Tensor]:
         return quantize_activation(x2, self.mode, self.input_scale)

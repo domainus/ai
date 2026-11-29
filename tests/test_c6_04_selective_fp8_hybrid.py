@@ -20,9 +20,18 @@ layers cover aliasing under ``assign=True`` and ``assign=False``, meta, sparse a
 key rules (dotted keys, ``_extra_state``, load pre-hooks, a nested model), registry damage, an invalid mode, atomic
 dtype-safe conversions, empty axes, the emulator contract, the static-scale guard and ``fp8_layers``. Driver tests
 cover the ordered two-opening contract (the aborted 55b784a receipt, the exact 526-byte log prefix, the locked
-append, the transcript and v1 blob cross-checks, prefix-only parsing), the flush attribution of the CUPTI profile,
-and the validator on an in-memory v2 adaptation of the v1 canonical result (``v2_canonical``) with mutation probes
-that each check the expected message after the unmutated fixture validates.
+append, the transcript and v1 blob cross-checks, prefix-only parsing), and the validator on an in-memory v2
+adaptation of the v1 canonical result (``v2_canonical``) with mutation probes that each check the expected message
+after the unmutated fixture validates.
+
+Commit 1c regressions (GPT 6.2 Astra CPU re-check): the shakedown mutation probes run on a CPU-built shakedown
+result (``build_cpu_shakedown``; a real GPU shakedown is one ``needs_fp8`` test) and each probe must change the
+result. New checks: signed-zero BF16 logits through the real bit comparator, Boolean ``canonical`` / ``shakedown``
+flags and exact evidence IDs, a profiler stand-in where a 100 us flush and 1 us same-name kernels of the replay meet,
+the L2 size in the run hash and the preflight, shakedown checkpoint names and distinctness, the regenerated synthetic
+shard digests, one argv grammar for startup and validator, exact launch counts, environment types, telemetry and
+duration bounds, subclass buffers and a failing ``set_extra_state`` in ``FP8Linear`` loads, partial-cast callbacks
+in ``_apply``, and the retained-artifact check before and after the canonical run.
 """
 
 import copy
@@ -33,10 +42,12 @@ import math
 import os
 import re
 import subprocess
+from dataclasses import asdict
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import torch
 from torch import nn
@@ -54,6 +65,8 @@ from research.quant_ptq import bench_c6_03_selective_mixed_precision as c603  # 
 from research.quant_ptq import bench_c6_04_selective_fp8_hybrid as b  # noqa: E402
 from research.quant_ptq import bench_nvfp4_e2e as e2e  # noqa: E402
 from research.quant_ptq import fp8_blackwell as f8m  # noqa: E402
+from research.quant_ptq import micro_rotated_ptq as q  # noqa: E402
+from research.quant_ptq import rotated_qat as rq  # noqa: E402
 from research.quant_ptq import selective_nvfp4_blackwell as sel  # noqa: E402
 
 CANONICAL_RESULT = ROOT / "results" / "cycle6_c6_04_selective_fp8_hybrid.json"
@@ -1002,9 +1015,297 @@ def test_source_ledger_split_reads(v1_result, split, where, value):
 # ======================================================================================
 # The validator on a shakedown run
 # ======================================================================================
+def _sha(text) -> str:
+    return hashlib.sha256(str(text).encode()).hexdigest()
+
+
+def _timing_record(rng, methods, squares, iters, wall_iters, base_ms):
+    """``e2e.williams_timing`` records from seeded samples (1 % spread): the Williams orders and the statistics."""
+    square = e2e.williams_square(len(methods))
+    rounds = squares * len(square)
+    orders = [[methods[i] for i in square[r % len(square)]] for r in range(rounds)]
+    out = {}
+    for m in methods:
+        events = [[float(base_ms[m] * (1 + 0.01 * rng.random())) for _ in range(iters)] for _ in range(rounds)]
+        means = [sum(e) / iters for e in events]
+        wall = [1.5 * x for x in means for _ in range(wall_iters)]
+        out[m] = {"gpu": {**e2e._stats(means), "event_samples_ms": events}, "wall": e2e._stats(wall)}
+    return out, orders
+
+
+# One CUPTI kernel name per kind (classified by ``b.kernel_kind``) for the Part A profiles of the CPU shakedown.
+_KERNELS = {"gemm": "nvjet_sm120_tst_mma_128x64x64_bf16", "fp8_gemm_tensor": "nvjet_sm120_qqtst_mma_128x64x64_TNNN",
+            "fp8_gemm_row": "void cutlass::device_kernel<cutlass_sm120_rowwise_gemm_float_e4m3_t_bf16>",
+            "fp4_gemm": "cutlass3x_sm120_bstensorop_s16864gemm_block_scaled_ue4m3xe2m1_ue4m3xe2m1_f32",
+            "fp8_row": "_fp8_row_kernel", "fp8_tensor": "_fp8_tensor_kernel", "fp8_amax": "_fp8_amax_kernel",
+            "quant": "_quant_kernel", "amax": "_amax_kernel"}
+_PART_A_KERNELS = {"bf16_cublas": ("gemm",), "fp8_rowwise_dyn": ("fp8_gemm_row", "fp8_row"),
+                   "fp8_tensor_dyn": ("fp8_gemm_tensor", "fp8_tensor", "fp8_amax"),
+                   "fp8_tensor_static": ("fp8_gemm_tensor", "fp8_tensor"), "fp8_gemm_only_tensor": ("fp8_gemm_tensor",),
+                   "fp8_gemm_only_rowwise": ("fp8_gemm_row",), "nvfp4_had_b16": ("fp4_gemm", "quant", "amax"),
+                   "nvfp4_had_b16_static_gs": ("fp4_gemm", "quant")}
+_PART_A_MS = {"bf16_cublas": 0.010, "fp8_rowwise_dyn": 0.012, "fp8_tensor_dyn": 0.013, "fp8_tensor_static": 0.011,
+              "fp8_gemm_only_tensor": 0.008, "fp8_gemm_only_rowwise": 0.009, "nvfp4_had_b16": 0.009,
+              "nvfp4_had_b16_static_gs": 0.0085}
+
+
+def _cell_kernels(base: dict, exp: dict, number=int) -> dict:
+    """Launches per forward of a cell from its expected kernels and the BF16 forward (no zero entries)."""
+    kmap = {**base, "gemm": base["gemm"] - exp["fp4_gemm"] - exp["fp8_gemm"],
+            **{k: exp[k] for k in ("fp4_gemm", "fp8_gemm", "quant", "amax", "fp8_quant", "fp8_amax", "cross_mix")},
+            "scale_product": base.get("scale_product", 0) + exp["delegated"]}
+    return {k: number(v) for k, v in sorted(kmap.items()) if v}
+
+
+def build_cpu_shakedown(out: Path) -> dict:
+    """A shakedown result built on the CPU with no GPU work: every raw record has the shape, keys and counts of a
+    real ``b.run`` (from the model shapes, the protocol and seeded NLLs and timings) and every derived record comes
+    from the driver (``analyze``, ``pareto``, ``summarize``, ``caveats``). Writes stand-in checkpoints and the
+    work-directory test-access log next to ``out``. A test fixture only: never written as a result."""
+    rng = np.random.default_rng(604)
+    protocol = copy.deepcopy(b.SHAKEDOWN)
+    work = b.work_dir(out)
+    (work / "checkpoints").mkdir(parents=True, exist_ok=True)
+    argv = ["--synthetic-shakedown", "--silent", "--output", str(out)]
+    git_sha = _git_head()
+    env = {"python": "3.13.12", "platform": "Linux-x86_64", "torch": torch.__version__, "cuda": "13.0", "cudnn": 92400,
+           "host_cpus": 16, "numpy": np.__version__,
+           "env": {"CUDA_VISIBLE_DEVICES": None, "PYTHONPATH": ".", "OMP_NUM_THREADS": None}, "triton": "3.8.0",
+           "device": "NVIDIA GeForce RTX 5080", "capability": [12, 0], "driver": "615.78.08",
+           "l2_cache_bytes": 64 * 2 ** 20}
+    found = dict(b.SYNTHETIC_SHARD_SHA256)
+    code = b.code_sha256()
+    cfg_hash = b.run_config_hash(True, protocol, code, git_sha, env, found)
+    t = protocol["timing"]
+    # Part A
+    rows = []
+    for M, N, K in protocol["part_a"]["shapes"]:
+        profile = {}
+        for m, kinds in _PART_A_KERNELS.items():
+            names = [_KERNELS[k] for k in kinds]
+            profile[m] = {n: {"us": float(2.0 + rng.random()), "launches": 1.0, "count": b.PROFILE_REPS_A,
+                              "kind": b.kernel_kind(n)} for n in sorted(names)}
+        timed, orders = _timing_record(rng, list(b.PART_A_METHODS), protocol["part_a"]["squares"], t["iters"],
+                                       t["wall_iters"], _PART_A_MS)
+        row = {"m": M, "n": N, "k": K, "label": b.PART_A_LABELS.get((M, N, K), ""),
+               "checks": {**{f"{m}_quantizer_equals_reference_bitwise": True for m in b.MODES},
+                          **{f"{m}_graph_equals_eager_bitwise": True for m in b.PART_A_METHODS}},
+               "errors": {**{m: {"rel_l2_vs_fp32_emulation": 1e-3, "rel_l2_vs_bf16_inputs_fp32_gemm": 0.03}
+                             for m in b.MODES},
+                          **{m: {"rel_l2_vs_bf16_inputs_fp32_gemm": 0.08} for m in b.NVFP4_METHODS}},
+               "plans": {mode: f8m.quantizer_plan(M, K, mode) for mode in b.MODES},
+               "williams_orders": orders, "cuda_graph": timed,
+               "kernel_kinds": {k: b.kinds_of(v) for k, v in profile.items()}, "kernel_profile": profile}
+        row["summary"] = b.summarize_part_a_row(row)
+        rows.append(row)
+    part_a = {"design": b.PART_A_DESIGN, "l2_flush_bytes": t["l2_flush_multiple"] * env["l2_cache_bytes"],
+              "shapes": rows, "summary": b.part_a_summary(rows)}
+    rankings, schedules, digest = b.frozen_schedules(protocol)
+    # Part B: val.bin rows, the primary mode, then the test.bin rows
+    split_tokens = {k: b.SYNTHETIC_SHARDS["documents"][k] * b.SYNTHETIC_SHARDS["document_tokens"]
+                    for k in b.READ_SPLITS}
+
+    def score(split, nll, seq, **extra):
+        windows = min((split_tokens[split] - 1) // seq, protocol["max_eval_windows"])
+        return {"nll": nll, "ppl": math.exp(nll), "tokens": windows * seq, "windows": windows,
+                "span": [0, windows * seq + 1], "split_tokens": split_tokens[split], **extra}
+
+    units, nlls = [], {}
+    for pi, preset in enumerate(protocol["presets"]):
+        config = b.PRESETS[preset]
+        cfg, seq, n = asdict(config), config.sequence_length, 5 * config.layers
+        for seed in protocol["seeds"]:
+            name = b.shakedown_checkpoint_name(protocol, preset, seed)
+            blob = f"stand-in checkpoint {preset} seed {seed}\n".encode()
+            (work / "checkpoints" / name).write_bytes(blob)
+            base = {s: 2.0 + 0.05 * pi + 0.01 * seed + 0.001 * i for i, s in enumerate(b.SPLITS)}
+            cells = {}
+            for cell in b.val_cells(protocol):
+                method, schedule, tier = cell
+                key = b.cell_key(*cell)
+                if method == b.ALL_FP8:
+                    gap = 0.002 * (1 + b.MODES.index(tier)) * (1 + 0.2 * rng.random())
+                else:
+                    keep = len(b.retained(cell, schedules[preset], config.layers))
+                    gain = 0.2 * keep / n * (1 + 0.3 * rng.random())
+                    share = 1.0 if tier == b.BF16_TIER else 0.9 + 0.08 * rng.random()
+                    gap = 0.2 + 0.01 * b.SELECTIVE_METHODS.index(method) - gain * share
+                cells[key] = {s: base[s] + gap + 1e-4 * rng.random() for s in b.SPLITS}
+            nlls[(preset, seed)] = cells
+            exp_rows = 2 * seq  # probe_windows rows of the probe forward
+            bf16_kernels = {"gemm": n + 1, "other": 20}
+            grid = []
+            for cell in b.val_cells(protocol):
+                key, (method, schedule, tier) = b.cell_key(*cell), cell
+                census = b.expected_census(cfg, cell, schedules[preset])
+                grid.append({"key": key, "method": method, "schedule": schedule, "tier": tier,
+                             "retained_layers": len(b.retained(cell, schedules[preset], config.layers)),
+                             "census": census, "lt_fallback_layers": 0,
+                             "kernels": _cell_kernels(bf16_kernels, b.expected_kernels(cfg, exp_rows, cell,
+                                                                                       schedules[preset]))})
+            fits = {kind: {"steps": protocol["butterfly_steps"], "lr": b.BUTTERFLY_LR, "layers": config.layers,
+                           "layers_improved": config.layers, "weight_sq_error_hadamard_start": 2.0,
+                           "weight_sq_error_fitted": 1.5, "relative_error_reduction": 0.25} for kind in q.LINEAR_KINDS}
+            candidates = {f: {"quantize_seconds": 0.5, "gptq_damping_max": 0.01, "hw_weights_checked_matrices": n,
+                              "hw_weights_decode_exact_matrices": n,
+                              "effective_weights_sha256": _sha(f"{preset}/{seed}/{f}"),
+                              "butterfly_fits": copy.deepcopy(fits) if rq.kernel_rotation(f) == "adaptive_butterfly_b16"
+                              else None, "c6_03_effective_weights_sha256": None, "matches_c6_03": None}
+                          for f in c603.FAMILIES}
+            units.append({"preset": preset, "seed": seed, "config": cfg,
+                          "training": {"source": "trained_in_shakedown", "c6_01_cell": None, "checkpoint_file": name,
+                                       "checkpoint_sha256": _sha(f"{preset}/{seed}/state"),
+                                       "checkpoint_file_sha256": hashlib.sha256(blob).hexdigest()},
+                          "bf16": {s: score(s, base[s], seq) for s in b.SPLITS},
+                          "bf16_compiled": {"test": score("test", base["test"] + 1e-6, seq, seconds=2.0)},
+                          "emulation": {"val": [], "test": []}, "seconds": {"part_b_val": 90.0, "part_b_test": 40.0},
+                          "candidates": candidates, "static_global_scale_range": [0.01, 0.02],
+                          "fp8_input_scale_range": [0.005, 0.03], "probe_rows": exp_rows,
+                          "score_rows": config.micro_batch * seq, "bf16_kernels": bf16_kernels, "grid": grid,
+                          "c6_03": None})
+            for r in grid:
+                r.update(val_nll=cells[r["key"]]["val"], val_ppl=math.exp(cells[r["key"]]["val"]),
+                         val_tokens=units[-1]["bf16"]["val"]["tokens"],
+                         val_delta_nll=cells[r["key"]]["val"] - base["val"], seconds_val=0.01)
+    selection = b.select_primary(units, protocol, part_a["summary"])
+    primary = selection["primary"]
+    method_e, schedule_e = protocol["emulated_hybrid"]
+    for u in units:
+        cells, base, rows_ = nlls[(u["preset"], u["seed"])], u["bf16"], {r["key"]: r for r in u["grid"]}
+        cfg, sched = u["config"], schedules[u["preset"]]
+        for cell in b.test_cells(protocol, primary):
+            r = rows_[b.cell_key(*cell)]
+            nll = cells[r["key"]]["test"]
+            r.update(test_nll=nll, test_ppl=math.exp(nll), test_tokens=base["test"]["tokens"],
+                     test_delta_nll=nll - base["test"]["nll"], seconds_test=0.01)
+        for split, modes in (("val", b.MODES), ("test", [primary])):
+            for mode in modes:
+                for cell in ((b.ALL_FP8, None, mode), (method_e, schedule_e, mode)):
+                    key = b.cell_key(*cell)
+                    hw = rows_[key][f"{split}_nll"]
+                    emulated = hw + 1e-5
+                    u["emulation"][split].append({"key": key, "census": b.expected_census(cfg, cell, sched, emulated=True),
+                                                  "hw_nll": hw, "emulated_nll": emulated, "abs_diff": abs(hw - emulated)})
+    # Part C
+    pc, models = protocol["part_c"], {}
+    methods = b.part_c_methods(protocol, primary)
+    for name, batch in pc["models"].items():
+        config = b.PRESETS[name]
+        cfg, n = asdict(config), 5 * config.layers
+        trained = name in protocol["presets"]
+        sched = schedules[name] if trained else b.proxy_schedules(protocol, rankings, name)
+        tokens = batch * config.sequence_length
+        cells = [k for k in methods if k not in (*b.BF16_METHODS, b.AA_CONTROL)]
+        bf16_graph = {"gemm": float(n + 1), "other": 10.0}
+        kinds = {"bf16_compiled": {"gemm": 4.0, "other": 6.0}, "bf16_graph": bf16_graph,
+                 b.AA_CONTROL: dict(bf16_graph)}
+        for key in cells:
+            kinds[key] = _cell_kernels(bf16_graph, b.expected_kernels(cfg, tokens, b.parse_key(key), sched), float)
+        unit = next(u for u in units if (u["preset"], u["seed"]) == (name, pc["trained_seed"])) if trained else None
+        weights = ({"kind": "trained_gptq", "seed": pc["trained_seed"],
+                    "checkpoint_sha256": unit["training"]["checkpoint_sha256"],
+                    "effective_weights_sha256": {f: c["effective_weights_sha256"] for f, c in unit["candidates"].items()},
+                    "tokens": b.TIMING_TOKENS["trained_gptq"]} if trained else
+                   {"kind": "random_rtn", "seed": protocol["seed"], "checkpoint_sha256": None,
+                    "effective_weights_sha256": None, "tokens": b.TIMING_TOKENS["random_rtn"]})
+        numel = tokens * cfg["vocab_size"]
+        base_ms = {k: 0.5 + 0.001 * i for i, k in enumerate(methods)}
+        timed, orders = _timing_record(rng, methods, t["squares"], t["iters"], t["wall_iters"], base_ms)
+        parity = {"logits_finite": True, "logits_numel": numel, "logits_rel_diff_vs_bf16_graph": 0.002,
+                  "logits_max_abs_diff_vs_bf16_graph": 0.015625}
+        row = {"config": cfg, "batch": batch, "tokens_per_call": tokens, "weights": weights, "schedules": sched,
+               "primary_fp8_mode": primary, "compile_seconds": 5.0,
+               "checks": {"bf16_graph_logits_equal_eager_bitwise": True,
+                          f"{b.AA_CONTROL}_logits_equal_eager_bitwise": True,
+                          **{f"{k}_graph_logits_equal_eager_bitwise": True for k in cells}},
+               "bf16_compiled_parity": parity,
+               "logits_rel_diff_vs_bf16": {"bf16_compiled": 0.002, **{k: 0.05 for k in cells}},
+               "census": {k: b.expected_census(cfg, b.parse_key(k), sched) for k in cells},
+               "lt_fallback_layers": dict.fromkeys(cells, 0),
+               "exact_reference_fidelity": {m: {"total_logits": numel, "unequal_logits": 0, "exact_reference_rel_l2": 0.0,
+                                                "exact_reference_max_abs_diff": 0.0, "exact_shared_unequal_logits": 0}
+                                            for m in c603.UNSHARED_OF},
+               "kernel_kinds_per_forward": kinds, "williams_orders": orders, "timing": timed}
+        row["summary"] = b.summarize_part_c_model(row, protocol)
+        models[name] = row
+    # provenance, data and the derived records
+    start = c502._timestamp("2026-11-29T10:00:00-0700", "start")
+    clock = lambda s: (start + timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%S%z")  # noqa: E731
+    parts = {"fp8_module_probes": 1.0, "part_a": 20.0, "part_b_val": 600.0, "part_b_test": 300.0, "part_c": 200.0}
+    opening = {"git_sha": git_sha, "run_config_hash": cfg_hash, "timestamp": clock(625), "schedules_sha256": digest,
+               "primary_fp8_mode": primary}
+    with (work / "c6_04_test_access_log.jsonl").open("w") as handle:
+        handle.write(json.dumps(opening) + "\n")
+
+    def telemetry(at, util):
+        return {"time": start.timestamp() + at, "clocks.sm": 2700.0, "clocks.mem": 14801.0, "temperature.gpu": 50.0,
+                "power.draw": 250.0, "utilization.gpu": util, "memory.used": 4000.0, "pstate": "P1",
+                "clocks_event_reasons.active": "0x0000000000000000"}
+
+    samples = [{"utilization_pct": 0.0, "memory_used_mib": 2186.0} for _ in range(protocol["idle_gpu"]["samples"])]
+    peaks = ["fp8_module_probes", "part_a", "part_b_val", "part_b_test", *(f"part_c_{m}" for m in pc["models"])]
+    meta = {"git_sha": git_sha, "git_dirty": False, "command": ["/usr/bin/python3", b.SCRIPT_REPO_PATH, *argv],
+            "argv": argv, "environment": env, "numerics": dict(c503.NUMERICS), "code_sha256": code,
+            "code_modules": list(b.code_modules()), "timestamp_start": clock(0),
+            "idle_gpu_check": {"samples": samples, **c603._idle_verdict(samples, protocol["idle_gpu"], 16303.0)},
+            "superseded_receipts": copy.deepcopy(list(b.SUPERSEDED_RECEIPTS)),
+            "aborted_openings": copy.deepcopy(list(b.ABORTED_OPENINGS)),
+            "gpu_telemetry": {"start": telemetry(1.0, 0.0), "after_part_b": telemetry(925.0, 40.0),
+                              "end": telemetry(1125.0, 100.0)},
+            "part_seconds": parts,
+            "gpu_memory": {"free_bytes_start": 14 * 2 ** 30, "total_bytes": 16 * 2 ** 30,
+                           "peak_bytes": {k: [2 ** 28, 2 ** 29] for k in peaks}},
+            "timestamp_end": clock(1130), "total_seconds": 1130.0}
+    at, end = b.expected_split_reads(protocol)
+    want = b.expected_scorings(protocol)
+    payload = {
+        "schema_version": b.SCHEMA_VERSION, "task": b.TASK, "shakedown": True, "canonical": False, "meta": meta,
+        "run_config_hash": cfg_hash, "protocol": protocol, "pinned_inputs": b.pinned_inputs(),
+        "data": {"source": {"name": rq.SYNTHETIC_SOURCE, **{k: b.SYNTHETIC_SHARDS[k] for k in
+                                                           ("seed", "vocab", "branching", "document_tokens")}},
+                 "encoding": rq.SYNTHETIC_ENCODING,
+                 "splits": {k: {"tokens": split_tokens[k], "sha256": found[k]} for k in b.READ_SPLITS},
+                 "directory": str(work / "shards"), "sha256_verified": False, "synthetic": True,
+                 "roles": dict(b.ROLES),
+                 "test_access": {"log": b.SHAKEDOWN_TEST_ACCESS_LOG, "prior_openings": [], "this_opening": opening,
+                                 "c6_03_openings": []}},
+        "fp8_module_probes": {"shape": list(b.PROBE_SHAPE), "cases": len(b.MODES) * len(b.PROBE_KINDS),
+                              "failures": [], "passed": True,
+                              "modes": {m: {**dict.fromkeys(b.PROBE_KINDS, True),
+                                            "sync": {"sync_debug_error_raised": False, "host_syncs_in_region": 0,
+                                                     "d2h_copies": 0}} for m in b.MODES}},
+        "part_a": part_a,
+        "calibration": {str(s): {"split": "train", "seed": protocol["calibration_seed"],
+                                 "sequences": protocol["calibration_sequences"], "seq_len": s,
+                                 "tokens": protocol["calibration_sequences"] * s,
+                                 "starts": b.calibration_starts(protocol["calibration_seed"],
+                                                                protocol["calibration_sequences"], s,
+                                                                split_tokens["train"])}
+                        for s in sorted({b.PRESETS[p].sequence_length for p in protocol["presets"]})},
+        "scoring_ledger": {"val_scorings": want["val"], "test_scorings": want["test"],
+                           "frozen_after_val_scorings": want["val"], "test_scored_only_after_freeze": True,
+                           "split_reads_at_freeze": at, "split_reads_end": end},
+        "rankings": rankings, "schedules": schedules, "schedules_sha256": digest, "fp8_mode_selection": selection,
+        "units": units, "part_c": {"design": b.PART_C_DESIGN, "models": models}}
+    payload["analysis"] = b.analyze(payload)
+    payload["pareto"] = b.pareto(payload)
+    payload["summary"] = b.summarize(payload)
+    payload["caveats"] = b.caveats(payload)
+    return json.loads(json.dumps(payload, allow_nan=False))
+
+
 @pytest.fixture(scope="module")
 def shakedown(tmp_path_factory):
-    out = tmp_path_factory.mktemp("c6_04") / "shakedown.json"
+    """The CPU-built shakedown result (``build_cpu_shakedown``): the validator's mutation probes run without a GPU."""
+    payload = build_cpu_shakedown(tmp_path_factory.mktemp("c6_04") / "shakedown.json")
+    b.validate_results(copy.deepcopy(payload), canonical=False)  # the unmutated baseline is valid
+    return payload
+
+
+@pytest.fixture(scope="module")
+def gpu_shakedown(tmp_path_factory):
+    """A real shakedown run (Blackwell GPU only)."""
+    out = tmp_path_factory.mktemp("c6_04_gpu") / "shakedown.json"
     payload = b.run(b.parse_args(["--synthetic-shakedown", "--silent", "--output", str(out)]))
     b.write_json_atomic(out, payload)
     return payload
@@ -1065,8 +1366,7 @@ TAMPERS = {
         "fp8_gemm"), "FP8 GEMM"),
     "part_c_timing": (lambda p: _part_c(p)["timing"]["bf16_graph"]["gpu"].update(median_ms=0.001), "statistics"),
     "caveat": (lambda p: p["caveats"].__setitem__(0, "edited"), "caveats"),
-    "summary": (lambda p: p["summary"]["part_b"][next(iter(p["summary"]["part_b"]))].update(
-        test_retention_pooled_ranked=1.0), "summary"),
+    "summary": (lambda p: _bump_summary_retention(p), "summary"),
     "pareto": (lambda p: p["pareto"][next(iter(p["pareto"]))].update(fp8_dominates_c6_03_hybrid_frontier=True)
                if not p["pareto"][next(iter(p["pareto"]))]["fp8_dominates_c6_03_hybrid_frontier"] else
                p["pareto"][next(iter(p["pareto"]))].update(fp8_dominates_c6_03_hybrid_frontier=False), "pareto"),
@@ -1148,8 +1448,82 @@ TAMPERS = {
     "calibration_starts": (lambda p: _shift_calibration_start(p), "seeded draw"),
     "quantizer_kernel_identity": (lambda p: _rename_profile_kernel(p, b.MODES[0], "_fp8_row_kernel", "_fp8_tensor_kernel"),
                                   "launches"),
+    # commit 1c
+    "canonical_flag_integer": (lambda p: p.update(canonical=int(p["canonical"])), "canonical flags"),
+    "shakedown_flag_integer": (lambda p: p.update(shakedown=int(p["shakedown"])), "canonical flags"),
+    "l2_cache_bytes": (lambda p: p["meta"]["environment"].update(
+        l2_cache_bytes=p["meta"]["environment"]["l2_cache_bytes"] * 2), "run_config_hash"),
+    "l2_cache_and_flush_bytes": (lambda p: (p["meta"]["environment"].update(
+        l2_cache_bytes=p["meta"]["environment"]["l2_cache_bytes"] * 2),
+        p["part_a"].update(l2_flush_bytes=p["part_a"]["l2_flush_bytes"] * 2)), "run_config_hash"),
+    "launch_count_not_exact": (lambda p: _unit(p)["bf16_kernels"].update(other=_unit(p)["bf16_kernels"]["other"] + 1e-12),
+                               "whole number"),
+    "part_a_split_replay_counts": (lambda p: _split_profile_kernel(p), "kernel"),
+    "environment_cudnn_object": (lambda p: p["meta"]["environment"].update(cudnn={"version": 92400}), "environment"),
+    "environment_torch_list": (lambda p: p["meta"]["environment"].update(torch=["2.14.1"]), "environment"),
+    "environment_cuda_dict": (lambda p: p["meta"]["environment"].update(cuda={"v": "13.0"}), "environment"),
+    "environment_host_cpus_bool": (lambda p: p["meta"]["environment"].update(host_cpus=True), "environment"),
+    "telemetry_utilization_above_100": (lambda p: p["meta"]["gpu_telemetry"]["end"].update({"utilization.gpu": 150.0}),
+                                        "telemetry"),
+    "telemetry_before_start": (lambda p: p["meta"]["gpu_telemetry"]["start"].update(
+        time=c502._timestamp(p["meta"]["timestamp_start"], "t").timestamp() - 60.0), "telemetry"),
+    "telemetry_after_end": (lambda p: p["meta"]["gpu_telemetry"]["end"].update(
+        time=c502._timestamp(p["meta"]["timestamp_end"], "t").timestamp() + 60.0), "telemetry"),
+    "unit_seconds_beyond_part": (lambda p: _unit(p)["seconds"].update(
+        part_b_val=p["meta"]["part_seconds"]["part_b_val"] + 1.0), "unit seconds"),
+    "unit_seconds_sum_beyond_part": (lambda p: [u["seconds"].update(
+        part_b_test=p["meta"]["part_seconds"]["part_b_test"] / len(p["units"]) + 1.0) for u in p["units"]],
+        "unit seconds"),
+    "compiled_seconds_beyond_unit": (lambda p: _unit(p)["bf16_compiled"]["test"].update(
+        seconds=_unit(p)["seconds"]["part_b_test"] + 1.0), "compiled BF16"),
+    "fidelity_bits_without_max_abs": (lambda p: next(iter(_part_c(p)["exact_reference_fidelity"].values())).update(
+        exact_reference_rel_l2=1e-3, exact_reference_max_abs_diff=0.0), "fidelity"),
+    "fidelity_max_abs_without_rel": (lambda p: next(iter(_part_c(p)["exact_reference_fidelity"].values())).update(
+        unequal_logits=max(1, next(iter(_part_c(p)["exact_reference_fidelity"].values()))["unequal_logits"]),
+        exact_reference_rel_l2=0.0, exact_reference_max_abs_diff=0.5), "fidelity"),
+    "shakedown_checkpoint_name": (lambda p: _unit(p, seed=2)["training"].update(
+        checkpoint_file=_unit(p, seed=1)["training"]["checkpoint_file"]), "shakedown training record"),
+    "shakedown_checkpoint_duplicated": (lambda p: _unit(p, seed=2)["training"].update(
+        {k: _unit(p, seed=1)["training"][k] for k in ("checkpoint_sha256", "checkpoint_file_sha256")}),
+        "share a checkpoint"),
+    "synthetic_digests_zero": (lambda p: _set_synthetic_digests(p, dict.fromkeys(b.READ_SPLITS, "0" * 64)),
+                               "synthetic shards"),
+    "synthetic_digest_swapped": (lambda p: _set_synthetic_digests(p, {**b.SYNTHETIC_SHARD_SHA256,
+                                                                      "test": b.SYNTHETIC_SHARD_SHA256["val"]}),
+                                 "synthetic shards"),
 }
-SHAKEDOWN_ONLY_TAMPERS = {"c6_03_record_in_shakedown", "candidate_c6_03_digest_in_shakedown"}
+
+
+def _set_synthetic_digests(p, digests):
+    """Other shard digests, consistently recorded (the run hash and the opening follow them)."""
+    for k, v in p["data"]["splits"].items():
+        v["sha256"] = digests[k]
+    meta = p["meta"]
+    p["run_config_hash"] = b.run_config_hash(p["shakedown"], p["protocol"], meta["code_sha256"], meta["git_sha"],
+                                             meta["environment"], digests)
+    p["data"]["test_access"]["this_opening"]["run_config_hash"] = p["run_config_hash"]
+
+
+def _bump_summary_retention(p):
+    """Change the stored pooled test retention (whatever it is) and check that it changed."""
+    entry = p["summary"]["part_b"][next(iter(p["summary"]["part_b"]))]
+    old = entry["test_retention_pooled_ranked"]
+    entry["test_retention_pooled_ranked"] = 1.0 if old is None else old + 0.5
+    assert entry["test_retention_pooled_ranked"] != old
+
+
+def _split_profile_kernel(p):
+    """Split one Part A GEMM name into two names of half the replays each: the kind totals stay whole per call."""
+    row = p["part_a"]["shapes"][0]
+    raw = row["kernel_profile"]["bf16_cublas"]
+    name, e = next(iter(raw.items()))
+    half = e["count"] // 2
+    raw[name] = {**e, "count": half, "launches": half / b.PROFILE_REPS_A}
+    raw[name + "_split"] = {**e, "count": e["count"] - half, "launches": (e["count"] - half) / b.PROFILE_REPS_A}
+    row["kernel_profile"]["bf16_cublas"] = dict(sorted(raw.items()))
+    row["kernel_kinds"]["bf16_cublas"] = b.kinds_of(row["kernel_profile"]["bf16_cublas"])
+SHAKEDOWN_ONLY_TAMPERS = {"c6_03_record_in_shakedown", "candidate_c6_03_digest_in_shakedown", "shakedown_checkpoint_name",
+                          "shakedown_checkpoint_duplicated", "synthetic_digests_zero", "synthetic_digest_swapped"}
 
 
 def _shift_calibration_start(p):
@@ -1182,9 +1556,7 @@ def _inject_bf16_gemm(p, method, name="nvjet_sm120_tst_mma_128x64x64_injected"):
     row["kernel_kinds"][method] = b.kinds_of(row["kernel_profile"][method])
 
 
-@needs_fp8
-def test_shakedown_is_valid_and_complete(shakedown):
-    s = shakedown
+def _check_shakedown(s):
     assert b.validate_results(copy.deepcopy(s)) == s and s["canonical"] is False and s["shakedown"] is True
     assert s["fp8_module_probes"]["passed"] and s["fp8_module_probes"]["cases"] == 30
     assert s["scoring_ledger"]["val_scorings"] == b.expected_scorings(s["protocol"])["val"]
@@ -1200,27 +1572,41 @@ def test_shakedown_is_valid_and_complete(shakedown):
         assert set(ret["val"]) == set(b.MODES) and set(ret["test"]) == {_primary(s)}
     for row in s["part_c"]["models"].values():
         assert len(row["timing"]) == 66 and row["summary"]["aa_control"]["rel_diff"] < 0.5
+    assert {k: v["sha256"] for k, v in s["data"]["splits"].items()} == b.SYNTHETIC_SHARD_SHA256
+    for u in s["units"]:
+        assert u["training"]["checkpoint_file"] == b.shakedown_checkpoint_name(s["protocol"], u["preset"], u["seed"])
+
+
+def test_shakedown_is_valid_and_complete(shakedown):
+    _check_shakedown(shakedown)
+    text = " ".join(shakedown["caveats"])
+    assert "test.bin (synthetic shakedown)" in text and "no pinned FineWeb-Edu file was hashed or read" in text
+    assert "Shards(verify=True)" not in text and "BF16-tier test NLLs were known" not in text
 
 
 @needs_fp8
+def test_real_shakedown_run_is_valid_and_complete(gpu_shakedown):
+    _check_shakedown(gpu_shakedown)
+
+
 @pytest.mark.parametrize("name", sorted(TAMPERS))
 def test_validator_rejects_tampering_of_a_shakedown(shakedown, name):
     fn, match = TAMPERS[name]
     payload = copy.deepcopy(shakedown)
+    assert payload == shakedown  # the baseline validated in the fixture
     fn(payload)
+    assert not b._strict_equal(payload, shakedown), name  # the probe changed the result (1 is not True)
     with pytest.raises(ValueError, match=match):
         b.validate_results(json.loads(json.dumps(payload)) if name != "nan" else payload, canonical=False)
 
 
-@needs_fp8
 def test_validator_refuses_a_shakedown_as_canonical(shakedown):
     with pytest.raises(ValueError):
         b.validate_results(copy.deepcopy(shakedown), canonical=True)
 
 
-@needs_fp8
 def test_external_evidence_of_a_shakedown(shakedown, tmp_path):
-    out = Path(shakedown["meta"]["argv"][shakedown["meta"]["argv"].index("--output") + 1])
+    out = b.recorded_args(shakedown["meta"]["argv"]).output
     log = b.work_dir(out) / "c6_04_test_access_log.jsonl"
     checkpoints = {p: b.work_dir(out) / "checkpoints" for p in shakedown["protocol"]["presets"]}
     report = b.verify_external_evidence(shakedown, log_path=log, checkpoint_dirs=checkpoints)
@@ -1660,24 +2046,57 @@ def _event(name, us=1.0):
     return SimpleNamespace(name=name, device_time=us, device_type=SimpleNamespace(name="CUDA"))
 
 
-def test_profile_entries_subtract_only_the_flushes():
+class _FakeProfiler:
+    """``torch.profiler.profile`` stand-in: records the fake CUDA kernels launched while it is active."""
+    active = None
+
+    def __init__(self, activities=None):
+        self.recorded = []
+
+    def __enter__(self):
+        _FakeProfiler.active = self
+        return self
+
+    def __exit__(self, *exc):
+        _FakeProfiler.active = None
+        return False
+
+    def events(self):
+        return list(self.recorded)
+
+
+def _launch(name, us):
+    if _FakeProfiler.active is not None:
+        _FakeProfiler.active.recorded.append(_event(name, us))
+
+
+def test_kernel_profile_records_only_the_replays(monkeypatch):
+    """A 100 us L2 flush and a replay that launches 1 us kernels of the same names (``Memset (Device)`` and a
+    ``FillFunctor`` fill): the flush runs outside every profiler session, so the replay keeps 1.0 us and its exact
+    launch count."""
     fill = "void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<unsigned char>>"
-    other_fill = "void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<float>>"
-    reps = 3
-    events = [_event(fill, 10.0) for _ in range(reps)] + [_event(fill, 10.0)]  # 3 flushes + 1 by the method
-    events += [_event(other_fill, 2.0), _event("nvjet_sm120_tst_mma", 5.0), _event("nvjet_sm120_tst_mma", 5.0),
-               _event("nvjet_sm120_tst_mma", 5.0), SimpleNamespace(name="cpu op", device_time=9.0,
-                                                                   device_type=SimpleNamespace(name="CPU"))]
-    out = b.profile_entries(events, {fill: 1}, reps)
-    assert out[fill] == {"us": 10.0 / reps, "launches": 1 / reps, "count": 1, "kind": "other"}  # the method's own fill
-    assert out[other_fill]["count"] == 1 and out["nvjet_sm120_tst_mma"]["count"] == 3
-    assert out["nvjet_sm120_tst_mma"]["launches"] == 1.0 and "cpu op" not in out
-    only_flush = b.profile_entries([_event(fill)] * reps + [_event("k")] * reps, {fill: 1}, reps)
-    assert list(only_flush) == ["k"]
-    with pytest.raises(RuntimeError, match="fewer than"):
-        b.profile_entries([_event(fill)] * (reps - 1) + [_event("k")], {fill: 1}, reps)
-    with pytest.raises(RuntimeError, match="no CUDA kernel"):
-        b.profile_entries([_event(fill)] * reps, {fill: 1}, reps)
+    memset = "Memset (Device)"
+    monkeypatch.setattr(torch.profiler, "profile", _FakeProfiler)
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda *a, **k: None)
+    flush = SimpleNamespace(zero_=lambda: (_launch(memset, 100.0), _launch(fill, 100.0)))
+
+    def replay():
+        _launch(memset, 1.0)
+        _launch(fill, 1.0)
+        _launch("nvjet_sm120_qqtst_mma_128x64x64_TNNN", 5.0)
+
+    reps = 20
+    out = b.kernel_profile({"m": replay}, flush, reps)["m"]
+    assert out[memset] == {"us": 1.0, "launches": 1.0, "count": reps, "kind": "other"}
+    assert out[fill] == {"us": 1.0, "launches": 1.0, "count": reps, "kind": "other"}
+    assert out["nvjet_sm120_qqtst_mma_128x64x64_TNNN"]["kind"] == "fp8_gemm"
+    assert b.kinds_of(out) == {"fp8_gemm": 1.0, "other": 2.0}
+    with pytest.raises(RuntimeError, match="no CUDA kernel"):  # a replay that launches nothing
+        b.kernel_profile({"m": lambda: None}, flush, reps)
+    entries = b.profile_entries([_event("k", 2.0)] * 3 + [SimpleNamespace(name="cpu op", device_time=9.0,
+                                                                          device_type=SimpleNamespace(name="CPU"))], 3)
+    assert entries == {"k": {"us": 2.0, "launches": 1.0, "count": 3, "kind": "other"}}
+    assert not hasattr(b, "flush_kernels")  # no flush attribution or subtraction is left
 
 
 def test_record_test_access_rechecks_the_prefix_under_an_exclusive_lock(tmp_path, monkeypatch):
@@ -1770,19 +2189,66 @@ def test_external_evidence_parses_only_the_prefix_through_this_run(v1_result, tm
             b.verify_external_evidence(bad, log_path=log, checkpoint_dirs={"50m": tmp_path})
 
 
-def test_shakedown_records_argv_training_and_split_reads():
-    out = "/tmp/x.json"
-    for argv in (["--synthetic-shakedown", "--output", out], ["--synthetic-shakedown", "--silent", "--output", out],
-                 ["--output", out, "--silent", "--synthetic-shakedown"]):
-        assert b._shakedown_argv(argv), argv
-    for argv in (["--synthetic-shakedown"], ["--synthetic-shakedown", "--output"], ["--output", out],
-                 ["--synthetic-shakedown", "--output", "--silent"], ["--synthetic-shakedown", "--output", out, "--x"],
-                 ["--synthetic-shakedown", "--output", out, "--output", out], "--synthetic-shakedown",
-                 ["--synthetic-shakedown", "--silent", "--silent", "--output", out]):
-        assert not b._shakedown_argv(argv), argv
+ARGV_CASES = {
+    "plain": ["--synthetic-shakedown", "--output", "/tmp/x.json"],
+    "silent": ["--synthetic-shakedown", "--silent", "--output", "/tmp/x.json"],
+    "reordered": ["--output", "/tmp/x.json", "--silent", "--synthetic-shakedown"],
+    "equals_form": ["--synthetic-shakedown", "--output=quick.json"],
+    "canonical": [],
+    "validate": ["--validate", "x.json"],
+    "flag_only": ["--synthetic-shakedown"], "dangling_output": ["--synthetic-shakedown", "--output"],
+    "output_only": ["--output", "/tmp/x.json"], "output_is_a_flag": ["--synthetic-shakedown", "--output", "--silent"],
+    "unknown": ["--synthetic-shakedown", "--output", "/tmp/x.json", "--x"],
+    "output_twice": ["--synthetic-shakedown", "--output", "/tmp/x.json", "--output", "/tmp/x.json"],
+    "output_twice_mixed": ["--synthetic-shakedown", "--output=a.json", "--output", "b.json"],
+    "silent_twice": ["--synthetic-shakedown", "--silent", "--silent", "--output", "/tmp/x.json"],
+    "empty_output": ["--synthetic-shakedown", "--output="], "dash_output": ["--synthetic-shakedown", "--output=-x"],
+    "reserved": ["--synthetic-shakedown", "--output", "results/cycle6_c6_04_x.json"],
+    "canonical_silent": ["--silent"], "validate_and_shakedown": ["--validate", "x.json", "--synthetic-shakedown"],
+    "abbreviated": ["--synthetic", "--output", "/tmp/x.json"], "positional": ["x"], "help": ["--help"],
+}
+ARGV_ACCEPTED = {"plain", "silent", "reordered", "equals_form", "canonical", "validate"}
+
+
+@pytest.mark.parametrize("name", sorted(ARGV_CASES))
+def test_startup_and_validator_share_one_argv_grammar(name):
+    """``parse_args`` (startup) and ``recorded_args`` (the validator) accept and refuse exactly the same lists."""
+    argv = ARGV_CASES[name]
+    try:
+        started = b.parse_args(argv)
+    except SystemExit:
+        started = None
+    try:
+        recorded = b.recorded_args(argv)
+    except ValueError:
+        recorded = None
+    assert (started is not None) == (recorded is not None) == (name in ARGV_ACCEPTED), name
+    if recorded is not None:
+        assert (recorded.synthetic_shakedown, recorded.validate, recorded.silent) == (
+            started.synthetic_shakedown, started.validate, started.silent)
+        assert recorded.output == (None if name == "canonical" else started.output)
+
+
+def test_shakedown_with_an_equals_form_output_validates_the_same(shakedown):
+    p = copy.deepcopy(shakedown)
+    out = b.recorded_args(p["meta"]["argv"]).output
+    p["meta"]["argv"] = ["--synthetic-shakedown", "--silent", f"--output={out}"]
+    p["meta"]["command"] = [*p["meta"]["command"][:2], *p["meta"]["argv"]]
+    b.validate_results(copy.deepcopy(p), canonical=False)
+    p["meta"]["argv"] = ["--synthetic-shakedown", f"--output={out}", "--output", str(out)]
+    p["meta"]["command"] = [*p["meta"]["command"][:2], *p["meta"]["argv"]]
+    with pytest.raises(ValueError, match="meta.argv"):
+        b.validate_results(p, canonical=False)
+
+
+def test_shakedown_records_training_and_split_reads():
     good = {"source": "trained_in_shakedown", "c6_01_cell": None, "checkpoint_file": "seed1_shake_a.pt",
             "checkpoint_sha256": "a" * 64, "checkpoint_file_sha256": "b" * 64}
     b._validate_shakedown_training(good, "unit")
+    b._validate_shakedown_training(good, "unit", "seed1_shake_a.pt")
+    with pytest.raises(ValueError, match="checkpoint name"):
+        b._validate_shakedown_training(good, "unit", "seed2_shake_a.pt")
+    assert b.shakedown_checkpoint_name(b.SHAKEDOWN, "shake_a", 2) == "seed2_shake_a_muon_ps3_blackwell_30steps.pt"
     for bad in ({**good, "checkpoint_file": "../x.pt"}, {**good, "checkpoint_sha256": "a" * 63}, {**good, "extra": 1},
                 {**good, "source": "c6_01_result"}, {k: v for k, v in good.items() if k != "c6_01_cell"}):
         with pytest.raises(ValueError, match="shakedown training"):
@@ -1939,6 +2405,7 @@ def test_validator_rejects_tampering_of_the_adapted_canonical_fixture(v2_canonic
     payload = copy.deepcopy(v2_canonical)
     assert payload == v2_canonical  # the baseline validated in the fixture
     fn(payload)
+    assert not b._strict_equal(payload, v2_canonical), name  # the probe changed the result (1 is not True)
     with pytest.raises(ValueError, match=match) as raised:
         b.validate_results(json.loads(json.dumps(payload)) if name != "nan" else payload, canonical=True)
     assert not re.search(r"^meta\.git_sha|git_dirty", str(raised.value)) or "git" in match, str(raised.value)
@@ -1983,15 +2450,229 @@ CHECKPOINT_ROOT = os.environ.get("C6_04_CHECKPOINT_ROOT")  # the directory that 
 
 @pytest.mark.skipif(not (RETAINED and CHECKPOINT_ROOT), reason="set C6_04_RETAINED_ARTIFACTS and C6_04_CHECKPOINT_ROOT")
 def test_release_verification_of_the_retained_artifacts(v2_canonical, tmp_path):
-    """The real two-line log, the real aborted transcript and the six real checkpoints (all read-only); line 3 is
-    appended to a private copy of the log."""
+    """The real test-access log, the real aborted transcript and the six real checkpoints (all read-only).
+
+    Pre-run (the log holds the two pinned lines): the canonical preflight accepts exactly that prefix, and the
+    post-publication check runs on a simulated three-line release log (a private copy with this result's line 3),
+    which the preflight then refuses. Post-run (the real log holds three lines): the preflight refuses it and the
+    release check verifies its line 3 against the committed canonical result."""
     real_log = Path(RETAINED) / Path(b.TEST_ACCESS_LOG_REPO_PATH).name
-    assert real_log.read_bytes() == b.opening_prefix_bytes()
-    b.require_superseded_openings(real_log)
-    log = tmp_path / real_log.name
-    log.write_bytes(real_log.read_bytes() + (json.dumps(v2_canonical["data"]["test_access"]["this_opening"]) + "\n").encode())
+    raw = real_log.read_bytes()
+    prefix = b.opening_prefix_bytes()
+    if raw == prefix:  # before the canonical run
+        b.require_superseded_openings(real_log)
+        payload, log = v2_canonical, tmp_path / real_log.name
+        log.write_bytes(prefix + (json.dumps(payload["data"]["test_access"]["this_opening"]) + "\n").encode())
+    else:  # after the canonical run: line 3 is the published result's opening
+        assert raw.startswith(prefix) and raw.count(b"\n") == 3, "the release log is the pinned prefix and one line"
+        if not CANONICAL_RESULT.is_file():
+            pytest.fail("the release log has line 3 but the canonical result is not in this checkout")
+        payload, log = json.loads(CANONICAL_RESULT.read_bytes()), real_log
+    with pytest.raises(RuntimeError, match="superseded and aborted"):
+        b.require_superseded_openings(log)  # the preflight holds only before the run
     dirs = {p: Path(CHECKPOINT_ROOT) / Path(spec["checkpoint_dir"]).name
-            for p, spec in v2_canonical["protocol"]["presets"].items()}
-    report = b.verify_external_evidence(v2_canonical, log_path=log, checkpoint_dirs=dirs,
-                                        transcript_path=Path(RETAINED) / Path(b.ABORTED_OPENINGS[0]["transcript"]).name)
-    assert b.external_evidence_complete(report, v2_canonical), report
+            for p, spec in payload["protocol"]["presets"].items()}
+    transcript = Path(RETAINED) / Path(b.ABORTED_OPENINGS[0]["transcript"]).name
+    report = b.verify_external_evidence(payload, log_path=log, checkpoint_dirs=dirs, transcript_path=transcript)
+    assert b.external_evidence_complete(report, payload), report
+    if log != real_log:  # a different line 3 is refused
+        other = tmp_path / "other.jsonl"
+        other.write_bytes(prefix + (json.dumps({**payload["data"]["test_access"]["this_opening"],
+                                                "primary_fp8_mode": "x"}) + "\n").encode())
+        with pytest.raises(ValueError, match="test-access log"):
+            b.verify_external_evidence(payload, log_path=other, checkpoint_dirs=dirs, transcript_path=transcript)
+    assert real_log.read_bytes() == raw  # read-only
+
+
+# ======================================================================================
+# Commit 1c: the GPT 6.2 Astra CPU re-check (release findings and partial cleanups)
+# ======================================================================================
+def _with_fidelity(p, **values):
+    """``p`` with the first exact-reference record of every Part C model set to ``values`` and the summaries that
+    copy it recomputed."""
+    for row in p["part_c"]["models"].values():
+        next(iter(row["exact_reference_fidelity"].values())).update(values)
+        row["summary"] = b.summarize_part_c_model(row, p["protocol"])
+    p["summary"] = b.summarize(p)
+    p["caveats"] = b.caveats(p)
+    return p
+
+
+def _signed_zero_record():
+    """The fidelity numbers of BF16 logits that differ only in a signed zero, through the real comparators."""
+    from research.quant_ptq import bench_c6_02_nvfp4_small_shape_fusion as c602
+    fused = torch.tensor([[1.5, 0.0, -2.0]], dtype=torch.bfloat16)
+    reference = torch.tensor([[1.5, -0.0, -2.0]], dtype=torch.bfloat16)
+    return {"unequal_logits": c602._mismatches(fused, reference), "exact_reference_rel_l2": c603._rel(fused, reference),
+            "exact_reference_max_abs_diff": c602._max_abs_diff(fused, reference)}
+
+
+@pytest.mark.parametrize("fixture", ["shakedown", "v2_canonical"])
+def test_signed_zero_bit_differences_pass_the_fidelity_check(fixture, request):
+    payload = request.getfixturevalue(fixture)
+    zero = _signed_zero_record()
+    assert zero == {"unequal_logits": 1, "exact_reference_rel_l2": 0.0, "exact_reference_max_abs_diff": 0.0}
+    assert b.fidelity_consistent(zero)
+    canonical = payload["canonical"]
+    p = _with_fidelity(copy.deepcopy(payload), **zero)
+    b.validate_results(json.loads(json.dumps(p)), canonical=canonical)
+    for bad in ({"unequal_logits": 1, "exact_reference_rel_l2": 1e-6, "exact_reference_max_abs_diff": 0.0},
+                {"unequal_logits": 1, "exact_reference_rel_l2": 0.0, "exact_reference_max_abs_diff": 0.25},
+                {"unequal_logits": 0, "exact_reference_rel_l2": 1e-6, "exact_reference_max_abs_diff": 0.25}):
+        assert not b.fidelity_consistent(bad)
+        p = _with_fidelity(copy.deepcopy(payload), **bad)
+        with pytest.raises(ValueError, match="fidelity"):
+            b.validate_results(json.loads(json.dumps(p)), canonical=canonical)
+
+
+@pytest.mark.parametrize("fixture", ["shakedown", "v2_canonical"])
+def test_integer_flags_are_refused_by_every_check(fixture, request, tmp_path):
+    payload = request.getfixturevalue(fixture)
+    for flags in ({"canonical": int(payload["canonical"])}, {"shakedown": int(payload["shakedown"])},
+                  {"canonical": 1, "shakedown": False}, {"canonical": None}):
+        p = {**copy.deepcopy(payload), **flags}
+        for check in (lambda: b.validate_results(copy.deepcopy(p)),
+                      lambda: b.validate_results(copy.deepcopy(p), canonical=payload["canonical"]),
+                      lambda: b.verify_external_evidence(p, log_path=tmp_path / "none.jsonl", checkpoint_dirs={}),
+                      lambda: b.external_evidence_complete({"test_access_log": "verified", "checkpoints": {}}, p)):
+            with pytest.raises(ValueError, match="canonical flags"):
+                check()
+    with pytest.raises(ValueError, match="canonical flags"):
+        b.validate_results(copy.deepcopy(payload), canonical=1)
+
+
+def test_complete_external_evidence_holds_exactly_the_expected_ids(v2_canonical, shakedown):
+    for p in (v2_canonical, shakedown):
+        want = b.expected_evidence_keys(p)
+        report = {k: "verified" if ids is None else dict.fromkeys(ids, "verified") for k, ids in want.items()}
+        assert b.external_evidence_complete(report, p)
+        assert len(report["checkpoints"]) == len(p["units"])
+        for name, broken in _evidence_damage(report).items():
+            assert not b.external_evidence_complete(broken, p), name
+    assert set(b.expected_evidence_keys(v2_canonical)) == {"test_access_log", "checkpoints", "superseded_receipts",
+                                                           "aborted_transcripts"}
+    assert set(b.expected_evidence_keys(shakedown)) == {"test_access_log", "checkpoints"}
+
+
+def _evidence_damage(report):
+    out = {"absent_log": {**report, "test_access_log": "absent"}, "extra_section": {**report, "extra": {}}}
+    for key, items in report.items():
+        if not isinstance(items, dict):
+            continue
+        first = next(iter(items))
+        out[f"{key}_unrelated"] = {**report, key: {**{k: v for k, v in items.items() if k != first}, "zzzzzzz": "verified"}}
+        out[f"{key}_missing"] = {**report, key: {k: v for k, v in items.items() if k != first}}
+        out[f"{key}_extra"] = {**report, key: {**items, "zzzzzzz": "verified"}}
+        out[f"{key}_absent"] = {**report, key: {**items, first: "absent"}}
+    return out
+
+
+def test_run_refuses_a_device_without_a_positive_integer_l2_size(tmp_path, monkeypatch):
+    """The preflight reads the L2 size before the flush and the environment are built (no GPU work runs here)."""
+    monkeypatch.setattr(c603, "idle_gpu_check", lambda device, spec: {"idle": True, "samples": []})
+    monkeypatch.setattr(b.h, "git_info", lambda: {"git_sha": "0" * 40, "git_dirty": False})
+    built = []
+    monkeypatch.setattr(b.q, "environment", lambda device: built.append(device) or {})
+    args = b.parse_args(["--synthetic-shakedown", "--silent", "--output", str(tmp_path / "x.json")])
+    for size in (0, -1, None, 1.5, True):
+        monkeypatch.setattr(torch.cuda, "get_device_properties", lambda device, s=size: SimpleNamespace(L2_cache_size=s))
+        with pytest.raises(RuntimeError, match="positive integer L2"):
+            b.run(args)
+    assert built == [] and not b.work_dir(tmp_path / "x.json").exists()
+
+
+def test_synthetic_shard_digests_are_the_generated_shards(tmp_path):
+    manifest = rq.write_synthetic_shards(tmp_path / "shards", **b.SYNTHETIC_SHARDS)
+    assert {k: v["sha256"] for k, v in manifest["splits"].items()} == b.SYNTHETIC_SHARD_SHA256
+    assert list(b.SYNTHETIC_SHARD_SHA256) == list(b.READ_SPLITS) and len(set(b.SYNTHETIC_SHARD_SHA256.values())) == 3
+    assert not set(b.SYNTHETIC_SHARD_SHA256.values()) & set(q.EXPECTED_SHA256.values())
+
+
+def test_launch_counts_are_exact_in_their_sampling_unit():
+    for value, reps in ((1, 1), (2.0, 1), (1.0, 20), (3.0, 3), (0, 3)):
+        assert b._launches({"k": value}, "k", reps) == round(value)
+    for value, reps in ((1 + 1e-12, 1), (1 + 1e-12, 20), (1 - 1e-12, 3), (0.5, 20), (0.5, 1), (True, 1), (-1.0, 1),
+                        (float("nan"), 1)):
+        with pytest.raises(ValueError, match="whole number"):
+            b._launches({"k": value}, "k", reps)
+
+
+class _CalibratedFP8Linear(f8m.FP8Linear):
+    """A subclass with its own persistent buffer (and a non-persistent one, which is not in the state dict)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.register_buffer("calibration", torch.zeros(4))
+        self.register_buffer("scratch", torch.zeros(2), persistent=False)
+
+
+class _FailingExtraFP8Linear(_CalibratedFP8Linear):
+    def get_extra_state(self):
+        return {"tag": 1}
+
+    def set_extra_state(self, state):
+        raise RuntimeError("extra state refused")
+
+
+def _sub(cls, seed):
+    g = torch.Generator().manual_seed(seed)
+    codes, scale = f8m.quantize_weight(torch.randn(32, 64, generator=g) * 0.02, True)
+    layer = cls(codes, scale, mode=f8m.ROWWISE)
+    with torch.no_grad():
+        layer.calibration.copy_(torch.arange(4.0) + seed)
+    return layer
+
+
+def _all_held(layer):
+    return {n: (t.data_ptr(), t.clone()) for n, t in (*layer._buffers.items(), *layer._parameters.items())
+            if t is not None}
+
+
+def _all_kept(layer, held):
+    now = {n: t for n, t in (*layer._buffers.items(), *layer._parameters.items()) if t is not None}
+    return set(now) == set(held) and all(now[n].data_ptr() == p and torch.equal(now[n], v) for n, (p, v) in held.items())
+
+
+@pytest.mark.parametrize("assign", [False, True])
+def test_cpu_subclass_buffers_load_with_the_fp8_buffers(assign):
+    layer, source = _sub(_CalibratedFP8Linear, 0), _sub(_CalibratedFP8Linear, 7)
+    state = {k: v.clone() for k, v in source.state_dict().items()}
+    assert set(state) == {"weight_bytes", "weight_scale", "calibration"}  # the non-persistent buffer is not saved
+    assert layer.load_state_dict(state, assign=assign) is not None
+    assert torch.equal(layer.calibration, source.calibration) and torch.equal(layer.weight_bytes, source.weight_bytes)
+    assert layer.buffers_valid() and torch.equal(layer.scratch, torch.zeros(2))
+    held = _all_held(layer)
+    with pytest.raises(RuntimeError, match="Missing key.*calibration"):
+        layer.load_state_dict({k: v for k, v in state.items() if k != "calibration"}, assign=assign)
+    assert _all_kept(layer, held)
+    with pytest.raises(ValueError, match="calibration must be a tensor of shape"):
+        layer.load_state_dict({**state, "calibration": torch.zeros(5)}, assign=assign)
+    assert _all_kept(layer, held)
+    keys = layer.load_state_dict({k: v for k, v in state.items() if k != "calibration"}, strict=False, assign=assign)
+    assert keys.missing_keys == ["calibration"] and keys.unexpected_keys == []
+    model = nn.Sequential(nn.Identity(), _sub(_CalibratedFP8Linear, 1))  # nested under a prefix
+    model.load_state_dict({f"1.{k}": v for k, v in state.items()}, assign=assign)
+    assert torch.equal(model[1].calibration, source.calibration)
+
+
+@pytest.mark.parametrize("assign", [False, True])
+def test_cpu_failed_set_extra_state_leaves_the_layer_unchanged(assign):
+    layer, source = _sub(_FailingExtraFP8Linear, 0), _sub(_CalibratedFP8Linear, 9)
+    state = {**{k: v.clone() for k, v in source.state_dict().items()}, "_extra_state": {"tag": 2}}
+    held, registries = _all_held(layer), (dict(layer._buffers), dict(layer._parameters))
+    with pytest.raises(RuntimeError, match="extra state refused"):
+        layer.load_state_dict(state, assign=assign)
+    assert _all_kept(layer, held) and layer.buffers_valid()
+    assert all(layer._buffers[n] is t for n, t in registries[0].items()) and set(layer._buffers) == set(registries[0])
+    assert not torch.equal(layer.weight_bytes, source.weight_bytes)
+
+
+def test_cpu_conversions_read_the_converted_scale():
+    for mode in MODES3:
+        layer = _cpu_layer(mode)
+        want = {n: t.clone() for n, t in layer.named_buffers()}
+        layer._apply(lambda t: t.half() if t.is_floating_point() and t.numel() > 0 else t)
+        assert layer.buffers_valid() and all(t.dtype == want[n].dtype and torch.equal(t, want[n])
+                                             for n, t in layer.named_buffers())
+        layer._apply(lambda t: t.to(torch.bfloat16) if t.is_floating_point() and t.dim() > 0 else t)
+        assert layer.buffers_valid() and layer.weight_scale.dtype == torch.float32
