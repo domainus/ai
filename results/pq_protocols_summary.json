@@ -1,0 +1,13 @@
+{
+  "runtime_seconds": 94.04,
+  "sympy_proofs_verified": "6/6",
+  "adversarial_audits_passed": "7/7",
+  "pillar1_spqr_k_full": 55,
+  "pillar1_spqr_10_1_targeted_8pct_mean": 2403.5,
+  "pillar2_mls_n256_f75_xwing_kb": 42.68,
+  "pillar2_mls_euf_split_ecdsa": true,
+  "pillar3_rfc10073_shor_ed25519_forged": 25,
+  "pillar3_dual_suf_pq_rejected": 25,
+  "pillar4_mlkem768_h_injection_breaks_both": true,
+  "pillar4_salamanders_collision_verified": true
+}
