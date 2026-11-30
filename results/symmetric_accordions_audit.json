@@ -1,0 +1,137 @@
+{
+  "symbolic_proofs": {
+    "proof_1_bit_vs_block_inflation": {
+      "theorem": "Confusing D_bits with sigma = D_bits/n inflates quadratic birthday advantage by exactly n^2 (16,384x for n=128; 65,536x for n=256) and cubic BBB advantage by exactly n^3 (2,097,152x for n=128).",
+      "symbolic_quad_ratio": "n**2",
+      "symbolic_cubic_ratio": "n**3",
+      "n128_quad_factor": 16384,
+      "n256_quad_factor": 65536,
+      "n128_cubic_factor": 2097152,
+      "verified": true
+    },
+    "proof_2_chctr2_commutativity_and_vandermonde": {
+      "theorem": "In 2-layer EtE_P-CHCTR2, U(K1,K2) = F1 + F2 == F2 + F1 = U(K2,K1) identically, and both 2x2 Vandermonde systems for (dT1, dT2) and (V1, V2) have nonzero determinants a1^3*a2^3*(a1-a2) and a1*a2*(a1-a2) for all distinct nonzero H1 != H2.",
+      "symbolic_U_diff": "0",
+      "det_tweak_vandermonde": "alpha1**3*alpha2**3*(alpha1 - alpha2)",
+      "det_tail_vandermonde": "alpha1*alpha2*(alpha1 - alpha2)",
+      "verified": true
+    },
+    "proof_3_hctr_plus_multikey_nonsingularity": {
+      "theorem": "The 3x3 multi-key EtE_P-HCTR+ collision system for distinct hash pairs (H1 != H1', H2 != H2') has non-identically-zero determinant divisible by (a1-b1)*(a2-b2), guaranteeing O(1) same-tweak CMT-1 collisions for arbitrary tau.",
+      "symbolic_det_factored": "-alpha1*beta1*(alpha1 - beta1)*(alpha2 - beta2)*(alpha1*alpha2 - alpha1*beta1 + alpha1*beta2 - alpha2**2 + alpha2*beta1 - alpha2*beta2 + beta1*beta2 - beta2**2)",
+      "verified": true
+    },
+    "proof_4_simon_born_orthogonality": {
+      "theorem": "Exact post-Hadamard Simon Born probability P(y) = (1 + (-1)^{y.s})/2^n vanishes identically for all y.s == 1 (mod 2), equals 2^{-(n-1)} for all y.s == 0 (mod 2), and sums to 1.",
+      "exhaustively_verified_n_bits": [
+        2,
+        3,
+        4
+      ],
+      "verified": true
+    },
+    "proof_5_q2_period_cancellation_char2": {
+      "theorem": "In characteristic 2, both AES-GCM's GHASH tag oracle (period (1, (a0+a1)*H)) and HCTR2's POLYVAL middle-state oracle (period (1, (T0+T1)*H^3)) satisfy f(b+1, x+delta) - f(b, x) == 0 identically in GF(2)[...].",
+      "gcm_diff_mod2_zero": true,
+      "hctr2_diff_mod2_zero": true,
+      "verified": true
+    }
+  },
+  "adversarial_audits": [
+    {
+      "audit_id": "audit_1_bit_vs_block_unit_trap",
+      "claim": "NISTIR 8552's 2^48-bit Acc128 cap equals 2^41 128-bit blocks (Adv=2^-45.4), NOT 2^48 blocks (Adv=2^-31.4, a 16,384x error present in legacy sp800_230_hbs_and_accordions.py).",
+      "observed": {
+        "acc128_true_log2_adv": -45.38,
+        "acc128_confused_log2_adv": -31.38,
+        "inflation_factor": 16384.0
+      },
+      "passed": true
+    },
+    {
+      "audit_id": "audit_2_hctr_pp_khairallah_inversion",
+      "claim": "Non-symmetric plaintext-dependent re-keying (HCTR++ v1 bug, Khairallah ePrint 2026/591) fails 100% of decryptions (0/20), while tweak-only symmetric re-keying (v2 fix) passes 20/20.",
+      "observed": {
+        "trials": 20,
+        "v1_buggy_rekey_roundtrip_passes": 0,
+        "v2_fixed_rekey_roundtrip_passes": 20,
+        "khairallah_2026_591_bug_reproduced": true
+      },
+      "passed": true
+    },
+    {
+      "audit_id": "audit_3_ete_o1_non_degeneracy",
+      "claim": "Live full-128-bit EtE-CHCTR2 (20/20) and EtE-HCTR+ (20/20) O(1) collisions use genuinely distinct keys (K1 != K2) and verify exact 128-bit zero prefixes under independent decryption.",
+      "observed": {
+        "ete_chctr2_success_rate": 1.0,
+        "ete_hctr_plus_success_rate": 1.0,
+        "sample_keys_distinct": true
+      },
+      "passed": true
+    },
+    {
+      "audit_id": "audit_4_cach_non_bypassability_and_birthday_slope",
+      "claim": "CACH-CHCTR2 rejects 20/20 live EtE-CHCTR2 collisions (0% bypass) and exhibits Theta(2^{tau/2}) birthday scaling on truncated tags.",
+      "observed": {
+        "rejected_count": 20,
+        "fitted_slope": 0.47,
+        "theoretical_slope": 0.5
+      },
+      "passed": true
+    },
+    {
+      "audit_id": "audit_5_rfc8452_polyval_ghash_isomorphism",
+      "claim": "FIPS 197 AES-128, RFC 8452 Appendix A POLYVAL, 50/50 POLYVAL<->GHASH isomorphism checks, and 10/10 GHASH + 10/10 POLYVAL Cantor-Zassenhaus key recoveries all pass with zero discrepancy.",
+      "observed": {
+        "isomorphism_mismatches": 0,
+        "ghash_recovery_rate": 1.0,
+        "polyval_recovery_rate": 1.0
+      },
+      "passed": true
+    },
+    {
+      "audit_id": "audit_6_rijndael256_integral_and_impdiff_honesty",
+      "claim": "Real 14-round Rijndael-256 passes 50/50 round-trips, needs 3R for full diffusion (vs 2R AES-128), exhibits exact 4R 8-byte all-distinct integral distinguisher (breaking at 5R), and admits exact 6R impossible differentials (breaking at 7R, vs 4R/5R AES-128).",
+      "observed": {
+        "r256_4r_distinguisher": true,
+        "r256_5r_distinguisher": false,
+        "r256_6r_impdiff_pairs": 1024,
+        "r256_7r_impdiff_pairs": 0,
+        "aes128_4r_impdiff_pairs": 256,
+        "aes128_5r_impdiff_pairs": 0
+      },
+      "passed": true
+    },
+    {
+      "audit_id": "audit_7_q1_vs_q2_realism_and_full_mode_breaks",
+      "claim": "Exact FWHT statevector (8-9q) AND full 128-bit Q2 Simon recover exact secrets/forgeries on CBC-MAC, PMAC, GCM, and HCTR2 in O(n) queries, while realistic Q1 Offline-Simon leaves Acc256 at >=128b (192b MAXDEPTH=2^64).",
+      "observed": {
+        "hctr2_128b_mean_q2_queries": 257.62,
+        "gcm_128b_mean_q2_queries": 129.0,
+        "acc256_q1_bits": 128.0
+      },
+      "passed": true
+    },
+    {
+      "audit_id": "audit_8_distributed_simon_qubit_monotonicity",
+      "claim": "ePrint 2026/1001 Distributed Simon strictly decreases per-node input qubits across k in {1,2,4,8} (128 -> 65 -> 33 -> 17) while recovering the exact 128-bit period on every partition.",
+      "observed": {
+        "input_qubits_by_k": {
+          "1": 128,
+          "2": 65,
+          "4": 33,
+          "8": 17
+        },
+        "all_recovered": true
+      },
+      "passed": true
+    }
+  ],
+  "summary": {
+    "proofs_passed": 5,
+    "proofs_total": 5,
+    "audits_passed": 8,
+    "audits_total": 8,
+    "all_passed": true
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "field_and_aes_self_tests": {
+    "fips197_aes128_verified": true,
+    "rfc8452_appendix_a_polyval_verified": true,
+    "rfc8452_polyval_ghash_isomorphism_trials": 50,
+    "rfc8452_isomorphism_mismatches": 0,
+    "verified": true
+  },
+  "aes_gcm_invisible_salamanders": {
+    "scheme": "AES-128-GCM (NIST SP 800-38D)",
+    "attack": "Invisible Salamanders O(1) CMT-1 Key-Commitment Collision",
+    "trials": 20,
+    "successes": 20,
+    "success_rate": 1.0,
+    "field_inversions_per_collision": 1,
+    "avg_latency_ms": 5.566,
+    "verified": true
+  },
+  "gf128_forbidden_attack": {
+    "ghash": {
+      "hash_family": "GHASH (NIST SP 800-38D)",
+      "trials": 10,
+      "blocks_per_ct": 4,
+      "exact_h_recovered": 10,
+      "universal_forgeries_verified": 10,
+      "recovery_rate": 1.0,
+      "avg_latency_ms": 292.47,
+      "verified": true
+    },
+    "polyval": {
+      "hash_family": "POLYVAL (RFC 8452)",
+      "trials": 10,
+      "blocks_per_ct": 4,
+      "exact_h_recovered": 10,
+      "universal_forgeries_verified": 10,
+      "recovery_rate": 1.0,
+      "avg_latency_ms": 264.35,
+      "verified": true
+    }
+  },
+  "ete_chctr2_o1_attack": {
+    "scheme": "EtE_P-CHCTR2 (full 128-bit AES-128 + POLYVAL, 2-key cascade, tau=128b zeros)",
+    "paper": "Chang-Hiraga-Naito-Sasaki-Sugawara (ePrint 2026/2811)",
+    "mechanism": "Swapped-key (K1,K2)<->(K2,K1) commutative head invariance U=F1^F2 + two 2x2 Vandermonde solves over GF(2^128)",
+    "trials": 20,
+    "successes": 20,
+    "success_rate": 1.0,
+    "aes_calls_per_collision": 6,
+    "avg_latency_ms": 56.745,
+    "cach_chctr2_rejected_all": true,
+    "cach_rejection_count": 20,
+    "sample_verified_collision": {
+      "k1": "aaf912da04acce2dbf4cc3066759d1a3",
+      "k2": "eaf18f5de5e69e77739c6f145f1fd95e",
+      "tweak_orig": [
+        "4fb3c3dba2e71ca70d1d3519f6915d4c",
+        "3194692ab2d58af771965bbad44c7beb"
+      ],
+      "tweak_prime": [
+        "b86247fefa2fa263040f3c62b71045be",
+        "7b55d90b72950de205d31fcc53f6ed0f"
+      ],
+      "ciphertext_u": "8f444486676c60f7cccccaec5255ced2",
+      "ciphertext_v": [
+        "d75fb44849d5a13a34916968828755ae",
+        "4803ab06f89fb64c1692745d9a2c6da6"
+      ],
+      "decrypted_msg": [
+        "b780a5dff9545045558e2a6de3891163",
+        "2237fb7054378fe12e4012a3e5c38c14"
+      ],
+      "valid_under_K1_K2": true,
+      "valid_under_K2_K1": true,
+      "identical_ciphertext": true,
+      "distinct_keys": true
+    },
+    "verified": true
+  },
+  "ete_hctr_plus_o1_attack": {
+    "scheme": "EtE_P-HCTR+ (full 128-bit multi-key BBB accordion, same tweak T==T', tau=128b zeros)",
+    "paper": "ePrint 2026/2811 ('More Keys, Less Commitment')",
+    "mechanism": "Independent hash-key freedom (H1,H2) vs (H1',H2') solved via one 3x3 linear system over GF(2^128)",
+    "trials": 20,
+    "successes": 20,
+    "success_rate": 1.0,
+    "aes_calls_per_collision": 4,
+    "avg_latency_ms": 36.545,
+    "verified": true
+  },
+  "hctr_pp_inversion_audit": {
+    "trials": 20,
+    "v1_buggy_rekey_roundtrip_passes": 0,
+    "v2_fixed_rekey_roundtrip_passes": 20,
+    "khairallah_2026_591_bug_reproduced": true
+  },
+  "cach_chctr2_defense_and_birthday_scaling": {
+    "cach_256b_roundtrip_and_swap_reject_passes": 20,
+    "birthday_scaling": [
+      {
+        "tau_bits": 12,
+        "reps": 20,
+        "primitive": "AES-128-DM (exact CACH)",
+        "empirical_mean_queries": 83.2,
+        "empirical_log2_queries": 6.38,
+        "birthday_theory_queries": 80.2,
+        "birthday_theory_log2": 6.33,
+        "ratio_emp_to_theory": 1.038
+      },
+      {
+        "tau_bits": 16,
+        "reps": 10,
+        "primitive": "AES-128-DM (exact CACH)",
+        "empirical_mean_queries": 353.3,
+        "empirical_log2_queries": 8.46,
+        "birthday_theory_queries": 320.8,
+        "birthday_theory_log2": 8.33,
+        "ratio_emp_to_theory": 1.101
+      },
+      {
+        "tau_bits": 20,
+        "reps": 12,
+        "primitive": "Ideal-Cipher PRF model",
+        "empirical_mean_queries": 1139.0,
+        "empirical_log2_queries": 10.15,
+        "birthday_theory_queries": 1283.4,
+        "birthday_theory_log2": 10.33,
+        "ratio_emp_to_theory": 0.887
+      },
+      {
+        "tau_bits": 22,
+        "reps": 8,
+        "primitive": "Ideal-Cipher PRF model",
+        "empirical_mean_queries": 2253.4,
+        "empirical_log2_queries": 11.14,
+        "birthday_theory_queries": 2566.8,
+        "birthday_theory_log2": 11.33,
+        "ratio_emp_to_theory": 0.878
+      }
+    ],
+    "fitted_log2_slope_vs_tau": 0.47,
+    "theoretical_slope": 0.5,
+    "verified": true
+  }
+}
