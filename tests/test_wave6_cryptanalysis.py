@@ -143,6 +143,7 @@ def test_theorem18_hardened_unit_key_oracle_sp800_and_x25519_break() -> None:
 
     exp_i = run_experiment_i_verifiable_fhe()
     assert exp_i["I1_bfv_forgery"]["BFV_power_of_2_unit_key_r128"]["one_shot_all_128_tags_forgery_rate"] == 1.0
+    assert exp_i["I1_bfv_forgery"]["BFV_poly_ring_unit_R_2p16_N32"]["one_shot_ring_unit_forgery_rate"] == 1.0
     assert exp_i["I1_bfv_forgery"]["BFV_prime_65537_r1"]["two_shot_forgery_rate"] <= 0.01
     for row in exp_i["I2_ckks_rms_linf_tail_slack"]:
         assert row["honest_accept_rate_at_6sigma_tol"] >= 0.98
@@ -151,6 +152,7 @@ def test_theorem18_hardened_unit_key_oracle_sp800_and_x25519_break() -> None:
     i3 = exp_i["I3_ckks_real_noise_midpoint_oracle_key_recovery"]
     assert i3["exact_integer_key_recoveries"] == i3["trials"]
     assert i3["max_relative_error"] < 1e-6
+    assert i3["avg_oracle_queries_per_key"] < 550.0
 
     ascon = evaluate_sp800_232_ascon_margins()
     for r in ascon:

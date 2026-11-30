@@ -1,0 +1,81 @@
+{
+  "pillar": "Pillar 4: draft-ietf-hpke-pq & FIPS 203 ML-KEM-768 MAL-BIND (2024/523)",
+  "seed": 20260404,
+  "poc4a_mlkem768_expanded_key_h_injection": {
+    "ek_bytes": 1184,
+    "dk_bytes": 2400,
+    "ct_bytes": 1088,
+    "ek1_neq_ek2": true,
+    "c1_neq_c2": true,
+    "honest_decaps_1_reencrypt_ok": true,
+    "injected_decaps_2_reencrypt_ok": true,
+    "shared_secrets_identical": true,
+    "breaks_MAL_BIND_K_PK_and_K_CT_simultaneously": true,
+    "seed_based_decaps_blocks_h_injection": true,
+    "shared_secret_prefix": "ccc2ddb41ef61765"
+  },
+  "poc4b_mlkem768_implicit_reject_z_reuse": {
+    "ek1_neq_ek2": true,
+    "both_seed_derived_honest_keys": true,
+    "reencrypt_both_rejected_as_expected": true,
+    "fips203_implicit_reject_collision_K1_eq_K2": true,
+    "hardened_J_with_H_ek_blocks_collision": true,
+    "colliding_K_bar_prefix": "158cd28e3b3022e4"
+  },
+  "poc4c_xwing_expanded_boundary_propagation": {
+    "xwing_pk1_neq_pk2": true,
+    "xwing_ct1_neq_ct2": true,
+    "xwing_expanded_key_collision_propagates_to_hpke_aead_key": true,
+    "full_transcript_combiner_blocks_propagation": true,
+    "xwing_32B_master_seed_derivation_blocks_propagation": true
+  },
+  "poc4d_multi_recipient_hpke_aes_gcm_collision": {
+    "nist_sp800_38d_tc2_verified": true,
+    "recipient_keys_distinct": true,
+    "shared_ciphertext_bytes": 48,
+    "shared_tag_hex": "d8fbe5fcad44bdaece0952ffc66f9ba5",
+    "recipient1_gcm_verify_passed": true,
+    "recipient2_gcm_verify_passed": true,
+    "recipient1_plaintext_block0": "APPROVE_PAY_9999",
+    "recipient2_plaintext_block1": "REJECT__PAY_0000",
+    "multi_recipient_plaintexts_diverged": true,
+    "key_committing_hpke_blocks_collision": true
+  },
+  "binding_security_matrix": [
+    {
+      "kem_or_hpke_mode": "FIPS 203 ML-KEM-768 (Expanded dk, raw HPKE 0x0041)",
+      "mal_bind_k_pk": false,
+      "mal_bind_k_ct": false,
+      "multi_recipient_aead_kc": false,
+      "weakness": "h-injection breaks both; z-reuse breaks K-PK; AES-GCM non-KC"
+    },
+    {
+      "kem_or_hpke_mode": "FIPS 203 ML-KEM-768 (64B Seed d||z, raw HPKE 0x0041)",
+      "mal_bind_k_pk": false,
+      "mal_bind_k_ct": true,
+      "multi_recipient_aead_kc": false,
+      "weakness": "z-reuse still breaks MAL-BIND-K-PK via J(z||c); AES-GCM non-KC"
+    },
+    {
+      "kem_or_hpke_mode": "X-Wing / MLKEM768-X25519 (Expanded HSM dk boundary)",
+      "mal_bind_k_pk": false,
+      "mal_bind_k_ct": false,
+      "multi_recipient_aead_kc": false,
+      "weakness": "Combiner omits ek_M, ct_M -> ML-KEM h-injection propagates"
+    },
+    {
+      "kem_or_hpke_mode": "X-Wing / MLKEM768-X25519 (Strict 32B Master Seed)",
+      "mal_bind_k_pk": true,
+      "mal_bind_k_ct": true,
+      "multi_recipient_aead_kc": false,
+      "weakness": "KEM binding holds; multi-recipient AES-GCM still non-KC"
+    },
+    {
+      "kem_or_hpke_mode": "Full-Transcript Hybrid Combiner + Key-Committing HPKE",
+      "mal_bind_k_pk": true,
+      "mal_bind_k_ct": true,
+      "multi_recipient_aead_kc": true,
+      "weakness": "None (defends h-injection, z-reuse, HSM boundary, and Salamanders)"
+    }
+  ]
+}

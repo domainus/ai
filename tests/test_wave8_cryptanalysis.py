@@ -30,21 +30,28 @@ def test_theorem21_bbbacc_o1_commitment_and_keyber_live_sifa() -> None:
     assert exp_l1["cach_key_committing_collisions"] == 0
 
     kb = {r["scheme"]: r for r in evaluate_keyber_mlkem_filtering_rates()}
-    assert kb["ML-KEM-512"]["filtered_decapsulation_failure_rate"] > 1e-3
+    assert abs(kb["ML-KEM-512"]["exact_sigma_non_cv"] - 51.29) < 0.05
+    assert abs(kb["ML-KEM-768"]["exact_sigma_non_cv"] - 47.40) < 0.05
+    assert abs(kb["ML-KEM-1024"]["exact_sigma_non_cv"] - 49.43) < 0.05
+    assert kb["ML-KEM-512"]["filtered_target_failure_rate"] > 1e-3
+    assert kb["ML-KEM-1024"]["nontarget_z_score_at_eta1_minus_1"] > 8.0
     assert kb["ML-KEM-1024"]["subsequent_physical_faults_needed"] == 0
 
     exp_l2 = run_experiment_l2_live_keyber_single_fault_sifa()
     assert exp_l2["decapsulation_faults_used"] == 0
+    assert exp_l2["nontarget_coord_spurious_failures"] == 0
     assert exp_l2["exact_full_32coeff_key_recoveries"] >= 9
     assert exp_l2["coordinate_accuracy"] >= 0.99
 
 
 def test_theorem22_rfc10073_live_breaks_and_bls12_381_cheon_qsdh() -> None:
-    """Verify 25/25 RFC 10073 SUF-CMA & stripping breaks vs 0/25 nested hybrids, and exact BLS12-381 Cheon curve."""
+    """Verify 25/25 NIST P-256 RFC 10073 SUF-CMA breaks, 0/25 domain-sep stripping vs 25/25 naive stripping, and BLS12-381 Cheon curve."""
     exp_m1 = run_experiment_m1_rfc10073_vs_nested_hybrids()
+    assert "P-256" in exp_m1["curve"]
     assert exp_m1["rfc10073_parallel_suf_cma_malleability_breaks"] == exp_m1["trials"]
     assert exp_m1["cfrg_nested_hybrid_suf_cma_breaks"] == 0
-    assert exp_m1["rfc10073_key_reuse_stripping_breaks"] == exp_m1["trials"]
+    assert exp_m1["rfc10073_domain_sep_stripping_breaks"] == 0
+    assert exp_m1["naive_unseparated_key_reuse_stripping_breaks"] == exp_m1["trials"]
     assert exp_m1["cfrg_nested_hybrid_stripping_breaks"] == 0
 
     bbs = evaluate_bls12_381_cheon_qsdh_audit()

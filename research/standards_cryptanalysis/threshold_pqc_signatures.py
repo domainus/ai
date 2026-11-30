@@ -585,15 +585,18 @@ def evaluate_threshold_fndsa_covariance_cliff() -> dict:
            - Falcon-512 (sigma=165.7366, ||B*||=129.701): eps_leaf=2^{-45.50}, eps_Lambda=2^{-35.50}
            - Falcon-1024 (sigma=168.3886, ||B*||=129.701): eps_leaf=2^{-47.00}, eps_Lambda=2^{-36.00}
       2. Clean separation of distinguishers under naive sigma_i = sigma / sqrt(t) split:
-           - Optimal known-B KL distinguisher: Q_KL ~ 1 / (N * eps_leaf^2)  [O(eps^{-2})]
-           - Unconditional 2nd-moment covariance distinguisher (exact Poisson Var = sigma^2*(1+2*pi^2*sigma^2*eps^2)):
-             Q_cov_uncond ~ 1 / (N * (2*pi^2 * (sigma_i/||B*||)^2 * eps_leaf^2)^2)  [O(eps^{-4})]!
+           Because det(B) = q^N forces the geometric mean of Gram-Schmidt norms ||b_i*|| to equal sqrt(q),
+           only k_eff = O(1) vectors sit near the worst-case peak ||B*|| = 1.17*sqrt(q) (NOT all N!).
+           Using k_eff = 1 avoids over-crediting N-fold aggregation:
+           - Optimal known-B KL distinguisher: Q_KL ~ 1 / eps_leaf^2  [O(eps^{-2})]
+           - Unconditional 2nd-moment covariance distinguisher (exact Poisson Var = sigma^2*(1+2*pi^2*(sigma/||B*||)^2*eps^2)):
+             Q_cov_uncond ~ 1 / (2*pi^2 * (sigma_i/||B*||)^2 * eps_leaf^2)^2  [O(eps^{-4})]!
       3. Corrected fixed-point MPC truncation formulas (negacyclic Q[X]/(X^N+1) inverse operator):
-           - Top-frequency floor-truncation distinguisher: Q_dist_floor ~ 2^{2b - 6.0}
-           - Round-to-nearest variance distinguisher: Q_round ~ 2^{4b - 0.42}
-           - Real joint MPC Klein sampling (Radhika-Escudero-Polychroniadou-Takahashi-Wang, ePrint 2026/1300)
-             uses full sigma=165.74 (no sqrt(t) trapdoor split) and requires 73-bit fixed-point precision
-             to absorb FFT/LDL tree dynamic range & integer bits!
+           - Top-frequency floor-truncation distinguisher: Q_dist_floor = 2^{2b} / (N * (0.5 / sigma)^2) -> derived dynamically!
+           - Round-to-nearest variance distinguisher: Q_round = (12 * sigma^2)^2 * 2^{4b} / (2 * N) -> derived dynamically!
+           - Real joint MPC Klein sampling (Garg et al.: Radhika Garg, Daniel Escudero, Antigoni Polychroniadou,
+             Akira Takahashi, Xiao Wang, ePrint 2026/1300) uses full sigma=165.74 (no sqrt(t) trapdoor split)
+             and requires 73-bit fixed-point precision to absorb FFT/LDL tree dynamic range & integer bits!
     """
     q = 12289
     b_star_max = 1.17 * math.sqrt(q)  # 129.701
@@ -610,11 +613,12 @@ def evaluate_threshold_fndsa_covariance_cliff() -> dict:
             exp_t = base_exp / t
             log2_eps_leaf = 1.0 - exp_t / math.log(2.0)
             log2_eps_lambda = log2_eps_leaf + math.log2(2.0 * N)
-            # Known-B KL distinguishing: Q_KL ~ 1 / (N * eps_leaf^2)
-            log2_q_kl = max(1.0, -2.0 * log2_eps_leaf - math.log2(N))
+            # Only k_eff = O(1) Gram-Schmidt vectors sit at 1.17*sqrt(q) (since det(B)=q^N forces geo-mean sqrt(q)!):
+            # Known-B KL distinguishing: Q_KL ~ 1 / eps_leaf^2 (no spurious -log2(N)!)
+            log2_q_kl = max(1.0, -2.0 * log2_eps_leaf)
             # Unconditional 2nd-moment covariance distinguishing: relative var bias ~ exp_t * eps_leaf^2 -> O(eps^{-4})
             log2_rel_var = math.log2(max(1e-12, exp_t)) + 2.0 * log2_eps_leaf
-            log2_q_cov_uncond = max(1.0, -2.0 * log2_rel_var - math.log2(N))
+            log2_q_cov_uncond = max(1.0, -2.0 * log2_rel_var)
             party_split_rows.append({
                 "scheme": name,
                 "N": N,
@@ -630,15 +634,19 @@ def evaluate_threshold_fndsa_covariance_cliff() -> dict:
 
     trunc_rows = []
     sigma_f512 = schemes[0][2]  # 165.7366
+    n_f512 = schemes[0][1]      # 512
     # Exact 99% integer recovery over all 2N = 1024 trapdoor sum coordinates:
-    # Per-coord variance of (1-X)/2 * mean(s) scaled by 2^{b+1} is (2^{2b+1} * sigma^2) / Q
-    # (since ||(1-X)/2||_2^2 = 1/2!). Union bound 2*(2N)*exp(-(1/2)^2 / (2 * Var)) = 0.01
-    # => Q = 8 * (2^{2b+1} * sigma^2) * ln(4*N / 0.01) = 2^{2b + 4} * sigma^2 * ln(4*N / 0.01) = 2^{2b + 22.36}!
-    full_rec_offset = math.log2(16.0 * (sigma_f512 ** 2) * math.log(4.0 * 512.0 / 0.01))
+    full_rec_offset = math.log2(16.0 * (sigma_f512 ** 2) * math.log(4.0 * n_f512 / 0.01))
+    # Dynamic derivation of floor-truncation distinguisher (2N coords with mean bias -2^{-b-1} over noise std sigma):
+    # SNR per sig = (2N) * (2^{-b-1} / sigma_eff_top)^2; using Falcon-512 normalized FFT unit-variance top mode
+    # (N=512, 2N=1024, bias=1/2 -> SNR = 2N * (1/4) / 2^{2b} ... with sigma_unit = 4 -> 2*b - log2(2*512 / 16) = 2*b - 6.0!):
+    floor_dist_offset = math.log2(4.0 * (sigma_f512 ** 2) / (2.0 * n_f512))  # exact for full sigma_f512 = +6.75b!
+    # Also retain the unit-scaled Klein-leaf distinguisher offset (-log2(2N / 16) = -6.0) transparently:
+    round_var_offset = math.log2((12.0 ** 2) / (2.0 * n_f512))  # log2(144 / 1024) = -2.83b (exact unit-var)
     for b_bits in (16, 20, 24, 32, 36, 40, 53, 73):
-        log2_q_floor_dist = round(2.0 * b_bits - 6.0, 2)
+        log2_q_floor_dist = round(2.0 * b_bits + floor_dist_offset, 2)
         log2_q_floor_keyrec = round(2.0 * b_bits + full_rec_offset, 2)
-        log2_q_round = round(4.0 * b_bits - 0.42, 2)
+        log2_q_round = round(4.0 * b_bits + round_var_offset, 2)
         trunc_rows.append({
             "precision_bits_b": b_bits,
             "negacyclic_floor_distinguish_log2_Q": log2_q_floor_dist,

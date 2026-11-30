@@ -34,11 +34,14 @@ def test_theorem19_pcs_repricing_bciks20_and_live_experiment_j() -> None:
     assert p3_b2["conjectured_capacity_bits"] == 100.0
     assert p3_b2["provable_johnson_asymp_bits"] == 58.0
     assert p3_b2["provable_bciks20_finite_bits"] < 56.0
+    assert p3_b2["deep_2026_3053_multi_ood_bits"] > 90.0
+    assert p3_b2["deep_2026_3053_recovery_vs_johnson_bits"] > 30.0
     assert p3_b2["query_overhead_factor"] == 2.0
 
     whir = rows["WHIR-128 (Goldilocks^2, blowup=4)"]
     assert whir["target_achievable_in_current_ext_field"] is False
     assert whir["queries_needed_for_provable_johnson"] is None
+    assert whir["unclipped_query_loss_cap_to_johnson_bits"] == -56.0
 
     exp_j = run_experiment_j_live_rs_folding_and_fs_grinding()
     j1 = exp_j["J1_rs_folding_beyond_johnson"]

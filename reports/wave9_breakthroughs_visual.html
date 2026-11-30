@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Wave 9 Cryptanalysis: Blind-RSA SNFS, Dark Matter PQ-OPRF, Shamir Scale-Round-Break &amp; RaptorQ Plotkin</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.45;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 8px);
+    padding: 16px;
+  }
+  .kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+    margin-bottom: 4px;
+  }
+  h2 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--foreground);
+    margin-bottom: 10px;
+  }
+  .bar-row {
+    margin-bottom: 9px;
+  }
+  .bar-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  .bar-label { font-weight: 600; color: var(--foreground); }
+  .bar-val { font-family: var(--font-mono, monospace); font-size: 11.5px; color: var(--muted-foreground); }
+  .track {
+    position: relative;
+    height: 14px;
+    background: var(--secondary);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .fill-base {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    opacity: 0.30;
+    border-radius: 4px;
+  }
+  .fill-rem {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    border-radius: 4px;
+  }
+  .c1 { background: var(--chart-1); }
+  .c2 { background: var(--chart-2); }
+  .c3 { background: var(--chart-3); }
+  .c4 { background: var(--chart-4); }
+  .c-dest { background: var(--destructive); }
+  .c-warn { background: var(--warning); }
+  .c-succ { background: var(--success); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-top: 8px;
+  }
+  .dot {
+    display: inline-block;
+    width: 9px; height: 9px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: -1px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th, td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    font-weight: 700;
+  }
+  .mono { font-family: var(--font-mono, monospace); }
+  .pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: var(--font-mono, monospace);
+  }
+  .pill-bad { background: var(--destructive-surface, rgba(239,68,68,0.16)); color: var(--destructive); }
+  .pill-ok  { background: var(--accent-surface, rgba(34,197,94,0.16)); color: var(--success); }
+  .pill-warn { background: var(--warning-surface, rgba(234,179,8,0.16)); color: var(--warning); }
+  .subnote {
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="grid-2">
+  <div class="panel">
+    <div class="kicker">Theorem 23A &amp; 23B · Bit-Security Erosion</div>
+    <h2>Blind-RSA SNFS (2026/2131) &amp; Dark Matter PQ-OPRF (2026/2928)</h2>
+
+    <div class="bar-row">
+      <div class="bar-meta">
+        <span class="bar-label">RSA-1024 (Blind-RSA)</span>
+        <span class="bar-val">81.9b &rarr; <strong>64.0b</strong> (-17.9b)</span>
+      </div>
+      <div class="track">
+        <div class="fill-base c1" style="width: 53.9%;"></div>
+        <div class="fill-rem c-dest" style="width: 42.1%;"></div>
+      </div>
+    </div>
+
+    <div class="bar-row">
+      <div class="bar-meta">
+        <span class="bar-label">RSA-2048 (RFC 9474/9578)</span>
+        <span class="bar-val">112.0b &rarr; <strong>87.9b</strong> (-24.1b)</span>
+      </div>
+      <div class="track">
+        <div class="fill-base c1" style="width: 73.7%;"></div>
+        <div class="fill-rem c-warn" style="width: 57.8%;"></div>
+      </div>
+    </div>
+
+    <div class="bar-row">
+      <div class="bar-meta">
+        <span class="bar-label">RSA-3072 (NIST 128b)</span>
+        <span class="bar-val">133.9b &rarr; <strong>105.2b</strong> (-28.6b)</span>
+      </div>
+      <div class="track">
+        <div class="fill-base c1" style="width: 88.1%;"></div>
+        <div class="fill-rem c-warn" style="width: 69.2%;"></div>
+      </div>
+    </div>
+
+    <div class="bar-row">
+      <div class="bar-meta">
+        <span class="bar-label">RSA-4096 (RFC 9474)</span>
+        <span class="bar-val">151.6b &rarr; <strong>119.3b</strong> (-32.3b)</span>
+      </div>
+      <div class="track">
+        <div class="fill-base c1" style="width: 99.7%;"></div>
+        <div class="fill-rem c2" style="width: 78.5%;"></div>
+      </div>
+    </div>
+
+    <div class="bar-row">
+      <div class="bar-meta">
+        <span class="bar-label">Dark Matter OPRF (m=256)</span>
+        <span class="bar-val">128.0b &rarr; <strong>67.3b</strong> (-60.7b)</span>
+      </div>
+      <div class="track">
+        <div class="fill-base c3" style="width: 84.2%;"></div>
+        <div class="fill-rem c-dest" style="width: 44.3%;"></div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><span class="dot c1" style="opacity:0.35;"></span>Nominal / GNFS</span>
+      <span><span class="dot c-dest"></span>&lt; 80b Critical</span>
+      <span><span class="dot c-warn"></span>80–115b Eroded</span>
+      <span><span class="dot c2"></span>&gt; 115b Remaining</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="kicker">Theorem 24A · 256-Bit Prime Shamir Leakage</div>
+    <h2>Scale, Round, Break (2026/833): Bits/Share vs Threshold t</h2>
+    <svg viewBox="0 0 340 165" width="100%" height="165" aria-label="Shamir leakage curve">
+      <!-- Axes -->
+      <line x1="42" y1="18" x2="42" y2="134" stroke="var(--border)" stroke-width="1.2"/>
+      <line x1="42" y1="134" x2="324" y2="134" stroke="var(--border)" stroke-width="1.2"/>
+      <!-- Horizontal grid -->
+      <line x1="42" y1="106" x2="324" y2="106" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.8"/>
+      <line x1="42" y1="78" x2="324" y2="78" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.8"/>
+      <line x1="42" y1="50" x2="324" y2="50" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.8"/>
+      <line x1="42" y1="22" x2="324" y2="22" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.8"/>
+      <!-- Y labels (bits per share: 0, 4, 8, 12) -->
+      <text x="36" y="137" text-anchor="end" font-size="10" fill="var(--muted-foreground)">0b</text>
+      <text x="36" y="109" text-anchor="end" font-size="10" fill="var(--muted-foreground)">4b</text>
+      <text x="36" y="81" text-anchor="end" font-size="10" fill="var(--muted-foreground)">8b</text>
+      <text x="36" y="53" text-anchor="end" font-size="10" fill="var(--muted-foreground)">12b</text>
+      <text x="36" y="25" text-anchor="end" font-size="10" fill="var(--muted-foreground)">16b</text>
+      <!-- X labels: t=4, 8, 16, 32, 64 -->
+      <text x="64" y="149" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">t=4</text>
+      <text x="124" y="149" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">t=8</text>
+      <text x="184" y="149" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">t=16</text>
+      <text x="244" y="149" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">t=32</text>
+      <text x="304" y="149" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">t=64</text>
+      <!-- Line 1: IND-CPA 100% deterministic break = log2(t)+2 (4,5,6,7,8 bits) -->
+      <!-- y = 134 - bits * 7 -->
+      <polyline fill="none" stroke="var(--destructive)" stroke-width="2.4"
+        points="64,106 124,99 184,92 244,85 304,78"/>
+      <circle cx="64" cy="106" r="3.8" fill="var(--destructive)"/>
+      <circle cx="124" cy="99" r="3.8" fill="var(--destructive)"/>
+      <circle cx="184" cy="92" r="3.8" fill="var(--destructive)"/>
+      <circle cx="244" cy="85" r="3.8" fill="var(--destructive)"/>
+      <circle cx="304" cy="78" r="3.8" fill="var(--destructive)"/>
+      <!-- Line 2: Top-2-MSB uniform 256b break = log2(t)+4 (6,7,8,9,10 bits) -->
+      <polyline fill="none" stroke="var(--chart-1)" stroke-width="2.4"
+        points="64,92 124,85 184,78 244,71 304,64"/>
+      <circle cx="64" cy="92" r="3.8" fill="var(--chart-1)"/>
+      <circle cx="124" cy="85" r="3.8" fill="var(--chart-1)"/>
+      <circle cx="184" cy="78" r="3.8" fill="var(--chart-1)"/>
+      <circle cx="244" cy="71" r="3.8" fill="var(--chart-1)"/>
+      <circle cx="304" cy="64" r="3.8" fill="var(--chart-1)"/>
+      <!-- Annotation -->
+      <text x="304" y="54" text-anchor="end" font-size="10" font-weight="700" fill="var(--chart-1)">Top-2-MSB: 10b / 256b (3.9%)</text>
+      <text x="304" y="100" text-anchor="end" font-size="10" font-weight="700" fill="var(--destructive)">100% IND-CPA: 8b / 256b (3.1%)</text>
+    </svg>
+    <p class="subnote">Live on exact 256-bit NIST P-256 &amp; 255-bit BLS12-381 prime fields: <strong>100.0% IND-CPA break</strong> from only &lceil;log<sub>2</sub>t&rceil;+2 bits/share, completely independent of prime bit-length p.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="kicker">Wave 9 Live CPU Experimental Matrix · Standards Attack vs Defense Verification</div>
+  <h2>End-to-End Cryptanalytic Verification Scorecard (Waves 9A–9C)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Experiment &amp; Standard Target</th>
+        <th>Vulnerable Construction</th>
+        <th>Hardened Defense</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Exp N1</strong> · RFC 9474/9578 Blind-RSA</td>
+        <td class="mono">20/20 unqueried forgeries (46 FB queries)</td>
+        <td class="mono">Short-epoch rotation / PQ blind sigs</td>
+        <td><span class="pill pill-bad">BROKEN</span></td>
+      </tr>
+      <tr>
+        <td><strong>Exp N2</strong> · Dark Matter PQ-OPRF (2026/2928)</td>
+        <td class="mono">10/10 exact cols (4 queries/col, m=256&rarr;67.3b)</td>
+        <td class="mono">m &ge; 512 (134.6b post-2026/2928)</td>
+        <td><span class="pill pill-bad">BROKEN</span></td>
+      </tr>
+      <tr>
+        <td><strong>Exp N3</strong> · Selective-Abort Blindness (2026/2043)</td>
+        <td class="mono">Adv +0.2470 (z = 22.1&sigma;)</td>
+        <td class="mono">Publicly-checkable DLEQ: Adv 0.0045</td>
+        <td><span class="pill pill-ok">MITIGATED</span></td>
+      </tr>
+      <tr>
+        <td><strong>Exp O1</strong> · 256b Shamir Leakage (2026/833)</td>
+        <td class="mono">100% IND-CPA (4–8b/256b), 98–100% MSB</td>
+        <td class="mono">Leakage-resilient masking / F<sub>2^k</sub></td>
+        <td><span class="pill pill-bad">BROKEN</span></td>
+      </tr>
+      <tr>
+        <td><strong>Exp O2</strong> · RFC 5053/6330 Plotkin AVID (2026/2338)</td>
+        <td class="mono">25/25 rank-deficient (f+1)-subsets (rank 7/8)</td>
+        <td class="mono">MDS Reed-Solomon: 0/25 (rank 8/8)</td>
+        <td><span class="pill pill-ok">RS IMMUNE</span></td>
+      </tr>
+      <tr>
+        <td><strong>Exp M1 (9A)</strong> · NIST P-256 RFC 10073 Composite</td>
+        <td class="mono">M1a SUF-CMA 25/25 | M1b Strip 0/25 (naive 25/25)</td>
+        <td class="mono">CFRG Nested (Mothma/Prabel): 0/25</td>
+        <td><span class="pill pill-warn">PARTIAL</span></td>
+      </tr>
+      <tr>
+        <td><strong>Exp L1/L2 (9A)</strong> · 2-PRP BBBAcc &amp; Full-Ring Keyber</td>
+        <td class="mono">L1 20/20 O(1) | L2 10/10 full-ring (0 sp. fails)</td>
+        <td class="mono">Real CACH Commit(K,T): 0/20</td>
+        <td><span class="pill pill-bad">VERIFIED</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,99 @@
+{
+  "sympy_symbolic_proofs": {
+    "all_sympy_proofs_verified": true,
+    "count_verified": 6,
+    "count_total": 6,
+    "proofs": {
+      "proof1_spqr_mid_epoch_amplification": {
+        "verified": true,
+        "closed_form_all_K_positions": "(1 - 3*K)/(2*(p - 1))",
+        "closed_form_strictly_interior": "-3*K/(2*p - 2)",
+        "asymptotic_ratio_K_inf": "3/2",
+        "exact_ratio_at_K55": 1.490909090909091
+      },
+      "proof2_spqr_minority_starvation_threshold": {
+        "verified": true,
+        "starvation_threshold_delta_star": "bB/(bA + bB)",
+        "delta_star_at_10_to_1": 0.09090909090909091,
+        "ct_amplification_formula": "(delta - 1)/(delta*(r + 1) - 1)",
+        "strictly_increasing_in_asymmetry_r": true
+      },
+      "proof3_mls_etk_phase_transition": {
+        "verified": true,
+        "survival_function": "N0**((1 - f)/f)*(N0 + f*t)**((f - 1)/f)",
+        "growing_mean_for_f_lt_half": "-N0/(2*f - 1)",
+        "critical_phase_transition_f_ext": 0.5,
+        "integral_at_f_half": "oo",
+        "multiplier_at_f_025_vs_steady": 1.5
+      },
+      "proof4_ecdsa_malleability_and_schnorr_uniqueness": {
+        "verified": true,
+        "ecdsa_malleated_scalar_is_neg_k": true,
+        "schnorr_unique_solution": "c*sk + k"
+      },
+      "proof5_gf128_salamanders_char2_invertibility": {
+        "verified": true,
+        "identity_mod2": "H1^2 + H2^2 == (H1 + H2)^2 in GF(2)[H1, H2]",
+        "invertible_whenever_H1_neq_H2": true
+      },
+      "proof6_mlkem_h_injection_fo_cancellation": {
+        "verified": true,
+        "reencryption_match_symbolic": "True",
+        "shared_secret_collision_symbolic": "True"
+      }
+    }
+  },
+  "adversarial_self_audits": {
+    "all_audits_passed": true,
+    "count_passed": 7,
+    "count_total": 7,
+    "audits": {
+      "audit1_spqr_classical_vs_pq_calibration": {
+        "passed": true,
+        "classical_dh_symmetric_heal_msgs": 2,
+        "spqr_pq_symmetric_heal_msgs": 55,
+        "hndl_window_ratio": 27.5,
+        "honest_caveat": "Classical X25519 Double Ratchet still heals in 1 RTT; SPQR chunking amplification specifically expands the quantum/HNDL exposure window."
+      },
+      "audit2_gf16_cauchy_rs_fuzz_20_subsets": {
+        "passed": true,
+        "pure_parity_zero_systematic_ok": true,
+        "random_subsets_passed": 19,
+        "total_subsets": 20
+      },
+      "audit3_mls_etk_phase_transition_empirical": {
+        "passed": true,
+        "n0": 24,
+        "f_ext_025_steady_mean": 33.338,
+        "f_ext_025_steady_theory": 32.0,
+        "f_ext_025_growing_mean": 48.842,
+        "f_ext_025_growing_theory": 48.0,
+        "f_ext_050_growing_p95_capped": 515.7499999999991,
+        "f_ext_050_growing_mean_capped": 142.345
+      },
+      "audit4_etk_psk_persistence_caveat": {
+        "passed": true,
+        "ep1_psk_healed": true,
+        "ep2_unhealed_leaf_retaints": true,
+        "ep3_compromised_leaf_update_permanently_heals": true
+      },
+      "audit5_rfc10073_euf_retained_vs_suf_broken": {
+        "passed": true,
+        "euf_cma_new_message_forgery_rejected": true,
+        "suf_cma_same_message_malleation_accepted": true
+      },
+      "audit6_mlkem_seed_z_reuse_nuance": {
+        "passed": true,
+        "seed_64B_still_collides_on_shared_z": true,
+        "j_with_h_ek_eliminates_collision": true
+      },
+      "audit7_aes_gcm_nist_and_10pair_salamanders": {
+        "passed": true,
+        "nist_tc2_ok": true,
+        "aad_roundtrip_and_tamper_ok": true,
+        "salamanders_collisions_succeeded": 10,
+        "key_committing_hpke_blocked": 10
+      }
+    }
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "symbolic_proofs": {
+    "snfs_over_gnfs_exponent_ratio": "2**(2/3)/2",
+    "snfs_over_gnfs_numeric": 0.793701,
+    "dark_matter_2query_diff_identity": "-k*(2*y - 1)",
+    "all_symbolic_identities_verified": true
+  },
+  "theorem23a_blind_rsa_snfs_repricing": [
+    {
+      "rsa_modulus_bits": 1024,
+      "calibrated_gnfs_factoring_bits": 81.88,
+      "blind_rsa_snfs_oracle_bits": 63.98,
+      "security_margin_loss_bits": -17.9,
+      "requires_subexp_online_queries": true,
+      "mitigation": "Short-epoch issuer key rotation + per-key issuance cap (RFC 9578) or EC/PQ blind sigs",
+      "assessment": "Legacy RSA-1024 (deprecated; sub-64b under Blind-RSA oracle!)"
+    },
+    {
+      "rsa_modulus_bits": 2048,
+      "calibrated_gnfs_factoring_bits": 112.0,
+      "blind_rsa_snfs_oracle_bits": 87.89,
+      "security_margin_loss_bits": -24.11,
+      "requires_subexp_online_queries": true,
+      "mitigation": "Short-epoch issuer key rotation + per-key issuance cap (RFC 9578) or EC/PQ blind sigs",
+      "assessment": "RFC 9474 / RFC 9578 Privacy Pass MANDATORY baseline (drops 112.0b -> 87.9b!)"
+    },
+    {
+      "rsa_modulus_bits": 3072,
+      "calibrated_gnfs_factoring_bits": 133.85,
+      "blind_rsa_snfs_oracle_bits": 105.23,
+      "security_margin_loss_bits": -28.62,
+      "requires_subexp_online_queries": true,
+      "mitigation": "Short-epoch issuer key rotation + per-key issuance cap (RFC 9578) or EC/PQ blind sigs",
+      "assessment": "NIST 128-bit RSA-3072 target (drops 133.85b -> 105.23b under Blind-RSA oracle!)"
+    },
+    {
+      "rsa_modulus_bits": 4096,
+      "calibrated_gnfs_factoring_bits": 151.61,
+      "blind_rsa_snfs_oracle_bits": 119.33,
+      "security_margin_loss_bits": -32.29,
+      "requires_subexp_online_queries": true,
+      "mitigation": "Short-epoch issuer key rotation + per-key issuance cap (RFC 9578) or EC/PQ blind sigs",
+      "assessment": "RFC 9474 RSA-4096 (drops 151.61b -> 119.33b; still <128b under SNFS oracle!)"
+    }
+  ],
+  "experiment_n1_live_blind_rsa_forgery": {
+    "rsa_modulus_bits": 28,
+    "rsa_modulus_N": 181450177,
+    "factor_base_size": 46,
+    "online_blind_oracle_queries": 46,
+    "fresh_unqueried_targets": 20,
+    "exact_forgeries_verified": 20,
+    "mean_offline_smooth_search_trials": 48.0
+  },
+  "theorem23b_dark_matter_isd_scaling": [
+    {
+      "inner_dim_m": 128,
+      "claimed_security_bits": 64,
+      "post_2026_2928_time_bits": 33.6,
+      "post_2026_2928_mem_bits": 25.9,
+      "margin_loss_bits": -30.4,
+      "meets_128b_post_2928": false
+    },
+    {
+      "inner_dim_m": 192,
+      "claimed_security_bits": 96,
+      "post_2026_2928_time_bits": 50.5,
+      "post_2026_2928_mem_bits": 38.8,
+      "margin_loss_bits": -45.5,
+      "meets_128b_post_2928": false
+    },
+    {
+      "inner_dim_m": 256,
+      "claimed_security_bits": 128,
+      "post_2026_2928_time_bits": 67.3,
+      "post_2026_2928_mem_bits": 51.8,
+      "margin_loss_bits": -60.7,
+      "meets_128b_post_2928": false
+    },
+    {
+      "inner_dim_m": 384,
+      "claimed_security_bits": 192,
+      "post_2026_2928_time_bits": 100.9,
+      "post_2026_2928_mem_bits": 77.7,
+      "margin_loss_bits": -91.1,
+      "meets_128b_post_2928": false
+    },
+    {
+      "inner_dim_m": 512,
+      "claimed_security_bits": 256,
+      "post_2026_2928_time_bits": 134.6,
+      "post_2026_2928_mem_bits": 103.6,
+      "margin_loss_bits": -121.4,
+      "meets_128b_post_2928": true
+    }
+  ],
+  "experiment_n2_live_dark_matter_recovery": {
+    "toy_params": "m=16, n=6, r=14 over F_2 -> F_3",
+    "oprf_queries_per_column": 4,
+    "basis_shift_pairs": 2,
+    "trials": 10,
+    "exact_secret_column_recoveries": 10,
+    "recovery_rate": 1.0
+  },
+  "experiment_n3_selective_abort_blindness": {
+    "sessions": 2000,
+    "selective_abort_prob": 0.5,
+    "naive_distinguishing_advantage": 0.247,
+    "naive_z_score": 22.09,
+    "publicly_checkable_defense_advantage": 0.0045,
+    "theoretical_naive_advantage": 0.25
+  }
+}

@@ -1,0 +1,794 @@
+{
+  "cipher_roundtrip_verification": {
+    "trials": 50,
+    "passes": 50,
+    "rounds": 14,
+    "block_bits": 256,
+    "key_bits": 256,
+    "shift_rows": [
+      0,
+      1,
+      3,
+      4
+    ],
+    "verified": true
+  },
+  "milp_min_active_sboxes": [
+    {
+      "rounds": 1,
+      "aes128_min_active_sboxes": 1,
+      "aes128_max_diff_trail_log2_prob": -6,
+      "rijndael256_min_active_sboxes": 1,
+      "rijndael256_max_diff_trail_log2_prob": -6,
+      "algebraic_degree_upper_bound_r256": 7
+    },
+    {
+      "rounds": 2,
+      "aes128_min_active_sboxes": 5,
+      "aes128_max_diff_trail_log2_prob": -30,
+      "rijndael256_min_active_sboxes": 5,
+      "rijndael256_max_diff_trail_log2_prob": -30,
+      "algebraic_degree_upper_bound_r256": 49
+    },
+    {
+      "rounds": 3,
+      "aes128_min_active_sboxes": 9,
+      "aes128_max_diff_trail_log2_prob": -54,
+      "rijndael256_min_active_sboxes": 9,
+      "rijndael256_max_diff_trail_log2_prob": -54,
+      "algebraic_degree_upper_bound_r256": 255
+    },
+    {
+      "rounds": 4,
+      "aes128_min_active_sboxes": 25,
+      "aes128_max_diff_trail_log2_prob": -150,
+      "rijndael256_min_active_sboxes": 25,
+      "rijndael256_max_diff_trail_log2_prob": -150,
+      "algebraic_degree_upper_bound_r256": 255
+    },
+    {
+      "rounds": 5,
+      "aes128_min_active_sboxes": 26,
+      "aes128_max_diff_trail_log2_prob": -156,
+      "rijndael256_min_active_sboxes": 41,
+      "rijndael256_max_diff_trail_log2_prob": -246,
+      "algebraic_degree_upper_bound_r256": 255
+    },
+    {
+      "rounds": 6,
+      "aes128_min_active_sboxes": 30,
+      "aes128_max_diff_trail_log2_prob": -180,
+      "rijndael256_min_active_sboxes": 50,
+      "rijndael256_max_diff_trail_log2_prob": -300,
+      "algebraic_degree_upper_bound_r256": 255
+    }
+  ],
+  "diffusion_profiles": {
+    "aes128": [
+      {
+        "round": 0,
+        "active_bytes": 1,
+        "active_columns": 1,
+        "coverage_pct": 6.25,
+        "state_grid": [
+          [
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "round": 1,
+        "active_bytes": 4,
+        "active_columns": 1,
+        "coverage_pct": 25.0,
+        "state_grid": [
+          [
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "round": 2,
+        "active_bytes": 16,
+        "active_columns": 4,
+        "coverage_pct": 100.0,
+        "state_grid": [
+          [
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "round": 3,
+        "active_bytes": 16,
+        "active_columns": 4,
+        "coverage_pct": 100.0,
+        "state_grid": [
+          [
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "round": 4,
+        "active_bytes": 16,
+        "active_columns": 4,
+        "coverage_pct": 100.0,
+        "state_grid": [
+          [
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    ],
+    "rijndael256": [
+      {
+        "round": 0,
+        "active_bytes": 1,
+        "active_columns": 1,
+        "coverage_pct": 3.12,
+        "state_grid": [
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "round": 1,
+        "active_bytes": 4,
+        "active_columns": 1,
+        "coverage_pct": 12.5,
+        "state_grid": [
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "round": 2,
+        "active_bytes": 16,
+        "active_columns": 4,
+        "coverage_pct": 50.0,
+        "state_grid": [
+          [
+            1,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            1
+          ]
+        ]
+      },
+      {
+        "round": 3,
+        "active_bytes": 32,
+        "active_columns": 8,
+        "coverage_pct": 100.0,
+        "state_grid": [
+          [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "round": 4,
+        "active_bytes": 32,
+        "active_columns": 8,
+        "coverage_pct": 100.0,
+        "state_grid": [
+          [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    ],
+    "aes128_full_diffusion_rounds": 2,
+    "rijndael256_full_diffusion_rounds": 3
+  },
+  "impossible_differential_search": {
+    "aes128_4r": {
+      "nb": 4,
+      "total_rounds": 4,
+      "impossible_pairs_from_col0": 64,
+      "total_single_byte_impossible_pairs": 256,
+      "exists": true,
+      "sample_pair": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "aes128_5r": {
+      "nb": 4,
+      "total_rounds": 5,
+      "impossible_pairs_from_col0": 0,
+      "total_single_byte_impossible_pairs": 0,
+      "exists": false,
+      "sample_pair": null
+    },
+    "rijndael256_4r": {
+      "nb": 8,
+      "total_rounds": 4,
+      "impossible_pairs_from_col0": 128,
+      "total_single_byte_impossible_pairs": 1024,
+      "exists": true,
+      "sample_pair": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "rijndael256_5r": {
+      "nb": 8,
+      "total_rounds": 5,
+      "impossible_pairs_from_col0": 128,
+      "total_single_byte_impossible_pairs": 1024,
+      "exists": true,
+      "sample_pair": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "rijndael256_6r": {
+      "nb": 8,
+      "total_rounds": 6,
+      "impossible_pairs_from_col0": 128,
+      "total_single_byte_impossible_pairs": 1024,
+      "exists": true,
+      "sample_pair": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "rijndael256_7r": {
+      "nb": 8,
+      "total_rounds": 7,
+      "impossible_pairs_from_col0": 0,
+      "total_single_byte_impossible_pairs": 0,
+      "exists": false,
+      "sample_pair": null
+    }
+  },
+  "live_integral_distinguisher": {
+    "rijndael256_integral": [
+      {
+        "rounds": 1,
+        "state_bytes": 32,
+        "keys_tested": 5,
+        "keys_with_all_bytes_zero_xor": 5,
+        "keys_with_exact_all_distinct_A_bytes": 5,
+        "min_all_distinct_A_bytes_across_keys": 1,
+        "all_bytes_zero_xor_holds": true,
+        "distinguisher_holds": true,
+        "sample_byte_classification": {
+          "constant_C": 31,
+          "all_distinct_A": 1,
+          "balanced_B": 0,
+          "unbalanced_U": 0,
+          "total_zero_xor_bytes": 32
+        }
+      },
+      {
+        "rounds": 2,
+        "state_bytes": 32,
+        "keys_tested": 5,
+        "keys_with_all_bytes_zero_xor": 5,
+        "keys_with_exact_all_distinct_A_bytes": 5,
+        "min_all_distinct_A_bytes_across_keys": 4,
+        "all_bytes_zero_xor_holds": true,
+        "distinguisher_holds": true,
+        "sample_byte_classification": {
+          "constant_C": 28,
+          "all_distinct_A": 4,
+          "balanced_B": 0,
+          "unbalanced_U": 0,
+          "total_zero_xor_bytes": 32
+        }
+      },
+      {
+        "rounds": 3,
+        "state_bytes": 32,
+        "keys_tested": 5,
+        "keys_with_all_bytes_zero_xor": 5,
+        "keys_with_exact_all_distinct_A_bytes": 5,
+        "min_all_distinct_A_bytes_across_keys": 16,
+        "all_bytes_zero_xor_holds": true,
+        "distinguisher_holds": true,
+        "sample_byte_classification": {
+          "constant_C": 16,
+          "all_distinct_A": 16,
+          "balanced_B": 0,
+          "unbalanced_U": 0,
+          "total_zero_xor_bytes": 32
+        }
+      },
+      {
+        "rounds": 4,
+        "state_bytes": 32,
+        "keys_tested": 5,
+        "keys_with_all_bytes_zero_xor": 0,
+        "keys_with_exact_all_distinct_A_bytes": 5,
+        "min_all_distinct_A_bytes_across_keys": 8,
+        "all_bytes_zero_xor_holds": false,
+        "distinguisher_holds": true,
+        "sample_byte_classification": {
+          "constant_C": 0,
+          "all_distinct_A": 8,
+          "balanced_B": 0,
+          "unbalanced_U": 24,
+          "total_zero_xor_bytes": 8
+        }
+      },
+      {
+        "rounds": 5,
+        "state_bytes": 32,
+        "keys_tested": 5,
+        "keys_with_all_bytes_zero_xor": 0,
+        "keys_with_exact_all_distinct_A_bytes": 0,
+        "min_all_distinct_A_bytes_across_keys": 0,
+        "all_bytes_zero_xor_holds": false,
+        "distinguisher_holds": false,
+        "sample_byte_classification": {
+          "constant_C": 0,
+          "all_distinct_A": 0,
+          "balanced_B": 1,
+          "unbalanced_U": 31,
+          "total_zero_xor_bytes": 1
+        }
+      }
+    ],
+    "aes128_integral": [
+      {
+        "rounds": 1,
+        "state_bytes": 16,
+        "keys_tested": 5,
+        "keys_with_all_bytes_zero_xor": 5,
+        "keys_with_exact_all_distinct_A_bytes": 5,
+        "min_all_distinct_A_bytes_across_keys": 1,
+        "all_bytes_zero_xor_holds": true,
+        "distinguisher_holds": true,
+        "sample_byte_classification": {
+          "constant_C": 15,
+          "all_distinct_A": 1,
+          "balanced_B": 0,
+          "unbalanced_U": 0,
+          "total_zero_xor_bytes": 16
+        }
+      },
+      {
+        "rounds": 2,
+        "state_bytes": 16,
+        "keys_tested": 5,
+        "keys_with_all_bytes_zero_xor": 5,
+        "keys_with_exact_all_distinct_A_bytes": 5,
+        "min_all_distinct_A_bytes_across_keys": 4,
+        "all_bytes_zero_xor_holds": true,
+        "distinguisher_holds": true,
+        "sample_byte_classification": {
+          "constant_C": 12,
+          "all_distinct_A": 4,
+          "balanced_B": 0,
+          "unbalanced_U": 0,
+          "total_zero_xor_bytes": 16
+        }
+      },
+      {
+        "rounds": 3,
+        "state_bytes": 16,
+        "keys_tested": 5,
+        "keys_with_all_bytes_zero_xor": 5,
+        "keys_with_exact_all_distinct_A_bytes": 5,
+        "min_all_distinct_A_bytes_across_keys": 16,
+        "all_bytes_zero_xor_holds": true,
+        "distinguisher_holds": true,
+        "sample_byte_classification": {
+          "constant_C": 0,
+          "all_distinct_A": 16,
+          "balanced_B": 0,
+          "unbalanced_U": 0,
+          "total_zero_xor_bytes": 16
+        }
+      },
+      {
+        "rounds": 4,
+        "state_bytes": 16,
+        "keys_tested": 5,
+        "keys_with_all_bytes_zero_xor": 0,
+        "keys_with_exact_all_distinct_A_bytes": 0,
+        "min_all_distinct_A_bytes_across_keys": 0,
+        "all_bytes_zero_xor_holds": false,
+        "distinguisher_holds": false,
+        "sample_byte_classification": {
+          "constant_C": 0,
+          "all_distinct_A": 0,
+          "balanced_B": 0,
+          "unbalanced_U": 16,
+          "total_zero_xor_bytes": 0
+        }
+      }
+    ]
+  },
+  "sok_2026_1035_margin_catalog": [
+    {
+      "attack_family": "Integral / Square (Single-Key)",
+      "rijndael256_max_rounds": 9,
+      "rijndael256_total_rounds": 14,
+      "rijndael256_margin_rounds": 5,
+      "rijndael256_margin_pct": 35.7,
+      "rijndael256_complexity_note": "4R distinguisher (live-verified) -> 8R/9R key recovery (Galice-Minier / Ferguson-style; ~2^240+ data/time at 9R).",
+      "aes256_max_rounds": 8,
+      "aes256_margin_rounds": 6,
+      "aes256_margin_pct": 42.9,
+      "delta_vs_aes256_rounds": -1
+    },
+    {
+      "attack_family": "Impossible Differential (Single-Key)",
+      "rijndael256_max_rounds": 10,
+      "rijndael256_total_rounds": 14,
+      "rijndael256_margin_rounds": 4,
+      "rijndael256_margin_pct": 28.6,
+      "rijndael256_complexity_note": "5R/6R miss-in-the-middle distinguisher (5R live-verified) -> 10R key recovery (~2^244.2 data, ~2^247.5 time; SoK 2026/1035).",
+      "aes256_max_rounds": 7,
+      "aes256_margin_rounds": 7,
+      "aes256_margin_pct": 50.0,
+      "delta_vs_aes256_rounds": -3
+    },
+    {
+      "attack_family": "Meet-in-the-Middle / Demirci-Selcuk (Single-Key)",
+      "rijndael256_max_rounds": 10,
+      "rijndael256_total_rounds": 14,
+      "rijndael256_margin_rounds": 4,
+      "rijndael256_margin_pct": 28.6,
+      "rijndael256_complexity_note": "Differential-enumeration MitM reaches 9-10R (< 2^256 time, high memory ~2^200+).",
+      "aes256_max_rounds": 9,
+      "aes256_margin_rounds": 5,
+      "aes256_margin_pct": 35.7,
+      "delta_vs_aes256_rounds": -1
+    },
+    {
+      "attack_family": "Truncated Differential / Rebound (Known-Key Distinguisher)",
+      "rijndael256_max_rounds": 10,
+      "rijndael256_total_rounds": 14,
+      "rijndael256_margin_rounds": 4,
+      "rijndael256_margin_pct": 28.6,
+      "rijndael256_complexity_note": "Known-key / chosen-key distinguishers reach ~10R; single-key key recovery stays <= 9R.",
+      "aes256_max_rounds": 8,
+      "aes256_margin_rounds": 6,
+      "aes256_margin_pct": 42.9,
+      "delta_vs_aes256_rounds": -2
+    },
+    {
+      "attack_family": "Related-Key Boomerang / Amplified Boomerang",
+      "rijndael256_max_rounds": 12,
+      "rijndael256_total_rounds": 14,
+      "rijndael256_margin_rounds": 2,
+      "rijndael256_margin_pct": 14.3,
+      "rijndael256_complexity_note": "CAUTION: Slow Nk=8 key schedule (shared with AES-256) allows deep related-key trails (~11-12R, or full-14R q-related-key quirks); NEVER use Rijndael-256 in related-key / Davies-Meyer hash without key-schedule hardening or tweak separation!",
+      "aes256_max_rounds": 14,
+      "aes256_margin_rounds": 0,
+      "aes256_margin_pct": 0.0,
+      "delta_vs_aes256_rounds": 2
+    },
+    {
+      "attack_family": "Biclique Key Recovery (Full-Round Exhaustive Shortcut)",
+      "rijndael256_max_rounds": 14,
+      "rijndael256_total_rounds": 14,
+      "rijndael256_margin_rounds": 0,
+      "rijndael256_margin_pct": 0.0,
+      "rijndael256_complexity_note": "Full-14R biclique yields only ~1.5-2.0 bits below 2^256 (~2^254.4) \u2014 standard exhaustive-search constant-factor shortcut, NOT a structural break.",
+      "aes256_max_rounds": 14,
+      "aes256_margin_rounds": 0,
+      "aes256_margin_pct": 0.0,
+      "delta_vs_aes256_rounds": 0
+    }
+  ],
+  "elapsed_ms": 9733.1
+}

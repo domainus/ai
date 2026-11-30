@@ -100,6 +100,11 @@
         "r_tags": 128,
         "trials": 1000,
         "one_shot_all_128_tags_forgery_rate": 1.0
+      },
+      "BFV_poly_ring_unit_R_2p16_N32": {
+        "ring": "Z_{2^16}[X]/(X^32 + 1)",
+        "trials": 200,
+        "one_shot_ring_unit_forgery_rate": 1.0
       }
     },
     "I2_ckks_rms_linf_tail_slack": [
@@ -114,7 +119,7 @@
         "log2_mac_key_alpha": 8,
         "high_prob_shift_over_sigma_hon": 3.0,
         "honest_accept_rate_at_6sigma_tol": 1.0,
-        "undetected_forgery_rate_at_3sigma_shift": 0.996,
+        "undetected_forgery_rate_at_3sigma_shift": 1.0,
         "honest_accept_rate_at_0.9sigma_tight": 0.0
       },
       {
@@ -135,11 +140,11 @@
     "I3_ckks_real_noise_midpoint_oracle_key_recovery": {
       "model": "Fixed-ciphertext replay under REAL CKKS noise (sigma=2^-18) & SECRET eps_ver(alpha)=6*sigma_tot",
       "secret_key_range": "[2^12, 2^20]",
-      "max_delta_m_headroom": 65536,
+      "max_delta_m_headroom": 1.0,
       "trials": 20,
       "exact_integer_key_recoveries": 20,
       "max_relative_error": 0.0,
-      "avg_oracle_queries_per_key": 633
+      "avg_oracle_queries_per_key": 442.4
     }
   },
   "theorem18b_sp800_232_ascon": [
@@ -196,7 +201,7 @@
       "quantum_grover_query_bits": 64.0,
       "quantum_maxdepth64_dw_bits": 78.8,
       "quantum_non_qram_gate_bits": 96.0,
-      "assessment": "REUSED BLOCK: 0b confidentiality (P1^P2=C1^C2); classical forgery stays >=96b (init/final key-XOR blocks backward p^12); Shiba-Iwata 2026/3076 2^64 quantum bound requires O(2^64) qRAM!"
+      "assessment": "REUSED BLOCK: 0b confidentiality (P1^P2=C1^C2); classical forgery stays >=96b (init/final key-XOR blocks backward p^12); Shiba-Iwata 2026/3076 2^64 qRAM collision bound does not parallelize as Grover (78.8b is key-search DW-cost)."
     }
   ],
   "live_x25519_bit255_ind_cca_break": {

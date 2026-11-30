@@ -193,6 +193,36 @@ def run_experiment_i_verifiable_fhe() -> dict:
         "one_shot_all_128_tags_forgery_rate": round(unit_hits / n_keys, 4),
     }
 
+    # Polynomial ring-unit test over R_{2^16} = Z_{2^16}[X]/(X^32 + 1):
+    # Any unit alpha(X) in R_{2^16}^x with alpha(X) == 1 (mod 2) satisfies
+    # alpha(X) * (2^15 * 1) == 2^15 * 1 (mod 2^16) identically across the full ring!
+    N_ring = 32
+    poly_unit_hits = 0
+    for _ in range(200):
+        # Random polynomial unit congruent to 1 mod 2: alpha(X) = 1 + 2 * u(X)
+        alpha_poly = (2 * rng.integers(0, 32768, size=N_ring)) % 65536
+        alpha_poly[0] = (alpha_poly[0] + 1) % 65536
+        beta_poly = rng.integers(0, 65536, size=N_ring)
+        m_poly = rng.integers(0, 65536, size=N_ring)
+
+        def negacyclic_mod(a: np.ndarray, b: np.ndarray, mod: int) -> np.ndarray:
+            conv = np.convolve(a, b)
+            out = conv[:N_ring].copy()
+            out[: len(conv) - N_ring] -= conv[N_ring:]
+            return out % mod
+
+        tag_poly = (negacyclic_mod(alpha_poly, m_poly, 65536) + beta_poly) % 65536
+        m_poly_f = m_poly.copy()
+        m_poly_f[0] = (m_poly_f[0] + 32768) % 65536
+        tag_poly_f = tag_poly.copy()
+        tag_poly_f[0] = (tag_poly_f[0] + 32768) % 65536
+        if np.array_equal(tag_poly_f, (negacyclic_mod(alpha_poly, m_poly_f, 65536) + beta_poly) % 65536):
+            poly_unit_hits += 1
+    i1_results["BFV_poly_ring_unit_R_2p16_N32"] = {
+        "ring": "Z_{2^16}[X]/(X^32 + 1)", "trials": 200,
+        "one_shot_ring_unit_forgery_rate": round(poly_unit_hits / 200, 4),
+    }
+
     # --- I2: Verifiable CKKS Exact Gaussian l2 Tail-Slack Frontier ---
     slots = 32
     sigma_hon = 2.0 ** (-18)
@@ -246,11 +276,15 @@ def run_experiment_i_verifiable_fhe() -> dict:
     #     EXACTLY CANCELS THE UNKNOWN SECRET eps_ver(alpha_true)!!
     #     Dividing by delta_m = 2^16 gives alpha_hat = t_mid / delta_m = alpha_true - b0 / delta_m,
     #     where |b0 / delta_m| ~ alpha_true * 2^{-18} / 2^{16} = alpha_true * 2^{-34} (34 bits of precision!!).
-    delta_m_fixed = float(1 << 16)  # fits cleanly inside lowest-level CKKS Q_0 / Delta headroom!
+    #   - Using delta_m_fixed = 1.0 (stays far inside CKKS Q_0 / Delta headroom AND avoids float64
+    #     ULP stagnation!) gives alpha_hat = (t_c - t0_mid) / 1.0 with error |b0| ~ alpha * 2^{-18} << 0.5
+    #     across all alpha in [2^12, 2^20] while cutting oracle queries nearly in half!
+    delta_m_fixed = 1.0
     n_oracle_trials = 20
     bs_steps_per_edge = 42
     max_rel_err = 0.0
     exact_int_hits = 0
+    total_queries_all = 0
     for _ in range(n_oracle_trials):
         alpha_true = int(rng.integers(1 << 12, 1 << 20))
         sig_tot_o = math.sqrt((alpha_true * sigma_hon) ** 2 + sigma_mac ** 2)
@@ -296,7 +330,7 @@ def run_experiment_i_verifiable_fhe() -> dict:
         # Step 1: Center at dm = 0 to extract BOTH frozen noise offset t_0 = -b0 AND exact width eps_hat!
         t0_mid, eps_hat, q0 = find_midpoint(0.0, 0.0, 1e-4, bs_steps_per_edge)
         total_queries = q0
-        # Step 2: Geometric scaling dm = 2^{-18} -> 2^{16} using known width 2*eps_hat as exact bracket!
+        # Step 2: Geometric scaling dm = 2^{-18} -> 1.0 using known width 2*eps_hat as exact bracket!
         dm_step = 2.0 ** (-18)
         t_c = t0_mid
         while True:
@@ -309,6 +343,7 @@ def run_experiment_i_verifiable_fhe() -> dict:
             t_c = t0_mid + (t_c - t0_mid) * (dm_next / dm_step)
             dm_step = dm_next
 
+        total_queries_all += total_queries
         alpha_hat = (t_c - t0_mid) / delta_m_fixed
         rel_err = abs(alpha_hat - alpha_true) / alpha_true
         max_rel_err = max(max_rel_err, rel_err)
@@ -318,11 +353,11 @@ def run_experiment_i_verifiable_fhe() -> dict:
     i3_result = {
         "model": "Fixed-ciphertext replay under REAL CKKS noise (sigma=2^-18) & SECRET eps_ver(alpha)=6*sigma_tot",
         "secret_key_range": "[2^12, 2^20]",
-        "max_delta_m_headroom": int(delta_m_fixed),
+        "max_delta_m_headroom": delta_m_fixed,
         "trials": n_oracle_trials,
         "exact_integer_key_recoveries": exact_int_hits,
         "max_relative_error": float(f"{max_rel_err:.2e}"),
-        "avg_oracle_queries_per_key": round(total_queries, 1),
+        "avg_oracle_queries_per_key": round(total_queries_all / n_oracle_trials, 1),
     }
 
     return {
@@ -384,12 +419,14 @@ def evaluate_sp800_232_ascon_margins() -> list[dict]:
         else:
             cls_conf = 0.0     # Reused-block P1^P2 = C1^C2 (0b confidentiality on reused nonce!)
             cls_forg = c_bits / 2.0  # 96b capacity-birthday classical forgery floor (key-XOR prevents backward p^12!)
-            q_grov_queries = min(k_bits / 2.0, c_bits / 3.0)  # 64.0b Shiba-Iwata 2026/3076 quantum bound (requires O(2^64) qRAM!)
-            q_md64_dw = 2.0 * q_grov_queries - 64.0 + 2.0 * d_t  # 78.8b DW-cost under MAXDEPTH=2^64
-            q_non_qram_gates = 96.0  # without O(2^64) qRAM, capacity collision falls back toward classical/c/2
+            q_grov_queries = min(k_bits / 2.0, c_bits / 3.0)  # 64.0b Shiba-Iwata 2026/3076 quantum query bound (BHT/qRAM!)
+            # Note: BHT/qRAM c/3 collision bound does NOT parallelize via Grover's 2Q - 64 formula;
+            # Grover key search (k/2 = 64b) gives 78.8b DW-cost under MAXDEPTH=2^64 (width W=2^{14.8}, depth D=2^{64})!
+            q_md64_dw = k_bits - 64.0 + 2.0 * d_t  # 78.8b Grover key-search DW-cost (not BHT collision parallelization!)
+            q_non_qram_gates = 96.0  # without O(2^64) qRAM, capacity collision falls back toward classical c/2 = 96b (CNS/van Oorschot-Wiener)
             note = (
                 "REUSED BLOCK: 0b confidentiality (P1^P2=C1^C2); classical forgery stays >=96b (init/final key-XOR "
-                "blocks backward p^12); Shiba-Iwata 2026/3076 2^64 quantum bound requires O(2^64) qRAM!"
+                "blocks backward p^12); Shiba-Iwata 2026/3076 2^64 qRAM collision bound does not parallelize as Grover (78.8b is key-search DW-cost)."
             )
         rows.append({
             "scenario": name,

@@ -121,12 +121,15 @@ def exact_fors_bits_sp230(p: SP800230Param, log2_qs: float) -> dict:
     # Under NIST MAXDEPTH=2^64 including SHA-256 / SHAKE256 oracle T-depth (~2^10 for full FORS hash call):
     d_oracle = 10.0
     bits_q_md64 = max(bits_q + d_oracle, bits_cls - 64.0 + 2.0 * d_oracle)
+    # Non-QRAM explicit leaf-membership circuit cost O(q_s * k) per Grover iteration:
+    bits_q_non_qram = bits_q + math.log2((2.0 ** d_oracle) + (2.0 ** log2_qs) * p.k)
     return {
         "log2_qs": log2_qs,
         "lambda": round(lam_f, 2),
         "classical_fors_bits": round(bits_cls, 2),
         "quantum_grover_bits": round(bits_q, 2),
         "quantum_maxdepth64_dw_bits": round(bits_q_md64, 2),
+        "quantum_non_qram_gate_bits": round(bits_q_non_qram, 2),
         "dominant_occupancy_r": r_dom,
     }
 

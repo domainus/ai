@@ -1,11 +1,14 @@
 {
   "experiment_m1_rfc10073_vs_nested": {
-    "curve": "secp256k1 (exact 256-bit EC arithmetic)",
+    "curve": "NIST P-256 / secp256r1 (FIPS 186-5 exact 256-bit EC arithmetic)",
     "trials": 25,
     "rfc10073_parallel_suf_cma_malleability_breaks": 25,
+    "naive_parallel_suf_cma_malleability_breaks": 25,
     "cfrg_nested_hybrid_suf_cma_breaks": 0,
-    "rfc10073_key_reuse_stripping_breaks": 25,
-    "cfrg_nested_hybrid_stripping_breaks": 0
+    "rfc10073_domain_sep_stripping_breaks": 0,
+    "naive_unseparated_key_reuse_stripping_breaks": 25,
+    "cfrg_nested_hybrid_stripping_breaks": 0,
+    "architecture_note": "Black-box nesting models Mothma (draft-josefsson-cfrg-mothma) & draft-prabel-cfrg-suf-hybrid-sigs; Silithium (draft-devevey-cfrg-silithium) achieves non-separability via tight algebraic integration."
   },
   "theorem22b_bls12_381_cheon_qsdh": {
     "bls12_381_r_bits": 255,
@@ -82,6 +85,6 @@
         "loss_vs_dlp_bits": -23.99
       }
     ],
-    "bbs_2025_1093_note": "BLS12-381's 2^32 | (r-1) FFT-friendly 2-adicity yields exact maximal Cheon q-SDH erosion (-log2(q)/2 bits up to q=2^48). Per Chairattana-Apirom & Tessaro (ePrint 2025/1093, ASIACRYPT 2025), concrete BBS/BBS+ unforgeability & key-recovery bounds must be distinguished from naive q-SDH loss."
+    "bbs_2025_1093_note": "BLS12-381's 2^32 | (r-1) FFT-friendly 2-adicity yields maximal Cheon q-SDH erosion (-log2(q)/2 bits up to q=2^48). Chairattana-Apirom & Tessaro (ePrint 2025/1093, ASIACRYPT 2025) refuted the belief that BBS/BBS+ avoid q-SDH degradation, establishing concrete sqrt(q)-DLP key-recovery attacks and tight q-SDH equivalences."
   }
 }

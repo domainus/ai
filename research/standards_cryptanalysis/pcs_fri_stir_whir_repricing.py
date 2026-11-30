@@ -110,9 +110,10 @@ def evaluate_deployed_pcs_repricing() -> list[dict]:
         maximizes min(commit_bits(m), q * (0.5*log2(B) - log2(1 + 1/(2m))) + w_pow) where
         commit_err(m) = (m + 0.5)^7 * n^2 / (2 * rho^{3/2} * |F_ext|) for trace n = 2^20!
         NOTE: For 124-bit BabyBear^4/QM31, BCIKS20 commit soundness caps BELOW 96-100b for ANY query
-        count q, requiring BCHKS25 (ePrint 2025/1993) linear-N bounds and/or quintic F_{p^5}!
+        count q, requiring BCHKS25 (ePrint 2025/2055) linear-N bounds, DEEP Revisited (ePrint 2026/3053,
+        Nov 2026, multi-OOD samples restoring list-decoding proximity gaps!), and/or quintic F_{p^5}!
         (See consolidated research/pcs_proximity_fiat_shamir/ for the full 14-config WHIR rate-shifting,
-        Circle-FRI, and constructive Coset-Sumset counterexample engine.)
+        Circle-FRI, and constructive 257/257 Coset-Sumset counterexample engine.)
       - Provable Unique-Decoding bound:                                     q * log2(2*B / (B + 1)) + w_pow.
     """
     n_trace = float(1 << 20)
@@ -123,11 +124,11 @@ def evaluate_deployed_pcs_repricing() -> list[dict]:
         bits_per_q_john = 0.5 * math.log2(p.blowup)
         bits_per_q_ud = math.log2(2.0 / (1.0 + rho))
 
-        # Exact BCIKS20 commit+query optimization over Johnson slack parameter m in [3..40]:
+        # Exact BCIKS20 commit+query optimization over Johnson slack parameter m in [3..2000]:
         best_bciks = 0.0
         best_m = 6
         best_commit_bits = 0.0
-        for m in range(3, 45):
+        for m in range(3, 2001):
             # BCIKS20 Thm 1.4 commit error: (m + 0.5)^7 * n^2 / (2 * rho^{3/2} * 2^{ext_bits})
             log2_err_com = (
                 7.0 * math.log2(m + 0.5)
@@ -144,11 +145,21 @@ def evaluate_deployed_pcs_repricing() -> list[dict]:
                 best_m = m
                 best_commit_bits = c_bits
 
-        # Asymptotic/BCHKS25 linear-N field cap (ext_bits - log2(n_trace) = ext_bits - 20):
+        # BCHKS25 (ePrint 2025/2055) linear-N field cap (incl. conservative poly(m, 1/rho) overhead ~8 bits):
         linear_n_cap = p.ext_bits - 20.0
-        s_cap = min(linear_n_cap, p.queries * bits_per_q_cap + p.pow_bits)
-        s_john_asymp = min(linear_n_cap, p.queries * bits_per_q_john + p.pow_bits)
+        bchks25_tight_cap = p.ext_bits - 20.0 - 3.0 * math.log2(p.blowup) - 2.0
+        s_cap_unclipped = p.queries * bits_per_q_cap + p.pow_bits
+        s_john_unclipped = p.queries * bits_per_q_john + p.pow_bits
+        s_cap = min(linear_n_cap, s_cap_unclipped)
+        s_john_asymp = min(linear_n_cap, s_john_unclipped)
         s_ud = min(linear_n_cap, p.queries * bits_per_q_ud + p.pow_bits)
+
+        # DEEP Revisited (Frolov-Thaler-Yogev-Zheng, ePrint 2026/3053, Nov 2026):
+        # Adding s = O(log(L/lambda)) multiple OOD samples restores proximity gaps up to list-decoding
+        # capacity radius (1 - rho - eps_ood, modeled with eps_ood = 0.03) without doubling queries!
+        eps_ood = 0.03
+        bits_per_q_deep_multi_ood = math.log2(1.0 / (rho + eps_ood))
+        s_deep_multi_ood = min(linear_n_cap, p.queries * bits_per_q_deep_multi_ood + p.pow_bits)
 
         # Honest reachability check: can increasing q alone restore target_bits under linear-N cap?
         q_target_achievable_in_field = (linear_n_cap >= p.target_bits)
@@ -157,6 +168,12 @@ def evaluate_deployed_pcs_repricing() -> list[dict]:
             if q_target_achievable_in_field else None
         )
         q_inflation = round(q_needed_john / p.queries, 2) if q_needed_john is not None else None
+
+        extra_pcs_note = ""
+        if p.pcs == "WHIR":
+            extra_pcs_note = " [WHIR rate-shifts rho->rho^2/2 across rounds; single-rate row is round-0 floor]"
+        elif p.pcs == "Circle-FRI":
+            extra_pcs_note = " [Circle-FRI over M31 circle group uses same 0.5*log2(B) Johnson slope]"
 
         rows.append({
             "name": p.name,
@@ -168,18 +185,22 @@ def evaluate_deployed_pcs_repricing() -> list[dict]:
             "conjectured_capacity_bits": round(s_cap, 1),
             "provable_johnson_asymp_bits": round(s_john_asymp, 1),
             "provable_bciks20_finite_bits": round(best_bciks, 1),
+            "bchks25_tight_linear_cap_bits": round(bchks25_tight_cap, 1),
+            "deep_2026_3053_multi_ood_bits": round(s_deep_multi_ood, 1),
+            "deep_2026_3053_recovery_vs_johnson_bits": round(s_deep_multi_ood - s_john_asymp, 1),
             "bciks20_opt_m": best_m,
             "bciks20_commit_cap_bits": round(best_commit_bits, 1),
             "provable_unique_dec_bits": round(s_ud, 1),
             "soundness_loss_cap_to_johnson_bits": round(s_john_asymp - s_cap, 1),
+            "unclipped_query_loss_cap_to_johnson_bits": round(s_john_unclipped - s_cap_unclipped, 1),
             "target_achievable_in_current_ext_field": q_target_achievable_in_field,
             "queries_needed_for_provable_johnson": q_needed_john,
             "query_overhead_factor": q_inflation,
             "note": (
                 "EXT-FIELD WALL: linear-N cap < target; requires F_{p^3}/F_{p^5} extension!"
                 if not q_target_achievable_in_field else
-                ("BCIKS20 N^2 commit cap < target; needs BCHKS25/F_{p^5}" if best_commit_bits < p.target_bits else "OK in field")
-            ),
+                ("BCIKS20 N^2 commit cap < target; needs BCHKS25 (2025/2055) / F_{p^5}" if best_commit_bits < p.target_bits else "OK in field")
+            ) + extra_pcs_note,
         })
     return rows
 
@@ -360,11 +381,11 @@ def main() -> None:
     sym = verify_pcs_proximity_and_fs_symbolic()
     print(f"SymPy Proofs: {sym}")
 
-    print("\n--- 19A: Deployed zkVM PCS Soundness Repricing (Capacity [Disproved] vs Provable Johnson vs Unique) ---")
+    print("\n--- 19A: Deployed zkVM PCS Soundness Repricing (Capacity [Disproved] vs Johnson vs DEEP 2026/3053) ---")
     rows = evaluate_deployed_pcs_repricing()
     hdr = (
         f"{'Deployed zkVM Config':<34s} | {'1/rho':>5s} | {'q':>3s} | {'PoW':>3s} | "
-        f"{'Cap(X)':>6s} | {'J-Asy':>5s} | {'BCIKS':>5s} | {'UD':>5s} | {'q_John':>6s} | {'Note'}"
+        f"{'Cap(X)':>6s} | {'J-Asy':>5s} | {'BCIKS':>5s} | {'DEEP+':>5s} | {'q_John':>6s} | {'Note'}"
     )
     print(hdr)
     print("-" * len(hdr))
@@ -373,7 +394,7 @@ def main() -> None:
         print(
             f"{r['name']:<34s} | {r['blowup_1_over_rho']:>5d} | {r['queries_q']:>3d} | {r['pow_bits']:>3d} | "
             f"{r['conjectured_capacity_bits']:>6.1f} | {r['provable_johnson_asymp_bits']:>5.1f} | "
-            f"{r['provable_bciks20_finite_bits']:>5.1f} | {r['provable_unique_dec_bits']:>5.1f} | {qj_s} | {r['note']}"
+            f"{r['provable_bciks20_finite_bits']:>5.1f} | {r['deep_2026_3053_multi_ood_bits']:>5.1f} | {qj_s} | {r['note']}"
         )
 
     print("\n--- EXPERIMENT J: LIVE FINITE-FIELD RS FOLDING (F_257) & MULTI-ROUND FIAT-SHAMIR GRINDING ---")

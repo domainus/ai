@@ -1,0 +1,96 @@
+{
+  "pillar": "Pillar 3: RFC 10073 Parallel Composite vs CFRG Mothma/Silithium/Dual-SUF",
+  "trials": 25,
+  "seed": 20260403,
+  "poc3a_classical_ecdsa_malleability": {
+    "rfc10073_fips186_5_malleated_accepted": 25,
+    "rfc10073_low_s_rejected": 25,
+    "mothma_malleated_rejected": 25,
+    "silithium_neg_s_rejected": 25,
+    "trials": 25
+  },
+  "poc3b_post_shor_quantum_suf_break": {
+    "rfc10073_low_s_ecdsa_forged": 25,
+    "rfc10073_ed25519_forged": 25,
+    "mothma_rejected": 25,
+    "silithium_rejected": 25,
+    "dual_suf_hybrid_rejected": 25,
+    "trials": 25
+  },
+  "poc3c_key_reuse_component_stripping": {
+    "naive_parallel_raw_msg_stripped": 25,
+    "rfc10073_raw_msg_strip_blocked": 25,
+    "rfc10073_mprime_strip_succeeded": 25,
+    "mothma_strip_blocked": 25,
+    "silithium_strip_blocked": 25,
+    "trials": 25
+  },
+  "poc3d_adversarial_pq_broken_suf_audit": {
+    "mothma_outer_resign_forged": 25,
+    "silithium_lowbits_slack_ge_beta_count": 25,
+    "silithium_msis_live_forgery_demo": {
+      "dz_inf_norm": 1,
+      "dw_inf_norm": 1,
+      "silithium_msis_forgery_valid": true,
+      "dual_suf_rejects_same_msis": true
+    },
+    "dual_suf_hybrid_pq_resign_rejected": 25,
+    "trials": 25
+  },
+  "comparison_matrix": [
+    {
+      "scheme": "Naive Parallel (ML-DSA-65 + ECDSA-P256)",
+      "sig_bytes_mldsa65": 3373,
+      "pk_bytes_mldsa65": 1985,
+      "classical_suf_cma": false,
+      "post_shor_suf_cma": false,
+      "pq_broken_suf_cma": false,
+      "key_reuse_non_separable": "None (raw msg strip)"
+    },
+    {
+      "scheme": "RFC 10073 Parallel (ML-DSA-65 + ECDSA-P256)",
+      "sig_bytes_mldsa65": 3381,
+      "pk_bytes_mldsa65": 2017,
+      "classical_suf_cma": false,
+      "post_shor_suf_cma": false,
+      "pq_broken_suf_cma": false,
+      "key_reuse_non_separable": "Weak (M' strip still valid)"
+    },
+    {
+      "scheme": "RFC 10073 Parallel (ML-DSA-65 + Ed25519)",
+      "sig_bytes_mldsa65": 3373,
+      "pk_bytes_mldsa65": 1984,
+      "classical_suf_cma": true,
+      "post_shor_suf_cma": false,
+      "pq_broken_suf_cma": false,
+      "key_reuse_non_separable": "Weak (M' strip still valid)"
+    },
+    {
+      "scheme": "CFRG Mothma (Nested PQ-over-ECDSA-P256)",
+      "sig_bytes_mldsa65": 3405,
+      "pk_bytes_mldsa65": 1985,
+      "classical_suf_cma": true,
+      "post_shor_suf_cma": true,
+      "pq_broken_suf_cma": false,
+      "key_reuse_non_separable": "Strong (outer commits sig_T + pk)"
+    },
+    {
+      "scheme": "CFRG Silithium (Shared-Challenge Schnorr+ML-DSA-65)",
+      "sig_bytes_mldsa65": 3374,
+      "pk_bytes_mldsa65": 1985,
+      "classical_suf_cma": true,
+      "post_shor_suf_cma": true,
+      "pq_broken_suf_cma": false,
+      "key_reuse_non_separable": "Strong (shared challenge c)"
+    },
+    {
+      "scheme": "Dual-SUF-Hybrid (Chained-Silithium Hardening)",
+      "sig_bytes_mldsa65": 3374,
+      "pk_bytes_mldsa65": 1985,
+      "classical_suf_cma": true,
+      "post_shor_suf_cma": true,
+      "pq_broken_suf_cma": true,
+      "key_reuse_non_separable": "Strong (bidirectional R <-> sig_PQ)"
+    }
+  ]
+}

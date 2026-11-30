@@ -1,0 +1,191 @@
+{
+  "symbolic_proofs": {
+    "scale_round_break_worst_case_error_at_log2t_plus_2": "1/8",
+    "plotkin_avid_difference_expression": "-2**(K - 1) + f + 1",
+    "plotkin_r10_break_condition": "2^K > 2f + 2  <=>  K > floor(log2(2f + 2))",
+    "plotkin_raptorq_break_condition": "K > 7 * H_HDPC + floor(log2(2f + 2))",
+    "all_symbolic_identities_verified": true
+  },
+  "experiment_o1_live_scale_round_break": {
+    "trials_per_config": 60,
+    "configs": [
+      {
+        "field": "NIST-P256-Scalar (256-bit prime)",
+        "field_bits": 256,
+        "threshold_t": 4,
+        "ind_cpa_leakage_bits_per_share": 4,
+        "ind_cpa_recovery_rate": 1.0,
+        "ind_cpa_max_circular_error": 0.0625,
+        "uniform_256b_leakage_bits_per_share": 6,
+        "uniform_256b_top2_msb_accuracy": 0.9833,
+        "uniform_256b_max_circular_error": 0.01931,
+        "leakage_fraction_of_256b_share": 0.0156
+      },
+      {
+        "field": "NIST-P256-Scalar (256-bit prime)",
+        "field_bits": 256,
+        "threshold_t": 8,
+        "ind_cpa_leakage_bits_per_share": 5,
+        "ind_cpa_recovery_rate": 1.0,
+        "ind_cpa_max_circular_error": 0.0625,
+        "uniform_256b_leakage_bits_per_share": 7,
+        "uniform_256b_top2_msb_accuracy": 0.95,
+        "uniform_256b_max_circular_error": 0.01393,
+        "leakage_fraction_of_256b_share": 0.0195
+      },
+      {
+        "field": "NIST-P256-Scalar (256-bit prime)",
+        "field_bits": 256,
+        "threshold_t": 16,
+        "ind_cpa_leakage_bits_per_share": 6,
+        "ind_cpa_recovery_rate": 1.0,
+        "ind_cpa_max_circular_error": 0.0625,
+        "uniform_256b_leakage_bits_per_share": 8,
+        "uniform_256b_top2_msb_accuracy": 0.9833,
+        "uniform_256b_max_circular_error": 0.01131,
+        "leakage_fraction_of_256b_share": 0.0234
+      },
+      {
+        "field": "NIST-P256-Scalar (256-bit prime)",
+        "field_bits": 256,
+        "threshold_t": 32,
+        "ind_cpa_leakage_bits_per_share": 7,
+        "ind_cpa_recovery_rate": 1.0,
+        "ind_cpa_max_circular_error": 0.03906,
+        "uniform_256b_leakage_bits_per_share": 9,
+        "uniform_256b_top2_msb_accuracy": 0.9833,
+        "uniform_256b_max_circular_error": 0.00723,
+        "leakage_fraction_of_256b_share": 0.0273
+      },
+      {
+        "field": "NIST-P256-Scalar (256-bit prime)",
+        "field_bits": 256,
+        "threshold_t": 64,
+        "ind_cpa_leakage_bits_per_share": 8,
+        "ind_cpa_recovery_rate": 1.0,
+        "ind_cpa_max_circular_error": 0.01953,
+        "uniform_256b_leakage_bits_per_share": 10,
+        "uniform_256b_top2_msb_accuracy": 1.0,
+        "uniform_256b_max_circular_error": 0.0058,
+        "leakage_fraction_of_256b_share": 0.0312
+      },
+      {
+        "field": "BLS12-381-Scalar (255-bit prime)",
+        "field_bits": 255,
+        "threshold_t": 4,
+        "ind_cpa_leakage_bits_per_share": 4,
+        "ind_cpa_recovery_rate": 1.0,
+        "ind_cpa_max_circular_error": 0.0625,
+        "uniform_256b_leakage_bits_per_share": 6,
+        "uniform_256b_top2_msb_accuracy": 0.9833,
+        "uniform_256b_max_circular_error": 0.02944,
+        "leakage_fraction_of_256b_share": 0.0157
+      },
+      {
+        "field": "BLS12-381-Scalar (255-bit prime)",
+        "field_bits": 255,
+        "threshold_t": 8,
+        "ind_cpa_leakage_bits_per_share": 5,
+        "ind_cpa_recovery_rate": 1.0,
+        "ind_cpa_max_circular_error": 0.0625,
+        "uniform_256b_leakage_bits_per_share": 7,
+        "uniform_256b_top2_msb_accuracy": 0.9833,
+        "uniform_256b_max_circular_error": 0.01381,
+        "leakage_fraction_of_256b_share": 0.0196
+      },
+      {
+        "field": "BLS12-381-Scalar (255-bit prime)",
+        "field_bits": 255,
+        "threshold_t": 16,
+        "ind_cpa_leakage_bits_per_share": 6,
+        "ind_cpa_recovery_rate": 1.0,
+        "ind_cpa_max_circular_error": 0.0625,
+        "uniform_256b_leakage_bits_per_share": 8,
+        "uniform_256b_top2_msb_accuracy": 0.9833,
+        "uniform_256b_max_circular_error": 0.01344,
+        "leakage_fraction_of_256b_share": 0.0235
+      },
+      {
+        "field": "BLS12-381-Scalar (255-bit prime)",
+        "field_bits": 255,
+        "threshold_t": 32,
+        "ind_cpa_leakage_bits_per_share": 7,
+        "ind_cpa_recovery_rate": 1.0,
+        "ind_cpa_max_circular_error": 0.03906,
+        "uniform_256b_leakage_bits_per_share": 9,
+        "uniform_256b_top2_msb_accuracy": 1.0,
+        "uniform_256b_max_circular_error": 0.00881,
+        "leakage_fraction_of_256b_share": 0.0275
+      },
+      {
+        "field": "BLS12-381-Scalar (255-bit prime)",
+        "field_bits": 255,
+        "threshold_t": 64,
+        "ind_cpa_leakage_bits_per_share": 8,
+        "ind_cpa_recovery_rate": 1.0,
+        "ind_cpa_max_circular_error": 0.02344,
+        "uniform_256b_leakage_bits_per_share": 10,
+        "uniform_256b_top2_msb_accuracy": 1.0,
+        "uniform_256b_max_circular_error": 0.00445,
+        "leakage_fraction_of_256b_share": 0.0314
+      }
+    ]
+  },
+  "theorem24b_shoup_plotkin_thresholds": [
+    {
+      "deployment": "Small Committee (n=31, f=10)",
+      "n_nodes": 31,
+      "f_byzantine": 10,
+      "rfc5053_r10_plotkin_break_K_gt": 4,
+      "rfc6330_H_hdpc": 10,
+      "rfc6330_raptorq_plotkin_break_K_gt": 74,
+      "mds_reed_solomon_vulnerable": false
+    },
+    {
+      "deployment": "BFT Consensus (n=100, f=33)",
+      "n_nodes": 100,
+      "f_byzantine": 33,
+      "rfc5053_r10_plotkin_break_K_gt": 6,
+      "rfc6330_H_hdpc": 10,
+      "rfc6330_raptorq_plotkin_break_K_gt": 76,
+      "mds_reed_solomon_vulnerable": false
+    },
+    {
+      "deployment": "Large Validator Set (n=301, f=100)",
+      "n_nodes": 301,
+      "f_byzantine": 100,
+      "rfc5053_r10_plotkin_break_K_gt": 7,
+      "rfc6330_H_hdpc": 11,
+      "rfc6330_raptorq_plotkin_break_K_gt": 84,
+      "mds_reed_solomon_vulnerable": false
+    },
+    {
+      "deployment": "Walrus-Scale AVID (n=1000, f=333)",
+      "n_nodes": 1000,
+      "f_byzantine": 333,
+      "rfc5053_r10_plotkin_break_K_gt": 9,
+      "rfc6330_H_hdpc": 13,
+      "rfc6330_raptorq_plotkin_break_K_gt": 100,
+      "mds_reed_solomon_vulnerable": false
+    },
+    {
+      "deployment": "Ethereum DAS-Scale (n=4096, f=1365)",
+      "n_nodes": 4096,
+      "f_byzantine": 1365,
+      "rfc5053_r10_plotkin_break_K_gt": 11,
+      "rfc6330_H_hdpc": 16,
+      "rfc6330_raptorq_plotkin_break_K_gt": 123,
+      "mds_reed_solomon_vulnerable": false
+    }
+  ],
+  "experiment_o2_live_plotkin_avid_break": {
+    "avid_params": "n=31, f=10, honest_subset=11, K=8 (Plotkin thresh=4)",
+    "trials": 25,
+    "fountain_lt_plotkin_breaks": 25,
+    "fountain_break_rate": 1.0,
+    "mean_max_vanishing_coords_in_2f_plus_1": 17.92,
+    "mean_adversarial_subset_rank": 7.0,
+    "mds_reed_solomon_breaks": 0,
+    "mds_reed_solomon_rank": 8
+  }
+}

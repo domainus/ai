@@ -1,0 +1,230 @@
+{
+  "exact_fwht_statevector_8_9_qubit": {
+    "cbc_mac_9q": {
+      "n_bits": 9,
+      "quantum_queries": 8,
+      "recovered_s": 269,
+      "num_distinct_outputs": 256,
+      "avg_fiber_size": 2.0,
+      "success": true,
+      "true_s": 269,
+      "exact_match": true
+    },
+    "pmac_8q": {
+      "n_bits": 8,
+      "quantum_queries": 8,
+      "recovered_s": 1,
+      "num_distinct_outputs": 102,
+      "avg_fiber_size": 2.51,
+      "success": true,
+      "true_s": 1,
+      "recovered_secret_L": true
+    },
+    "gcm_9q": {
+      "n_bits": 9,
+      "quantum_queries": 13,
+      "recovered_s": 436,
+      "num_distinct_outputs": 256,
+      "avg_fiber_size": 2.0,
+      "success": true,
+      "true_s": 436,
+      "exact_match": true
+    },
+    "hctr2_9q": {
+      "n_bits": 9,
+      "quantum_queries": 10,
+      "recovered_s": 411,
+      "num_distinct_outputs": 157,
+      "avg_fiber_size": 3.26,
+      "success": true,
+      "true_s": 411,
+      "exact_match": true
+    },
+    "all_verified": true
+  },
+  "fullwidth_128bit_q2_attacks": {
+    "trials_per_mode": 8,
+    "cbc_mac_aes128": {
+      "domain_bits": 129,
+      "mean_q2_queries": 129.62,
+      "universal_forgeries_verified": 8,
+      "success_rate": 1.0,
+      "verified": true
+    },
+    "pmac_aes128": {
+      "domain_bits": 128,
+      "mean_q2_queries": 128.88,
+      "exact_128b_mask_L_recovered": 8,
+      "success_rate": 1.0,
+      "verified": true
+    },
+    "gcm_aes128": {
+      "domain_bits": 129,
+      "mean_q2_queries": 129.0,
+      "exact_128b_ghash_H_recovered": 8,
+      "success_rate": 1.0,
+      "verified": true
+    },
+    "hctr2_aes128_polyval": {
+      "domain_bits": 129,
+      "passes": 2,
+      "mean_total_q2_queries": 257.62,
+      "exact_128b_polyval_H_recovered": 8,
+      "success_rate": 1.0,
+      "verified": true
+    },
+    "query_scaling_vs_n": [
+      {
+        "n_bits": 16,
+        "empirical_mean_queries": 16.92,
+        "empirical_std_queries": 2.33,
+        "theoretical_expected_queries": 16.61
+      },
+      {
+        "n_bits": 32,
+        "empirical_mean_queries": 32.84,
+        "empirical_std_queries": 1.85,
+        "theoretical_expected_queries": 32.61
+      },
+      {
+        "n_bits": 64,
+        "empirical_mean_queries": 64.92,
+        "empirical_std_queries": 1.76,
+        "theoretical_expected_queries": 64.61
+      },
+      {
+        "n_bits": 128,
+        "empirical_mean_queries": 128.76,
+        "empirical_std_queries": 1.9,
+        "theoretical_expected_queries": 128.61
+      }
+    ]
+  },
+  "distributed_simon_2026_1001": {
+    "n_bits": 128,
+    "paper": "Li-Zhen-Fan-Hao-Gao (ePrint 2026/1001)",
+    "partitions": [
+      {
+        "num_nodes_k": 1,
+        "input_qubits_per_node": 128,
+        "input_qubit_reduction_factor": 1.0,
+        "per_node_queries_mean": 130.0,
+        "per_node_queries_max": 130,
+        "total_queries_across_nodes": 130,
+        "global_rank": 127,
+        "exact_128b_period_recovered": true
+      },
+      {
+        "num_nodes_k": 2,
+        "input_qubits_per_node": 65,
+        "input_qubit_reduction_factor": 1.97,
+        "per_node_queries_mean": 64.0,
+        "per_node_queries_max": 64,
+        "total_queries_across_nodes": 128,
+        "global_rank": 127,
+        "exact_128b_period_recovered": true
+      },
+      {
+        "num_nodes_k": 4,
+        "input_qubits_per_node": 33,
+        "input_qubit_reduction_factor": 3.88,
+        "per_node_queries_mean": 32.0,
+        "per_node_queries_max": 33,
+        "total_queries_across_nodes": 128,
+        "global_rank": 127,
+        "exact_128b_period_recovered": true
+      },
+      {
+        "num_nodes_k": 8,
+        "input_qubits_per_node": 17,
+        "input_qubit_reduction_factor": 7.53,
+        "per_node_queries_mean": 17.9,
+        "per_node_queries_max": 21,
+        "total_queries_across_nodes": 143,
+        "global_rank": 127,
+        "exact_128b_period_recovered": true
+      }
+    ],
+    "all_verified": true
+  },
+  "q1_vs_q2_security_matrix": [
+    {
+      "mode": "CBC-MAC (AES-128)",
+      "block_bits": 128,
+      "key_bits": 128,
+      "q2_simon_log2_queries": 7.0,
+      "q1_offline_simon_log2_time": 64.0,
+      "q1_grover_key_log2": 64.0,
+      "q1_maxdepth64_key_log2": 64.0,
+      "q2_status": "BROKEN (O(n) universal forgery)",
+      "q1_status": "MARGINAL (64b Grover/collision)"
+    },
+    {
+      "mode": "PMAC (AES-128)",
+      "block_bits": 128,
+      "key_bits": 128,
+      "q2_simon_log2_queries": 7.0,
+      "q1_offline_simon_log2_time": 64.0,
+      "q1_grover_key_log2": 64.0,
+      "q1_maxdepth64_key_log2": 64.0,
+      "q2_status": "BROKEN (O(n) recovers secret mask L)",
+      "q1_status": "MARGINAL (64b Grover/collision)"
+    },
+    {
+      "mode": "AES-256-GCM (SP 800-38D)",
+      "block_bits": 128,
+      "key_bits": 256,
+      "q2_simon_log2_queries": 7.0,
+      "q1_offline_simon_log2_time": 64.0,
+      "q1_grover_key_log2": 128.0,
+      "q1_maxdepth64_key_log2": 192.0,
+      "q2_status": "BROKEN (O(n) recovers 128b GHASH key H)",
+      "q1_status": "BLOCK-LIMITED (128b Grover key, 64b block/48b IV)"
+    },
+    {
+      "mode": "HCTR2 / Acc128 (AES-256)",
+      "block_bits": 128,
+      "key_bits": 256,
+      "q2_simon_log2_queries": 8.0,
+      "q1_offline_simon_log2_time": 64.0,
+      "q1_grover_key_log2": 128.0,
+      "q1_maxdepth64_key_log2": 192.0,
+      "q2_status": "BROKEN (2*O(n) recovers 128b POLYVAL key H & breaks SPRP)",
+      "q1_status": "BLOCK-LIMITED (128b Grover key, 64b internal birthday)"
+    },
+    {
+      "mode": "CACH-CHCTR2 (BBBAcc, AES-256)",
+      "block_bits": 128,
+      "key_bits": 256,
+      "q2_simon_log2_queries": 8.0,
+      "q1_offline_simon_log2_time": 85.3,
+      "q1_grover_key_log2": 128.0,
+      "q1_maxdepth64_key_log2": 192.0,
+      "q2_status": "VULNERABLE IN Q2 (superposition exposes layer POLYVAL)",
+      "q1_status": "STRONG Q1 (85.3b BBB state, 128b Grover key & CMT-4)"
+    },
+    {
+      "mode": "Acc256 (HCTR2[Rijndael-256])",
+      "block_bits": 256,
+      "key_bits": 256,
+      "q2_simon_log2_queries": 9.0,
+      "q1_offline_simon_log2_time": 128.0,
+      "q1_grover_key_log2": 128.0,
+      "q1_maxdepth64_key_log2": 192.0,
+      "q2_status": "Q2-ONLY BREAK (requires unphysical superposition oracle)",
+      "q1_status": "POST-QUANTUM OPTIMAL (128b Q1 birthday & Grover, 192b MAXDEPTH=2^64)"
+    },
+    {
+      "mode": "RFC 10032 AEGIS-256 (256b tag)",
+      "block_bits": 128,
+      "key_bits": 256,
+      "q2_simon_log2_queries": 128.0,
+      "q1_offline_simon_log2_time": 128.0,
+      "q1_grover_key_log2": 128.0,
+      "q1_maxdepth64_key_log2": 192.0,
+      "q2_status": "NO KNOWN LINEAR Q2 PERIOD (768b nonlinear AES-round state)",
+      "q1_status": "POST-QUANTUM OPTIMAL (128b Q1 Grover & CMT-4, nonce-respecting)"
+    }
+  ],
+  "elapsed_ms": 11712.5
+}
