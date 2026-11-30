@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .card-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .card-sub {
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    font-family: var(--font-mono, monospace);
+  }
+  .bar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 190px 1fr 122px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+  }
+  @media (max-width: 560px) {
+    .bar-row {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+  }
+  .bar-label {
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .bar-label small {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+  .bar-track {
+    position: relative;
+    height: 20px;
+    background: var(--secondary);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 5px;
+  }
+  .bar-val {
+    text-align: right;
+    font-family: var(--font-mono, monospace);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 600px) {
+    .two-col {
+      grid-template-columns: 1fr;
+    }
+  }
+  svg.chart {
+    width: 100%;
+    height: 210px;
+    display: block;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .swatch {
+    width: 10px;
+    height: 3px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  .note-row {
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+<div class="stack">
+  <!-- PANEL 1: WATERFALL FLOOR LADDER -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">Bypassing the Moment Barrier: False-Positive Floor Exponents (BDGL &alpha;<sub>R</sub>=&radic;(4/3), &alpha;<sub>&tau;</sub>=c/2)</div>
+      <div class="card-sub">ML-KEM-512 (&beta;=400) &middot; Higher = Tighter Floor</div>
+    </div>
+    <div class="bar-list">
+      <div class="bar-row">
+        <div class="bar-label">Single-Monomial x<sup>15</sup><small>Theorem 5 baseline</small></div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%; background: var(--muted-foreground); opacity: 0.45;"></div></div>
+        <div class="bar-val">-1.464&beta; (-585.7b)</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Fixed-D Moment Ceiling<small>D&ge;16 fixed, &beta;&rarr;&infin; (Thm A)</small></div>
+        <div class="bar-track"><div class="bar-fill" style="width:53.9%; background: var(--chart-4);"></div></div>
+        <div class="bar-val">-0.789&beta; (-315.8b)</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Growing-D MS Plateau<small>600-digit D=24 at &beta;=400</small></div>
+        <div class="bar-track"><div class="bar-fill" style="width:52.3%; background: var(--warning);"></div></div>
+        <div class="bar-val">-0.766&beta; (-306.6b)</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Geom. Localization (Ball)<small>Thm 6 &middot; matches Ducas-Pulles</small></div>
+        <div class="bar-track"><div class="bar-fill" style="width:15.1%; background: var(--success);"></div></div>
+        <div class="bar-val"><b>-0.221&beta; (-88.3b)</b></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Gaussian-Dual Floor<small>Qu et al. / Bashiri (equal RMS)</small></div>
+        <div class="bar-track"><div class="bar-fill" style="width:11.2%; background: var(--chart-1);"></div></div>
+        <div class="bar-val"><b>-0.164&beta; (-65.4b)</b></div>
+      </div>
+    </div>
+    <div class="note-row">
+      Shorter bar = exponentially <b>larger</b> false-positive floor (2<sup>-&alpha;&beta;</sup>). Deterministic Geometric Localization bridges <b>+0.546&beta; (+218.3 bits on ML-KEM-512)</b> past the moment barrier to hit the exact Lambert-<i>W</i> Voronoi floor (-0.220719&beta;); Gaussian-weighted duals sit +22.9 bits higher (-0.163550&beta;).
+    </div>
+  </div>
+
+  <!-- PANEL 2: TWO-COLUMN SVGs -->
+  <div class="two-col">
+    <!-- LEFT SVG: TWO-REGIME MOMENT BARRIER -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Two-Regime Moment Barrier</div>
+        <div class="card-sub">600-digit MS<sub>D</sub>/&beta;</div>
+      </div>
+      <svg class="chart" viewBox="0 0 320 210" aria-label="Two-regime moment barrier">
+        <!-- Axes -->
+        <line x1="48" y1="16" x2="48" y2="176" stroke="var(--border)" stroke-width="1"/>
+        <line x1="48" y1="176" x2="306" y2="176" stroke="var(--border)" stroke-width="1"/>
+        <!-- Y ticks: -0.76 (y=24) to -0.80 (y=168), 36px per 0.01 -->
+        <g font-size="9.5" fill="var(--muted-foreground)" font-family="var(--font-mono, monospace)">
+          <line x1="48" y1="24" x2="306" y2="24" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/>
+          <text x="44" y="27" text-anchor="end">-0.76</text>
+          <line x1="48" y1="60" x2="306" y2="60" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/>
+          <text x="44" y="63" text-anchor="end">-0.77</text>
+          <line x1="48" y1="96" x2="306" y2="96" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/>
+          <text x="44" y="99" text-anchor="end">-0.78</text>
+          <line x1="48" y1="132" x2="306" y2="132" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/>
+          <text x="44" y="135" text-anchor="end">-0.79</text>
+          <line x1="48" y1="168" x2="306" y2="168" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/>
+          <text x="44" y="171" text-anchor="end">-0.80</text>
+        </g>
+        <!-- Asymptotic reference lines -->
+        <!-- Growing-D -0.768037 => y = 24 + 0.8037*36 = 52.9 -->
+        <line x1="48" y1="52.9" x2="306" y2="52.9" stroke="var(--warning)" stroke-width="1.2" stroke-dasharray="4,3"/>
+        <text x="303" y="48.5" text-anchor="end" font-size="8.8" fill="var(--warning)" font-family="var(--font-mono, monospace)">growing-D: -0.7680</text>
+        <!-- Fixed-D -0.789456 => y = 24 + 2.9456*36 = 130.0 -->
+        <line x1="48" y1="130.0" x2="306" y2="130.0" stroke="var(--destructive)" stroke-width="1.2" stroke-dasharray="4,3"/>
+        <text x="303" y="125.5" text-anchor="end" font-size="8.8" fill="var(--destructive)" font-family="var(--font-mono, monospace)">fixed-D: -0.7895</text>
+
+        <!-- X positions: beta=400 -> x=72, beta=1000 -> x=177, beta=2000 -> x=282 -->
+        <g font-size="9.5" fill="var(--muted-foreground)" font-family="var(--font-mono, monospace)">
+          <text x="72" y="192" text-anchor="middle">&beta;=400</text>
+          <text x="177" y="192" text-anchor="middle">&beta;=1000</text>
+          <text x="282" y="192" text-anchor="middle">&beta;=2000</text>
+        </g>
+
+        <!-- Curves: y(val) = 24 + ((-0.76 - val)/0.01)*36 -->
+        <!-- D=16: -0.798456 (162.4), -0.793717 (145.4), -0.791836 (138.6) -->
+        <polyline fill="none" stroke="var(--chart-2)" stroke-width="2" points="72,162.4 177,145.4 282,138.6"/>
+        <circle cx="72" cy="162.4" r="3" fill="var(--chart-2)"/>
+        <circle cx="177" cy="145.4" r="3" fill="var(--chart-2)"/>
+        <circle cx="282" cy="138.6" r="3" fill="var(--chart-2)"/>
+
+        <!-- D=18: -0.781788 (102.4), -0.790185 (132.7), -0.791429 (137.1) -->
+        <polyline fill="none" stroke="var(--chart-3)" stroke-width="2" points="72,102.4 177,132.7 282,137.1"/>
+        <circle cx="72" cy="102.4" r="3" fill="var(--chart-3)"/>
+        <circle cx="177" cy="132.7" r="3" fill="var(--chart-3)"/>
+        <circle cx="282" cy="137.1" r="3" fill="var(--chart-3)"/>
+
+        <!-- D=24: -0.766407 (47.1), -0.788908 (128.1), -0.791396 (137.0) -->
+        <polyline fill="none" stroke="var(--chart-1)" stroke-width="2.4" points="72,47.1 177,128.1 282,137.0"/>
+        <circle cx="72" cy="47.1" r="3.5" fill="var(--chart-1)"/>
+        <circle cx="177" cy="128.1" r="3.5" fill="var(--chart-1)"/>
+        <circle cx="282" cy="137.0" r="3.5" fill="var(--chart-1)"/>
+      </svg>
+      <div class="legend">
+        <span class="leg-item"><span class="swatch" style="background:var(--chart-1)"></span>D=24</span>
+        <span class="leg-item"><span class="swatch" style="background:var(--chart-3)"></span>D=18</span>
+        <span class="leg-item"><span class="swatch" style="background:var(--chart-2)"></span>D=16</span>
+      </div>
+    </div>
+
+    <!-- RIGHT SVG: REAL BKZ-10 ANNULAR VALIDATION -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">BKZ-10 q=3329</div>
+        <div class="card-sub">35 lattices (&beta;=8..20)</div>
+      </div>
+      <svg class="chart" viewBox="0 0 320 210" aria-label="BKZ-10 annular validation">
+        <!-- Axes -->
+        <line x1="44" y1="16" x2="44" y2="176" stroke="var(--border)" stroke-width="1"/>
+        <line x1="44" y1="176" x2="306" y2="176" stroke="var(--border)" stroke-width="1"/>
+        <!-- Y ticks: 1.00 (y=24) to 0.70 (y=168) => 48px per 0.10 -->
+        <g font-size="9.5" fill="var(--muted-foreground)" font-family="var(--font-mono, monospace)">
+          <line x1="44" y1="24" x2="306" y2="24" stroke="var(--border)" stroke-dasharray="3,3"/>
+          <text x="40" y="27" text-anchor="end">1.00</text>
+          <line x1="44" y1="72" x2="306" y2="72" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/>
+          <text x="40" y="75" text-anchor="end">0.90</text>
+          <line x1="44" y1="120" x2="306" y2="120" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/>
+          <text x="40" y="123" text-anchor="end">0.80</text>
+          <line x1="44" y1="168" x2="306" y2="168" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.6"/>
+          <text x="40" y="171" text-anchor="end">0.70</text>
+        </g>
+        <!-- X positions: beta 8,10,12,14,16,18,20 => x = 60 + i*38 -->
+        <g font-size="9.5" fill="var(--muted-foreground)" font-family="var(--font-mono, monospace)">
+          <text x="60" y="192" text-anchor="middle">8</text>
+          <text x="98" y="192" text-anchor="middle">10</text>
+          <text x="136" y="192" text-anchor="middle">12</text>
+          <text x="174" y="192" text-anchor="middle">14</text>
+          <text x="212" y="192" text-anchor="middle">16</text>
+          <text x="250" y="192" text-anchor="middle">18</text>
+          <text x="288" y="192" text-anchor="middle">20</text>
+        </g>
+        <text x="174" y="206" text-anchor="middle" font-size="9.5" fill="var(--muted-foreground)">BKZ Sublattice Dimension &beta;</text>
+
+        <!-- y(v) = 24 + (1.00 - v)*480 -->
+        <!-- Ann-Pred3: 0.942(51.8), 0.928(58.6), 0.879(82.1), 0.890(76.8), 0.933(56.2), 0.881(81.1), 0.883(80.2) -->
+        <polyline fill="none" stroke="var(--success)" stroke-width="2" stroke-dasharray="5,3"
+          points="60,51.8 98,58.6 136,82.1 174,76.8 212,56.2 250,81.1 288,80.2"/>
+        <circle cx="60" cy="51.8" r="2.8" fill="var(--success)"/>
+        <circle cx="98" cy="58.6" r="2.8" fill="var(--success)"/>
+        <circle cx="136" cy="82.1" r="2.8" fill="var(--success)"/>
+        <circle cx="174" cy="76.8" r="2.8" fill="var(--success)"/>
+        <circle cx="212" cy="56.2" r="2.8" fill="var(--success)"/>
+        <circle cx="250" cy="81.1" r="2.8" fill="var(--success)"/>
+        <circle cx="288" cy="80.2" r="2.8" fill="var(--success)"/>
+
+        <!-- Empirical T3/Cont: 0.977(35.0), 0.937(54.2), 0.880(81.6), 0.894(74.9), 0.872(85.4), 0.801(119.5), 0.802(119.0) -->
+        <polyline fill="none" stroke="var(--chart-1)" stroke-width="2.4"
+          points="60,35.0 98,54.2 136,81.6 174,74.9 212,85.4 250,119.5 288,119.0"/>
+        <circle cx="60" cy="35.0" r="3.4" fill="var(--chart-1)"/>
+        <circle cx="98" cy="54.2" r="3.4" fill="var(--chart-1)"/>
+        <circle cx="136" cy="81.6" r="3.4" fill="var(--chart-1)"/>
+        <circle cx="174" cy="74.9" r="3.4" fill="var(--chart-1)"/>
+        <circle cx="212" cy="85.4" r="3.4" fill="var(--chart-1)"/>
+        <circle cx="250" cy="119.5" r="3.4" fill="var(--chart-1)"/>
+        <circle cx="288" cy="119.0" r="3.4" fill="var(--chart-1)"/>
+      </svg>
+      <div class="legend">
+        <span class="leg-item"><span class="swatch" style="background:var(--chart-1)"></span><span>BKZ T<sub>3</sub><sup>Z</sup> / Cont</span></span>
+        <span class="leg-item"><span class="swatch" style="background:var(--success)"></span><span>Annular Bessel Pred (Thm E)</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

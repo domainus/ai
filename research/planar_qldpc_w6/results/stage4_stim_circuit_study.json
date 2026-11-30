@@ -1,0 +1,1592 @@
+{
+  "meta": {
+    "rounds": 4,
+    "schedule": "coord_rev/coord (12 CNOT layers: 6 Z + 6 X)",
+    "distance_method": "randomized_bposd_dem_logical_coset_search (R=4)",
+    "noise_model": "standard_uniform_circuit_level_depolarizing",
+    "decoder": "ldpc_BpLsdDecoder(minimum_sum, ms_scaling=0.625, max_iter=30, LSD_CS, lsd_order=2)",
+    "total_elapsed_sec": 485.46
+  },
+  "part1_circuit_distance": {
+    "Pub_Liang2025_88_6_6": {
+      "n": 88,
+      "k": 6,
+      "d_exact": 6,
+      "kd2_n": 2.4545,
+      "d_circ_Z_ub": 6,
+      "d_circ_X_ub": 6,
+      "layers": 12
+    },
+    "Pub_Liang2025_188_8_9": {
+      "n": 188,
+      "k": 8,
+      "d_exact": 9,
+      "kd2_n": 3.4468,
+      "d_circ_Z_ub": 10,
+      "d_circ_X_ub": 9,
+      "layers": 12
+    },
+    "Pub_Steffan2025_288_8_12": {
+      "n": 288,
+      "k": 8,
+      "d_exact": 12,
+      "kd2_n": 4.0,
+      "d_circ_Z_ub": 12,
+      "d_circ_X_ub": 13,
+      "layers": 12
+    },
+    "Fam1_3x4_k12_n120_k12_d6": {
+      "n": 120,
+      "k": 12,
+      "d_exact": 6,
+      "kd2_n": 3.6,
+      "d_circ_Z_ub": 6,
+      "d_circ_X_ub": 6,
+      "layers": 12
+    },
+    "Grafted_Fam1_3x4_k12_n117_k12_d6": {
+      "n": 117,
+      "k": 12,
+      "d_exact": 6,
+      "kd2_n": 3.6923,
+      "d_circ_Z_ub": 6,
+      "d_circ_X_ub": 6,
+      "layers": 12
+    },
+    "Fam1_3x4_k12_n192_k12_d8": {
+      "n": 192,
+      "k": 12,
+      "d_exact": 8,
+      "kd2_n": 4.0,
+      "d_circ_Z_ub": 7,
+      "d_circ_X_ub": 8,
+      "layers": 12
+    },
+    "Fam1_3x4_k12_n300_k12_d10": {
+      "n": 300,
+      "k": 12,
+      "d_exact": 10,
+      "kd2_n": 4.0,
+      "d_circ_Z_ub": 10,
+      "d_circ_X_ub": 10,
+      "layers": 12
+    },
+    "Grafted_Fam3_3x4_k10_n109_k10_d6": {
+      "n": 109,
+      "k": 10,
+      "d_exact": 6,
+      "kd2_n": 3.3028,
+      "d_circ_Z_ub": 6,
+      "d_circ_X_ub": 5,
+      "layers": 12
+    },
+    "Grafted_Fam3_3x4_k10_n175_k10_d8": {
+      "n": 175,
+      "k": 10,
+      "d_exact": 8,
+      "kd2_n": 3.6571,
+      "d_circ_Z_ub": 7,
+      "d_circ_X_ub": 8,
+      "layers": 12
+    },
+    "Grafted_Fam2_3x4_k10_n217_k10_d9": {
+      "n": 217,
+      "k": 10,
+      "d_exact": 9,
+      "kd2_n": 3.7327,
+      "d_circ_Z_ub": 9,
+      "d_circ_X_ub": 9,
+      "layers": 12
+    }
+  },
+  "threshold_sweep": {
+    "Pub_Liang2025_88_6_6": {
+      "Z": {
+        "0.0010": {
+          "shots": 800,
+          "fails": 4,
+          "ler_block": 0.005,
+          "ler_block_ci95": [
+            0.0019460690034415126,
+            0.012785018440177761
+          ],
+          "ler_per_round_per_logical": 0.0002088341004372607,
+          "ler_prpl_ci95": [
+            8.11619168610278e-05,
+            0.0005360000562845135
+          ],
+          "num_detectors": 330,
+          "num_dem_errors": 8000,
+          "elapsed_sec": 5.11
+        },
+        "0.0015": {
+          "shots": 600,
+          "fails": 14,
+          "ler_block": 0.023333333333333334,
+          "ler_block_ci95": [
+            0.01394915794810269,
+            0.03878233035162532
+          ],
+          "ler_per_round_per_logical": 0.0009832606837379965,
+          "ler_prpl_ci95": [
+            0.0005851354814961907,
+            0.0016467423121683256
+          ],
+          "num_detectors": 330,
+          "num_dem_errors": 8000,
+          "elapsed_sec": 5.35
+        },
+        "0.0020": {
+          "shots": 600,
+          "fails": 35,
+          "ler_block": 0.058333333333333334,
+          "ler_block_ci95": [
+            0.04223947455645402,
+            0.08004669467231494
+          ],
+          "ler_per_round_per_logical": 0.002501196950855711,
+          "ler_prpl_ci95": [
+            0.0017966135584046583,
+            0.003470313050633722
+          ],
+          "num_detectors": 330,
+          "num_dem_errors": 8000,
+          "elapsed_sec": 7.36
+        },
+        "0.0025": {
+          "shots": 500,
+          "fails": 51,
+          "ler_block": 0.102,
+          "ler_block_ci95": [
+            0.07843435210316954,
+            0.13163462290422606
+          ],
+          "ler_per_round_per_logical": 0.004472684731684495,
+          "ler_prpl_ci95": [
+            0.003397601052880006,
+            0.0058636873988080485
+          ],
+          "num_detectors": 330,
+          "num_dem_errors": 8000,
+          "elapsed_sec": 7.72
+        },
+        "0.0030": {
+          "shots": 400,
+          "fails": 77,
+          "ler_block": 0.1925,
+          "ler_block_ci95": [
+            0.156861025193276,
+            0.2339890358223164
+          ],
+          "ler_per_round_per_logical": 0.008869276506496937,
+          "ler_prpl_ci95": [
+            0.007084100172951691,
+            0.01104516574027814
+          ],
+          "num_detectors": 330,
+          "num_dem_errors": 8000,
+          "elapsed_sec": 8.46
+        },
+        "0.0035": {
+          "shots": 300,
+          "fails": 75,
+          "ler_block": 0.25,
+          "ler_block_ci95": [
+            0.20436988915825566,
+            0.3019515964540173
+          ],
+          "ler_per_round_per_logical": 0.011915198083993772,
+          "ler_prpl_ci95": [
+            0.009480642872351841,
+            0.014866175587123442
+          ],
+          "num_detectors": 330,
+          "num_dem_errors": 8000,
+          "elapsed_sec": 8.0
+        },
+        "0.0040": {
+          "shots": 250,
+          "fails": 76,
+          "ler_block": 0.304,
+          "ler_block_ci95": [
+            0.2503025409687237,
+            0.36362971243349046
+          ],
+          "ler_per_round_per_logical": 0.0149867972672868,
+          "ler_prpl_ci95": [
+            0.011931808857869153,
+            0.0186560585870279
+          ],
+          "num_detectors": 330,
+          "num_dem_errors": 8000,
+          "elapsed_sec": 9.26
+        }
+      },
+      "X": {
+        "0.0020": {
+          "shots": 400,
+          "fails": 29,
+          "ler_block": 0.0725,
+          "ler_block_ci95": [
+            0.05095051840227673,
+            0.10218249325354675
+          ],
+          "ler_per_round_per_logical": 0.0031310249400384738,
+          "ler_prpl_ci95": [
+            0.002176558726440958,
+            0.0044811152584243175
+          ],
+          "num_detectors": 326,
+          "num_dem_errors": 7999,
+          "elapsed_sec": 4.87
+        }
+      }
+    },
+    "Pub_Liang2025_188_8_9": {
+      "Z": {
+        "0.0010": {
+          "shots": 800,
+          "fails": 0,
+          "ler_block": 0.0,
+          "ler_block_ci95": [
+            4.336808689942018e-19,
+            0.004778876205676033
+          ],
+          "ler_per_round_per_logical": 0.0,
+          "ler_prpl_ci95": [
+            0.0,
+            0.00014968665661263536
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 18966,
+          "elapsed_sec": 17.34
+        },
+        "0.0015": {
+          "shots": 600,
+          "fails": 3,
+          "ler_block": 0.005,
+          "ler_block_ci95": [
+            0.001701877658278013,
+            0.014596206345285693
+          ],
+          "ler_per_round_per_logical": 0.00015662966427887337,
+          "ler_prpl_ci95": [
+            5.322756765213654e-05,
+            0.0004593875434958372
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 18966,
+          "elapsed_sec": 19.68
+        },
+        "0.0020": {
+          "shots": 600,
+          "fails": 9,
+          "ler_block": 0.015,
+          "ler_block_ci95": [
+            0.007911242967693504,
+            0.028259607015596187
+          ],
+          "ler_per_round_per_logical": 0.0004721896649181323,
+          "ler_prpl_ci95": [
+            0.0002481786637320571,
+            0.0008954299756748219
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 18966,
+          "elapsed_sec": 30.18
+        },
+        "0.0025": {
+          "shots": 500,
+          "fails": 28,
+          "ler_block": 0.056,
+          "ler_block_ci95": [
+            0.03902562068315149,
+            0.0797447936467069
+          ],
+          "ler_per_round_per_logical": 0.0017992891111704434,
+          "ler_prpl_ci95": [
+            0.0012432119087207871,
+            0.002593638480010596
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 18966,
+          "elapsed_sec": 44.95
+        },
+        "0.0030": {
+          "shots": 400,
+          "fails": 50,
+          "ler_block": 0.125,
+          "ler_block_ci95": [
+            0.09611512323676381,
+            0.1610190975139586
+          ],
+          "ler_per_round_per_logical": 0.004164161753347662,
+          "ler_prpl_ci95": [
+            0.0031529338880647018,
+            0.0054714559793304085
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 18966,
+          "elapsed_sec": 60.04
+        },
+        "0.0035": {
+          "shots": 300,
+          "fails": 71,
+          "ler_block": 0.23666666666666666,
+          "ler_block_ci95": [
+            0.19208870391653038,
+            0.28790326092839713
+          ],
+          "ler_per_round_per_logical": 0.008403878041684298,
+          "ler_prpl_ci95": [
+            0.006643552392077812,
+            0.010554577498204876
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 18966,
+          "elapsed_sec": 63.12
+        },
+        "0.0040": {
+          "shots": 250,
+          "fails": 63,
+          "ler_block": 0.252,
+          "ler_block_ci95": [
+            0.2022119351253892,
+            0.3092941814243512
+          ],
+          "ler_per_round_per_logical": 0.009032469339623428,
+          "ler_prpl_ci95": [
+            0.007034897803481321,
+            0.01149718631920793
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 18966,
+          "elapsed_sec": 72.24
+        }
+      },
+      "X": {
+        "0.0020": {
+          "shots": 400,
+          "fails": 4,
+          "ler_block": 0.01,
+          "ler_block_ci95": [
+            0.003895483794990993,
+            0.025426564652619582
+          ],
+          "ler_per_round_per_logical": 0.0003140236796617124,
+          "ler_prpl_ci95": [
+            0.00012196415408416428,
+            0.0008045326250675222
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 19039,
+          "elapsed_sec": 21.91
+        }
+      }
+    },
+    "Pub_Steffan2025_288_8_12": {
+      "Z": {
+        "0.0010": {
+          "shots": 400,
+          "fails": 0,
+          "ler_block": 0.0,
+          "ler_block_ci95": [
+            8.673617379884035e-19,
+            0.009512294334296508
+          ],
+          "ler_per_round_per_logical": 0.0,
+          "ler_prpl_ci95": [
+            0.0,
+            0.00029863743556246547
+          ],
+          "num_detectors": 1120,
+          "num_dem_errors": 30868,
+          "elapsed_sec": 16.72
+        },
+        "0.0015": {
+          "shots": 300,
+          "fails": 1,
+          "ler_block": 0.0033333333333333335,
+          "ler_block_ci95": [
+            0.0005886577218511581,
+            0.018636693694531237
+          ],
+          "ler_per_round_per_logical": 0.00010433522124952965,
+          "ler_prpl_ci95": [
+            1.840080097914587e-05,
+            0.0005877192615149074
+          ],
+          "num_detectors": 1120,
+          "num_dem_errors": 30868,
+          "elapsed_sec": 21.85
+        },
+        "0.0020": {
+          "shots": 300,
+          "fails": 3,
+          "ler_block": 0.01,
+          "ler_block_ci95": [
+            0.003406618437715286,
+            0.02898349336233983
+          ],
+          "ler_per_round_per_logical": 0.0003140236796617124,
+          "ler_prpl_ci95": [
+            0.00010663288224932455,
+            0.000918696839683486
+          ],
+          "num_detectors": 1120,
+          "num_dem_errors": 30868,
+          "elapsed_sec": 40.49
+        },
+        "0.0025": {
+          "shots": 250,
+          "fails": 9,
+          "ler_block": 0.036,
+          "ler_block_ci95": [
+            0.019053279530003277,
+            0.06699042240176928
+          ],
+          "ler_per_round_per_logical": 0.0011450933912476868,
+          "ler_prpl_ci95": [
+            0.0006009797248992532,
+            0.0021645231840936585
+          ],
+          "num_detectors": 1120,
+          "num_dem_errors": 30868,
+          "elapsed_sec": 70.89
+        },
+        "0.0030": {
+          "shots": 200,
+          "fails": 21,
+          "ler_block": 0.105,
+          "ler_block_ci95": [
+            0.06970748792681017,
+            0.1551803199112304
+          ],
+          "ler_per_round_per_logical": 0.003460609512505486,
+          "ler_prpl_ci95": [
+            0.002255459282457406,
+            0.005255891424825965
+          ],
+          "num_detectors": 1120,
+          "num_dem_errors": 30868,
+          "elapsed_sec": 101.08
+        },
+        "0.0035": {
+          "shots": 200,
+          "fails": 41,
+          "ler_block": 0.205,
+          "ler_block_ci95": [
+            0.15486176203836208,
+            0.26625698052422514
+          ],
+          "ler_per_round_per_logical": 0.0071435242499312546,
+          "ler_prpl_ci95": [
+            0.005244171996996672,
+            0.009628237006954143
+          ],
+          "num_detectors": 1120,
+          "num_dem_errors": 30868,
+          "elapsed_sec": 129.61
+        },
+        "0.0040": {
+          "shots": 200,
+          "fails": 62,
+          "ler_block": 0.31,
+          "ler_block_ci95": [
+            0.2499894483607809,
+            0.37717177566258037
+          ],
+          "ler_per_round_per_logical": 0.011528768561132607,
+          "ler_prpl_ci95": [
+            0.008949339244390675,
+            0.01468746261416587
+          ],
+          "num_detectors": 1120,
+          "num_dem_errors": 30868,
+          "elapsed_sec": 184.98
+        }
+      },
+      "X": {
+        "0.0020": {
+          "shots": 300,
+          "fails": 6,
+          "ler_block": 0.02,
+          "ler_block_ci95": [
+            0.009197631557703617,
+            0.042939620817860576
+          ],
+          "ler_per_round_per_logical": 0.0006311353539149023,
+          "ler_prpl_ci95": [
+            0.00028871428074261907,
+            0.0013705848075145077
+          ],
+          "num_detectors": 1120,
+          "num_dem_errors": 30892,
+          "elapsed_sec": 49.35
+        }
+      }
+    },
+    "Fam1_3x4_k12_n120_k12_d6": {
+      "Z": {
+        "0.0010": {
+          "shots": 800,
+          "fails": 11,
+          "ler_block": 0.01375,
+          "ler_block_ci95": [
+            0.007694841042769546,
+            0.024452616067250396
+          ],
+          "ler_per_round_per_logical": 0.00028840437891863857,
+          "ler_prpl_ci95": [
+            0.00016091619922442568,
+            0.0005156283951102125
+          ],
+          "num_detectors": 436,
+          "num_dem_errors": 9800,
+          "elapsed_sec": 6.46
+        },
+        "0.0015": {
+          "shots": 600,
+          "fails": 31,
+          "ler_block": 0.051666666666666666,
+          "ler_block_ci95": [
+            0.036634743907307504,
+            0.0724029146683108
+          ],
+          "ler_per_round_per_logical": 0.0011045816061694413,
+          "ler_prpl_ci95": [
+            0.0007772529756362445,
+            0.0015645626222601239
+          ],
+          "num_detectors": 436,
+          "num_dem_errors": 9800,
+          "elapsed_sec": 6.31
+        },
+        "0.0020": {
+          "shots": 600,
+          "fails": 56,
+          "ler_block": 0.09333333333333334,
+          "ler_block_ci95": [
+            0.0725744549642851,
+            0.1192663951935248
+          ],
+          "ler_per_round_per_logical": 0.00203917655619823,
+          "ler_prpl_ci95": [
+            0.0015684096458795649,
+            0.0026423378005946407
+          ],
+          "num_detectors": 436,
+          "num_dem_errors": 9800,
+          "elapsed_sec": 8.83
+        },
+        "0.0025": {
+          "shots": 500,
+          "fails": 80,
+          "ler_block": 0.16,
+          "ler_block_ci95": [
+            0.13047637235016407,
+            0.19470817916369149
+          ],
+          "ler_per_round_per_logical": 0.003625773184839809,
+          "ler_prpl_ci95": [
+            0.0029084657719581353,
+            0.004501308541589144
+          ],
+          "num_detectors": 436,
+          "num_dem_errors": 9800,
+          "elapsed_sec": 9.8
+        },
+        "0.0030": {
+          "shots": 400,
+          "fails": 114,
+          "ler_block": 0.285,
+          "ler_block_ci95": [
+            0.24297076989988833,
+            0.33111951666385914
+          ],
+          "ler_per_round_per_logical": 0.006964648970317455,
+          "ler_prpl_ci95": [
+            0.0057822475259626804,
+            0.008343123934607455
+          ],
+          "num_detectors": 436,
+          "num_dem_errors": 9800,
+          "elapsed_sec": 10.14
+        },
+        "0.0035": {
+          "shots": 300,
+          "fails": 105,
+          "ler_block": 0.35,
+          "ler_block_ci95": [
+            0.29823200252235404,
+            0.4055608888450096
+          ],
+          "ler_per_round_per_logical": 0.008934492173183983,
+          "ler_prpl_ci95": [
+            0.007351023447032534,
+            0.010777687276562364
+          ],
+          "num_detectors": 436,
+          "num_dem_errors": 9800,
+          "elapsed_sec": 11.1
+        },
+        "0.0040": {
+          "shots": 250,
+          "fails": 117,
+          "ler_block": 0.468,
+          "ler_block_ci95": [
+            0.40709971631994324,
+            0.5298688148477652
+          ],
+          "ler_per_round_per_logical": 0.013062102786100649,
+          "ler_prpl_ci95": [
+            0.010831105105524985,
+            0.01560084911738735
+          ],
+          "num_detectors": 436,
+          "num_dem_errors": 9800,
+          "elapsed_sec": 10.74
+        }
+      },
+      "X": {
+        "0.0020": {
+          "shots": 400,
+          "fails": 75,
+          "ler_block": 0.1875,
+          "ler_block_ci95": [
+            0.15228915456130324,
+            0.2286560293976321
+          ],
+          "ler_per_round_per_logical": 0.004316477216512071,
+          "ler_prpl_ci95": [
+            0.003436076578837377,
+            0.005394167059294186
+          ],
+          "num_detectors": 428,
+          "num_dem_errors": 9850,
+          "elapsed_sec": 5.35
+        }
+      }
+    },
+    "Grafted_Fam1_3x4_k12_n117_k12_d6": {
+      "Z": {
+        "0.0010": {
+          "shots": 800,
+          "fails": 9,
+          "ler_block": 0.01125,
+          "ler_block_ci95": [
+            0.0059297687461997645,
+            0.021241582744848563
+          ],
+          "ler_per_round_per_logical": 0.0002356755554078216,
+          "ler_prpl_ci95": [
+            0.00012389689990788266,
+            0.0004472006365745518
+          ],
+          "num_detectors": 423,
+          "num_dem_errors": 9550,
+          "elapsed_sec": 6.29
+        },
+        "0.0015": {
+          "shots": 600,
+          "fails": 28,
+          "ler_block": 0.04666666666666667,
+          "ler_block_ci95": [
+            0.03248188567095377,
+            0.06661938991480156
+          ],
+          "ler_per_round_per_logical": 0.0009951433460387848,
+          "ler_prpl_ci95": [
+            0.0006877036615499099,
+            0.0014352652516220754
+          ],
+          "num_detectors": 423,
+          "num_dem_errors": 9550,
+          "elapsed_sec": 6.24
+        },
+        "0.0020": {
+          "shots": 600,
+          "fails": 53,
+          "ler_block": 0.08833333333333333,
+          "ler_block_ci95": [
+            0.06816693228172024,
+            0.11373753488622668
+          ],
+          "ler_per_round_per_logical": 0.0019248295681969507,
+          "ler_prpl_ci95": [
+            0.0014697853108009973,
+            0.0025123000500421044
+          ],
+          "num_detectors": 423,
+          "num_dem_errors": 9550,
+          "elapsed_sec": 7.93
+        },
+        "0.0025": {
+          "shots": 500,
+          "fails": 90,
+          "ler_block": 0.18,
+          "ler_block_ci95": [
+            0.148804907912759,
+            0.21607466998263444
+          ],
+          "ler_per_round_per_logical": 0.004125859713758673,
+          "ler_prpl_ci95": [
+            0.0033509132475204595,
+            0.005058858685563217
+          ],
+          "num_detectors": 423,
+          "num_dem_errors": 9550,
+          "elapsed_sec": 9.73
+        },
+        "0.0030": {
+          "shots": 400,
+          "fails": 94,
+          "ler_block": 0.235,
+          "ler_block_ci95": [
+            0.1960909748126292,
+            0.278950541184548
+          ],
+          "ler_per_round_per_logical": 0.005565277917511935,
+          "ler_prpl_ci95": [
+            0.00453695115465802,
+            0.006790331354026957
+          ],
+          "num_detectors": 423,
+          "num_dem_errors": 9550,
+          "elapsed_sec": 9.53
+        },
+        "0.0035": {
+          "shots": 300,
+          "fails": 109,
+          "ler_block": 0.36333333333333334,
+          "ler_block_ci95": [
+            0.3109540370105783,
+            0.4191683751241309
+          ],
+          "ler_per_round_per_logical": 0.009362336318399667,
+          "ler_prpl_ci95": [
+            0.007729292956402123,
+            0.01125481790328231
+          ],
+          "num_detectors": 423,
+          "num_dem_errors": 9550,
+          "elapsed_sec": 10.52
+        },
+        "0.0040": {
+          "shots": 250,
+          "fails": 121,
+          "ler_block": 0.484,
+          "ler_block_ci95": [
+            0.4227644183135957,
+            0.5457198472702585
+          ],
+          "ler_per_round_per_logical": 0.01368977498384727,
+          "ler_prpl_ci95": [
+            0.011382737645258434,
+            0.016303985708905233
+          ],
+          "num_detectors": 423,
+          "num_dem_errors": 9550,
+          "elapsed_sec": 10.2
+        }
+      },
+      "X": {
+        "0.0020": {
+          "shots": 400,
+          "fails": 63,
+          "ler_block": 0.1575,
+          "ler_block_ci95": [
+            0.1250811291822658,
+            0.19643479243672732
+          ],
+          "ler_per_round_per_logical": 0.0035640838705468525,
+          "ler_prpl_ci95": [
+            0.0027799644721895334,
+            0.004545822634873464
+          ],
+          "num_detectors": 417,
+          "num_dem_errors": 9583,
+          "elapsed_sec": 5.4
+        }
+      }
+    },
+    "Fam1_3x4_k12_n192_k12_d8": {
+      "Z": {
+        "0.0010": {
+          "shots": 800,
+          "fails": 7,
+          "ler_block": 0.00875,
+          "ler_block_ci95": [
+            0.00424484119867202,
+            0.01795040467340469
+          ],
+          "ler_per_round_per_logical": 0.00018307711502840718,
+          "ler_prpl_ci95": [
+            8.861849219088391e-05,
+            0.0003772927133857129
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 17838,
+          "elapsed_sec": 16.04
+        },
+        "0.0015": {
+          "shots": 600,
+          "fails": 14,
+          "ler_block": 0.023333333333333334,
+          "ler_block_ci95": [
+            0.01394915794810269,
+            0.03878233035162532
+          ],
+          "ler_per_round_per_logical": 0.0004917512515156819,
+          "ler_prpl_ci95": [
+            0.0002926105512154331,
+            0.000823710405500222
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 17838,
+          "elapsed_sec": 20.47
+        },
+        "0.0020": {
+          "shots": 600,
+          "fails": 30,
+          "ler_block": 0.05,
+          "ler_block_ci95": [
+            0.03524526778459468,
+            0.07048026312773596
+          ],
+          "ler_per_round_per_logical": 0.0010680395390793018,
+          "ler_prpl_ci95": [
+            0.0007472492837492517,
+            0.0015214921509791868
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 17838,
+          "elapsed_sec": 27.04
+        },
+        "0.0025": {
+          "shots": 500,
+          "fails": 49,
+          "ler_block": 0.098,
+          "ler_block_ci95": [
+            0.07492391886460623,
+            0.12720605086648182
+          ],
+          "ler_per_round_per_logical": 0.0021464588662253314,
+          "ler_prpl_ci95": [
+            0.0016211697942706271,
+            0.002830481969115506
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 17838,
+          "elapsed_sec": 37.33
+        },
+        "0.0030": {
+          "shots": 400,
+          "fails": 95,
+          "ler_block": 0.2375,
+          "ler_block_ci95": [
+            0.19841751180740802,
+            0.2815764427180976
+          ],
+          "ler_per_round_per_logical": 0.005633090363185822,
+          "ler_prpl_ci95": [
+            0.0045970551086527145,
+            0.0068658212074907965
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 17838,
+          "elapsed_sec": 46.33
+        },
+        "0.0035": {
+          "shots": 300,
+          "fails": 92,
+          "ler_block": 0.30666666666666664,
+          "ler_block_ci95": [
+            0.2572057600770161,
+            0.3610161887964749
+          ],
+          "ler_per_round_per_logical": 0.007601056307089071,
+          "ler_prpl_ci95": [
+            0.006175357864728892,
+            0.00928735692282645
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 17838,
+          "elapsed_sec": 48.63
+        },
+        "0.0040": {
+          "shots": 250,
+          "fails": 133,
+          "ler_block": 0.532,
+          "ler_block_ci95": [
+            0.4701311851522348,
+            0.5929002836800568
+          ],
+          "ler_per_round_per_logical": 0.015694023771799848,
+          "ler_prpl_ci95": [
+            0.013144632686957647,
+            0.018548672759473916
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 17838,
+          "elapsed_sec": 61.78
+        }
+      },
+      "X": {
+        "0.0020": {
+          "shots": 400,
+          "fails": 14,
+          "ler_block": 0.035,
+          "ler_block_ci95": [
+            0.02096129419797776,
+            0.057885139532918004
+          ],
+          "ler_per_round_per_logical": 0.0007419574808886775,
+          "ler_prpl_ci95": [
+            0.0004412380669622795,
+            0.0012414803765653515
+          ],
+          "num_detectors": 720,
+          "num_dem_errors": 17854,
+          "elapsed_sec": 17.17
+        }
+      }
+    },
+    "Fam1_3x4_k12_n300_k12_d10": {
+      "Z": {
+        "0.0010": {
+          "shots": 400,
+          "fails": 0,
+          "ler_block": 0.0,
+          "ler_block_ci95": [
+            8.673617379884035e-19,
+            0.009512294334296508
+          ],
+          "ler_per_round_per_logical": 0.0,
+          "ler_prpl_ci95": [
+            0.0,
+            0.00019910153439239853
+          ],
+          "num_detectors": 1152,
+          "num_dem_errors": 30436,
+          "elapsed_sec": 17.9
+        },
+        "0.0015": {
+          "shots": 300,
+          "fails": 1,
+          "ler_block": 0.0033333333333333335,
+          "ler_block_ci95": [
+            0.0005886577218511581,
+            0.018636693694531237
+          ],
+          "ler_per_round_per_logical": 6.955802376007458e-05,
+          "ler_prpl_ci95": [
+            1.2267238274188408e-05,
+            0.00039185123036400427
+          ],
+          "num_detectors": 1152,
+          "num_dem_errors": 30436,
+          "elapsed_sec": 22.54
+        },
+        "0.0020": {
+          "shots": 300,
+          "fails": 5,
+          "ler_block": 0.016666666666666666,
+          "ler_block_ci95": [
+            0.00713947735063333,
+            0.0384153948330945
+          ],
+          "ler_per_round_per_logical": 0.0003500870034968129,
+          "ler_prpl_ci95": [
+            0.00014926147142158008,
+            0.0008157655183077539
+          ],
+          "num_detectors": 1152,
+          "num_dem_errors": 30436,
+          "elapsed_sec": 39.13
+        },
+        "0.0025": {
+          "shots": 250,
+          "fails": 12,
+          "ler_block": 0.048,
+          "ler_block_ci95": [
+            0.02766820153069461,
+            0.08201230121318728
+          ],
+          "ler_per_round_per_logical": 0.001024271829110024,
+          "ler_prpl_ci95": [
+            0.0005843745266707057,
+            0.001781147047893783
+          ],
+          "num_detectors": 1152,
+          "num_dem_errors": 30436,
+          "elapsed_sec": 58.41
+        },
+        "0.0030": {
+          "shots": 200,
+          "fails": 28,
+          "ler_block": 0.14,
+          "ler_block_ci95": [
+            0.09866982633455634,
+            0.1948988086570756
+          ],
+          "ler_per_round_per_logical": 0.0031372121695090183,
+          "ler_prpl_ci95": [
+            0.002161902133543947,
+            0.004506218599327316
+          ],
+          "num_detectors": 1152,
+          "num_dem_errors": 30436,
+          "elapsed_sec": 86.99
+        },
+        "0.0035": {
+          "shots": 200,
+          "fails": 51,
+          "ler_block": 0.255,
+          "ler_block_ci95": [
+            0.1996049517203135,
+            0.3196292582045472
+          ],
+          "ler_per_round_per_logical": 0.0061139636214841975,
+          "ler_prpl_ci95": [
+            0.004627797402768863,
+            0.007991179001564874
+          ],
+          "num_detectors": 1152,
+          "num_dem_errors": 30436,
+          "elapsed_sec": 121.66
+        },
+        "0.0040": {
+          "shots": 200,
+          "fails": 78,
+          "ler_block": 0.39,
+          "ler_block_ci95": [
+            0.3250834313746962,
+            0.4590625404283025
+          ],
+          "ler_per_round_per_logical": 0.010244998822095952,
+          "ler_prpl_ci95": [
+            0.008157507924816398,
+            0.012719489908555315
+          ],
+          "num_detectors": 1152,
+          "num_dem_errors": 30436,
+          "elapsed_sec": 162.92
+        }
+      },
+      "X": {
+        "0.0020": {
+          "shots": 300,
+          "fails": 3,
+          "ler_block": 0.01,
+          "ler_block_ci95": [
+            0.003406618437715286,
+            0.02898349336233983
+          ],
+          "ler_per_round_per_logical": 0.00020936007806748869,
+          "ler_prpl_ci95": [
+            7.1089851622963e-05,
+            0.0006125583763093578
+          ],
+          "num_detectors": 1152,
+          "num_dem_errors": 30464,
+          "elapsed_sec": 38.45
+        }
+      }
+    },
+    "Grafted_Fam3_3x4_k10_n109_k10_d6": {
+      "Z": {
+        "0.0010": {
+          "shots": 800,
+          "fails": 9,
+          "ler_block": 0.01125,
+          "ler_block_ci95": [
+            0.0059297687461997645,
+            0.021241582744848563
+          ],
+          "ler_per_round_per_logical": 0.00028280400091440505,
+          "ler_prpl_ci95": [
+            0.00014867443777555334,
+            0.0005366167624177853
+          ],
+          "num_detectors": 401,
+          "num_dem_errors": 9186,
+          "elapsed_sec": 6.67
+        },
+        "0.0015": {
+          "shots": 600,
+          "fails": 18,
+          "ler_block": 0.03,
+          "ler_block_ci95": [
+            0.01905925662590196,
+            0.046920742326976704
+          ],
+          "ler_per_round_per_logical": 0.000761190334657047,
+          "ler_prpl_ci95": [
+            0.0004809649379874381,
+            0.0012007088787433506
+          ],
+          "num_detectors": 401,
+          "num_dem_errors": 9186,
+          "elapsed_sec": 6.5
+        },
+        "0.0020": {
+          "shots": 600,
+          "fails": 42,
+          "ler_block": 0.07,
+          "ler_block_ci95": [
+            0.05220190369433854,
+            0.09326915917744409
+          ],
+          "ler_per_round_per_logical": 0.0018126225327605994,
+          "ler_prpl_ci95": [
+            0.0013394465893401541,
+            0.002444747488978938
+          ],
+          "num_detectors": 401,
+          "num_dem_errors": 9186,
+          "elapsed_sec": 8.83
+        },
+        "0.0025": {
+          "shots": 500,
+          "fails": 67,
+          "ler_block": 0.134,
+          "ler_block_ci95": [
+            0.10691500187152081,
+            0.16666601534633546
+          ],
+          "ler_per_round_per_logical": 0.003590298669954306,
+          "ler_prpl_ci95": [
+            0.0028228462547015276,
+            0.004547647374496089
+          ],
+          "num_detectors": 401,
+          "num_dem_errors": 9186,
+          "elapsed_sec": 9.4
+        },
+        "0.0030": {
+          "shots": 400,
+          "fails": 84,
+          "ler_block": 0.21,
+          "ler_block_ci95": [
+            0.1729377251738417,
+            0.25257940554005026
+          ],
+          "ler_per_round_per_logical": 0.005875728328702201,
+          "ler_prpl_ci95": [
+            0.00473563347843009,
+            0.007251758374022255
+          ],
+          "num_detectors": 401,
+          "num_dem_errors": 9186,
+          "elapsed_sec": 10.0
+        },
+        "0.0035": {
+          "shots": 300,
+          "fails": 88,
+          "ler_block": 0.29333333333333333,
+          "ler_block_ci95": [
+            0.24468634082804494,
+            0.34720608727810065
+          ],
+          "ler_per_round_per_logical": 0.008642343379864026,
+          "ler_prpl_ci95": [
+            0.006991002781331357,
+            0.010605703694219315
+          ],
+          "num_detectors": 401,
+          "num_dem_errors": 9186,
+          "elapsed_sec": 10.41
+        },
+        "0.0040": {
+          "shots": 250,
+          "fails": 87,
+          "ler_block": 0.348,
+          "ler_block_ci95": [
+            0.29165747573175427,
+            0.40894304731486075
+          ],
+          "ler_per_round_per_logical": 0.010635803500009255,
+          "ler_prpl_ci95": [
+            0.00858363619110003,
+            0.013060040286319352
+          ],
+          "num_detectors": 401,
+          "num_dem_errors": 9186,
+          "elapsed_sec": 10.65
+        }
+      },
+      "X": {
+        "0.0020": {
+          "shots": 400,
+          "fails": 67,
+          "ler_block": 0.1675,
+          "ler_block_ci95": [
+            0.1341055740674824,
+            0.2072201016648248
+          ],
+          "ler_per_round_per_logical": 0.004572565273636586,
+          "ler_prpl_ci95": [
+            0.0035933356583320863,
+            0.005788423435582946
+          ],
+          "num_detectors": 391,
+          "num_dem_errors": 9273,
+          "elapsed_sec": 5.4
+        }
+      }
+    },
+    "Grafted_Fam3_3x4_k10_n175_k10_d8": {
+      "Z": {
+        "0.0010": {
+          "shots": 800,
+          "fails": 0,
+          "ler_block": 0.0,
+          "ler_block_ci95": [
+            4.336808689942018e-19,
+            0.004778876205676033
+          ],
+          "ler_per_round_per_logical": 0.0,
+          "ler_prpl_ci95": [
+            0.0,
+            0.00011975111788509185
+          ],
+          "num_detectors": 665,
+          "num_dem_errors": 16712,
+          "elapsed_sec": 15.01
+        },
+        "0.0015": {
+          "shots": 600,
+          "fails": 4,
+          "ler_block": 0.006666666666666667,
+          "ler_block_ci95": [
+            0.0025955012515148637,
+            0.017014710415336507
+          ],
+          "ler_per_round_per_logical": 0.00016721072249847868,
+          "ler_prpl_ci95": [
+            6.496977448688934e-05,
+            0.0004289360747117277
+          ],
+          "num_detectors": 665,
+          "num_dem_errors": 16712,
+          "elapsed_sec": 16.41
+        },
+        "0.0020": {
+          "shots": 600,
+          "fails": 16,
+          "ler_block": 0.02666666666666667,
+          "ler_block_ci95": [
+            0.01647980981438986,
+            0.042875933811913486
+          ],
+          "ler_per_round_per_logical": 0.0006754885645071651,
+          "ler_prpl_ci95": [
+            0.00041534153309141786,
+            0.001094956477002973
+          ],
+          "num_detectors": 665,
+          "num_dem_errors": 16712,
+          "elapsed_sec": 26.34
+        },
+        "0.0025": {
+          "shots": 500,
+          "fails": 38,
+          "ler_block": 0.076,
+          "ler_block_ci95": [
+            0.055869027037427826,
+            0.10259641367396849
+          ],
+          "ler_per_round_per_logical": 0.0019741290224939423,
+          "ler_prpl_ci95": [
+            0.001436227135103052,
+            0.0027025811617447104
+          ],
+          "num_detectors": 665,
+          "num_dem_errors": 16712,
+          "elapsed_sec": 36.1
+        },
+        "0.0030": {
+          "shots": 400,
+          "fails": 63,
+          "ler_block": 0.1575,
+          "ler_block_ci95": [
+            0.1250811291822658,
+            0.19643479243672732
+          ],
+          "ler_per_round_per_logical": 0.004275374870316817,
+          "ler_prpl_ci95": [
+            0.003335029293977887,
+            0.005452504409282577
+          ],
+          "num_detectors": 665,
+          "num_dem_errors": 16712,
+          "elapsed_sec": 41.81
+        },
+        "0.0035": {
+          "shots": 300,
+          "fails": 82,
+          "ler_block": 0.2733333333333333,
+          "ler_block_ci95": [
+            0.22600557283569578,
+            0.3263925741194317
+          ],
+          "ler_per_round_per_logical": 0.007950412251272021,
+          "ler_prpl_ci95": [
+            0.006384298346689188,
+            0.009829070601388379
+          ],
+          "num_detectors": 665,
+          "num_dem_errors": 16712,
+          "elapsed_sec": 46.44
+        },
+        "0.0040": {
+          "shots": 250,
+          "fails": 91,
+          "ler_block": 0.364,
+          "ler_block_ci95": [
+            0.3068326674814388,
+            0.425283589981322
+          ],
+          "ler_per_round_per_logical": 0.011250156213368334,
+          "ler_prpl_ci95": [
+            0.009120252084251046,
+            0.013751535761003186
+          ],
+          "num_detectors": 665,
+          "num_dem_errors": 16712,
+          "elapsed_sec": 53.96
+        }
+      },
+      "X": {
+        "0.0020": {
+          "shots": 400,
+          "fails": 14,
+          "ler_block": 0.035,
+          "ler_block_ci95": [
+            0.02096129419797776,
+            0.057885139532918004
+          ],
+          "ler_per_round_per_logical": 0.000890282903883266,
+          "ler_prpl_ci95": [
+            0.0005294623146814281,
+            0.0014895914377903718
+          ],
+          "num_detectors": 655,
+          "num_dem_errors": 16794,
+          "elapsed_sec": 16.76
+        }
+      }
+    },
+    "Grafted_Fam2_3x4_k10_n217_k10_d9": {
+      "Z": {
+        "0.0010": {
+          "shots": 800,
+          "fails": 1,
+          "ler_block": 0.00125,
+          "ler_block_ci95": [
+            0.0002206897828266447,
+            0.007046239232335199
+          ],
+          "ler_per_round_per_logical": 3.126905865413754e-05,
+          "ler_prpl_ci95": [
+            5.517838236657191e-06,
+            0.00017676390566490063
+          ],
+          "num_detectors": 829,
+          "num_dem_errors": 21281,
+          "elapsed_sec": 20.66
+        },
+        "0.0015": {
+          "shots": 600,
+          "fails": 5,
+          "ler_block": 0.008333333333333333,
+          "ler_block_ci95": [
+            0.0035646039280112004,
+            0.019357735402127832
+          ],
+          "ler_per_round_per_logical": 0.000209184359663106,
+          "ler_prpl_ci95": [
+            8.927032183847494e-05,
+            0.0004885693596359264
+          ],
+          "num_detectors": 829,
+          "num_dem_errors": 21281,
+          "elapsed_sec": 23.25
+        },
+        "0.0020": {
+          "shots": 600,
+          "fails": 22,
+          "ler_block": 0.03666666666666667,
+          "ler_block_ci95": [
+            0.024336895975690734,
+            0.05489161363033859
+          ],
+          "ler_per_round_per_logical": 0.0009334587196919708,
+          "ler_prpl_ci95": [
+            0.0006157586542914206,
+            0.0014103960426725681
+          ],
+          "num_detectors": 829,
+          "num_dem_errors": 21281,
+          "elapsed_sec": 40.87
+        },
+        "0.0025": {
+          "shots": 500,
+          "fails": 40,
+          "ler_block": 0.08,
+          "ler_block_ci95": [
+            0.059298129409852594,
+            0.1071063165778513
+          ],
+          "ler_per_round_per_logical": 0.0020823690783797755,
+          "ler_prpl_ci95": [
+            0.0015270581458002308,
+            0.002828187139957694
+          ],
+          "num_detectors": 829,
+          "num_dem_errors": 21281,
+          "elapsed_sec": 56.57
+        },
+        "0.0030": {
+          "shots": 400,
+          "fails": 62,
+          "ler_block": 0.155,
+          "ler_block_ci95": [
+            0.12283258671753924,
+            0.19373089637312538
+          ],
+          "ler_per_round_per_logical": 0.004201614704890666,
+          "ler_prpl_ci95": [
+            0.0032710736354244485,
+            0.00536897815784898
+          ],
+          "num_detectors": 829,
+          "num_dem_errors": 21281,
+          "elapsed_sec": 69.96
+        },
+        "0.0035": {
+          "shots": 300,
+          "fails": 64,
+          "ler_block": 0.21333333333333335,
+          "ler_block_ci95": [
+            0.1707525956382275,
+            0.2631627078638455
+          ],
+          "ler_per_round_per_logical": 0.0059808100634747285,
+          "ler_prpl_ci95": [
+            0.004669979857547024,
+            0.00760563421328353
+          ],
+          "num_detectors": 829,
+          "num_dem_errors": 21281,
+          "elapsed_sec": 72.76
+        },
+        "0.0040": {
+          "shots": 250,
+          "fails": 102,
+          "ler_block": 0.408,
+          "ler_block_ci95": [
+            0.34891768191191647,
+            0.4698668451952452
+          ],
+          "ler_per_round_per_logical": 0.013020703641452136,
+          "ler_prpl_ci95": [
+            0.010670640354912608,
+            0.015740479849426947
+          ],
+          "num_detectors": 829,
+          "num_dem_errors": 21281,
+          "elapsed_sec": 88.64
+        }
+      },
+      "X": {
+        "0.0020": {
+          "shots": 400,
+          "fails": 7,
+          "ler_block": 0.0175,
+          "ler_block_ci95": [
+            0.008502291107038101,
+            0.03567707292555804
+          ],
+          "ler_per_round_per_logical": 0.00044127599006638096,
+          "ler_prpl_ci95": [
+            0.00021344326207894948,
+            0.0009078140341685081
+          ],
+          "num_detectors": 827,
+          "num_dem_errors": 21329,
+          "elapsed_sec": 23.22
+        }
+      }
+    }
+  },
+  "analysis": {
+    "Pub_Liang2025_88_6_6": {
+      "effective_suppression_slope_Z": 3.105,
+      "d_exact": 6,
+      "d_circ_min_ub": 6,
+      "ratio_d_circ_to_d": 1.0
+    },
+    "Pub_Liang2025_188_8_9": {
+      "effective_suppression_slope_Z": 4.446,
+      "d_exact": 9,
+      "d_circ_min_ub": 9,
+      "ratio_d_circ_to_d": 1.0
+    },
+    "Pub_Steffan2025_288_8_12": {
+      "effective_suppression_slope_Z": 5.29,
+      "d_exact": 12,
+      "d_circ_min_ub": 12,
+      "ratio_d_circ_to_d": 1.0
+    },
+    "Fam1_3x4_k12_n120_k12_d6": {
+      "effective_suppression_slope_Z": 2.709,
+      "d_exact": 6,
+      "d_circ_min_ub": 6,
+      "ratio_d_circ_to_d": 1.0
+    },
+    "Grafted_Fam1_3x4_k12_n117_k12_d6": {
+      "effective_suppression_slope_Z": 2.856,
+      "d_exact": 6,
+      "d_circ_min_ub": 6,
+      "ratio_d_circ_to_d": 1.0
+    },
+    "Fam1_3x4_k12_n192_k12_d8": {
+      "effective_suppression_slope_Z": 3.203,
+      "d_exact": 8,
+      "d_circ_min_ub": 7,
+      "ratio_d_circ_to_d": 0.875
+    },
+    "Fam1_3x4_k12_n300_k12_d10": {
+      "effective_suppression_slope_Z": 4.981,
+      "d_exact": 10,
+      "d_circ_min_ub": 10,
+      "ratio_d_circ_to_d": 1.0
+    },
+    "Grafted_Fam3_3x4_k10_n109_k10_d6": {
+      "effective_suppression_slope_Z": 2.714,
+      "d_exact": 6,
+      "d_circ_min_ub": 5,
+      "ratio_d_circ_to_d": 0.833
+    },
+    "Grafted_Fam3_3x4_k10_n175_k10_d8": {
+      "effective_suppression_slope_Z": 4.365,
+      "d_exact": 8,
+      "d_circ_min_ub": 7,
+      "ratio_d_circ_to_d": 0.875
+    },
+    "Grafted_Fam2_3x4_k10_n217_k10_d9": {
+      "effective_suppression_slope_Z": 4.011,
+      "d_exact": 9,
+      "d_circ_min_ub": 9,
+      "ratio_d_circ_to_d": 1.0
+    }
+  },
+  "threshold_crossings_Z": {
+    "Fam1_d6_vs_d8": 0.00367,
+    "Fam1_grafted_d6_vs_d8": 0.00298,
+    "Fam1_d8_vs_d10": null,
+    "Fam3_d6_vs_d8": 0.00376
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 5080",
+    "cc": "sm_120",
+    "torch": "2.14.1+cu130"
+  },
+  "total_rows": 140000,
+  "total_mismatches": 0,
+  "suites": [
+    {
+      "suite": "fp8_e4m3_e4m3_k32",
+      "rows": 20000,
+      "mismatches": 0,
+      "sample_mismatches": [],
+      "ptx_mma": [
+        "mma.sync.aligned.m16n8k32.row.col.f32.e4m3.e4m3.f32 { %r6, %r7, %r8, %r9 }, { %r10, %r11, %r12, %r13 }, { %r14, %r15 }, { %r6, %r7, %r8, %r9 };"
+      ],
+      "elapsed_sec": 1.59
+    },
+    {
+      "suite": "fp8_e4m3_e4m3_k64",
+      "rows": 15000,
+      "mismatches": 0,
+      "sample_mismatches": [],
+      "ptx_mma": [
+        "mma.sync.aligned.m16n8k32.row.col.f32.e4m3.e4m3.f32 { %r16, %r17, %r18, %r19 }, { %r10, %r11, %r12, %r13 }, { %r14, %r15 }, { %r16, %r17, %r18, %r19 };",
+        "mma.sync.aligned.m16n8k32.row.col.f32.e4m3.e4m3.f32 { %r16, %r17, %r18, %r19 }, { %r20, %r21, %r22, %r23 }, { %r24, %r25 }, { %r16, %r17, %r18, %r19 };"
+      ],
+      "elapsed_sec": 1.26
+    },
+    {
+      "suite": "fp8_e5m2_e5m2_k32",
+      "rows": 20000,
+      "mismatches": 0,
+      "sample_mismatches": [],
+      "ptx_mma": [
+        "mma.sync.aligned.m16n8k32.row.col.f32.e5m2.e5m2.f32 { %r6, %r7, %r8, %r9 }, { %r10, %r11, %r12, %r13 }, { %r14, %r15 }, { %r6, %r7, %r8, %r9 };"
+      ],
+      "elapsed_sec": 0.83
+    },
+    {
+      "suite": "fp8_e4m3_e5m2_k32",
+      "rows": 15000,
+      "mismatches": 0,
+      "sample_mismatches": [],
+      "ptx_mma": [
+        "mma.sync.aligned.m16n8k32.row.col.f32.e4m3.e5m2.f32 { %r6, %r7, %r8, %r9 }, { %r10, %r11, %r12, %r13 }, { %r14, %r15 }, { %r6, %r7, %r8, %r9 };"
+      ],
+      "elapsed_sec": 0.63
+    },
+    {
+      "suite": "fp8_e5m2_e4m3_k32",
+      "rows": 10000,
+      "mismatches": 0,
+      "sample_mismatches": [],
+      "ptx_mma": [
+        "mma.sync.aligned.m16n8k32.row.col.f32.e5m2.e4m3.f32 { %r6, %r7, %r8, %r9 }, { %r10, %r11, %r12, %r13 }, { %r14, %r15 }, { %r6, %r7, %r8, %r9 };"
+      ],
+      "elapsed_sec": 0.4
+    },
+    {
+      "suite": "mxfp4_e2m1_ue8m0_k64",
+      "rows": 20000,
+      "mismatches": 0,
+      "sample_mismatches": [],
+      "ptx_mma": [
+        "mma.sync.aligned.m16n8k64.row.col.kind::mxf4nvf4.block_scale.scale_vec::2X.f32.e2m1.e2m1.f32.ue8m0 { %r6, %r7, %r8, %r9 }, { %r10, %r11, %r12, %r13 }, { %r14, %r15 }, { %r6, %r7, %r8, %r9 }, %r16, { 0, 0 }, %r17, { 0, 0 };"
+      ],
+      "elapsed_sec": 0.51
+    },
+    {
+      "suite": "mxfp4_e2m1_ue8m0_k128",
+      "rows": 15000,
+      "mismatches": 0,
+      "sample_mismatches": [],
+      "ptx_mma": [
+        "mma.sync.aligned.m16n8k64.row.col.kind::mxf4nvf4.block_scale.scale_vec::2X.f32.e2m1.e2m1.f32.ue8m0 { %r20, %r21, %r22, %r23 }, { %r12, %r13, %r14, %r15 }, { %r16, %r17 }, { %r20, %r21, %r22, %r23 }, %r18, { 0, 0 }, %r19, { 0, 0 };",
+        "mma.sync.aligned.m16n8k64.row.col.kind::mxf4nvf4.block_scale.scale_vec::2X.f32.e2m1.e2m1.f32.ue8m0 { %r20, %r21, %r22, %r23 }, { %r24, %r25, %r26, %r27 }, { %r28, %r29 }, { %r20, %r21, %r22, %r23 }, %r30, { 0, 0 }, %r31, { 0, 0 };"
+      ],
+      "elapsed_sec": 0.6
+    },
+    {
+      "suite": "nvfp4_e2m1_ue4m3_k64",
+      "rows": 15000,
+      "mismatches": 0,
+      "sample_mismatches": [],
+      "elapsed_sec": 0.31
+    },
+    {
+      "suite": "nvfp4_e2m1_ue4m3_k128",
+      "rows": 10000,
+      "mismatches": 0,
+      "sample_mismatches": [],
+      "elapsed_sec": 0.39
+    }
+  ],
+  "mxfp4_4x16_witness": {
+    "name": "mxfp4_4x16_subblock_truncation_witness",
+    "gpu_val": 2048.0,
+    "gpu_hex": "0x45000000",
+    "model_4x16_val": 2048.0,
+    "model_4x16_hex": "0x45000000",
+    "naive_2x32_val": 0.0,
+    "naive_2x32_hex": "0x00000000",
+    "matches_4x16": true
+  },
+  "elapsed_sec": 6.73
+}

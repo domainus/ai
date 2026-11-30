@@ -1,0 +1,22 @@
+=== 1. EXACT FIPS 203 Compress_1 DECODING FAILURE SETS (q = 3329) ===
+  Decompress_1(0) = 0, Decompress_1(1) = 1665
+  m=0 safe interval: [-832, 832] (size 1665) => fails iff |Delta| >= 833
+  m=1 safe interval: [-832, 831] (size 1664) => fails iff Delta >= +832 or Delta <= -833
+
+=== 2. EXACT RATIONAL COMPRESSION BIAS & VARIANCE FOR ALL FIPS 203 d in {1, 4, 5, 10, 11} ===
+   d |   Exact E[c_d] |        Formula | Float E[c_d] |         Exact Var(c_d) |  Float Var | Support
+  --------------------------------------------------------------------------------------------------
+   1 |       832/3329 |       832/3329 |    +0.249925 | 2558668494720/11082241 | 230880.0625 | [-832, 832] (EXACT)
+   4 |       104/3329 |       104/3329 |    +0.031241 |   39981012864/11082241 |  3607.6650 | [-104, 104] (EXACT)
+   5 |        52/3329 |        52/3329 |    +0.015620 |    9996638080/11082241 |   902.0412 | [-52, 52] (EXACT)
+  10 |         2/3329 |         2/3329 |    +0.000601 |      10240000/11082241 |     0.9240 | [-2, 2] (EXACT)
+  11 |         1/3329 |         1/3329 |    +0.000300 |       4264448/11082241 |     0.3848 | [-1, 1] (EXACT)
+
+=== 3. EXACT RATIONAL CBD_eta MOMENTS & PLATYKURTIC EXCESS KURTOSIS ===
+  CBD_2: Var(X) = 1, E[X^4] = 5/2, kappa_4 = -1/2 < 0 (platykurtic!), Var(X^2) = 3/2
+  CBD_3: Var(X) = 3/2, E[X^4] = 6, kappa_4 = -3/4 < 0 (platykurtic!), Var(X^2) = 15/4
+
+=== 4. BIT-FOR-BIT SMALL-kn EXACT FRACTION CONVOLUTION REFERENCE (kn = 4, 8, 16) ===
+  kn= 4 (exact Fraction): P(Delta>=120) = 1.081622734626e-05, P(Delta<=-120) = 1.046028079491e-05, ratio = 1.03402839
+  kn= 8 (exact Fraction): P(Delta>=120) = 1.244523259237e-04, P(Delta<=-120) = 1.215004202788e-04, ratio = 1.02429544
+  kn=16 (exact Fraction): P(Delta>=120) = 8.588563099456e-04, P(Delta<=-120) = 8.454901918848e-04, ratio = 1.01580872

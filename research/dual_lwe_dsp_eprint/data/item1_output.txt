@@ -1,0 +1,39 @@
+=== 1. ADVERSARIAL D <= 0 SOUNDNESS UNIT TEST (DeepCoder Counterexample) ===
+  m1=0.82, m2=8.18, m3=72.82, D=-0.0200 < 0
+  Guarded degree-3 output = 0.000800 (quad_fallback (D<=0)) <= Pr[S>0]=0.1 <= Pr[S>=0]=0.92 [PASS!]
+
+=== 2. FINITE-q BENCHMARKS (5A-5D): THEOREM 5 vs GUARDED DEG-3 vs CLOSED-FORM vs EXACT MARKOV-STIELTJES ===
+Case      |  FP_exact | Thm5(best) |  Deg3_Luk | CF_2l(best) | MS_2l(tau) | MS_2l(tau-) | Sturm Q[x] | Gap(bits)
+------------------------------------------------------------------------------------------------------------
+5A_R35    | 8.740e-04 |  1.461e-05 | 0.000e+00 |   1.419e-04 |  6.688e-04 |   6.858e-04 |   OK(2l=8) |  5.9->0.3b
+5A_R60    | 8.740e-04 |  1.392e-05 | 3.204e-05 |   6.711e-05 |  7.958e-04 |   8.411e-04 |   OK(2l=8) |  6.0->0.1b
+5B_R45    | 9.974e-03 |  2.379e-04 | 8.581e-05 |   1.016e-03 |  4.864e-03 |   5.843e-03 |   OK(2l=8) |  5.4->0.8b
+5B_R140   | 2.239e-03 |  2.037e-04 | 2.104e-04 |   2.260e-04 |  2.238e-03 |   2.239e-03 |   OK(2l=8) |  3.5->0.0b
+5C_R80    | 3.114e-02 |  3.663e-03 | 4.207e-03 |   4.281e-03 |  3.057e-02 |   3.076e-02 |   OK(2l=8) |  3.1->0.0b
+5D_R12    | 1.470e-01 |  8.420e-03 | 4.690e-03 |   6.179e-03 |  7.168e-02 |   7.284e-02 |   OK(2l=8) |  4.1->1.0b
+
+=== 3. ML-KEM-512 (beta=400, c=0.207519) FULL MARKOV-STIELTJES PROGRESSION (100-DIGIT DECIMAL) ===
+  Compares single-monomial Thm 5, Closed-form 2l polynomial, and Full Degree-2l Markov-Stieltjes
+  against Ducas-Pulles Voronoi-ball floor (-0.2198*beta = -87.9 bits at beta=400; -22.0 bits at beta=100).
+
+  --- beta = 100, c = 0.207519, tau = 10.0*sqrt(N) (Ducas-Pulles floor ~ -22.0 bits) ---
+  deg 2l |  Thm5 log2(FP) |  CF_2l log2(FP) |  Full MS log2(FP) |  MS per beta | Gain over Thm5
+  --------------------------------------------------------------------------------------------
+       8 |    0 (invalid) |     0 (invalid) |       0 (invalid) |            — |              —
+      12 |    0 (invalid) |     0 (invalid) |       0 (invalid) |            — |              —
+      14 |    0 (invalid) |     0 (invalid) |       0 (invalid) |            — |              —
+      16 |    0 (invalid) |     0 (invalid) |       0 (invalid) |            — |              —
+      18 |    0 (invalid) |     0 (invalid) |       0 (invalid) |            — |              —
+      20 |    0 (invalid) |          -103.5 |             -97.5 |    -0.9747*b |     NEW ONSET!
+      24 |    0 (invalid) |          -110.3 |             -87.2 |    -0.8720*b |     NEW ONSET!
+
+  --- beta = 400, c = 0.207519, tau = 14.0*sqrt(N) (Ducas-Pulles floor ~ -87.9 bits) ---
+  deg 2l |  Thm5 log2(FP) |  CF_2l log2(FP) |  Full MS log2(FP) |  MS per beta | Gain over Thm5
+  --------------------------------------------------------------------------------------------
+       8 |    0 (invalid) |     0 (invalid) |       0 (invalid) |            — |              —
+      12 |    0 (invalid) |     0 (invalid) |       0 (invalid) |            — |              —
+      14 |    0 (invalid) |     0 (invalid) |       0 (invalid) |            — |              —
+      16 |    0 (invalid) |          -319.4 |            -319.4 |    -0.7985*b |     NEW ONSET!
+      18 |         -352.3 |          -352.2 |            -312.7 |    -0.7818*b |         +39.6b
+      20 |         -352.3 |          -381.7 |            -309.6 |    -0.7740*b |         +42.7b
+      24 |         -352.3 |          -433.0 |            -306.6 |    -0.7664*b |         +45.7b

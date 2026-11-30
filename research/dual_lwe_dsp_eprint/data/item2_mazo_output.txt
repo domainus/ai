@@ -1,0 +1,15 @@
+=== 1. EXHAUSTIVE EXACT-RATIONAL RANK-STRATIFICATION VERIFICATION (q=5, m=3, n=1, all 125 matrices A) ===
+  |B_Z(R)| = 18 (R^2 = 2 < q^2 = 25 => N_{r,0} = 0 verified: True)
+  r=2: N_2 = {0: 0, 1: 18} => E[T_2^Z] = 18/5 == 18/5 [EXACT!]
+  r=3: N_3 = {0: 0, 1: 0, 2: 120} => E[T_3^Z] = 24/5 == 24/5 [EXACT!]
+  r=4: N_4 = {0: 0, 1: 54, 2: 1008, 3: 720} => E[T_4^Z] = 1422/25 == 1422/25 [EXACT!]
+
+=== 2. CORRECTED m-DIMENSIONAL MAZO-ODLYZKO Z^m POISSON EXCESS CHECK ===
+  BDGL list-size exponent c = 0.207519, 2^c = 1.154701
+  Regime                             |    m |  q^(n/m) | alpha=R^2/m | Mazo-Odlyzko (1+2e^-2pi^2 a)^m - 1
+  ------------------------------------------------------------------------------------------------------
+  Flawed 1D threshold sqrt(e)/2^c    |  400 |    1.428 |      0.1592 |    exp(33.16) = 2.51e+14 (BLOWUP!)
+  Corrected m-D threshold (eps=1e-6) |  400 |    3.647 |      1.0385 |                         1.0000e-06
+  Small q=17 (n/m=1/2, m=400)        |  400 |    4.123 |      1.3271 |                         3.3582e-09
+  ML-KEM q=3329 (n/m=1/2, m=400)     |  400 |   57.697 |    259.8832 |     ~ 2*400*e^(-5129.9) < 10^-2224
+  ML-KEM q=3329 (n/m=1/2, m=870)     |  870 |   57.697 |    259.8832 |     ~ 2*870*e^(-5129.9) < 10^-2224

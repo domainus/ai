@@ -1,0 +1,40 @@
+=== 1. CROSS-CHECK WITH EXACT PYTHON FRACTION (ML-KEM-512, kn=4,8,16) ===
+  kn= 4: P(Delta>=120)=1.081622734626e-05, P(Delta<=-120)=1.046028079491e-05, ratio=1.03402839
+  kn= 8: P(Delta>=120)=1.244523259237e-04, P(Delta<=-120)=1.215004202788e-04, ratio=1.02429544
+  kn=16: P(Delta>=120)=8.588563099456e-04, P(Delta<=-120)=8.454901918848e-04, ratio=1.01580872
+
+=== 2. EXACT FIPS 203 MARGINAL DFR (256-COORD UNION BOUND: m=0 vs WORST-CASE m=1) ===
+      Scheme | m=0 (kyber.py) |    m=1 (worst) |  m=1 / m=0 | Delta=+832/+833 |   Unif m avg
+--------------------------------------------------------------------------------------------
+  ML-KEM-512 | 2^(-139.136) | 2^(-138.943) |    1.1432x |         1.3043x | 2^(-139.036)
+  ML-KEM-768 | 2^(-165.245) | 2^(-165.010) |    1.1767x |         1.3753x | 2^(-165.123)
+ ML-KEM-1024 | 2^(-175.196) | 2^(-174.961) |    1.1768x |         1.3646x | 2^(-175.074)
+
+=== 3. EXACT WEAK-KEY CONDITIONAL DFR vs D'ANVERS GAUSSIAN & QROM JENSEN GAP ===
+  Uses exact discrete convolution per secret-key profile + exact tilted-multinomial
+  importance integration (zero Gaussian approximation in DFR; exact CBD_eta keys!).
+
+  [ML-KEM-512] (kn=512, eta1=3, du=10, dv=4)
+    Median key:  Exact m=0 DFR = 2^(-149.711), D'Anvers Gauss = 2^(-147.529)  [Gauss overestimates by 4.540x / +2.183 bits!]
+    Saddle weak: Exact m=0 DFR = 2^(-130.446), D'Anvers Gauss = 2^(-128.837)  [Gauss overestimates by 3.050x / +1.609 bits!]
+    Exact IS E[delta(sk)]       = 2^(-139.121) (rel SE=0.93%)  [Mean vs Median weak-key shift: +10.59 bits]
+    Exact IS E[sqrt(delta(sk))] = 2^(-72.013) (rel SE=0.61%)
+    EXACT QROM JENSEN GAP: log2(E[sqrt(delta)] / sqrt(E[delta])) = -2.453 bits!
+    Compress_{d_u} sign bias: E[c_u]=0.000601, 3-sigma negacyclic mean shift |E[c_u]*S_t(s)| = 0.0499
+
+  [ML-KEM-768] (kn=768, eta1=2, du=10, dv=4)
+    Median key:  Exact m=0 DFR = 2^(-174.971), D'Anvers Gauss = 2^(-172.736)  [Gauss overestimates by 4.710x / +2.236 bits!]
+    Saddle weak: Exact m=0 DFR = 2^(-157.365), D'Anvers Gauss = 2^(-155.622)  [Gauss overestimates by 3.349x / +1.744 bits!]
+    Exact IS E[delta(sk)]       = 2^(-165.234) (rel SE=0.99%)  [Mean vs Median weak-key shift: +9.74 bits]
+    Exact IS E[sqrt(delta(sk))] = 2^(-84.891) (rel SE=0.51%)
+    EXACT QROM JENSEN GAP: log2(E[sqrt(delta)] / sqrt(E[delta])) = -2.274 bits!
+    Compress_{d_u} sign bias: E[c_u]=0.000601, 3-sigma negacyclic mean shift |E[c_u]*S_t(s)| = 0.0499
+
+  [ML-KEM-1024] (kn=1024, eta1=2, du=11, dv=5)
+    Median key:  Exact m=0 DFR = 2^(-182.978), D'Anvers Gauss = 2^(-181.230)  [Gauss overestimates by 3.359x / +1.748 bits!]
+    Saddle weak: Exact m=0 DFR = 2^(-169.078), D'Anvers Gauss = 2^(-167.633)  [Gauss overestimates by 2.724x / +1.446 bits!]
+    Exact IS E[delta(sk)]       = 2^(-175.178) (rel SE=1.60%)  [Mean vs Median weak-key shift: +7.80 bits]
+    Exact IS E[sqrt(delta(sk))] = 2^(-89.455) (rel SE=0.66%)
+    EXACT QROM JENSEN GAP: log2(E[sqrt(delta)] / sqrt(E[delta])) = -1.866 bits!
+    Compress_{d_u} sign bias: E[c_u]=0.000300, 3-sigma negacyclic mean shift |E[c_u]*S_t(s)| = 0.0288
+
