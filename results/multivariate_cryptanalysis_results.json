@@ -1,0 +1,2735 @@
+{
+  "live_verifications": {
+    "uov_wedge_char2": {
+      "params": {
+        "q": 16,
+        "n": 7,
+        "m": 5,
+        "o": 3,
+        "d": 3
+      },
+      "matrix_shape": [
+        35,
+        35
+      ],
+      "observed_rank": 34,
+      "observed_nullity": 1,
+      "predicted_nullity": 1,
+      "oil_kernel_dim": 1,
+      "exact_subspace_match": true,
+      "verify_ok": true,
+      "verify_msg": "OK"
+    },
+    "frobenius_filtered_R4_b2_vs_R4": [
+      {
+        "params": {
+          "q": 16,
+          "n": 5,
+          "m": 6,
+          "o": 2,
+          "d": 4
+        },
+        "R2_d2_nullity": 4,
+        "R2_recovers": false,
+        "R4_b2_cols": 55,
+        "R4_b2_rank": 53,
+        "R4_b2_nullity": 2,
+        "R4_b2_exact_match": true,
+        "R4_b2_verify": true,
+        "R4_full_cols": 65,
+        "R4_full_rank": 62,
+        "R4_full_nullity": 3,
+        "R4_full_exact_match": true,
+        "col_reduction_pct": 15.38
+      },
+      {
+        "params": {
+          "q": 16,
+          "n": 6,
+          "m": 8,
+          "o": 2,
+          "d": 4
+        },
+        "R2_d2_nullity": 7,
+        "R2_recovers": false,
+        "R4_b2_cols": 105,
+        "R4_b2_rank": 103,
+        "R4_b2_nullity": 2,
+        "R4_b2_exact_match": true,
+        "R4_b2_verify": true,
+        "R4_full_cols": 120,
+        "R4_full_rank": 117,
+        "R4_full_nullity": 3,
+        "R4_full_exact_match": true,
+        "col_reduction_pct": 12.5
+      },
+      {
+        "params": {
+          "q": 16,
+          "n": 7,
+          "m": 10,
+          "o": 2,
+          "d": 4
+        },
+        "R2_d2_nullity": 11,
+        "R2_recovers": false,
+        "R4_b2_cols": 182,
+        "R4_b2_rank": 180,
+        "R4_b2_nullity": 2,
+        "R4_b2_exact_match": true,
+        "R4_b2_verify": true,
+        "R4_full_cols": 203,
+        "R4_full_rank": 200,
+        "R4_full_nullity": 3,
+        "R4_full_exact_match": true,
+        "col_reduction_pct": 10.34
+      }
+    ],
+    "uov_odd_char_R3": {
+      "params": {
+        "q": 3,
+        "n": 5,
+        "m": 4,
+        "o": 2,
+        "d": 4
+      },
+      "matrix_shape": [
+        60,
+        45
+      ],
+      "observed_rank": 44,
+      "observed_nullity": 1,
+      "predicted_nullity": 1,
+      "exact_subspace_match": true,
+      "verify_ok": true
+    },
+    "syzygy_discoveries": {
+      "eagon_northcott_deg_v_plus_2": {
+        "params": {
+          "q": 256,
+          "n": 6,
+          "m": 4,
+          "o": 3,
+          "v": 3,
+          "d": 5
+        },
+        "uov_rank": 187,
+        "generic_rank": 188,
+        "extra_syzygies_observed": 1,
+        "predicted_C_m_v_plus_1": 1
+      },
+      "frobenius_boundary_R4_b3_deg6": {
+        "params": {
+          "q": 16,
+          "n": 5,
+          "m": 2,
+          "b": 3,
+          "d": 6
+        },
+        "matrix_shape": [
+          130,
+          125
+        ],
+        "observed_rank": 105,
+        "observed_nullity": 20,
+        "naive_no_boundary_nullity": 10,
+        "extra_boundary_syzygies_mn": 10,
+        "exact_match": true
+      }
+    },
+    "snova_live_verifications": {
+      "odd_nonsym_l2": {
+        "params": {
+          "q": 5,
+          "v": 3,
+          "o": 2,
+          "m": 2,
+          "l": 2,
+          "sym": false,
+          "md": [
+            2,
+            2
+          ],
+          "seed": 19
+        },
+        "gen_counts": {
+          "diag_2forms": 4,
+          "diag_div": 0,
+          "offdiag_11": 4,
+          "offdiag_minors": 0
+        },
+        "matrix_shape": [
+          140,
+          100
+        ],
+        "observed_rank": 99,
+        "observed_nullity": 1,
+        "oil_kernel_dim": 1,
+        "hilbert_raw_coeff": -30,
+        "exact_base_field_oil_match": true,
+        "verify_ok": true,
+        "verify_msg": "OK"
+      },
+      "odd_sym_l2_unbalanced": {
+        "params": {
+          "q": 5,
+          "v": 2,
+          "o": 3,
+          "m": 3,
+          "l": 2,
+          "sym": true,
+          "md": [
+            3,
+            2
+          ],
+          "seed": 42
+        },
+        "gen_counts": {
+          "diag_2forms": 0,
+          "diag_div": 0,
+          "offdiag_11": 3,
+          "offdiag_minors": 0
+        },
+        "matrix_shape": [
+          150,
+          100
+        ],
+        "observed_rank": 97,
+        "observed_nullity": 3,
+        "oil_kernel_dim": 3,
+        "hilbert_raw_coeff": -35,
+        "exact_base_field_oil_match": true,
+        "verify_ok": true,
+        "verify_msg": "OK"
+      },
+      "odd_sym_l3_unbalanced": {
+        "params": {
+          "q": 3,
+          "v": 2,
+          "o": 2,
+          "m": 2,
+          "l": 3,
+          "sym": true,
+          "md": [
+            2,
+            2,
+            1
+          ],
+          "seed": 77
+        },
+        "gen_counts": {
+          "diag_2forms": 0,
+          "diag_div": 0,
+          "offdiag_11": 6,
+          "offdiag_minors": 0
+        },
+        "matrix_shape": [
+          224,
+          144
+        ],
+        "observed_rank": 142,
+        "observed_nullity": 2,
+        "oil_kernel_dim": 2,
+        "hilbert_raw_coeff": -44,
+        "exact_base_field_oil_match": true,
+        "verify_ok": true,
+        "verify_msg": "OK"
+      },
+      "char2_vs_odd_nilpotency_check": {
+        "GF4_no_minors": {
+          "shape": [
+            75,
+            100
+          ],
+          "observed_rank": 69,
+          "observed_nullity": 31,
+          "predicted_nullity": 31,
+          "exact_match": true
+        },
+        "GF4_with_2x2_minors": {
+          "shape": [
+            78,
+            100
+          ],
+          "observed_rank": 72,
+          "observed_nullity": 28,
+          "predicted_nullity": 28,
+          "exact_match": true
+        },
+        "GF5_odd_no_minors": {
+          "shape": [
+            75,
+            100
+          ],
+          "observed_rank": 72,
+          "observed_nullity": 28,
+          "predicted_nullity": 28,
+          "exact_match": true
+        }
+      },
+      "unbalanced_projection_and_polarization_lift": {
+        "params": {
+          "q": 5,
+          "v": 2,
+          "o": 3,
+          "m": 3,
+          "l": 2,
+          "sym": false,
+          "md": [
+            2,
+            1
+          ],
+          "a_proj": [
+            1,
+            2
+          ]
+        },
+        "matrix_shape": [
+          33,
+          18
+        ],
+        "observed_rank": 17,
+        "observed_nullity": 1,
+        "expected_oil_kernel_dim": 1,
+        "lifted_O0_dim": 3,
+        "exact_full_base_oil_match": true,
+        "verify_ok": true,
+        "verify_msg": "OK"
+      }
+    },
+    "minrank_support_minors": {
+      "rectangular_rank_drop": {
+        "n_rows": 8,
+        "n_cols": 9,
+        "target_rank_v": 5,
+        "observed_oil_rank": 5,
+        "observed_random_rank": 8,
+        "rank_drop": 3
+      },
+      "support_minors_odd_char": {
+        "meta": {
+          "K": 4,
+          "n_free": 3,
+          "n_rows": 5,
+          "n_cols": 10,
+          "target_rank": 3,
+          "b": 2,
+          "num_minor_vars": 10,
+          "num_x_monoms": 10,
+          "nrows": 200,
+          "ncols": 100
+        },
+        "rank": 99,
+        "nullity": 1,
+        "deg0_plucker_rank": 1,
+        "recovered": true,
+        "exact_match": true,
+        "verify_ok": true
+      },
+      "support_minors_char2": {
+        "meta": {
+          "K": 4,
+          "n_free": 3,
+          "n_rows": 5,
+          "n_cols": 10,
+          "target_rank": 3,
+          "b": 2,
+          "num_minor_vars": 10,
+          "num_x_monoms": 10,
+          "nrows": 200,
+          "ncols": 100
+        },
+        "rank": 98,
+        "nullity": 2,
+        "deg0_plucker_rank": 1,
+        "recovered": true,
+        "exact_match": true,
+        "verify_ok": true
+      }
+    },
+    "mayo_whipping_audit": {
+      "diag_1d_polar_cancellation_exact": true,
+      "subspace_2d_decomposition_exact": true,
+      "whipping_adds_no_new_base_polar_forms": true,
+      "base_polar_rank": 6,
+      "cancel_map_rank": 3,
+      "max_E_exponent": 5
+    }
+  },
+  "nist_parameter_margins": {
+    "uov": [
+      {
+        "name": "uov-Ip",
+        "level": 1,
+        "n": 112,
+        "m": 44,
+        "o": 44,
+        "q": 256,
+        "target_bits": 143,
+        "attacks": {
+          "wedge_R2": {
+            "mode": "wedge_R2",
+            "a_proj": 26,
+            "n_proj": 86,
+            "o_proj": 18,
+            "d_solve": 18,
+            "oil_kernel_dim": 1,
+            "N_cols": 1525816910968334775,
+            "eff_row_weight": 3655.0,
+            "all_rows_weight": 3655.0,
+            "log2_gates_wiedemann_all_rows": 141.31665616407747,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 60.4042875656331,
+            "log2_ops_wiedemann": 134.22919332282714,
+            "log2_ops_strassen": 169.5548351967321,
+            "log2_gates_wiedemann": 141.31665616407747,
+            "log2_gates_strassen": 176.64229803798244
+          },
+          "div_wedge_2": {
+            "mode": "div_wedge_2",
+            "a_proj": 27,
+            "n_proj": 85,
+            "o_proj": 17,
+            "d_solve": 17,
+            "oil_kernel_dim": 1,
+            "N_cols": 319357027877093325,
+            "eff_row_weight": 10015.24492407344,
+            "all_rows_weight": 83324.81961668545,
+            "log2_gates_wiedemann_all_rows": 141.31477963543003,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 58.14794781237331,
+            "log2_ops_wiedemann": 131.17076820788782,
+            "log2_ops_strassen": 163.22128950933188,
+            "log2_gates_wiedemann": 138.25823104913815,
+            "log2_gates_strassen": 170.3087523505822
+          },
+          "frob_R4_b2": {
+            "mode": "frob_R4_b2",
+            "a_proj": 26,
+            "n_proj": 86,
+            "o_proj": 18,
+            "d_solve": 20,
+            "oil_kernel_dim": 18,
+            "N_cols": 149513996044255036005,
+            "eff_row_weight": 3741.0,
+            "all_rows_weight": 3741.0,
+            "log2_gates_wiedemann_all_rows": 154.57931847162638,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 67.01884243955203,
+            "log2_ops_wiedemann": 147.49185563037605,
+            "log2_ops_strassen": 188.12189072782255,
+            "log2_gates_wiedemann": 154.57931847162638,
+            "log2_gates_strassen": 195.20935356907287
+          },
+          "trunc_R4": null,
+          "rect_minrank_sm": {
+            "orient": "row_support",
+            "k_vectors": 3,
+            "n_rows": 112,
+            "n_cols": 132,
+            "K": 205,
+            "r": 68,
+            "b_solve": 21,
+            "log2_N_cols": 201.79266609620183,
+            "log2_ops_wiedemann": 418.9582992494084,
+            "log2_ops_strassen": 566.4320137320385,
+            "log2_gates_wiedemann": 426.04576209065874,
+            "log2_gates_strassen": 573.5194765732889,
+            "char2_alternating_syzygy_caveat": true
+          }
+        }
+      },
+      {
+        "name": "uov-Is",
+        "level": 1,
+        "n": 160,
+        "m": 64,
+        "o": 64,
+        "q": 16,
+        "target_bits": 143,
+        "attacks": {
+          "wedge_R2": {
+            "mode": "wedge_R2",
+            "a_proj": 42,
+            "n_proj": 118,
+            "o_proj": 22,
+            "d_solve": 22,
+            "oil_kernel_dim": 1,
+            "N_cols": 420270006947666715390915,
+            "eff_row_weight": 6903.0,
+            "all_rows_weight": 6903.0,
+            "log2_gates_wiedemann_all_rows": 176.45922063707343,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 78.47566268298235,
+            "log2_ops_wiedemann": 171.2892956356311,
+            "log2_ops_strassen": 220.28118515113144,
+            "log2_gates_wiedemann": 176.45922063707343,
+            "log2_gates_strassen": 225.45111015257376
+          },
+          "div_wedge_2": {
+            "mode": "div_wedge_2",
+            "a_proj": 43,
+            "n_proj": 117,
+            "o_proj": 21,
+            "d_solve": 21,
+            "oil_kernel_dim": 1,
+            "N_cols": 78355425024141252022035,
+            "eff_row_weight": 43661.5742086919,
+            "all_rows_weight": 254117.2144112478,
+            "log2_gates_wiedemann_all_rows": 176.81492459088156,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 76.05245125225781,
+            "log2_ops_wiedemann": 169.10394153211288,
+            "log2_ops_strassen": 213.47923066508767,
+            "log2_gates_wiedemann": 174.2738665335552,
+            "log2_gates_strassen": 218.64915566653
+          },
+          "frob_R4_b2": {
+            "mode": "frob_R4_b2",
+            "a_proj": 42,
+            "n_proj": 118,
+            "o_proj": 22,
+            "d_solve": 24,
+            "oil_kernel_dim": 22,
+            "N_cols": 56535452238960035539977870,
+            "eff_row_weight": 7021.0,
+            "all_rows_weight": 7021.0,
+            "log2_gates_wiedemann_all_rows": 190.627064731582,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 85.54735820837438,
+            "log2_ops_wiedemann": 185.4571397301397,
+            "log2_ops_strassen": 240.13143449090688,
+            "log2_gates_wiedemann": 190.627064731582,
+            "log2_gates_strassen": 245.3013594923492
+          },
+          "trunc_R4": null,
+          "rect_minrank_sm": {
+            "orient": "row_support",
+            "k_vectors": 3,
+            "n_rows": 160,
+            "n_cols": 192,
+            "K": 289,
+            "r": 96,
+            "b_solve": 23,
+            "log2_N_cols": 266.1944706675222,
+            "log2_ops_wiedemann": 548.7487423604533,
+            "log2_ops_strassen": 747.2078791637348,
+            "log2_gates_wiedemann": 553.9186673618956,
+            "log2_gates_strassen": 752.377804165177,
+            "char2_alternating_syzygy_caveat": true
+          }
+        }
+      },
+      {
+        "name": "uov-III",
+        "level": 3,
+        "n": 184,
+        "m": 72,
+        "o": 72,
+        "q": 256,
+        "target_bits": 207,
+        "attacks": {
+          "wedge_R2": {
+            "mode": "wedge_R2",
+            "a_proj": 46,
+            "n_proj": 138,
+            "o_proj": 26,
+            "d_solve": 26,
+            "oil_kernel_dim": 1,
+            "N_cols": 8687393221533785405919831240,
+            "eff_row_weight": 9453.0,
+            "all_rows_weight": 9453.0,
+            "log2_gates_wiedemann_all_rows": 207.50094568639324,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 92.81098190234152,
+            "log2_ops_wiedemann": 200.4134828451429,
+            "log2_ops_strassen": 260.52042619987265,
+            "log2_gates_wiedemann": 207.50094568639324,
+            "log2_gates_strassen": 267.607889041123
+          },
+          "div_wedge_2": {
+            "mode": "div_wedge_2",
+            "a_proj": 48,
+            "n_proj": 136,
+            "o_proj": 24,
+            "d_solve": 24,
+            "oil_kernel_dim": 1,
+            "N_cols": 298677964349781049076901000,
+            "eff_row_weight": 71893.91180979092,
+            "all_rows_weight": 465243.490798435,
+            "log2_gates_wiedemann_all_rows": 203.3974943231873,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 87.94872127051865,
+            "log2_ops_wiedemann": 193.61598702543958,
+            "log2_ops_strassen": 246.87206060634583,
+            "log2_gates_wiedemann": 200.7034498666899,
+            "log2_gates_strassen": 253.95952344759615
+          },
+          "frob_R4_b2": {
+            "mode": "frob_R4_b2",
+            "a_proj": 46,
+            "n_proj": 138,
+            "o_proj": 26,
+            "d_solve": 28,
+            "oil_kernel_dim": 26,
+            "N_cols": 1341719619770217968247618380400,
+            "eff_row_weight": 9591.0,
+            "all_rows_weight": 9591.0,
+            "log2_gates_wiedemann_all_rows": 222.06374300849333,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 100.08192606851009,
+            "log2_ops_wiedemann": 214.976280167243,
+            "log2_ops_strassen": 280.92996647430783,
+            "log2_gates_wiedemann": 222.06374300849333,
+            "log2_gates_strassen": 288.01742931555816
+          },
+          "trunc_R4": null,
+          "rect_minrank_sm": {
+            "orient": "col_support",
+            "k_vectors": 3,
+            "n_rows": 216,
+            "n_cols": 184,
+            "K": 337,
+            "r": 112,
+            "b_solve": 25,
+            "log2_N_cols": 339.07020908271136,
+            "log2_ops_wiedemann": 694.9421644097409,
+            "log2_ops_strassen": 951.7700768951707,
+            "log2_gates_wiedemann": 702.0296272509913,
+            "log2_gates_strassen": 958.8575397364211,
+            "char2_alternating_syzygy_caveat": true
+          }
+        }
+      },
+      {
+        "name": "uov-V",
+        "level": 5,
+        "n": 244,
+        "m": 96,
+        "o": 96,
+        "q": 256,
+        "target_bits": 272,
+        "attacks": {
+          "wedge_R2": {
+            "mode": "wedge_R2",
+            "a_proj": 64,
+            "n_proj": 180,
+            "o_proj": 32,
+            "d_solve": 32,
+            "oil_kernel_dim": 1,
+            "N_cols": 298664630593344587108416940197040475,
+            "eff_row_weight": 16110.0,
+            "all_rows_weight": 16110.0,
+            "log2_gates_wiedemann_all_rows": 258.34011365042767,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 117.84600971743113,
+            "log2_ops_wiedemann": 251.25265080917734,
+            "log2_ops_strassen": 330.7937492768292,
+            "log2_gates_wiedemann": 258.34011365042767,
+            "log2_gates_strassen": 337.88121211807953
+          },
+          "div_wedge_2": {
+            "mode": "div_wedge_2",
+            "a_proj": 66,
+            "n_proj": 178,
+            "o_proj": 30,
+            "d_solve": 30,
+            "oil_kernel_dim": 1,
+            "N_cols": 9195385274630596847037542044551960,
+            "eff_row_weight": 85042.5691951118,
+            "all_rows_weight": 1304567.4057702043,
+            "log2_gates_wiedemann_all_rows": 254.63663970852014,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 112.82453715422407,
+            "log2_ops_wiedemann": 243.60993437106586,
+            "log2_ops_strassen": 316.69847579190696,
+            "log2_gates_wiedemann": 250.6973972123162,
+            "log2_gates_strassen": 323.7859386331573
+          },
+          "frob_R4_b2": {
+            "mode": "frob_R4_b2",
+            "a_proj": 64,
+            "n_proj": 180,
+            "o_proj": 32,
+            "d_solve": 34,
+            "oil_kernel_dim": 32,
+            "N_cols": 59550852493601316978205529583886904550,
+            "eff_row_weight": 16290.0,
+            "all_rows_weight": 16290.0,
+            "log2_gates_wiedemann_all_rows": 273.6350476690042,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 125.48546167180992,
+            "log2_ops_wiedemann": 266.5475848277539,
+            "log2_ops_strassen": 352.2376909127704,
+            "log2_gates_wiedemann": 273.6350476690042,
+            "log2_gates_strassen": 359.32515375402073
+          },
+          "trunc_R4": null,
+          "rect_minrank_sm": null
+        }
+      }
+    ],
+    "mayo": [
+      {
+        "name": "MAYO_1 (R2)",
+        "level": 1,
+        "n": 86,
+        "m": 78,
+        "o": 8,
+        "k": 10,
+        "q": 16,
+        "target_bits": 143,
+        "attacks": {
+          "wedge_R2": null,
+          "div_wedge_2": null,
+          "frob_R4_b2": null,
+          "trunc_R4": null,
+          "trunc_R8": {
+            "mode": "trunc_R8",
+            "a_proj": 2,
+            "n_proj": 84,
+            "o_proj": 6,
+            "d_solve": 41,
+            "oil_kernel_dim": 6,
+            "N_cols": 1132810655096674788862129444475064,
+            "eff_row_weight": 3570.0,
+            "all_rows_weight": 3570.0,
+            "log2_gates_wiedemann_all_rows": 238.16366360451315,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 109.80353387171661,
+            "log2_ops_wiedemann": 232.99373860307082,
+            "log2_ops_strassen": 308.2185195779085,
+            "log2_gates_wiedemann": 238.16366360451315,
+            "log2_gates_strassen": 313.38844457935085
+          },
+          "rect_minrank_sm": {
+            "orient": "col_support",
+            "k_vectors": 3,
+            "n_rows": 234,
+            "n_cols": 86,
+            "K": 235,
+            "r": 78,
+            "b_solve": 17,
+            "log2_N_cols": 297.08268229538965,
+            "log2_ops_wiedemann": 609.9306247862426,
+            "log2_ops_strassen": 833.9110892031587,
+            "log2_gates_wiedemann": 615.1005497876848,
+            "log2_gates_strassen": 839.0810142046009,
+            "char2_alternating_syzygy_caveat": true
+          }
+        }
+      },
+      {
+        "name": "MAYO_2 (R2)",
+        "level": 1,
+        "n": 81,
+        "m": 64,
+        "o": 17,
+        "k": 4,
+        "q": 16,
+        "target_bits": 143,
+        "attacks": {
+          "wedge_R2": {
+            "mode": "wedge_R2",
+            "a_proj": 4,
+            "n_proj": 77,
+            "o_proj": 13,
+            "d_solve": 13,
+            "oil_kernel_dim": 1,
+            "N_cols": 183746395242025,
+            "eff_row_weight": 2926.0,
+            "all_rows_weight": 2926.0,
+            "log2_gates_wiedemann_all_rows": 113.03902010768591,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 47.38470927569198,
+            "log2_ops_wiedemann": 107.8690951062436,
+            "log2_ops_strassen": 133.0088789368674,
+            "log2_gates_wiedemann": 113.03902010768591,
+            "log2_gates_strassen": 138.17880393830973
+          },
+          "div_wedge_2": {
+            "mode": "div_wedge_2",
+            "a_proj": 5,
+            "n_proj": 76,
+            "o_proj": 12,
+            "d_solve": 12,
+            "oil_kernel_dim": 1,
+            "N_cols": 31022118677225,
+            "eff_row_weight": 7076.723002529502,
+            "all_rows_weight": 27647.944468359878,
+            "log2_gates_wiedemann_all_rows": 111.14649701291441,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 44.81836245313818,
+            "log2_ops_wiedemann": 104.01055314201678,
+            "log2_ops_strassen": 125.80514340595886,
+            "log2_gates_wiedemann": 109.18047814345908,
+            "log2_gates_strassen": 130.97506840740118
+          },
+          "frob_R4_b2": {
+            "mode": "frob_R4_b2",
+            "a_proj": 5,
+            "n_proj": 76,
+            "o_proj": 12,
+            "d_solve": 14,
+            "oil_kernel_dim": 12,
+            "N_cols": 3044940264010700,
+            "eff_row_weight": 2926.0,
+            "all_rows_weight": 2926.0,
+            "log2_gates_wiedemann_all_rows": 121.14027225382586,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 51.43533534876195,
+            "log2_ops_wiedemann": 115.97034725238355,
+            "log2_ops_strassen": 144.3789863239748,
+            "log2_gates_wiedemann": 121.14027225382586,
+            "log2_gates_strassen": 149.54891132541712
+          },
+          "trunc_R4": {
+            "mode": "trunc_R4",
+            "a_proj": 9,
+            "n_proj": 72,
+            "o_proj": 8,
+            "d_solve": 24,
+            "oil_kernel_dim": 1,
+            "N_cols": 15168710497198685854173,
+            "eff_row_weight": 2628.0,
+            "all_rows_weight": 2628.0,
+            "log2_gates_wiedemann_all_rows": 165.48167013007478,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 73.68351653379449,
+            "log2_ops_wiedemann": 160.31174512863245,
+            "log2_ops_strassen": 206.82963091036112,
+            "log2_gates_wiedemann": 165.48167013007478,
+            "log2_gates_strassen": 211.99955591180344
+          },
+          "trunc_R8": {
+            "mode": "trunc_R8",
+            "a_proj": 12,
+            "n_proj": 69,
+            "o_proj": 5,
+            "d_solve": 35,
+            "oil_kernel_dim": 1,
+            "N_cols": 3837931456950539963571154815,
+            "eff_row_weight": 2415.0,
+            "all_rows_weight": 2415.0,
+            "log2_gates_wiedemann_all_rows": 201.2574699920732,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 91.63238750809329,
+            "log2_ops_wiedemann": 196.08754499063087,
+            "log2_ops_strassen": 257.21211173521783,
+            "log2_gates_wiedemann": 201.2574699920732,
+            "log2_gates_strassen": 262.38203673666015
+          },
+          "rect_minrank_sm": {
+            "orient": "row_support",
+            "k_vectors": 3,
+            "n_rows": 81,
+            "n_cols": 192,
+            "K": 193,
+            "r": 64,
+            "b_solve": 24,
+            "log2_N_cols": 161.99941683647458,
+            "log2_ops_wiedemann": 339.19862102396684,
+            "log2_ops_strassen": 454.73236305998415,
+            "log2_gates_wiedemann": 344.36854602540916,
+            "log2_gates_strassen": 459.9022880614265,
+            "char2_alternating_syzygy_caveat": true
+          }
+        }
+      },
+      {
+        "name": "MAYO_3 (R2)",
+        "level": 3,
+        "n": 118,
+        "m": 108,
+        "o": 10,
+        "k": 11,
+        "q": 16,
+        "target_bits": 207,
+        "attacks": {
+          "wedge_R2": null,
+          "div_wedge_2": null,
+          "frob_R4_b2": null,
+          "trunc_R4": null,
+          "trunc_R8": null,
+          "rect_minrank_sm": {
+            "orient": "col_support",
+            "k_vectors": 3,
+            "n_rows": 324,
+            "n_cols": 118,
+            "K": 325,
+            "r": 108,
+            "b_solve": 22,
+            "log2_N_cols": 407.7647484338412,
+            "log2_ops_wiedemann": 832.2269396010963,
+            "log2_ops_strassen": 1144.5956488537922,
+            "log2_gates_wiedemann": 837.3968646025386,
+            "log2_gates_strassen": 1149.7655738552346,
+            "char2_alternating_syzygy_caveat": true
+          }
+        }
+      },
+      {
+        "name": "MAYO_5 (R2)",
+        "level": 5,
+        "n": 154,
+        "m": 142,
+        "o": 12,
+        "k": 12,
+        "q": 16,
+        "target_bits": 272,
+        "attacks": {
+          "wedge_R2": null,
+          "div_wedge_2": null,
+          "frob_R4_b2": null,
+          "trunc_R4": null,
+          "trunc_R8": null,
+          "rect_minrank_sm": null
+        }
+      },
+      {
+        "name": "MAYO_one (R3)",
+        "level": 1,
+        "n": 88,
+        "m": 80,
+        "o": 8,
+        "k": 10,
+        "q": 16,
+        "target_bits": 143,
+        "attacks": {
+          "wedge_R2": null,
+          "div_wedge_2": null,
+          "frob_R4_b2": null,
+          "trunc_R4": null,
+          "trunc_R8": {
+            "mode": "trunc_R8",
+            "a_proj": 2,
+            "n_proj": 86,
+            "o_proj": 6,
+            "d_solve": 41,
+            "oil_kernel_dim": 6,
+            "N_cols": 2500725753448733610918767082385476,
+            "eff_row_weight": 3741.0,
+            "all_rows_weight": 3741.0,
+            "log2_gates_wiedemann_all_rows": 240.51604371621661,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 110.94597398175115,
+            "log2_ops_wiedemann": 235.3461187147743,
+            "log2_ops_strassen": 311.42534896677546,
+            "log2_gates_wiedemann": 240.51604371621661,
+            "log2_gates_strassen": 316.5952739682178
+          },
+          "rect_minrank_sm": {
+            "orient": "col_support",
+            "k_vectors": 3,
+            "n_rows": 240,
+            "n_cols": 88,
+            "K": 241,
+            "r": 80,
+            "b_solve": 18,
+            "log2_N_cols": 307.0139993300848,
+            "log2_ops_wiedemann": 629.8657005000053,
+            "log2_ops_strassen": 861.788296119548,
+            "log2_gates_wiedemann": 635.0356255014476,
+            "log2_gates_strassen": 866.9582211209903,
+            "char2_alternating_syzygy_caveat": true
+          }
+        }
+      },
+      {
+        "name": "MAYO_two (R3)",
+        "level": 1,
+        "n": 86,
+        "m": 64,
+        "o": 13,
+        "k": 5,
+        "q": 16,
+        "target_bits": 143,
+        "attacks": {
+          "wedge_R2": null,
+          "div_wedge_2": null,
+          "frob_R4_b2": null,
+          "trunc_R4": {
+            "mode": "trunc_R4",
+            "a_proj": 2,
+            "n_proj": 84,
+            "o_proj": 11,
+            "d_solve": 31,
+            "oil_kernel_dim": 66,
+            "N_cols": 5107669720381734410580619104,
+            "eff_row_weight": 3570.0,
+            "all_rows_weight": 3570.0,
+            "log2_gates_wiedemann_all_rows": 202.6460434617926,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 92.04472380035634,
+            "log2_ops_wiedemann": 197.47611846035028,
+            "log2_ops_strassen": 258.3695397076002,
+            "log2_gates_wiedemann": 202.6460434617926,
+            "log2_gates_strassen": 263.53946470904253
+          },
+          "trunc_R8": null,
+          "rect_minrank_sm": {
+            "orient": "col_support",
+            "k_vectors": 3,
+            "n_rows": 192,
+            "n_cols": 86,
+            "K": 220,
+            "r": 73,
+            "b_solve": 20,
+            "log2_N_cols": 275.6551847615116,
+            "log2_ops_wiedemann": 566.8861451028979,
+            "log2_ops_strassen": 773.7641036255629,
+            "log2_gates_wiedemann": 572.0560701043402,
+            "log2_gates_strassen": 778.9340286270052,
+            "char2_alternating_syzygy_caveat": true
+          }
+        }
+      },
+      {
+        "name": "MAYO_three (R3)",
+        "level": 3,
+        "n": 118,
+        "m": 108,
+        "o": 10,
+        "k": 11,
+        "q": 16,
+        "target_bits": 207,
+        "attacks": {
+          "wedge_R2": null,
+          "div_wedge_2": null,
+          "frob_R4_b2": null,
+          "trunc_R4": null,
+          "trunc_R8": null,
+          "rect_minrank_sm": {
+            "orient": "col_support",
+            "k_vectors": 3,
+            "n_rows": 324,
+            "n_cols": 118,
+            "K": 325,
+            "r": 108,
+            "b_solve": 22,
+            "log2_N_cols": 407.7647484338412,
+            "log2_ops_wiedemann": 832.2269396010963,
+            "log2_ops_strassen": 1144.5956488537922,
+            "log2_gates_wiedemann": 837.3968646025386,
+            "log2_gates_strassen": 1149.7655738552346,
+            "char2_alternating_syzygy_caveat": true
+          }
+        }
+      },
+      {
+        "name": "MAYO_five (R3)",
+        "level": 5,
+        "n": 154,
+        "m": 142,
+        "o": 12,
+        "k": 12,
+        "q": 16,
+        "target_bits": 272,
+        "attacks": {
+          "wedge_R2": null,
+          "div_wedge_2": null,
+          "frob_R4_b2": null,
+          "trunc_R4": null,
+          "trunc_R8": null,
+          "rect_minrank_sm": null
+        }
+      }
+    ],
+    "snova": [
+      {
+        "name": "SNOVA-I (37,17,16,2)",
+        "level": 1,
+        "target": 143,
+        "v": 37,
+        "o": 17,
+        "q": 16,
+        "l": 2,
+        "attacks": {
+          "char2_nonsym_plain": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              15
+            ],
+            "a_proj_vec": [
+              2
+            ],
+            "n_proj_vec": [
+              52
+            ],
+            "o_proj_vec": [
+              15
+            ],
+            "N_cols": 4481381406320,
+            "eff_row_weight": 1326.0,
+            "all_rows_weight": 1326.0,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 103.09945171575372,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -40166501664,
+            "m_bi": 34,
+            "m_diag": 17,
+            "q_work": 256,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 42.02708065683481,
+            "log2_ops_wiedemann": 96.01198887450337,
+            "log2_ops_strassen": 117.97001540373532,
+            "log2_gates_wiedemann": 103.09945171575372,
+            "log2_gates_strassen": 125.05747824498566
+          },
+          "char2_nonsym_div2": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              13
+            ],
+            "a_proj_vec": [
+              4
+            ],
+            "n_proj_vec": [
+              50
+            ],
+            "o_proj_vec": [
+              13
+            ],
+            "N_cols": 354860518600,
+            "eff_row_weight": 11721.800700913973,
+            "all_rows_weight": 15624.0,
+            "f4_min_fraction": 0.045822550260456056,
+            "log2_gates_wiedemann_all_rows": 99.340823804635,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -2382996880,
+            "m_bi": 34,
+            "m_diag": 17,
+            "q_work": 256,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 38.36846111438835,
+            "log2_ops_wiedemann": 91.83879132238485,
+            "log2_ops_strassen": 107.70027034808811,
+            "log2_gates_wiedemann": 98.92625416363519,
+            "log2_gates_strassen": 114.78773318933845
+          },
+          "char2_sym_plain": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              15
+            ],
+            "a_proj_vec": [
+              2
+            ],
+            "n_proj_vec": [
+              52
+            ],
+            "o_proj_vec": [
+              15
+            ],
+            "N_cols": 4481381406320,
+            "eff_row_weight": 1326.0,
+            "all_rows_weight": 1326.0,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 103.09945171575372,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -40166501664,
+            "m_bi": 17,
+            "m_diag": 17,
+            "q_work": 256,
+            "symmetric_F": true,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 42.02708065683481,
+            "log2_ops_wiedemann": 96.01198887450337,
+            "log2_ops_strassen": 117.97001540373532,
+            "log2_gates_wiedemann": 103.09945171575372,
+            "log2_gates_strassen": 125.05747824498566
+          },
+          "char2_sym_div2": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              13
+            ],
+            "a_proj_vec": [
+              4
+            ],
+            "n_proj_vec": [
+              50
+            ],
+            "o_proj_vec": [
+              13
+            ],
+            "N_cols": 354860518600,
+            "eff_row_weight": 11721.800700913973,
+            "all_rows_weight": 15624.0,
+            "f4_min_fraction": 0.045822550260456056,
+            "log2_gates_wiedemann_all_rows": 99.340823804635,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -2382996880,
+            "m_bi": 17,
+            "m_diag": 17,
+            "q_work": 256,
+            "symmetric_F": true,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 38.36846111438835,
+            "log2_ops_wiedemann": 91.83879132238485,
+            "log2_ops_strassen": 107.70027034808811,
+            "log2_gates_wiedemann": 98.92625416363519,
+            "log2_gates_strassen": 114.78773318933845
+          }
+        }
+      },
+      {
+        "name": "SNOVA-I (25,8,16,3)",
+        "level": 1,
+        "target": 143,
+        "v": 25,
+        "o": 8,
+        "q": 16,
+        "l": 3,
+        "attacks": {
+          "char2_nonsym_plain": {
+            "k_active_eigenspaces": 2,
+            "multideg": [
+              8,
+              7
+            ],
+            "a_proj_vec": [
+              0,
+              1
+            ],
+            "n_proj_vec": [
+              33,
+              32
+            ],
+            "o_proj_vec": [
+              8,
+              7
+            ],
+            "N_cols": 46732069777536,
+            "eff_row_weight": 808.2814070351759,
+            "all_rows_weight": 808.2814070351759,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 110.29145138170733,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -469534110960,
+            "m_bi": 16,
+            "m_diag": 8,
+            "q_work": 4096,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 45.409478169554156,
+            "log2_ops_wiedemann": 102.06263269121145,
+            "log2_ops_strassen": 127.4644052219385,
+            "log2_gates_wiedemann": 110.29145138170733,
+            "log2_gates_strassen": 135.69322391243438
+          },
+          "char2_nonsym_div2": {
+            "k_active_eigenspaces": 2,
+            "multideg": [
+              8,
+              6
+            ],
+            "a_proj_vec": [
+              0,
+              2
+            ],
+            "n_proj_vec": [
+              33,
+              31
+            ],
+            "o_proj_vec": [
+              8,
+              6
+            ],
+            "N_cols": 10222640263836,
+            "eff_row_weight": 2244.098446828256,
+            "all_rows_weight": 7353.991354635354,
+            "f4_min_fraction": 0.008406620087475542,
+            "log2_gates_wiedemann_all_rows": 109.09175913961013,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -173834135390,
+            "m_bi": 16,
+            "m_diag": 8,
+            "q_work": 4096,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 43.21683309161176,
+            "log2_ops_wiedemann": 99.1505489358349,
+            "log2_ops_strassen": 121.3096504881542,
+            "log2_gates_wiedemann": 107.37936762633079,
+            "log2_gates_strassen": 129.53846917865008
+          },
+          "char2_sym_plain": {
+            "k_active_eigenspaces": 3,
+            "multideg": [
+              8,
+              8,
+              4
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              4
+            ],
+            "n_proj_vec": [
+              33,
+              33,
+              29
+            ],
+            "o_proj_vec": [
+              8,
+              8,
+              4
+            ],
+            "N_cols": 4578475230805812336,
+            "eff_row_weight": 778.3976047904191,
+            "all_rows_weight": 778.3976047904191,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 143.3972905031588,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -5784395850938235,
+            "m_bi": 8,
+            "m_diag": 8,
+            "q_work": 4096,
+            "symmetric_F": true,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 61.989572925681195,
+            "log2_ops_wiedemann": 135.16847181266294,
+            "log2_ops_strassen": 174.00473120238712,
+            "log2_gates_wiedemann": 143.3972905031588,
+            "log2_gates_strassen": 182.233549892883
+          },
+          "char2_sym_div2": {
+            "k_active_eigenspaces": 3,
+            "multideg": [
+              8,
+              8,
+              2
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              6
+            ],
+            "n_proj_vec": [
+              33,
+              33,
+              27
+            ],
+            "o_proj_vec": [
+              8,
+              8,
+              2
+            ],
+            "N_cols": 67662195529149936,
+            "eff_row_weight": 2700.2188015441607,
+            "all_rows_weight": 7347.509970370879,
+            "f4_min_fraction": 0.011818825694041482,
+            "log2_gates_wiedemann_all_rows": 134.47521990588928,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -399615291411193,
+            "m_bi": 8,
+            "m_diag": 8,
+            "q_work": 4096,
+            "symmetric_F": true,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 55.909199509217174,
+            "log2_ops_wiedemann": 124.80222211891335,
+            "log2_ops_strassen": 156.93712302237262,
+            "log2_gates_wiedemann": 133.03104080940923,
+            "log2_gates_strassen": 165.1659417128685
+          }
+        }
+      },
+      {
+        "name": "SNOVA-I (24,5,16,4)",
+        "level": 1,
+        "target": 143,
+        "v": 24,
+        "o": 5,
+        "q": 16,
+        "l": 4,
+        "attacks": {
+          "char2_nonsym_plain": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              5,
+              5,
+              5,
+              5
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "n_proj_vec": [
+              29,
+              29,
+              29,
+              29
+            ],
+            "o_proj_vec": [
+              5,
+              5,
+              5,
+              5
+            ],
+            "N_cols": 198887558267637500625,
+            "eff_row_weight": 752.2244897959185,
+            "all_rows_weight": 752.2244897959185,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 155.04540593934448,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -356911882925996193,
+            "m_bi": 10,
+            "m_diag": 5,
+            "q_work": 65536,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 67.43051492662377,
+            "log2_ops_wiedemann": 146.00101181998602,
+            "log2_ops_strassen": 189.27745539903293,
+            "log2_gates_wiedemann": 155.04540593934448,
+            "log2_gates_strassen": 198.3218495183914
+          },
+          "char2_nonsym_div2": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              5,
+              5,
+              5,
+              4
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "n_proj_vec": [
+              29,
+              29,
+              29,
+              28
+            ],
+            "o_proj_vec": [
+              5,
+              5,
+              5,
+              4
+            ],
+            "N_cols": 34290958322006465625,
+            "eff_row_weight": 1338.027320041278,
+            "all_rows_weight": 3401.8716862408132,
+            "f4_min_fraction": 0.004007251514782052,
+            "log2_gates_wiedemann_all_rows": 152.15039368313234,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -52088599538713425,
+            "m_bi": 10,
+            "m_diag": 5,
+            "q_work": 65536,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 64.89446202638356,
+            "log2_ops_wiedemann": 141.7597784115929,
+            "log2_ops_strassen": 182.15875490805865,
+            "log2_gates_wiedemann": 150.80417253095135,
+            "log2_gates_strassen": 191.2031490274171
+          },
+          "char2_sym_plain": null,
+          "char2_sym_div2": null
+        }
+      },
+      {
+        "name": "SNOVA-III (56,25,16,2)",
+        "level": 3,
+        "target": 207,
+        "v": 56,
+        "o": 25,
+        "q": 16,
+        "l": 2,
+        "attacks": {
+          "char2_nonsym_plain": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              20
+            ],
+            "a_proj_vec": [
+              5
+            ],
+            "n_proj_vec": [
+              76
+            ],
+            "o_proj_vec": [
+              20
+            ],
+            "N_cols": 1090013712241956540,
+            "eff_row_weight": 2850.0,
+            "all_rows_weight": 2850.0,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 139.98727552995038,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -215583393347470,
+            "m_bi": 50,
+            "m_diag": 25,
+            "q_work": 256,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 59.91905199201971,
+            "log2_ops_wiedemann": 132.89981268870005,
+            "log2_ops_strassen": 168.19277894159933,
+            "log2_gates_wiedemann": 139.98727552995038,
+            "log2_gates_strassen": 175.28024178284966
+          },
+          "char2_nonsym_div2": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              18
+            ],
+            "a_proj_vec": [
+              7
+            ],
+            "n_proj_vec": [
+              74
+            ],
+            "o_proj_vec": [
+              18
+            ],
+            "N_cols": 72667580816130436,
+            "eff_row_weight": 27306.984601457167,
+            "all_rows_weight": 75585.12698412698,
+            "f4_min_fraction": 0.021435184878330175,
+            "log2_gates_wiedemann_all_rows": 136.9025628951231,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -824725086858644,
+            "m_bi": 50,
+            "m_diag": 25,
+            "q_work": 256,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 56.012161396411194,
+            "log2_ops_wiedemann": 128.34626768508312,
+            "log2_ops_strassen": 157.2261370397262,
+            "log2_gates_wiedemann": 135.43373052633345,
+            "log2_gates_strassen": 164.31359988097654
+          },
+          "char2_sym_plain": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              20
+            ],
+            "a_proj_vec": [
+              5
+            ],
+            "n_proj_vec": [
+              76
+            ],
+            "o_proj_vec": [
+              20
+            ],
+            "N_cols": 1090013712241956540,
+            "eff_row_weight": 2850.0,
+            "all_rows_weight": 2850.0,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 139.98727552995038,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -215583393347470,
+            "m_bi": 25,
+            "m_diag": 25,
+            "q_work": 256,
+            "symmetric_F": true,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 59.91905199201971,
+            "log2_ops_wiedemann": 132.89981268870005,
+            "log2_ops_strassen": 168.19277894159933,
+            "log2_gates_wiedemann": 139.98727552995038,
+            "log2_gates_strassen": 175.28024178284966
+          },
+          "char2_sym_div2": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              18
+            ],
+            "a_proj_vec": [
+              7
+            ],
+            "n_proj_vec": [
+              74
+            ],
+            "o_proj_vec": [
+              18
+            ],
+            "N_cols": 72667580816130436,
+            "eff_row_weight": 27306.984601457167,
+            "all_rows_weight": 75585.12698412698,
+            "f4_min_fraction": 0.021435184878330175,
+            "log2_gates_wiedemann_all_rows": 136.9025628951231,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -824725086858644,
+            "m_bi": 25,
+            "m_diag": 25,
+            "q_work": 256,
+            "symmetric_F": true,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 56.012161396411194,
+            "log2_ops_wiedemann": 128.34626768508312,
+            "log2_ops_strassen": 157.2261370397262,
+            "log2_gates_wiedemann": 135.43373052633345,
+            "log2_gates_strassen": 164.31359988097654
+          }
+        }
+      },
+      {
+        "name": "SNOVA-III (49,11,16,3)",
+        "level": 3,
+        "target": 207,
+        "v": 49,
+        "o": 11,
+        "q": 16,
+        "l": 3,
+        "attacks": {
+          "char2_nonsym_plain": {
+            "k_active_eigenspaces": 3,
+            "multideg": [
+              11,
+              11,
+              10
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              1
+            ],
+            "n_proj_vec": [
+              60,
+              60,
+              59
+            ],
+            "o_proj_vec": [
+              11,
+              11,
+              10
+            ],
+            "N_cols": 7378774265490622915157640567450000,
+            "eff_row_weight": 3003.8244302135945,
+            "all_rows_weight": 3003.8244302135945,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 246.38038259215773,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -1420338339941188559740431106480,
+            "m_bi": 22,
+            "m_diag": 11,
+            "q_work": 4096,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 112.50700831234278,
+            "log2_ops_wiedemann": 238.15156390166186,
+            "log2_ops_strassen": 315.8071723327462,
+            "log2_gates_wiedemann": 246.38038259215773,
+            "log2_gates_strassen": 324.03599102324205
+          },
+          "char2_nonsym_div2": {
+            "k_active_eigenspaces": 3,
+            "multideg": [
+              11,
+              11,
+              8
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              3
+            ],
+            "n_proj_vec": [
+              60,
+              60,
+              57
+            ],
+            "o_proj_vec": [
+              11,
+              11,
+              8
+            ],
+            "N_cols": 194064781967900661123374532750000,
+            "eff_row_weight": 5895.121661690512,
+            "all_rows_weight": 69063.01355814553,
+            "f4_min_fraction": 0.0012552389110059641,
+            "log2_gates_wiedemann_all_rows": 240.4058815865607,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -180477790900725982455894866962,
+            "m_bi": 22,
+            "m_diag": 11,
+            "q_work": 4096,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 107.25823736418305,
+            "log2_ops_wiedemann": 228.62674310115392,
+            "log2_ops_strassen": 301.0738722812618,
+            "log2_gates_wiedemann": 236.8555617916498,
+            "log2_gates_strassen": 309.30269097175767
+          },
+          "char2_sym_plain": null,
+          "char2_sym_div2": null
+        }
+      },
+      {
+        "name": "SNOVA-III (37,8,16,4)",
+        "level": 3,
+        "target": 207,
+        "v": 37,
+        "o": 8,
+        "q": 16,
+        "l": 4,
+        "attacks": {
+          "char2_nonsym_plain": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              8,
+              8,
+              8,
+              3
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              5
+            ],
+            "n_proj_vec": [
+              45,
+              45,
+              45,
+              40
+            ],
+            "o_proj_vec": [
+              8,
+              8,
+              8,
+              3
+            ],
+            "N_cols": 98951034293907783071191965000,
+            "eff_row_weight": 1725.2315835906481,
+            "all_rows_weight": 1725.2315835906481,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 214.0233338255744,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -71751522671148499628866056,
+            "m_bi": 16,
+            "m_diag": 8,
+            "q_work": 65536,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 96.32070144408753,
+            "log2_ops_wiedemann": 204.97893970621595,
+            "log2_ops_strassen": 270.3722089535537,
+            "log2_gates_wiedemann": 214.0233338255744,
+            "log2_gates_strassen": 279.41660307291215
+          },
+          "char2_nonsym_div2": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              8,
+              8,
+              8,
+              1
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              7
+            ],
+            "n_proj_vec": [
+              45,
+              45,
+              45,
+              38
+            ],
+            "o_proj_vec": [
+              8,
+              8,
+              8,
+              1
+            ],
+            "N_cols": 380580901130414550273815250,
+            "eff_row_weight": 3599.4648031646716,
+            "all_rows_weight": 22244.243167954282,
+            "f4_min_fraction": 0.0023079554978922795,
+            "log2_gates_wiedemann_all_rows": 201.66716827523445,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -573094335278390247167454,
+            "m_bi": 16,
+            "m_diag": 8,
+            "q_work": 65536,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 88.29833363105908,
+            "log2_ops_wiedemann": 189.9951964587174,
+            "log2_ops_strassen": 247.85342250238284,
+            "log2_gates_wiedemann": 199.03959057807586,
+            "log2_gates_strassen": 256.8978166217413
+          },
+          "char2_sym_plain": null,
+          "char2_sym_div2": null
+        }
+      },
+      {
+        "name": "SNOVA-III (24,5,16,5)",
+        "level": 3,
+        "target": 207,
+        "v": 24,
+        "o": 5,
+        "q": 16,
+        "l": 5,
+        "attacks": {
+          "char2_nonsym_plain": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              5,
+              5,
+              5,
+              5
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "n_proj_vec": [
+              29,
+              29,
+              29,
+              29
+            ],
+            "o_proj_vec": [
+              5,
+              5,
+              5,
+              5
+            ],
+            "N_cols": 198887558267637500625,
+            "eff_row_weight": 752.2244897959185,
+            "all_rows_weight": 752.2244897959185,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 155.68049191949146,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -356911882925996193,
+            "m_bi": 10,
+            "m_diag": 5,
+            "q_work": 1048576,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 67.43051492662377,
+            "log2_ops_wiedemann": 146.00101181998602,
+            "log2_ops_strassen": 189.27745539903293,
+            "log2_gates_wiedemann": 155.68049191949146,
+            "log2_gates_strassen": 198.95693549853837
+          },
+          "char2_nonsym_div2": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              5,
+              5,
+              5,
+              4
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "n_proj_vec": [
+              29,
+              29,
+              29,
+              28
+            ],
+            "o_proj_vec": [
+              5,
+              5,
+              5,
+              4
+            ],
+            "N_cols": 34290958322006465625,
+            "eff_row_weight": 1338.027320041278,
+            "all_rows_weight": 3401.8716862408132,
+            "f4_min_fraction": 0.004007251514782052,
+            "log2_gates_wiedemann_all_rows": 152.78547966327932,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -52088599538713425,
+            "m_bi": 10,
+            "m_diag": 5,
+            "q_work": 1048576,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 64.89446202638356,
+            "log2_ops_wiedemann": 141.7597784115929,
+            "log2_ops_strassen": 182.15875490805865,
+            "log2_gates_wiedemann": 151.43925851109833,
+            "log2_gates_strassen": 191.8382350075641
+          },
+          "char2_sym_plain": null,
+          "char2_sym_div2": null
+        }
+      },
+      {
+        "name": "SNOVA-V (75,33,16,2)",
+        "level": 5,
+        "target": 272,
+        "v": 75,
+        "o": 33,
+        "q": 16,
+        "l": 2,
+        "attacks": {
+          "char2_nonsym_plain": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              26
+            ],
+            "a_proj_vec": [
+              7
+            ],
+            "n_proj_vec": [
+              101
+            ],
+            "o_proj_vec": [
+              26
+            ],
+            "N_cols": 942094086221309585483304,
+            "eff_row_weight": 5050.0,
+            "all_rows_weight": 5050.0,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 180.25492767510033,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -871707679805476126536,
+            "m_bi": 66,
+            "m_diag": 33,
+            "q_work": 256,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 79.64021733030117,
+            "log2_ops_wiedemann": 173.16746483385,
+            "log2_ops_strassen": 223.5500900461554,
+            "log2_gates_wiedemann": 180.25492767510033,
+            "log2_gates_strassen": 230.63755288740572
+          },
+          "char2_nonsym_div2": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              22
+            ],
+            "a_proj_vec": [
+              11
+            ],
+            "n_proj_vec": [
+              97
+            ],
+            "o_proj_vec": [
+              22
+            ],
+            "N_cols": 3449562896455011616176,
+            "eff_row_weight": 67579.6815675424,
+            "all_rows_weight": 205644.98196270253,
+            "f4_min_fraction": 0.01818506806792425,
+            "log2_gates_wiedemann_all_rows": 169.41602880136196,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -8160044433112219480,
+            "m_bi": 66,
+            "m_diag": 33,
+            "q_work": 256,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 71.54690355827383,
+            "log2_ops_wiedemann": 160.72307154942104,
+            "log2_ops_strassen": 200.83215828807462,
+            "log2_gates_wiedemann": 167.81053439067136,
+            "log2_gates_strassen": 207.91962112932495
+          },
+          "char2_sym_plain": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              26
+            ],
+            "a_proj_vec": [
+              7
+            ],
+            "n_proj_vec": [
+              101
+            ],
+            "o_proj_vec": [
+              26
+            ],
+            "N_cols": 942094086221309585483304,
+            "eff_row_weight": 5050.0,
+            "all_rows_weight": 5050.0,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 180.25492767510033,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -871707679805476126536,
+            "m_bi": 33,
+            "m_diag": 33,
+            "q_work": 256,
+            "symmetric_F": true,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 79.64021733030117,
+            "log2_ops_wiedemann": 173.16746483385,
+            "log2_ops_strassen": 223.5500900461554,
+            "log2_gates_wiedemann": 180.25492767510033,
+            "log2_gates_strassen": 230.63755288740572
+          },
+          "char2_sym_div2": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              22
+            ],
+            "a_proj_vec": [
+              11
+            ],
+            "n_proj_vec": [
+              97
+            ],
+            "o_proj_vec": [
+              22
+            ],
+            "N_cols": 3449562896455011616176,
+            "eff_row_weight": 67579.6815675424,
+            "all_rows_weight": 205644.98196270253,
+            "f4_min_fraction": 0.01818506806792425,
+            "log2_gates_wiedemann_all_rows": 169.41602880136196,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -8160044433112219480,
+            "m_bi": 33,
+            "m_diag": 33,
+            "q_work": 256,
+            "symmetric_F": true,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 71.54690355827383,
+            "log2_ops_wiedemann": 160.72307154942104,
+            "log2_ops_strassen": 200.83215828807462,
+            "log2_gates_wiedemann": 167.81053439067136,
+            "log2_gates_strassen": 207.91962112932495
+          }
+        }
+      },
+      {
+        "name": "SNOVA-V (66,15,16,3)",
+        "level": 5,
+        "target": 272,
+        "v": 66,
+        "o": 15,
+        "q": 16,
+        "l": 3,
+        "attacks": {
+          "char2_nonsym_plain": {
+            "k_active_eigenspaces": 3,
+            "multideg": [
+              15,
+              15,
+              10
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              5
+            ],
+            "n_proj_vec": [
+              81,
+              81,
+              76
+            ],
+            "o_proj_vec": [
+              15,
+              15,
+              10
+            ],
+            "N_cols": 63309076059891382846691783696345722682448000,
+            "eff_row_weight": 5307.289002557546,
+            "all_rows_weight": 5307.289002557546,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 313.19818142915244,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -1483194856339305330995756679331402906176,
+            "m_bi": 30,
+            "m_diag": 15,
+            "q_work": 4096,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 145.5053204210103,
+            "log2_ops_wiedemann": 304.96936273865657,
+            "log2_ops_strassen": 408.4334344217759,
+            "log2_gates_wiedemann": 313.19818142915244,
+            "log2_gates_strassen": 416.6622531122718
+          },
+          "char2_nonsym_div2": {
+            "k_active_eigenspaces": 3,
+            "multideg": [
+              15,
+              15,
+              6
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              9
+            ],
+            "n_proj_vec": [
+              81,
+              81,
+              72
+            ],
+            "o_proj_vec": [
+              15,
+              15,
+              6
+            ],
+            "N_cols": 10362560433817642898579687504614354732800,
+            "eff_row_weight": 15261.431883476242,
+            "all_rows_weight": 212296.93218989373,
+            "f4_min_fraction": 0.0014335731172844411,
+            "log2_gates_wiedemann_all_rows": 293.3665138111911,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -396240073370745104571299064786755493,
+            "m_bi": 30,
+            "m_diag": 15,
+            "q_work": 4096,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 132.92850431094917,
+            "log2_ops_wiedemann": 281.3395738296283,
+            "log2_ops_strassen": 373.1303116008343,
+            "log2_gates_wiedemann": 289.5683925201242,
+            "log2_gates_strassen": 381.3591302913302
+          },
+          "char2_sym_plain": null,
+          "char2_sym_div2": null
+        }
+      },
+      {
+        "name": "SNOVA-V (60,10,16,4)",
+        "level": 5,
+        "target": 272,
+        "v": 60,
+        "o": 10,
+        "q": 16,
+        "l": 4,
+        "attacks": {
+          "char2_nonsym_plain": null,
+          "char2_nonsym_div2": null,
+          "char2_sym_plain": null,
+          "char2_sym_div2": null
+        }
+      },
+      {
+        "name": "SNOVA-V (29,6,16,5)",
+        "level": 5,
+        "target": 272,
+        "v": 29,
+        "o": 6,
+        "q": 16,
+        "l": 5,
+        "attacks": {
+          "char2_nonsym_plain": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              6,
+              6,
+              6,
+              5
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "n_proj_vec": [
+              35,
+              35,
+              35,
+              34
+            ],
+            "o_proj_vec": [
+              6,
+              6,
+              6,
+              5
+            ],
+            "N_cols": 1189949505556231934976000,
+            "eff_row_weight": 1077.6771956856703,
+            "all_rows_weight": 1077.6771956856703,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 181.29250125229015,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -1012249941058881938652,
+            "m_bi": 12,
+            "m_diag": 6,
+            "q_work": 1048576,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 79.9771746326541,
+            "log2_ops_wiedemann": 171.6130211527847,
+            "log2_ops_strassen": 224.49592919386004,
+            "log2_gates_wiedemann": 181.29250125229015,
+            "log2_gates_strassen": 234.17540929336548
+          },
+          "char2_nonsym_div2": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              6,
+              6,
+              6,
+              4
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              2
+            ],
+            "n_proj_vec": [
+              35,
+              35,
+              35,
+              33
+            ],
+            "o_proj_vec": [
+              6,
+              6,
+              6,
+              4
+            ],
+            "N_cols": 174992574346504696320000,
+            "eff_row_weight": 1730.9486416442714,
+            "all_rows_weight": 6922.842697822624,
+            "f4_min_fraction": 0.0021564607016541053,
+            "log2_gates_wiedemann_all_rows": 178.44487122480083,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -297520386961752195486,
+            "m_bi": 12,
+            "m_diag": 6,
+            "q_work": 1048576,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 77.21163988629112,
+            "log2_ops_wiedemann": 166.76558947761845,
+            "log2_ops_strassen": 216.73307316081917,
+            "log2_gates_wiedemann": 176.4450695771239,
+            "log2_gates_strassen": 226.41255326032461
+          },
+          "char2_sym_plain": null,
+          "char2_sym_div2": null
+        }
+      },
+      {
+        "name": "SNOVA-I-odd (37,17,19,2)",
+        "level": 1,
+        "target": 143,
+        "v": 37,
+        "o": 17,
+        "q": 19,
+        "l": 2,
+        "attacks": {
+          "odd_nonsym": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              13
+            ],
+            "a_proj_vec": [
+              4
+            ],
+            "n_proj_vec": [
+              50
+            ],
+            "o_proj_vec": [
+              13
+            ],
+            "N_cols": 354860518600,
+            "eff_row_weight": 1225.0,
+            "all_rows_weight": 1225.0,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 95.83647032310365,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -2413467000,
+            "m_bi": 34,
+            "m_diag": 17,
+            "q_work": 361,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 38.36846111438835,
+            "log2_ops_wiedemann": 88.5804507633878,
+            "log2_ops_strassen": 107.70027034808811,
+            "log2_gates_wiedemann": 95.83647032310365,
+            "log2_gates_strassen": 114.95628990780396
+          },
+          "odd_sym_hardened": {
+            "k_active_eigenspaces": 2,
+            "multideg": [
+              17,
+              14
+            ],
+            "a_proj_vec": [
+              0,
+              3
+            ],
+            "n_proj_vec": [
+              54,
+              51
+            ],
+            "o_proj_vec": [
+              17,
+              14
+            ],
+            "N_cols": 60955438046629875337953000,
+            "eff_row_weight": 2754.0,
+            "all_rows_weight": 2754.0,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 191.58020951779872,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -144662644159675696742160,
+            "m_bi": 17,
+            "m_diag": 0,
+            "q_work": 361,
+            "symmetric_F": true,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 85.65595730661339,
+            "log2_ops_wiedemann": 184.32418995808288,
+            "log2_ops_strassen": 240.4362721596638,
+            "log2_gates_wiedemann": 191.58020951779872,
+            "log2_gates_strassen": 247.69229171937963
+          }
+        }
+      },
+      {
+        "name": "SNOVA-I-odd (25,8,19,3)",
+        "level": 1,
+        "target": 143,
+        "v": 25,
+        "o": 8,
+        "q": 19,
+        "l": 3,
+        "attacks": {
+          "odd_nonsym": {
+            "k_active_eigenspaces": 2,
+            "multideg": [
+              8,
+              6
+            ],
+            "a_proj_vec": [
+              0,
+              2
+            ],
+            "n_proj_vec": [
+              33,
+              31
+            ],
+            "o_proj_vec": [
+              8,
+              6
+            ],
+            "N_cols": 10222640263836,
+            "eff_row_weight": 783.5716652858326,
+            "all_rows_weight": 783.5716652858326,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 106.03151507419267,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -174066436166,
+            "m_bi": 16,
+            "m_diag": 8,
+            "q_work": 6859,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 43.21683309161176,
+            "log2_ops_wiedemann": 97.63255010301108,
+            "log2_ops_strassen": 121.3096504881542,
+            "log2_gates_wiedemann": 106.03151507419267,
+            "log2_gates_strassen": 129.7086154593358
+          },
+          "odd_sym_hardened": null
+        }
+      },
+      {
+        "name": "SNOVA-I-odd (24,5,19,4)",
+        "level": 1,
+        "target": 143,
+        "v": 24,
+        "o": 5,
+        "q": 19,
+        "l": 4,
+        "attacks": {
+          "odd_nonsym": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              5,
+              5,
+              5,
+              4
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "n_proj_vec": [
+              29,
+              29,
+              29,
+              28
+            ],
+            "o_proj_vec": [
+              5,
+              5,
+              5,
+              4
+            ],
+            "N_cols": 34290958322006465625,
+            "eff_row_weight": 741.013605442177,
+            "all_rows_weight": 741.013605442177,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 150.1226013571948,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -52115251767358185,
+            "m_bi": 10,
+            "m_diag": 5,
+            "q_work": 130321,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 64.89446202638356,
+            "log2_ops_wiedemann": 140.90724277476005,
+            "log2_ops_strassen": 182.15875490805865,
+            "log2_gates_wiedemann": 150.1226013571948,
+            "log2_gates_strassen": 191.37411349049341
+          },
+          "odd_sym_hardened": null
+        }
+      },
+      {
+        "name": "SNOVA-III-odd (56,25,19,2)",
+        "level": 3,
+        "target": 207,
+        "v": 56,
+        "o": 25,
+        "q": 19,
+        "l": 2,
+        "attacks": {
+          "odd_nonsym": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              18
+            ],
+            "a_proj_vec": [
+              7
+            ],
+            "n_proj_vec": [
+              74
+            ],
+            "o_proj_vec": [
+              18
+            ],
+            "N_cols": 72667580816130436,
+            "eff_row_weight": 2700.9999999999995,
+            "all_rows_weight": 2700.9999999999995,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 132.26458277776837,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -834589662799244,
+            "m_bi": 50,
+            "m_diag": 25,
+            "q_work": 361,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 56.012161396411194,
+            "log2_ops_wiedemann": 125.00856321805252,
+            "log2_ops_strassen": 157.2261370397262,
+            "log2_gates_wiedemann": 132.26458277776837,
+            "log2_gates_strassen": 164.48215659944205
+          },
+          "odd_sym_hardened": {
+            "k_active_eigenspaces": 2,
+            "multideg": [
+              25,
+              19
+            ],
+            "a_proj_vec": [
+              0,
+              6
+            ],
+            "n_proj_vec": [
+              81,
+              75
+            ],
+            "o_proj_vec": [
+              25,
+              19
+            ],
+            "N_cols": 150781024254208171213513241952774314400,
+            "eff_row_weight": 6075.0,
+            "all_rows_weight": 6075.0,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 275.0610957198585,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -95113906845360353999842690422940050,
+            "m_bi": 25,
+            "m_diag": 0,
+            "q_work": 361,
+            "symmetric_F": true,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 126.82572248302048,
+            "log2_ops_wiedemann": 267.8050761601426,
+            "log2_ops_strassen": 355.9998030098385,
+            "log2_gates_wiedemann": 275.0610957198585,
+            "log2_gates_strassen": 363.25582256955437
+          }
+        }
+      },
+      {
+        "name": "SNOVA-III-odd (37,8,19,4)",
+        "level": 3,
+        "target": 207,
+        "v": 37,
+        "o": 8,
+        "q": 19,
+        "l": 4,
+        "attacks": {
+          "odd_nonsym": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              8,
+              8,
+              8,
+              1
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              7
+            ],
+            "n_proj_vec": [
+              45,
+              45,
+              45,
+              38
+            ],
+            "o_proj_vec": [
+              8,
+              8,
+              8,
+              1
+            ],
+            "N_cols": 380580901130414550273815250,
+            "eff_row_weight": 1715.2066115702482,
+            "all_rows_weight": 1715.2066115702482,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 198.14115500198093,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -574658664684573437069310,
+            "m_bi": 16,
+            "m_diag": 8,
+            "q_work": 130321,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 88.29833363105908,
+            "log2_ops_wiedemann": 188.92579641954617,
+            "log2_ops_strassen": 247.85342250238284,
+            "log2_gates_wiedemann": 198.14115500198093,
+            "log2_gates_strassen": 257.0687810848176
+          },
+          "odd_sym_hardened": null
+        }
+      },
+      {
+        "name": "SNOVA-III-odd (24,5,19,5)",
+        "level": 3,
+        "target": 207,
+        "v": 24,
+        "o": 5,
+        "q": 19,
+        "l": 5,
+        "attacks": {
+          "odd_nonsym": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              5,
+              5,
+              5,
+              4
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "n_proj_vec": [
+              29,
+              29,
+              29,
+              28
+            ],
+            "o_proj_vec": [
+              5,
+              5,
+              5,
+              4
+            ],
+            "N_cols": 34290958322006465625,
+            "eff_row_weight": 741.013605442177,
+            "all_rows_weight": 741.013605442177,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 150.75818600141326,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -52115251767358185,
+            "m_bi": 10,
+            "m_diag": 5,
+            "q_work": 2476099,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 64.89446202638356,
+            "log2_ops_wiedemann": 140.90724277476005,
+            "log2_ops_strassen": 182.15875490805865,
+            "log2_gates_wiedemann": 150.75818600141326,
+            "log2_gates_strassen": 192.00969813471187
+          },
+          "odd_sym_hardened": null
+        }
+      },
+      {
+        "name": "SNOVA-V-odd (75,33,19,2)",
+        "level": 5,
+        "target": 272,
+        "v": 75,
+        "o": 33,
+        "q": 19,
+        "l": 2,
+        "attacks": {
+          "odd_nonsym": {
+            "k_active_eigenspaces": 1,
+            "multideg": [
+              22
+            ],
+            "a_proj_vec": [
+              11
+            ],
+            "n_proj_vec": [
+              97
+            ],
+            "o_proj_vec": [
+              22
+            ],
+            "N_cols": 3449562896455011616176,
+            "eff_row_weight": 4655.999999999999,
+            "all_rows_weight": 4655.999999999999,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 164.11966451989292,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -8501038581506144440,
+            "m_bi": 66,
+            "m_diag": 33,
+            "q_work": 361,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 71.54690355827383,
+            "log2_ops_wiedemann": 156.86364496017708,
+            "log2_ops_strassen": 200.83215828807462,
+            "log2_gates_wiedemann": 164.11966451989292,
+            "log2_gates_strassen": 208.08817784779046
+          },
+          "odd_sym_hardened": {
+            "k_active_eigenspaces": 2,
+            "multideg": [
+              32,
+              24
+            ],
+            "a_proj_vec": [
+              1,
+              9
+            ],
+            "n_proj_vec": [
+              107,
+              99
+            ],
+            "o_proj_vec": [
+              32,
+              24
+            ],
+            "N_cols": 113914103233661859745143178223253700299908815151964,
+            "eff_row_weight": 10593.0,
+            "all_rows_weight": 10593.0,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 354.7805079000655,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -2613785269265856598541676018116973390006828560,
+            "m_bi": 33,
+            "m_diag": 0,
+            "q_work": 361,
+            "symmetric_F": true,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 166.28435111657387,
+            "log2_ops_wiedemann": 347.52448834034965,
+            "log2_ops_strassen": 466.76017358422285,
+            "log2_gates_wiedemann": 354.7805079000655,
+            "log2_gates_strassen": 474.0161931439387
+          }
+        }
+      },
+      {
+        "name": "SNOVA-V-odd (29,6,19,5)",
+        "level": 5,
+        "target": 272,
+        "v": 29,
+        "o": 6,
+        "q": 19,
+        "l": 5,
+        "attacks": {
+          "odd_nonsym": {
+            "k_active_eigenspaces": 4,
+            "multideg": [
+              6,
+              6,
+              6,
+              4
+            ],
+            "a_proj_vec": [
+              0,
+              0,
+              0,
+              2
+            ],
+            "n_proj_vec": [
+              35,
+              35,
+              35,
+              33
+            ],
+            "o_proj_vec": [
+              6,
+              6,
+              6,
+              4
+            ],
+            "N_cols": 174992574346504696320000,
+            "eff_row_weight": 1065.7594936708863,
+            "all_rows_weight": 1065.7594936708863,
+            "f4_min_fraction": 0.0,
+            "log2_gates_wiedemann_all_rows": 175.91685169134996,
+            "oil_kernel_dim": 1,
+            "raw_series_coeff": -297740982666804224478,
+            "m_bi": 12,
+            "m_diag": 6,
+            "q_work": 2476099,
+            "symmetric_F": false,
+            "eagon_northcott_safe": true,
+            "log2_N_cols": 77.21163988629112,
+            "log2_ops_wiedemann": 166.06590846469675,
+            "log2_ops_strassen": 216.73307316081917,
+            "log2_gates_wiedemann": 175.91685169134996,
+            "log2_gates_strassen": 226.5840163874724
+          },
+          "odd_sym_hardened": null
+        }
+      }
+    ]
+  }
+}
