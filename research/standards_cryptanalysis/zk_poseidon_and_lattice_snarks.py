@@ -127,10 +127,15 @@ def evaluate_poseidon2_algebraic_margins() -> list[dict]:
         h_over[p.alpha :] -= poly[: -p.alpha]
         d_reg = int(np.argmax(h_over <= 0)) if np.any(h_over <= 0) else (n_v * (p.alpha - 1) + 1)
 
-        # Matrix size N_mac = binom(n_v + d_reg, d_reg)
+        # Matrix size N_mac = binom(n_v + d_reg, d_reg) under the overdetermined (n_v + 1)-eq CICO
+        # proxy (note: a square n_v-eq complete-intersection system reaches Macaulay bound
+        # D_mac = n_v*(alpha - 1) + 1; we record BOTH so readers distinguish optimistic overdetermined
+        # CICO bounds from square complete-intersection bounds).
+        d_mac_square = n_v * (p.alpha - 1) + 1
         log2_n_mac = log2_binom(n_v + d_reg, d_reg)
-        gb_wiedemann_bits = 2.0 * log2_n_mac   # optimistic sparse Wiedemann (omega = 2.0)
-        gb_strassen_bits = 2.807 * log2_n_mac  # dense Strassen (omega = 2.807)
+        log2_n_mac_sq = log2_binom(n_v + d_mac_square, d_mac_square)
+        gb_wiedemann_bits = 2.0 * log2_n_mac   # optimistic sparse Wiedemann (omega = 2.0) on overdetermined proxy
+        gb_strassen_bits = 2.807 * log2_n_mac  # dense Strassen (omega = 2.807) on overdetermined proxy
 
         rows.append({
             "name": p.name,
@@ -148,8 +153,10 @@ def evaluate_poseidon2_algebraic_margins() -> list[dict]:
             "interp_skipped_log2_deg": round(interp_skipped_bits, 1),
             "bblp22_n_vars": n_v,
             "bblp22_exact_d_reg": d_reg,
+            "bblp22_square_d_mac": d_mac_square,
             "gb_sparse_wiedemann_bits": round(gb_wiedemann_bits, 1),
             "gb_strassen_bits": round(gb_strassen_bits, 1),
+            "gb_square_wiedemann_bits": round(2.0 * log2_n_mac_sq, 1),
             "security_note": (
                 "ZERO PARTIAL-ROUND SLACK (t-2 > R_P!)" if rp_rem == 0
                 else ("TIGHT (R_P - (t-2) <= 6)" if rp_rem <= 6 else "COMFORTABLE")
@@ -327,11 +334,13 @@ LATTICE_SNARK_PARAMS: list[LatticeSNARKParam] = [
     ),
     LatticeSNARKParam(
         "LatticeFold (Goldilocks NTT)", 64, 64.0, 16, 36.0, 64,
-        "Boneh-Chen 2024 over Goldilocks q=2^64-2^32+1 (128|(q-1), full NTT split k=64 -> R_inv=0.25<1!)."
+        "Boneh-Chen 2024 over Goldilocks q=2^64-2^32+1 (128|(q-1), full NTT split k=64 -> R_inv=0.25<1!; "
+        "non-substitution barrier blocks direct small-field Goldilocks/BabyBear without extension rings as in Neo/SuperNeo/Cyclo)."
     ),
     LatticeSNARKParam(
         "LatticeFold (BabyBear NTT, b=2^22)", 64, 31.0, 16, 22.0, 64,
-        "BabyBear q=2^31-2^27+1 (128|(q-1), full NTT split k=64 -> R_inv=0.175<1!, beta_SIS=2^22)."
+        "BabyBear q=2^31-2^27+1 (128|(q-1), full NTT split k=64 -> R_inv=0.175<1!, beta_SIS=2^22; "
+        "requires non-splitting/extension-field challenge sets as in Neo/SuperNeo/Cyclo to guarantee invertibility)."
     ),
 ]
 

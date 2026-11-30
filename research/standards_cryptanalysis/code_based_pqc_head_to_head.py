@@ -98,42 +98,54 @@ def isd_dumer_exact(inst: CodeKEMAttackInstance, ram_cap_bits: float = 64.0) -> 
     best_info: dict = {}
 
     for p in range(2, min(w, 22), 2):
-        p2 = p // 2
         for l in range(0, min(n - k - 1, 240), 2):
             kl = k + l
             if kl >= n or w - p < 0 or n - kl < w - p:
                 continue
             lp_single = log2_binom(kl, p) + log2_binom(n - kl, w - p) - log2_binom(n, w)
-            # Effective iteration success prob:
             lp_iter = min(0.0, lp_single + log2_r) if inst.qc_mode in ("full_r", "sqrt_r") else lp_single
 
-            kh1 = kl // 2
-            kh2 = kl - kh1
-            lS1 = log2_binom(kh1, p2)
-            lS2_base = log2_binom(kh2, p2)
-            lS2 = lS2_base + (log2_r if inst.qc_mode == "sqrt_r" else 0.0)
+            # For sqrt_r DOOM, allow asymmetric (p1, p2) & binary-searched kh1 balancing L1 ~ r * L2!
+            p_splits = [(p // 2, p // 2)]
+            if inst.qc_mode == "sqrt_r" and p >= 4:
+                p_splits.append((p // 2 + 1, p // 2 - 1))
+            for p1, p2 in p_splits:
+                if inst.qc_mode == "sqrt_r":
+                    lo_k, hi_k = p1, kl - p2
+                    while lo_k < hi_k:
+                        mid = (lo_k + hi_k) // 2
+                        if log2_binom(mid, p1) < log2_r + log2_binom(kl - mid, p2):
+                            lo_k = mid + 1
+                        else:
+                            hi_k = mid
+                    kh1 = lo_k
+                else:
+                    kh1 = kl // 2
+                kh2 = kl - kh1
+                lS1 = log2_binom(kh1, p1)
+                lS2 = log2_binom(kh2, p2) + (log2_r if inst.qc_mode == "sqrt_r" else 0.0)
 
-            ram_bits = min(lS1, lS2) + 7.0
-            if ram_bits > ram_cap_bits:
-                continue
+                ram_bits = min(lS1, lS2) + 7.0
+                if ram_bits > ram_cap_bits:
+                    continue
 
-            # Split prob that p errors split as (p/2, p/2) across (kh1, kh2):
-            lp_split = log2_binom(kh1, p2) + log2_binom(kh2, p2) - log2_binom(kl, p)
-            coll_cost = max(0.0, lS1 + lS2 - l)
-            iter_cost = _log2_sum(gauss_ov, lS1 + 3.0, lS2 + 3.0, coll_cost + 3.0)
-            t_tot = iter_cost - lp_iter - lp_split
-            if t_tot < best_t:
-                best_t = t_tot
-                best_info = {
-                    "p": p, "l": l, "ram_bits": round(ram_bits, 2),
-                    "log2_iters": round(-lp_iter - lp_split, 2),
-                }
+                lp_split = log2_binom(kh1, p1) + log2_binom(kh2, p2) - log2_binom(kl, p)
+                coll_cost = max(0.0, lS1 + lS2 - l)
+                iter_cost = _log2_sum(gauss_ov, lS1 + 3.0, lS2 + 3.0, coll_cost + 3.0)
+                t_tot = iter_cost - lp_iter - lp_split
+                if t_tot < best_t:
+                    best_t = t_tot
+                    best_info = {
+                        "p": p, "p1": p1, "p2": p2, "l": l, "ram_bits": round(ram_bits, 2),
+                        "log2_iters": round(-lp_iter - lp_split, 2),
+                    }
     return {"dumer_bits": round(best_t, 2), "params": best_info}
 
 
 def isd_bjmm2_exact(inst: CodeKEMAttackInstance, ram_cap_bits: float | None = 64.0) -> dict:
     """Exact finite-length 2-level BJMM ISD with expanded grid (l_win <= 280, p_wt <= 24)
-    so Level-5 Classic McEliece never clips, plus exact full_r / sqrt_r / none symmetry handling.
+    AND optimized Level-1 filter width l1 (eliminating over-filtering penalty), plus exact
+    full_r / sqrt_r / none symmetry handling.
     """
     n, k, w = inst.n, inst.k, inst.w
     r = inst.r_shifts
@@ -156,89 +168,97 @@ def isd_bjmm2_exact(inst: CodeKEMAttackInstance, ram_cap_bits: float | None = 64
                 lp_single = log2_binom(kl, p) + log2_binom(n - kl, w - p) - log2_binom(n, w)
                 lp_iter = min(0.0, lp_single + log2_r) if inst.qc_mode in ("full_r", "sqrt_r") else lp_single
 
-                # Level-1 representation count R = binom(p, p/2) * binom(kl - p, eps)
-                lR = log2_binom(p, p // 2) + log2_binom(kl - p, eps)
-                l1 = min(l - 2, int(round(lR)))
-                if l1 < 2:
-                    continue
-
                 kh = kl // 2
                 kh2 = kl - kh
                 lL0_a = log2_binom(kh, p1_a)
                 lL0_b = log2_binom(kh2, p1_b)
                 lp_half = log2_binom(kh, p1_a) + log2_binom(kh2, p1_b) - log2_binom(kl, p1)
-                # Filtered Level-1 lists (left & right; for sqrt_r DOOM, right base list multiplies by r):
-                lL1_left = max(0.0, lL0_a + lL0_b - l1)
-                lL0_b_r = lL0_b + (log2_r if inst.qc_mode == "sqrt_r" else 0.0)
-                lL1_right = max(0.0, lL0_a + lL0_b_r - l1)
-
-                ram_bits = max(min(lL0_a, lL0_b), min(lL0_a, lL0_b_r), min(lL1_left, lL1_right)) + 7.0
-                if ram_cap_bits is not None and ram_bits > ram_cap_bits:
+                lR = log2_binom(p, p // 2) + log2_binom(kl - p, eps)
+                lR_eff = lR + 2.0 * lp_half
+                if lR_eff < 2.0:
                     continue
 
-                l_rem = l - l1
-                l_coll = max(0.0, lL1_left + lL1_right - l_rem)
-                # Exact representation survival penalty (two half-splits lose 2*lp_half + 1.0b survival):
-                rep_pen = max(0.0, l1 - (lR + 2.0 * lp_half)) + 1.0
-                iter_cost = _log2_sum(gauss_ov, lL0_a + 3.0, lL0_b_r + 3.0, lL1_left + 3.0, lL1_right + 3.0, l_coll + 3.0)
-                t_tot = iter_cost - lp_iter + rep_pen
-                if t_tot < best_t:
-                    best_t = t_tot
-                    best_info = {
-                        "p": p, "eps": eps, "l": l, "l1": l1,
-                        "ram_bits": round(ram_bits, 2),
-                    }
+                # Optimize l1 around effective representations lR_eff (no artificial over-filtering!)
+                l1_hi = min(l - 2, max(2, int(round(lR_eff)) + 2))
+                l1_lo = max(2, int(round(lR_eff)) - 4)
+                lL0_b_r = lL0_b + (log2_r if inst.qc_mode == "sqrt_r" else 0.0)
+                for l1 in range(l1_lo, l1_hi + 1, 2):
+                    lL1_left = max(0.0, lL0_a + lL0_b - l1)
+                    lL1_right = max(0.0, lL0_a + lL0_b_r - l1)
+
+                    ram_bits = max(min(lL0_a, lL0_b), min(lL0_a, lL0_b_r), min(lL1_left, lL1_right)) + 7.0
+                    if ram_cap_bits is not None and ram_bits > ram_cap_bits:
+                        continue
+
+                    l_rem = l - l1
+                    l_coll = max(0.0, lL1_left + lL1_right - l_rem)
+                    rep_pen = max(0.0, l1 - lR_eff) + 1.0
+                    iter_cost = _log2_sum(gauss_ov, lL0_a + 3.0, lL0_b_r + 3.0, lL1_left + 3.0, lL1_right + 3.0, l_coll + 3.0)
+                    t_tot = iter_cost - lp_iter + rep_pen
+                    if t_tot < best_t:
+                        best_t = t_tot
+                        best_info = {
+                            "p": p, "eps": eps, "l": l, "l1": l1,
+                            "ram_bits": round(ram_bits, 2),
+                        }
     return {"bjmm2_bits": round(best_t, 2), "params": best_info}
 
 
 def quantum_grover_isd_maxdepth(inst: CodeKEMAttackInstance, maxdepth_log2: float = 64.0) -> dict:
-    """Exact Quantum Grover-Prange ISD under NIST MAXDEPTH = 2^64 (0 QRAM!) with explicit
-    Gaussian-elimination circuit depth d_O ~ (n-k)*log2(n-k) and gate count g_O ~ (n-k)^2 * n / 64!
+    """Exact Quantum Grover-Prange ISD under NIST MAXDEPTH = 2^64 (0 QRAM!) with all three
+    audit-hardened fixes:
+      1. True quantum Gaussian-elimination gate count g_gauss = (n - k)^2 * n (NO classical /64 discount!).
+      2. True p = 1 systematic row-check for zero-syndrome BIKE KeyRec (full_r): checking all k rows
+         of systematic P catches any codeword with weight 1 on the info set (prob k*binom(n-k, w-1)/binom(n, w),
+         boosted by full factor r)!
+      3. Explicit separation of O(r^2)-qubit parallel vs qubit-bounded serial U*S syndrome transforms
+         for sqrt_r DOOM (BIKE MsgRec & HQC KeyRec), charging exact r*(n-k)^2 gates for U*S!
     """
     n, k, w = inst.n, inst.k, inst.w
     r = inst.r_shifts
     log2_r = math.log2(max(1, r))
-    # Prange success prob per random information set: binom(n - k, w) / binom(n, w)
-    lp_prange = log2_binom(n - k, w) - log2_binom(n, w)
-    # In Grover-Prange, for full_r / sqrt_r QC codes, checking all r cyclic shifts inside the oracle
-    # boosts success prob by r (wait: for zero-syndrome full_r, 1 syndrome check sees ANY of r shifts;
-    # for nonzero-syndrome DOOM, checking all r syndromes costs O(r) gates in the oracle -> no net win
-    # over sqrt(r) Grover! Using exact sqrt_r boost on search space for DOOM and full_r for KeyRec!):
-    if inst.qc_mode == "full_r":
-        search_bits = max(0.0, -lp_prange - log2_r)
-    elif inst.qc_mode == "sqrt_r":
-        # Check r syndromes in parallel or Grover over (perm, shift) -> net -0.5*log2(r) on sqrt(S), i.e., -log2(r) on S?
-        # Wait: Grover over (perm, shift) has search space r * (1/P_prange) with r marked pairs?
-        # No: each perm with 1 of r shifted errors in redundancy has 1 marked shift -> fraction of marked
-        # (perm, shift) is (r * P_prange) / r = P_prange! To get sqrt(r) DOOM quantumly you check all r
-        # syndromes inside the oracle (g_O multiplies by r, or you test 1 perm against r syndromes -> search
-        # space = 1/(r*P_prange), oracle gates = max(gauss, r)). Let's compare both and take min!
-        search_bits_1 = max(0.0, -lp_prange)
-        search_bits_r = max(0.0, -lp_prange - log2_r)
-    else:
-        search_bits = max(0.0, -lp_prange)
 
-    # Explicit Gaussian-elimination oracle depth & gates (Perriello-Barenghi-Pelosi / Esser et al.):
+    # True quantum Gaussian elimination depth & gates (no classical 64-bit word-width discount!):
     d_gauss = math.log2(max(2.0, (n - k) * math.log2(max(2, n - k))))
-    g_gauss = math.log2(max(2.0, ((n - k) ** 2) * (n / 64.0)))
+    g_gauss = math.log2(max(2.0, float((n - k) ** 2) * n))
 
-    if inst.qc_mode == "sqrt_r":
-        t1 = grover_maxdepth_log2(search_bits_1, maxdepth_log2, oracle_depth_log2=d_gauss, oracle_gates_log2=g_gauss)
-        # Checking r syndromes in parallel after 1 Gauss elim adds r*(n-k) gates, log2(r) depth:
-        g_r = _log2_sum(g_gauss, log2_r + math.log2(max(2, n - k)))
-        d_r = max(d_gauss, math.log2(max(2.0, r)))
-        tr = grover_maxdepth_log2(search_bits_r, maxdepth_log2, oracle_depth_log2=d_r, oracle_gates_log2=g_r)
-        t_q64 = min(t1, tr)
-        t_qunb = min(
-            grover_maxdepth_log2(search_bits_1, None, d_gauss, g_gauss),
-            grover_maxdepth_log2(search_bits_r, None, d_r, g_r),
-        )
-    else:
+    if inst.qc_mode == "full_r":
+        # Zero-syndrome codeword finding MUST use p = 1 (all k rows of systematic parity matrix P)!
+        lp_p1 = math.log2(k) + log2_binom(n - k, w - 1) - log2_binom(n, w)
+        search_bits = max(0.0, -lp_p1 - log2_r)
         t_q64 = grover_maxdepth_log2(search_bits, maxdepth_log2, oracle_depth_log2=d_gauss, oracle_gates_log2=g_gauss)
         t_qunb = grover_maxdepth_log2(search_bits, None, oracle_depth_log2=d_gauss, oracle_gates_log2=g_gauss)
+        t_q64_serial = t_q64
+    elif inst.qc_mode == "sqrt_r":
+        lp_prange = log2_binom(n - k, w) - log2_binom(n, w)
+        search_bits_1 = max(0.0, -lp_prange)
+        search_bits_r = max(0.0, -lp_prange - log2_r)
+        # Mode 1: Single-syndrome Prange (low qubits, no U*S overhead)
+        t1 = grover_maxdepth_log2(search_bits_1, maxdepth_log2, oracle_depth_log2=d_gauss, oracle_gates_log2=g_gauss)
+        # Mode 2: Parallel O(r^2)-qubit U*S transform of all r syndromes (gates += r*(n-k)^2, depth += log2(r)):
+        g_us = log2_r + 2.0 * math.log2(max(2, n - k))
+        g_par = _log2_sum(g_gauss, g_us)
+        d_par = _log2_sum(d_gauss, log2_r)
+        t_par = grover_maxdepth_log2(search_bits_r, maxdepth_log2, oracle_depth_log2=d_par, oracle_gates_log2=g_par)
+        # Mode 3: Qubit-bounded serial U*S (depth *= r):
+        d_ser = d_gauss + log2_r
+        t_ser = grover_maxdepth_log2(search_bits_r, maxdepth_log2, oracle_depth_log2=d_ser, oracle_gates_log2=g_par)
+        t_q64 = min(t1, t_par)
+        t_q64_serial = min(t1, t_ser)
+        t_qunb = min(
+            grover_maxdepth_log2(search_bits_1, None, d_gauss, g_gauss),
+            grover_maxdepth_log2(search_bits_r, None, d_par, g_par),
+        )
+    else:
+        lp_prange = log2_binom(n - k, w) - log2_binom(n, w)
+        search_bits = max(0.0, -lp_prange)
+        t_q64 = grover_maxdepth_log2(search_bits, maxdepth_log2, oracle_depth_log2=d_gauss, oracle_gates_log2=g_gauss)
+        t_qunb = grover_maxdepth_log2(search_bits, None, oracle_depth_log2=d_gauss, oracle_gates_log2=g_gauss)
+        t_q64_serial = t_q64
 
     return {
         "q_prange_maxdepth64_bits": round(t_q64, 2),
+        "q_prange_maxdepth64_serial_bits": round(t_q64_serial, 2),
         "q_prange_unbdepth_bits": round(t_qunb, 2),
         "oracle_depth_gauss_log2": round(d_gauss, 2),
     }

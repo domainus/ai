@@ -252,34 +252,40 @@ def evaluate_deployed_tfhe_binfhe() -> list[dict]:
 # =============================================================================
 
 def evaluate_threshold_fhe_smudging_cliff() -> list[dict]:
-    """Compute exact statistical TV indistinguishability AND exact OLS secret-share
-    recovery sample complexity tau* across deployed smudging bit-budgets:
-      lambda_sm = log2(sigma_sm / sigma_ct) in {10, 16, 20, 30, 40, 64, 128}
-    for N = 32768 (standard t-CKKS / t-BFV ring dimension), ternary share s_i in {-1, 0, 1}^N,
-    under wrap-free linear leakage (passive IND-CPA^D fresh ciphertext error or active small-norm c_1
-    with Var(c_1) = 2/3, delta = 0.01 failure prob).
+    """Compute exact statistical TV indistinguishability AND exact OLS secret-share recovery
+    sample complexity tau* across deployed smudging bit-budgets, cleanly separating TWO distinct
+    wrap-free threat models (N = 32768, ternary share s_i in {-1, 0, 1}^N, delta = 0.01):
+      1. Honest Passive IND-CPA^D (fresh ciphertexts e_tot = e_1*s + u*e_pk + e_0 + e_sm):
+         2N-unknown OLS on (s, e_pk) with Var(e_1) = sigma_ct^2 = 3.19^2 = 10.18 (15.3x larger
+         than ternary 2/3, giving -3.9b fewer samples than ternary OLS; factor 2 for 2N unknowns!).
+      2. Active Wrap-Free Small-Norm c_1:
+         - Unit ternary c_1 in {-1, 0, 1}^N (Var(c_1) = 2/3, matching Experiment E).
+         - Note: an unrestricted active wrap-free oracle picking scaled c_1 = floor(Q/4)*X^0
+           collapses tau* to O(1) whenever sigma_sm << Q / (8*sqrt(2*ln(2N/delta)))!
     """
     N = 32768
-    var_c1 = 2.0 / 3.0
+    var_c1_ternary = 2.0 / 3.0
+    sigma_ct = 3.19
+    var_e1_indcpad = sigma_ct ** 2  # 10.1761
     delta = 0.01
-    sigma_ct = 3.19  # baseline fresh RLWE error std dev
-    # ||Delta||_2 for passive IND-CPA^D ciphertext error e_ct over N coords: sqrt(N) * sigma_ct
     delta_l2 = math.sqrt(N) * sigma_ct
 
     rows = []
     for lam_sm in (10, 16, 20, 30, 40, 64, 128):
         sigma_sm = sigma_ct * (2.0 ** lam_sm)
-        # Exact OLS sample complexity for full N-coord exact recovery (prob >= 1 - delta):
-        #   tau* = 8 * sigma_sm^2 * ln(2*N / delta) / (N * Var(c_1))
-        log2_tau_star = (
+        log2_tau_ternary = (
             math.log2(8.0)
             + 2.0 * math.log2(sigma_sm)
             + math.log2(math.log(2.0 * N / delta))
-            - math.log2(N * var_c1)
+            - math.log2(N * var_c1_ternary)
         )
-        # Number of decryptions needed for TV >= 1/2 (distinguisher / IND-CPA^D break):
-        # erf(sqrt(tau) * ||Delta||_2 / (2*sqrt(2)*sigma_sm)) >= 0.5  <=>  arg >= 0.476936
-        # => tau_dist = (0.476936 * 2 * sqrt(2) * sigma_sm / delta_l2)^2
+        # Honest passive IND-CPA^D 2N-unknown OLS on (s, e_pk): variance per coord scales by 2/(tau*N*var_e1)
+        log2_tau_indcpad_ols = (
+            math.log2(16.0)
+            + 2.0 * math.log2(sigma_sm)
+            + math.log2(math.log(4.0 * N / delta))
+            - math.log2(N * var_e1_indcpad)
+        )
         c_erf_half = 0.4769362762
         log2_tau_dist = 2.0 * (math.log2(c_erf_half * 2.0 * math.sqrt(2.0)) + math.log2(sigma_sm) - math.log2(delta_l2))
 
@@ -287,11 +293,13 @@ def evaluate_threshold_fhe_smudging_cliff() -> list[dict]:
             "smudging_bits_lambda": lam_sm,
             "log2_sigma_sm": round(math.log2(sigma_sm), 2),
             "log2_tau_ind_cpa_d_distinguish": round(log2_tau_dist, 2),
-            "log2_tau_exact_ols_share_recovery": round(log2_tau_star, 2),
-            "feasible_within_1e7_decryptions": log2_tau_star <= math.log2(1e7),
+            "log2_tau_passive_indcpad_2N_ols": round(log2_tau_indcpad_ols, 2),
+            "log2_tau_exact_ols_share_recovery": round(log2_tau_ternary, 2),
+            "active_scaled_c1_tau_note": "O(1) query if active c1 = floor(Q/4)*X^0 allowed without ciphertext norm check",
+            "feasible_within_1e7_decryptions": log2_tau_indcpad_ols <= math.log2(1e7),
             "notes": (
-                "CATASTROPHIC (<10^7 decryptions)" if log2_tau_star <= math.log2(1e7)
-                else ("VULNERABLE (<2^40 decryptions)" if log2_tau_star <= 40.0
+                "CATASTROPHIC (<10^7 decryptions)" if log2_tau_indcpad_ols <= math.log2(1e7)
+                else ("VULNERABLE (<2^40 decryptions)" if log2_tau_indcpad_ols <= 40.0
                       else ("MARGINAL (40b stat default)" if lam_sm == 40 else "SAFE"))
             ),
         })

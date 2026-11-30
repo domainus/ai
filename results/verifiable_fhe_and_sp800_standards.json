@@ -1,0 +1,228 @@
+{
+  "symbolic_proofs": {
+    "min_zero_false_reject_tolerance": "A*eps_hon + eps_mac",
+    "deterministic_undetected_shift_floor": "eps_hon + eps_mac/A",
+    "asymptotic_limit_A_to_inf": "eps_hon",
+    "derivative_d_delta_dA": "-eps_mac/A**2",
+    "uncertainty_principle_verified": true
+  },
+  "theorem18a_verifiable_fhe_soundness": [
+    {
+      "config": "BFV-PowerOf2 (t=2^16, r=1)",
+      "plaintext_mod_bits": 16.0,
+      "smallest_prime_factor_p_min": 2,
+      "mac_tags_r": 1,
+      "effective_soundness_bits": 1.0,
+      "fhe_throughput_overhead_x": 1,
+      "assessment": "CATASTROPHIC: p_min=2 gives 50% 1-shot forgery!"
+    },
+    {
+      "config": "BFV-PowerOf2 (t=2^16, r=8)",
+      "plaintext_mod_bits": 16.0,
+      "smallest_prime_factor_p_min": 2,
+      "mac_tags_r": 8,
+      "effective_soundness_bits": 8.0,
+      "fhe_throughput_overhead_x": 8,
+      "assessment": "WEAK: 8x FHE overhead yields only 8-bit soundness!"
+    },
+    {
+      "config": "BFV-SmallPrime (t=65537, r=1)",
+      "plaintext_mod_bits": 16.0,
+      "smallest_prime_factor_p_min": 65537,
+      "mac_tags_r": 1,
+      "effective_soundness_bits": 16.0,
+      "fhe_throughput_overhead_x": 1,
+      "assessment": "WEAK: 16-bit soundness (needs r=8 for 128b)"
+    },
+    {
+      "config": "BFV-SmallPrime (t=65537, r=8)",
+      "plaintext_mod_bits": 16.0,
+      "smallest_prime_factor_p_min": 65537,
+      "mac_tags_r": 8,
+      "effective_soundness_bits": 128.0,
+      "fhe_throughput_overhead_x": 8,
+      "assessment": "SAFE (128b) at 8x FHE compute/bandwidth blowup"
+    },
+    {
+      "config": "BGV-60bitPrime (t~2^60, r=1)",
+      "plaintext_mod_bits": 60.0,
+      "smallest_prime_factor_p_min": 1152921504606846883,
+      "mac_tags_r": 1,
+      "effective_soundness_bits": 60.0,
+      "fhe_throughput_overhead_x": 1,
+      "assessment": "MARGINAL: 60-bit soundness (r=2 -> 120b)"
+    },
+    {
+      "config": "BGV-60bitPrime (t~2^60, r=2)",
+      "plaintext_mod_bits": 60.0,
+      "smallest_prime_factor_p_min": 1152921504606846883,
+      "mac_tags_r": 2,
+      "effective_soundness_bits": 120.0,
+      "fhe_throughput_overhead_x": 2,
+      "assessment": "STRONG (120b) at 2x FHE overhead"
+    },
+    {
+      "config": "DataSeal-ExtField (F_{p^2}, p=2^64-59, r=1)",
+      "plaintext_mod_bits": 64.0,
+      "smallest_prime_factor_p_min": 18446744073709551557,
+      "mac_tags_r": 2,
+      "effective_soundness_bits": 128.0,
+      "fhe_throughput_overhead_x": 2,
+      "assessment": "STRONG (128b) via degree-2 extension MAC"
+    }
+  ],
+  "experiment_i_live_verifiable_fhe": {
+    "I1_bfv_composite_vs_prime_forgery": {
+      "BFV_power_of_2_t65536": {
+        "modulus_t": 65536,
+        "injected_delta_m": 32768,
+        "trials": 1000,
+        "one_shot_forgery_rate": 0.502,
+        "two_shot_forgery_rate": 1.0
+      },
+      "BFV_prime_t65537": {
+        "modulus_t": 65537,
+        "injected_delta_m": 32768,
+        "trials": 1000,
+        "one_shot_forgery_rate": 0.0,
+        "two_shot_forgery_rate": 0.0
+      }
+    },
+    "I2_ckks_depth_vs_forgery_uncertainty": [
+      {
+        "log2_mac_key_alpha": 4,
+        "ckks_modulus_depth_cost_bits": 4,
+        "predicted_delta_free_over_eps_hon": 1.0625,
+        "honest_accept_rate_at_safe_tol": 1.0,
+        "undetected_forgery_rate_at_0.5_eps_hon": 1.0,
+        "honest_accept_rate_if_tightened_to_block_shift": 0.0
+      },
+      {
+        "log2_mac_key_alpha": 8,
+        "ckks_modulus_depth_cost_bits": 8,
+        "predicted_delta_free_over_eps_hon": 1.003906,
+        "honest_accept_rate_at_safe_tol": 1.0,
+        "undetected_forgery_rate_at_0.5_eps_hon": 1.0,
+        "honest_accept_rate_if_tightened_to_block_shift": 0.0
+      },
+      {
+        "log2_mac_key_alpha": 16,
+        "ckks_modulus_depth_cost_bits": 16,
+        "predicted_delta_free_over_eps_hon": 1.000015,
+        "honest_accept_rate_at_safe_tol": 1.0,
+        "undetected_forgery_rate_at_0.5_eps_hon": 1.0,
+        "honest_accept_rate_if_tightened_to_block_shift": 0.0
+      },
+      {
+        "log2_mac_key_alpha": 24,
+        "ckks_modulus_depth_cost_bits": 24,
+        "predicted_delta_free_over_eps_hon": 1.0,
+        "honest_accept_rate_at_safe_tol": 1.0,
+        "undetected_forgery_rate_at_0.5_eps_hon": 1.0,
+        "honest_accept_rate_if_tightened_to_block_shift": 0.0
+      }
+    ]
+  },
+  "theorem18b_sp800_232_ascon": [
+    {
+      "scenario": "Single-User Nominal (unique nonces, D <= 2^50)",
+      "log2_users_U": 0,
+      "nonce_reused": false,
+      "classical_confidentiality_bits": 128.0,
+      "classical_forgery_bits": 128.0,
+      "quantum_grover_bits": 64.0,
+      "quantum_maxdepth64_bits": 64.0,
+      "assessment": "NOMINAL (128b classical / 64b Grover)"
+    },
+    {
+      "scenario": "Multi-User U=2^16 (shared IV/nonce=0)",
+      "log2_users_U": 16,
+      "nonce_reused": false,
+      "classical_confidentiality_bits": 112.0,
+      "classical_forgery_bits": 128.0,
+      "quantum_grover_bits": 56.0,
+      "quantum_maxdepth64_bits": 56.0,
+      "assessment": "MU KEY-COLLISION LOSS: -16b classical (-8b Grover) if nonces repeat across users!"
+    },
+    {
+      "scenario": "Multi-User U=2^32 (shared IV/nonce=0)",
+      "log2_users_U": 32,
+      "nonce_reused": false,
+      "classical_confidentiality_bits": 96.0,
+      "classical_forgery_bits": 128.0,
+      "quantum_grover_bits": 48.0,
+      "quantum_maxdepth64_bits": 48.0,
+      "assessment": "MU KEY-COLLISION LOSS: -32b classical (-16b Grover) if nonces repeat across users!"
+    },
+    {
+      "scenario": "Multi-User U=2^48 (IoT fleet, shared nonce=0)",
+      "log2_users_U": 48,
+      "nonce_reused": false,
+      "classical_confidentiality_bits": 80.0,
+      "classical_forgery_bits": 128.0,
+      "quantum_grover_bits": 40.0,
+      "quantum_maxdepth64_bits": 40.0,
+      "assessment": "MU KEY-COLLISION LOSS: -48b classical (-24b Grover) if nonces repeat across users!"
+    },
+    {
+      "scenario": "Single Nonce Reuse (K, N repeated once, 2026/3076)",
+      "log2_users_U": 0,
+      "nonce_reused": true,
+      "classical_confidentiality_bits": 0.0,
+      "classical_forgery_bits": 64.0,
+      "quantum_grover_bits": 0.0,
+      "quantum_maxdepth64_bits": 0.0,
+      "assessment": "CATASTROPHIC NONCE-MISUSE: 0b confidentiality (P1^P2=C1^C2), p^8 inner state exposure, and O(1) backward p^12 master-key extraction once 320b state leaks!"
+    }
+  ],
+  "theorem18b_sp800_227_hybrid_kems": [
+    {
+      "combiner": "Naive Concat-Hash H(ss_PQ || ss_T)",
+      "formula": "SHA3-256(ss_PQ || ss_T)",
+      "binds_ct": false,
+      "binds_pk": false,
+      "ind_cca_hybrid": true,
+      "mal_bind_k_ct": false,
+      "mal_bind_k_pk": false,
+      "classical_bits": 128.0,
+      "post_shor_quantum_bits": 160.2,
+      "weak_point": "FAILS MAL-BIND-K-CT & MAL-BIND-K-PK (re-encapsulation / cross-protocol confusion outside transcript-bound TLS)."
+    },
+    {
+      "combiner": "IETF TLS 1.3 X25519MLKEM768 (raw concat)",
+      "formula": "ss = ss_MLKEM768 || ss_X25519 (relies on TLS 1.3 HKDF transcript)",
+      "binds_ct": false,
+      "binds_pk": false,
+      "ind_cca_hybrid": true,
+      "mal_bind_k_ct": false,
+      "mal_bind_k_pk": false,
+      "classical_bits": 128.0,
+      "post_shor_quantum_bits": 160.2,
+      "weak_point": "SAFE ONLY inside TLS 1.3 transcript hash; DANGEROUS if exported as a standalone KEM (zero ct/pk binding!)."
+    },
+    {
+      "combiner": "X-Wing (IETF Draft, Barbosa-Connolly-Duarte+)",
+      "formula": "SHA3-256(ss_MLKEM768 || ss_X25519 || ct_X25519 || pk_X25519 || label)",
+      "binds_ct": true,
+      "binds_pk": true,
+      "ind_cca_hybrid": true,
+      "mal_bind_k_ct": true,
+      "mal_bind_k_pk": true,
+      "classical_bits": 128.0,
+      "post_shor_quantum_bits": 160.2,
+      "weak_point": "TIGHT: relies on FIPS 203 ML-KEM FO transform for PQ ct/pk binding (omits ct_PQ/pk_PQ to save hashing)."
+    },
+    {
+      "combiner": "Full NIST SP 800-227 KMAC Combiner",
+      "formula": "KMAC256(ss_1 || ss_2 || ct_1 || ct_2 || pk_1 || pk_2 || fixedInfo)",
+      "binds_ct": true,
+      "binds_pk": true,
+      "ind_cca_hybrid": true,
+      "mal_bind_k_ct": true,
+      "mal_bind_k_pk": true,
+      "classical_bits": 128.0,
+      "post_shor_quantum_bits": 160.2,
+      "weak_point": "GOLD STANDARD: unconditional IND-CCA + MAL-BIND-K-CT + MAL-BIND-K-PK even if one KEM loses FO binding."
+    }
+  ]
+}

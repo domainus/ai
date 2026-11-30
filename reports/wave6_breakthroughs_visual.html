@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wave 6 SOTA Cryptanalysis: Threshold PQC, Verifiable FHE, FIPS 205 Anomaly & ZK Consolidation</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.4;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    width: 100%;
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 600px) {
+    .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 12px 14px;
+  }
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    margin-bottom: 4px;
+  }
+  .kpi-val {
+    font-size: 16.5px;
+    font-weight: 700;
+    font-family: var(--font-mono, monospace);
+    color: var(--foreground);
+    white-space: nowrap;
+  }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-top: 2px;
+  }
+  .accent-dest { color: var(--destructive); }
+  .accent-warn { color: var(--warning); }
+  .accent-ok { color: var(--success); }
+  .accent-info { color: var(--info); }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 700;
+    margin: 0 0 4px 0;
+    color: var(--foreground);
+  }
+  .panel-sub {
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    margin: 0 0 12px 0;
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 640px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+  svg { display: block; width: 100%; height: auto; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    font-family: var(--font-mono, monospace);
+  }
+  th, td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  th {
+    color: var(--muted-foreground);
+    font-weight: 600;
+    font-family: var(--font-sans, sans-serif);
+    font-size: 11px;
+  }
+  .pill {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 600;
+    font-family: var(--font-sans, sans-serif);
+  }
+  .pill-bad { background: var(--destructive-surface, rgba(239,68,68,0.16)); color: var(--destructive); }
+  .pill-warn { background: var(--warning-surface, rgba(245,158,11,0.16)); color: var(--warning); }
+  .pill-ok { background: var(--accent-surface, rgba(34,197,94,0.16)); color: var(--success); }
+</style>
+</head>
+<body>
+<div class="grid">
+  <!-- KPI Strip -->
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-label">Threshold ML-DSA-44 (t=8)</div>
+      <div class="kpi-val accent-dest">2<sup>27.7</sup> sigs</div>
+      <div class="kpi-sub">Naive broadcast OLS (-36.3b vs 2<sup>64</sup>)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Live Exp H2 (Active Rej.)</div>
+      <div class="kpi-val accent-warn">6/6 vs 0/6</div>
+      <div class="kpi-sub">Tight bc=1/8 vs compliant bc=8/8</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">BFV t=2<sup>16</sup> MAC Forgery</div>
+      <div class="kpi-val accent-dest">50.2% / 100%</div>
+      <div class="kpi-sub">1-shot / 2-shot vs 0.0% prime t=65537</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">FIPS 205 WOTS+ Anomaly</div>
+      <div class="kpi-val accent-info">35.25b &lt; 38.58b</div>
+      <div class="kpi-sub">SLH-DSA-256 p10 &lt; Level-3 (0x200)</div>
+    </div>
+  </div>
+
+  <!-- Row 1: Threshold PQC Signature Cliffs -->
+  <div class="two-col">
+    <div class="panel">
+      <div class="panel-title">Theorem 17A: Threshold ML-DSA-44 Security Cliffs</div>
+      <div class="panel-sub">OLS full-share recovery log<sub>2</sub>(Q*) vs NIST 2<sup>64</sup> cap across tight-&#946;<sub>chk</sub> overflow &amp; broadcast</div>
+      <svg viewBox="0 0 330 195" style="height:195px">
+        <!-- Grid lines -->
+        <line x1="42" y1="20" x2="318" y2="20" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="42" y1="55" x2="318" y2="55" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="42" y1="90" x2="318" y2="90" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="42" y1="125" x2="318" y2="125" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="42" y1="160" x2="318" y2="160" stroke="var(--border)"/>
+        <!-- NIST 2^64 threshold line: y = 160 - (64/80)*140 = 48 -->
+        <line x1="42" y1="48" x2="318" y2="48" stroke="var(--warning)" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="48" y="42" text-anchor="start" font-size="9.5" fill="var(--warning)" font-weight="600">NIST 2^64 cap</text>
+        <!-- Y-axis labels (0 to 80 bits) -->
+        <text x="37" y="23" text-anchor="end" font-size="9" fill="var(--muted-foreground)">80b</text>
+        <text x="37" y="58" text-anchor="end" font-size="9" fill="var(--muted-foreground)">60b</text>
+        <text x="37" y="93" text-anchor="end" font-size="9" fill="var(--muted-foreground)">40b</text>
+        <text x="37" y="128" text-anchor="end" font-size="9" fill="var(--muted-foreground)">20b</text>
+        <text x="37" y="163" text-anchor="end" font-size="9" fill="var(--muted-foreground)">0b</text>
+        <!-- Bars: y = 160 - (val/80)*140 -->
+        <!-- 1: split_t8 broadcast: 27.74b -> h=48.5, y=111.5 -->
+        <rect x="52" y="111.5" width="32" height="48.5" rx="3" fill="var(--destructive)"/>
+        <text x="68" y="107" text-anchor="middle" font-size="9" font-weight="700" fill="var(--destructive)">27.7</text>
+        <text x="68" y="174" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">NoRej</text>
+        <text x="68" y="185" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">(t=8)</text>
+        <!-- 2: full_gamma1 broadcast: 33.74b -> h=59.0, y=101.0 -->
+        <rect x="96" y="101" width="32" height="59" rx="3" fill="var(--destructive)"/>
+        <text x="112" y="96.5" text-anchor="middle" font-size="9" font-weight="700" fill="var(--destructive)">33.7</text>
+        <text x="112" y="174" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">NoRej</text>
+        <text x="112" y="185" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">(&#947;1)</text>
+        <!-- 3: bc 15%: 40.65b -> h=71.1, y=88.9 -->
+        <rect x="140" y="88.9" width="32" height="71.1" rx="3" fill="var(--chart-2, #f59e0b)"/>
+        <text x="156" y="84.5" text-anchor="middle" font-size="9" font-weight="700" fill="var(--foreground)">40.7</text>
+        <text x="156" y="174" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">&#946;_chk</text>
+        <text x="156" y="185" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">15%</text>
+        <!-- 4: bc 25%: 46.55b -> h=81.5, y=78.5 -->
+        <rect x="184" y="78.5" width="32" height="81.5" rx="3" fill="var(--chart-2, #f59e0b)"/>
+        <text x="200" y="74" text-anchor="middle" font-size="9" font-weight="700" fill="var(--foreground)">46.6</text>
+        <text x="200" y="174" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">&#946;_chk</text>
+        <text x="200" y="185" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">25%</text>
+        <!-- 5: bc 40%: 58.62b -> h=102.6, y=57.4 -->
+        <rect x="228" y="57.4" width="32" height="102.6" rx="3" fill="var(--chart-3, #3b82f6)"/>
+        <text x="244" y="53" text-anchor="middle" font-size="9" font-weight="700" fill="var(--foreground)">58.6</text>
+        <text x="244" y="174" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">&#946;_chk</text>
+        <text x="244" y="185" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">40%</text>
+        <!-- 6: bc 50%: 70.76b -> h=123.8, y=36.2 -->
+        <rect x="272" y="36.2" width="32" height="123.8" rx="3" fill="var(--success)"/>
+        <text x="288" y="31.8" text-anchor="middle" font-size="9" font-weight="700" fill="var(--success)">70.8</text>
+        <text x="288" y="174" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">&#946;_chk</text>
+        <text x="288" y="185" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">50%</text>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Theorem 17B: Threshold FN-DSA-512 Smoothing Collapse</div>
+      <div class="panel-sub">Shared NTRU trapdoor variance split &#963;<sub>i</sub> = &#963;/&#8730;t collapses covariance Q<sub>cov</sub></div>
+      <svg viewBox="0 0 330 195" style="height:195px">
+        <!-- Grid lines (0 to 100 bits) -->
+        <line x1="42" y1="20" x2="318" y2="20" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="42" y1="55" x2="318" y2="55" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="42" y1="90" x2="318" y2="90" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="42" y1="125" x2="318" y2="125" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="42" y1="160" x2="318" y2="160" stroke="var(--border)"/>
+        <!-- NIST 2^64 threshold: y = 160 - (64/100)*140 = 70.4 -->
+        <line x1="42" y1="70.4" x2="318" y2="70.4" stroke="var(--warning)" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="316" y="65.5" text-anchor="end" font-size="9.5" fill="var(--warning)" font-weight="600">NIST 2^64 cap</text>
+        <!-- Y-axis labels -->
+        <text x="37" y="23" text-anchor="end" font-size="9" fill="var(--muted-foreground)">100b</text>
+        <text x="37" y="58" text-anchor="end" font-size="9" fill="var(--muted-foreground)">75b</text>
+        <text x="37" y="93" text-anchor="end" font-size="9" fill="var(--muted-foreground)">50b</text>
+        <text x="37" y="128" text-anchor="end" font-size="9" fill="var(--muted-foreground)">25b</text>
+        <text x="37" y="163" text-anchor="end" font-size="9" fill="var(--muted-foreground)">0b</text>
+        <!-- Polyline for Q_cov: t=1 (86.5->38.9), t=2 (40.0->104.0), t=3 (24.5->125.7), t=4 (16.75->136.55), t=8 (5.13->152.8) -->
+        <polyline fill="none" stroke="var(--destructive)" stroke-width="2.5"
+          points="70,38.9 130,104.0 190,125.7 250,136.55 302,152.8" />
+        <!-- Points -->
+        <circle cx="70" cy="38.9" r="4.5" fill="var(--success)"/>
+        <text x="70" y="31" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--success)">86.5b</text>
+        <text x="70" y="176" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">t=1</text>
+
+        <circle cx="130" cy="104.0" r="4.5" fill="var(--destructive)"/>
+        <text x="130" y="96" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--destructive)">40.0b</text>
+        <text x="130" y="176" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">t=2</text>
+
+        <circle cx="190" cy="125.7" r="4.5" fill="var(--destructive)"/>
+        <text x="190" y="117.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--destructive)">24.5b</text>
+        <text x="190" y="176" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">t=3</text>
+
+        <circle cx="250" cy="136.55" r="4.5" fill="var(--destructive)"/>
+        <text x="250" y="128.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--destructive)">16.8b</text>
+        <text x="250" y="176" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">t=4</text>
+
+        <circle cx="302" cy="152.8" r="4.5" fill="var(--destructive)"/>
+        <text x="302" y="144.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--destructive)">5.1b</text>
+        <text x="302" y="176" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">t=8</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Row 2: Experiment I + Remediations & Consolidated ZK Track -->
+  <div class="panel">
+    <div class="panel-title">Wave 6 Summary Matrix: Live Experiments H &amp; I, Audit Remediations &amp; Consolidated ZK Track #4</div>
+    <div class="panel-sub">All 116 unified cryptanalysis tests passing on CPU across Waves 1–6 + 3 consolidated sibling packages</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Track / Standard</th>
+          <th>Finding / Verification</th>
+          <th>Key Quantitative Metric</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Thm 17 / Exp H</td>
+          <td>Active per-party ML-DSA rejection overflow bias (N=8, 12k acc sigs)</td>
+          <td>bc=1/8: 6/6 shares vs bc=8/8: 0/6</td>
+          <td><span class="pill pill-bad">CRITICAL</span></td>
+        </tr>
+        <tr>
+          <td>Thm 18A / Exp I1</td>
+          <td>Verifiable BFV linear MAC over t=2<sup>16</sup> vs prime t=65537</td>
+          <td>50.2% 1-shot / 100% 2-shot vs 0.0%</td>
+          <td><span class="pill pill-bad">BROKEN (2^k)</span></td>
+        </tr>
+        <tr>
+          <td>Thm 18A / Exp I2</td>
+          <td>Verifiable CKKS Uncertainty Principle (|&#945;| &#8712; [2<sup>4</sup>, 2<sup>24</sup>])</td>
+          <td>100% undetected @ 0.5&#949;<sub>hon</sub>; 0% pass if tight</td>
+          <td><span class="pill pill-warn">HARD FLOOR</span></td>
+        </tr>
+        <tr>
+          <td>Thm 18B / SP800</td>
+          <td>Ascon-AEAD128 nonce reuse &amp; SP 800-227 X25519MLKEM768</td>
+          <td>Ascon reuse: 0b conf; raw hybrid: no BIND</td>
+          <td><span class="pill pill-warn">BINDING GAP</span></td>
+        </tr>
+        <tr>
+          <td>W6 Audit Fixes</td>
+          <td>ML-DSA-87 MSIS pool, Thm 14 monotone, SLH-DSA-256 0x200</td>
+          <td>ML-DSA-87: -20.5b pool; 256 p10 35.25b &lt; 192</td>
+          <td><span class="pill pill-ok">VERIFIED</span></td>
+        </tr>
+        <tr>
+          <td>ZK Track #4</td>
+          <td>Real-prime Poseidon2 collapse, Anemoi BN254, real BabyBear LLL</td>
+          <td>Anemoi 120.7b &lt; 128b; BabyBear NTT 24.9b</td>
+          <td><span class="pill pill-ok">CONSOLIDATED</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

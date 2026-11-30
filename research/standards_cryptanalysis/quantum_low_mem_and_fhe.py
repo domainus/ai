@@ -40,7 +40,7 @@ M4_EXACT = math.log2(256.0 / 125.0) / 6.0   # 0.17236929
 # Published quantum SVP baselines (exponent c in 2^{c*d + o(d)})
 Q_SVP_BCS23 = 0.2563                        # Bonnetain-Chailloux-Schrottenloher-Shen EUROCRYPT 2023 (M2)
 Q_SVP_LAARHOVEN = 0.5 * math.log2(13.0 / 9.0)  # 0.26525736 (Laarhoven 2015 Grover-BDGL, M2)
-Q_SVP_CL23_M3 = 0.2846                      # Chailloux-Loyer MNRS Quantum-Walk 3-Sieve (M3)
+Q_SVP_CL23_M3 = 0.2846                      # Engelberts-Chen-Gilani-van Hoof-Jeffery-de Wolf [ECGH+25] arXiv:2510.08473 (2-level AA 3-Sieve at M3)
 Q_SVP_KMP19_M3 = 0.3098                     # Kirshanova-Martensson-Postlethwaite 2019 Grover 3-Sieve (M3)
 Q_SVP_KMP19_M4 = 0.3178                     # Kirshanova-Martensson-Postlethwaite 2019 Quantum 4-Sieve (M4)
 

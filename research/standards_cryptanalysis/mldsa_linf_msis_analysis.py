@@ -93,11 +93,13 @@ def evaluate_mldsa_linf_msis() -> list[dict]:
                     m_cands.add(m_max)
                     for m in m_cands:
                         # Exact BKZ-beta output vector length R (in q-ary lattice of dim m, vol = q^{kn}):
-                        # Note: if m > d_q, first q-vectors are trivial; check dl^m * q^{kn/m} <= q:
+                        # Note: valid l_inf-MSIS solutions can have l2-norm R >= q (since B_inf*sqrt(m/3) > q
+                        # for ML-DSA-65/87!); trivial q-vectors (0..q..0) have ||v||_inf = q > B_inf and are
+                        # excluded automatically by standard FIPS 204 q-vector dropping (require only sigma < q).
                         R = (dl ** m) * (p.q ** (kn / m))
-                        if R >= p.q:
-                            continue
                         sigma = R / math.sqrt(m)
+                        if sigma >= p.q:
+                            continue
                         if mode == "uniform_box_fips204":
                             # Standard optimistic FIPS 204 bound: R <= B_inf * sqrt(m / 3) <=> sigma <= B_inf / sqrt(3)
                             if sigma <= B_inf / math.sqrt(3.0):

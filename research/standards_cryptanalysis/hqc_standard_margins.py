@@ -312,7 +312,7 @@ def evaluate_all_hqc_standards() -> dict:
         slope_per_pct = (p10["log2_dfr"] - nom["log2_dfr"]) / 10.0
         dfr_rows.append({
             "name": p.name,
-            "target_log2_dfr": -p.aes_target_bits if p.nist_level == 1 else (-192 if p.nist_level == 3 else -256),
+            "target_log2_dfr": -128 if p.nist_level == 1 else (-192 if p.nist_level == 3 else -256),
             "nominal": nom,
             "plus_5pct_p": p5["log2_dfr"],
             "plus_10pct_p": p10["log2_dfr"],

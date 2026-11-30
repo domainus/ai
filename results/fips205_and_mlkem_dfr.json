@@ -11,6 +11,7 @@
         "k": 14,
         "fors_at_2p64_classical_bits": 133.75,
         "fors_at_2p64_quantum_bits": 66.87,
+        "fors_at_2p64_quantum_maxdepth64_bits": 69.75,
         "margin_over_aes_at_2p64_bits": 5.75,
         "fors_at_2p65_bits": 125.86,
         "fors_at_2p68_bits": 94.78,
@@ -19,12 +20,14 @@
         "multiuser_2p30_targeted_bits": 133.75,
         "wots_single_fault_median_bits": 29.64,
         "wots_single_fault_p10_bits": 17.46,
+        "wots_single_fault_expected_bits": 18.76,
         "qs_curve": [
           {
             "log2_qs": 50,
             "lambda": 0.0001220703125,
             "classical_fors_bits": 179.99,
             "quantum_grover_fors_bits": 90.0,
+            "quantum_grover_maxdepth64_bits": 115.99,
             "dominant_occupancy_r": 1
           },
           {
@@ -32,6 +35,7 @@
             "lambda": 0.125,
             "classical_fors_bits": 155.53,
             "quantum_grover_fors_bits": 77.77,
+            "quantum_grover_maxdepth64_bits": 91.53,
             "dominant_occupancy_r": 4
           },
           {
@@ -39,6 +43,7 @@
             "lambda": 2.0,
             "classical_fors_bits": 133.75,
             "quantum_grover_fors_bits": 66.87,
+            "quantum_grover_maxdepth64_bits": 69.75,
             "dominant_occupancy_r": 9
           },
           {
@@ -46,6 +51,7 @@
             "lambda": 4.0,
             "classical_fors_bits": 125.86,
             "quantum_grover_fors_bits": 62.93,
+            "quantum_grover_maxdepth64_bits": 62.93,
             "dominant_occupancy_r": 12
           },
           {
@@ -53,6 +59,7 @@
             "lambda": 8.0,
             "classical_fors_bits": 116.72,
             "quantum_grover_fors_bits": 58.36,
+            "quantum_grover_maxdepth64_bits": 58.36,
             "dominant_occupancy_r": 17
           },
           {
@@ -60,6 +67,7 @@
             "lambda": 32.0,
             "classical_fors_bits": 94.78,
             "quantum_grover_fors_bits": 47.39,
+            "quantum_grover_maxdepth64_bits": 47.39,
             "dominant_occupancy_r": 44
           }
         ]
@@ -74,6 +82,7 @@
         "k": 33,
         "fors_at_2p64_classical_bits": 131.36,
         "fors_at_2p64_quantum_bits": 65.68,
+        "fors_at_2p64_quantum_maxdepth64_bits": 67.36,
         "margin_over_aes_at_2p64_bits": 3.36,
         "fors_at_2p65_bits": 122.27,
         "fors_at_2p68_bits": 86.18,
@@ -82,12 +91,14 @@
         "multiuser_2p30_targeted_bits": 129.79,
         "wots_single_fault_median_bits": 29.64,
         "wots_single_fault_p10_bits": 17.46,
+        "wots_single_fault_expected_bits": 18.76,
         "qs_curve": [
           {
             "log2_qs": 50,
             "lambda": 1.52587890625e-05,
             "classical_fors_bits": 196.51,
             "quantum_grover_fors_bits": 98.25,
+            "quantum_grover_maxdepth64_bits": 132.51,
             "dominant_occupancy_r": 3
           },
           {
@@ -95,6 +106,7 @@
             "lambda": 0.015625,
             "classical_fors_bits": 158.56,
             "quantum_grover_fors_bits": 79.28,
+            "quantum_grover_maxdepth64_bits": 94.56,
             "dominant_occupancy_r": 5
           },
           {
@@ -102,6 +114,7 @@
             "lambda": 0.25,
             "classical_fors_bits": 131.36,
             "quantum_grover_fors_bits": 65.68,
+            "quantum_grover_maxdepth64_bits": 67.36,
             "dominant_occupancy_r": 9
           },
           {
@@ -109,6 +122,7 @@
             "lambda": 0.5,
             "classical_fors_bits": 122.27,
             "quantum_grover_fors_bits": 61.13,
+            "quantum_grover_maxdepth64_bits": 61.13,
             "dominant_occupancy_r": 10
           },
           {
@@ -116,6 +130,7 @@
             "lambda": 1.0,
             "classical_fors_bits": 111.86,
             "quantum_grover_fors_bits": 55.93,
+            "quantum_grover_maxdepth64_bits": 55.93,
             "dominant_occupancy_r": 12
           },
           {
@@ -123,6 +138,7 @@
             "lambda": 4.0,
             "classical_fors_bits": 86.18,
             "quantum_grover_fors_bits": 43.09,
+            "quantum_grover_maxdepth64_bits": 43.09,
             "dominant_occupancy_r": 18
           }
         ]
@@ -137,6 +153,7 @@
         "k": 17,
         "fors_at_2p64_classical_bits": 193.91,
         "fors_at_2p64_quantum_bits": 96.95,
+        "fors_at_2p64_quantum_maxdepth64_bits": 129.91,
         "margin_over_aes_at_2p64_bits": 1.91,
         "fors_at_2p65_bits": 184.74,
         "fors_at_2p68_bits": 148.25,
@@ -145,12 +162,14 @@
         "multiuser_2p30_targeted_bits": 193.91,
         "wots_single_fault_median_bits": 46.93,
         "wots_single_fault_p10_bits": 38.58,
+        "wots_single_fault_expected_bits": 36.26,
         "qs_curve": [
           {
             "log2_qs": 50,
             "lambda": 0.0001220703125,
             "classical_fors_bits": 247.78,
             "quantum_grover_fors_bits": 123.89,
+            "quantum_grover_maxdepth64_bits": 183.78,
             "dominant_occupancy_r": 2
           },
           {
@@ -158,6 +177,7 @@
             "lambda": 0.125,
             "classical_fors_bits": 219.18,
             "quantum_grover_fors_bits": 109.59,
+            "quantum_grover_maxdepth64_bits": 155.18,
             "dominant_occupancy_r": 5
           },
           {
@@ -165,6 +185,7 @@
             "lambda": 2.0,
             "classical_fors_bits": 193.91,
             "quantum_grover_fors_bits": 96.95,
+            "quantum_grover_maxdepth64_bits": 129.91,
             "dominant_occupancy_r": 10
           },
           {
@@ -172,6 +193,7 @@
             "lambda": 4.0,
             "classical_fors_bits": 184.74,
             "quantum_grover_fors_bits": 92.37,
+            "quantum_grover_maxdepth64_bits": 120.74,
             "dominant_occupancy_r": 14
           },
           {
@@ -179,6 +201,7 @@
             "lambda": 8.0,
             "classical_fors_bits": 174.1,
             "quantum_grover_fors_bits": 87.05,
+            "quantum_grover_maxdepth64_bits": 110.1,
             "dominant_occupancy_r": 19
           },
           {
@@ -186,6 +209,7 @@
             "lambda": 32.0,
             "classical_fors_bits": 148.25,
             "quantum_grover_fors_bits": 74.12,
+            "quantum_grover_maxdepth64_bits": 84.25,
             "dominant_occupancy_r": 46
           }
         ]
@@ -200,6 +224,7 @@
         "k": 33,
         "fors_at_2p64_classical_bits": 195.16,
         "fors_at_2p64_quantum_bits": 97.58,
+        "fors_at_2p64_quantum_maxdepth64_bits": 131.16,
         "margin_over_aes_at_2p64_bits": 3.16,
         "fors_at_2p65_bits": 185.66,
         "fors_at_2p68_bits": 147.2,
@@ -208,12 +233,14 @@
         "multiuser_2p30_targeted_bits": 191.38,
         "wots_single_fault_median_bits": 46.93,
         "wots_single_fault_p10_bits": 38.58,
+        "wots_single_fault_expected_bits": 36.26,
         "qs_curve": [
           {
             "log2_qs": 50,
             "lambda": 1.52587890625e-05,
             "classical_fors_bits": 262.01,
             "quantum_grover_fors_bits": 131.01,
+            "quantum_grover_maxdepth64_bits": 198.01,
             "dominant_occupancy_r": 3
           },
           {
@@ -221,6 +248,7 @@
             "lambda": 0.015625,
             "classical_fors_bits": 223.29,
             "quantum_grover_fors_bits": 111.64,
+            "quantum_grover_maxdepth64_bits": 159.29,
             "dominant_occupancy_r": 6
           },
           {
@@ -228,6 +256,7 @@
             "lambda": 0.25,
             "classical_fors_bits": 195.16,
             "quantum_grover_fors_bits": 97.58,
+            "quantum_grover_maxdepth64_bits": 131.16,
             "dominant_occupancy_r": 9
           },
           {
@@ -235,6 +264,7 @@
             "lambda": 0.5,
             "classical_fors_bits": 185.66,
             "quantum_grover_fors_bits": 92.83,
+            "quantum_grover_maxdepth64_bits": 121.66,
             "dominant_occupancy_r": 10
           },
           {
@@ -242,6 +272,7 @@
             "lambda": 1.0,
             "classical_fors_bits": 174.71,
             "quantum_grover_fors_bits": 87.35,
+            "quantum_grover_maxdepth64_bits": 110.71,
             "dominant_occupancy_r": 13
           },
           {
@@ -249,6 +280,7 @@
             "lambda": 4.0,
             "classical_fors_bits": 147.2,
             "quantum_grover_fors_bits": 73.6,
+            "quantum_grover_maxdepth64_bits": 83.2,
             "dominant_occupancy_r": 20
           }
         ]
@@ -263,6 +295,7 @@
         "k": 22,
         "fors_at_2p64_classical_bits": 256.01,
         "fors_at_2p64_quantum_bits": 128.0,
+        "fors_at_2p64_quantum_maxdepth64_bits": 192.01,
         "margin_over_aes_at_2p64_bits": 0.01,
         "fors_at_2p65_bits": 246.49,
         "fors_at_2p68_bits": 207.33,
@@ -271,12 +304,14 @@
         "multiuser_2p30_targeted_bits": 256.01,
         "wots_single_fault_median_bits": 62.2,
         "wots_single_fault_p10_bits": 35.25,
+        "wots_single_fault_expected_bits": 34.53,
         "qs_curve": [
           {
             "log2_qs": 50,
             "lambda": 6.103515625e-05,
             "classical_fors_bits": 314.79,
             "quantum_grover_fors_bits": 157.39,
+            "quantum_grover_maxdepth64_bits": 250.79,
             "dominant_occupancy_r": 2
           },
           {
@@ -284,6 +319,7 @@
             "lambda": 0.0625,
             "classical_fors_bits": 282.65,
             "quantum_grover_fors_bits": 141.32,
+            "quantum_grover_maxdepth64_bits": 218.65,
             "dominant_occupancy_r": 5
           },
           {
@@ -291,6 +327,7 @@
             "lambda": 1.0,
             "classical_fors_bits": 256.01,
             "quantum_grover_fors_bits": 128.0,
+            "quantum_grover_maxdepth64_bits": 192.01,
             "dominant_occupancy_r": 10
           },
           {
@@ -298,6 +335,7 @@
             "lambda": 2.0,
             "classical_fors_bits": 246.49,
             "quantum_grover_fors_bits": 123.24,
+            "quantum_grover_maxdepth64_bits": 182.49,
             "dominant_occupancy_r": 12
           },
           {
@@ -305,6 +343,7 @@
             "lambda": 4.0,
             "classical_fors_bits": 235.34,
             "quantum_grover_fors_bits": 117.67,
+            "quantum_grover_maxdepth64_bits": 171.34,
             "dominant_occupancy_r": 16
           },
           {
@@ -312,6 +351,7 @@
             "lambda": 16.0,
             "classical_fors_bits": 207.33,
             "quantum_grover_fors_bits": 103.66,
+            "quantum_grover_maxdepth64_bits": 143.33,
             "dominant_occupancy_r": 32
           }
         ]
@@ -326,6 +366,7 @@
         "k": 35,
         "fors_at_2p64_classical_bits": 255.91,
         "fors_at_2p64_quantum_bits": 127.96,
+        "fors_at_2p64_quantum_maxdepth64_bits": 191.91,
         "margin_over_aes_at_2p64_bits": -0.09,
         "fors_at_2p65_bits": 248.16,
         "fors_at_2p68_bits": 217.79,
@@ -334,12 +375,14 @@
         "multiuser_2p30_targeted_bits": 250.35,
         "wots_single_fault_median_bits": 62.2,
         "wots_single_fault_p10_bits": 35.25,
+        "wots_single_fault_expected_bits": 34.53,
         "qs_curve": [
           {
             "log2_qs": 50,
             "lambda": 3.814697265625e-06,
             "classical_fors_bits": 315.55,
             "quantum_grover_fors_bits": 157.77,
+            "quantum_grover_maxdepth64_bits": 251.55,
             "dominant_occupancy_r": 3
           },
           {
@@ -347,6 +390,7 @@
             "lambda": 0.00390625,
             "classical_fors_bits": 279.86,
             "quantum_grover_fors_bits": 139.93,
+            "quantum_grover_maxdepth64_bits": 215.86,
             "dominant_occupancy_r": 5
           },
           {
@@ -354,6 +398,7 @@
             "lambda": 0.0625,
             "classical_fors_bits": 255.91,
             "quantum_grover_fors_bits": 127.96,
+            "quantum_grover_maxdepth64_bits": 191.91,
             "dominant_occupancy_r": 7
           },
           {
@@ -361,6 +406,7 @@
             "lambda": 0.125,
             "classical_fors_bits": 248.16,
             "quantum_grover_fors_bits": 124.08,
+            "quantum_grover_maxdepth64_bits": 184.16,
             "dominant_occupancy_r": 8
           },
           {
@@ -368,6 +414,7 @@
             "lambda": 0.25,
             "classical_fors_bits": 239.38,
             "quantum_grover_fors_bits": 119.69,
+            "quantum_grover_maxdepth64_bits": 175.38,
             "dominant_occupancy_r": 9
           },
           {
@@ -375,6 +422,7 @@
             "lambda": 1.0,
             "classical_fors_bits": 217.79,
             "quantum_grover_fors_bits": 108.89,
+            "quantum_grover_maxdepth64_bits": 153.79,
             "dominant_occupancy_r": 13
           }
         ]
@@ -385,6 +433,10 @@
         "n_bytes": 16,
         "len1": 32,
         "len2": 3,
+        "mean_checksum": 240.0,
+        "std_checksum": 26.08,
+        "z_distance_to_0x200_carry": 10.43,
+        "carry_0x200_c1_collapse_rate": 0.0,
         "n_dp_trials": 400,
         "median_2sig_forgery_bits": 29.64,
         "mean_log2_cost_bits": 28.19,
@@ -395,6 +447,10 @@
         "n_bytes": 24,
         "len1": 48,
         "len2": 3,
+        "mean_checksum": 360.0,
+        "std_checksum": 31.94,
+        "z_distance_to_0x200_carry": 4.76,
+        "carry_0x200_c1_collapse_rate": 0.0,
         "n_dp_trials": 400,
         "median_2sig_forgery_bits": 46.93,
         "mean_log2_cost_bits": 47.16,
@@ -405,12 +461,26 @@
         "n_bytes": 32,
         "len1": 64,
         "len2": 3,
+        "mean_checksum": 480.0,
+        "std_checksum": 36.88,
+        "z_distance_to_0x200_carry": 0.87,
+        "carry_0x200_c1_collapse_rate": 0.265,
         "n_dp_trials": 400,
         "median_2sig_forgery_bits": 62.2,
         "mean_log2_cost_bits": 57.67,
         "p10_easy_fault_bits": 35.25,
         "expected_prob_bits": 34.53
       }
+    },
+    "wots_0x200_carry_collapse_anomaly": {
+      "name": "SLH-DSA-256 (n=32) WOTS+ 0x200 Base-16 Checksum Carry-Collapse Anomaly",
+      "slh_dsa_192_p10_bits": 38.58,
+      "slh_dsa_256_p10_bits": 35.25,
+      "slh_dsa_192_expected_bits": 36.26,
+      "slh_dsa_256_expected_bits": 34.53,
+      "n32_z_distance_to_0x200": 0.87,
+      "n32_c1_collapse_rate": 0.265,
+      "level5_weaker_than_level3_under_1fault": true
     }
   },
   "theorem12b_fips203_mlkem_dfr": [

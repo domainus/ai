@@ -16,8 +16,10 @@
       "interp_skipped_log2_deg": 22.5,
       "bblp22_n_vars": 6,
       "bblp22_exact_d_reg": 22,
+      "bblp22_square_d_mac": 37,
       "gb_sparse_wiedemann_bits": 37.0,
       "gb_strassen_bits": 52.0,
+      "gb_square_wiedemann_bits": 45.1,
       "security_note": "ZERO PARTIAL-ROUND SLACK (t-2 > R_P!)"
     },
     {
@@ -36,8 +38,10 @@
       "interp_skipped_log2_deg": 39.3,
       "bblp22_n_vars": 12,
       "bblp22_exact_d_reg": 40,
+      "bblp22_square_d_mac": 73,
       "gb_sparse_wiedemann_bits": 75.2,
       "gb_strassen_bits": 105.5,
+      "gb_square_wiedemann_bits": 93.8,
       "security_note": "TIGHT (R_P - (t-2) <= 6)"
     },
     {
@@ -56,8 +60,10 @@
       "interp_skipped_log2_deg": 22.2,
       "bblp22_n_vars": 12,
       "bblp22_exact_d_reg": 14,
+      "bblp22_square_d_mac": 25,
       "gb_sparse_wiedemann_bits": 46.4,
       "gb_strassen_bits": 65.1,
+      "gb_square_wiedemann_bits": 61.6,
       "security_note": "TIGHT (R_P - (t-2) <= 6)"
     },
     {
@@ -76,8 +82,10 @@
       "interp_skipped_log2_deg": 56.1,
       "bblp22_n_vars": 18,
       "bblp22_exact_d_reg": 58,
+      "bblp22_square_d_mac": 109,
       "gb_sparse_wiedemann_bits": 113.6,
       "gb_strassen_bits": 159.4,
+      "gb_square_wiedemann_bits": 142.9,
       "security_note": "COMFORTABLE"
     },
     {
@@ -96,8 +104,10 @@
       "interp_skipped_log2_deg": 148.6,
       "bblp22_n_vars": 62,
       "bblp22_exact_d_reg": 127,
+      "bblp22_square_d_mac": 249,
       "gb_sparse_wiedemann_bits": 337.0,
       "gb_strassen_bits": 473.0,
+      "gb_square_wiedemann_bits": 439.9,
       "security_note": "COMFORTABLE"
     }
   ],

@@ -174,7 +174,7 @@
   "hqc_dfr_sensitivity": [
     {
       "name": "HQC-128",
-      "target_log2_dfr": -143,
+      "target_log2_dfr": -128,
       "nominal": {
         "p_coord_base": 0.339788,
         "p_coord_eff": 0.339788,

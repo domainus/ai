@@ -105,13 +105,17 @@ def exact_fors_forgery_bits(p: SLHDSAParam, log2_qs: float) -> dict:
             break
 
     bits_cls = float(-mp.log(total, 2))
-    # Quantum Grover forgery searching (R, M) for H_msg -> sqrt(T_cls)
+    # Quantum Grover forgery searching (R, M) for H_msg -> sqrt(T_cls) unbounded,
+    # and under NIST MAXDEPTH = 2^64 (parallel Grover across S processors, depth D <= 2^64):
+    # Total quantum work >= max(sqrt(T_cls), T_cls / 2^64) in oracle queries!
     bits_q = 0.5 * bits_cls
+    bits_q_md64 = max(bits_q, bits_cls - 64.0)
     return {
         "log2_qs": log2_qs,
         "lambda": float(lam),
         "classical_fors_bits": round(bits_cls, 2),
         "quantum_grover_fors_bits": round(bits_q, 2),
+        "quantum_grover_maxdepth64_bits": round(bits_q_md64, 2),
         "dominant_occupancy_r": r_dom,
     }
 
@@ -177,23 +181,34 @@ def wots_two_signature_reuse_forgery_bits(n_bytes: int, w: int = 16, n_mc: int =
     n_samples = min(n_mc, 400)  # Exact DP per sample; 400 independent pairs gives < 0.3b SE!
     log2_costs = []
     probs = []
+    c1_collapse_count = 0
     for _ in range(n_samples):
         d1 = rng.integers(0, w, size=len1)
         d2 = rng.integers(0, w, size=len1)
-        cs1 = checksum_digits(int(np.sum(15 - d1)))
-        cs2 = checksum_digits(int(np.sum(15 - d2)))
+        s1_val = int(np.sum(15 - d1))
+        s2_val = int(np.sum(15 - d2))
+        cs1 = checksum_digits(s1_val)
+        cs2 = checksum_digits(s2_val)
         mins_msg = np.minimum(d1, d2)
         mins_cs = (min(cs1[0], cs2[0]), min(cs1[1], cs2[1]), min(cs1[2], cs2[2]))
+        if mins_cs[1] <= 1 and (s1_val >= 512 or s2_val >= 512):
+            c1_collapse_count += 1
         pr = exact_prob_given_mins(mins_msg, mins_cs)
         if pr > 0.0:
             probs.append(pr)
             log2_costs.append(-math.log2(pr))
 
     arr = np.array(log2_costs)
+    mean_csum = 7.5 * len1
+    std_csum = math.sqrt(len1 * (16.0 ** 2 - 1.0) / 12.0)
     return {
         "n_bytes": n_bytes,
         "len1": len1,
         "len2": len2,
+        "mean_checksum": round(mean_csum, 1),
+        "std_checksum": round(std_csum, 2),
+        "z_distance_to_0x200_carry": round((512.0 - mean_csum) / std_csum, 2),
+        "carry_0x200_c1_collapse_rate": round(c1_collapse_count / n_samples, 3),
         "n_dp_trials": n_samples,
         "median_2sig_forgery_bits": round(float(np.median(arr)), 2),
         "mean_log2_cost_bits": round(float(np.mean(arr)), 2),
@@ -248,6 +263,7 @@ def evaluate_fips205_slh_dsa() -> dict:
             "k": p.k,
             "fors_at_2p64_classical_bits": at_64["classical_fors_bits"],
             "fors_at_2p64_quantum_bits": at_64["quantum_grover_fors_bits"],
+            "fors_at_2p64_quantum_maxdepth64_bits": at_64["quantum_grover_maxdepth64_bits"],
             "margin_over_aes_at_2p64_bits": round(at_64["classical_fors_bits"] - p.aes_classical_bits, 2),
             "fors_at_2p65_bits": at_65["classical_fors_bits"],
             "fors_at_2p68_bits": at_68["classical_fors_bits"],
@@ -256,10 +272,31 @@ def evaluate_fips205_slh_dsa() -> dict:
             "multiuser_2p30_targeted_bits": worst_user_targeted_bits,
             "wots_single_fault_median_bits": wots["median_2sig_forgery_bits"],
             "wots_single_fault_p10_bits": wots["p10_easy_fault_bits"],
+            "wots_single_fault_expected_bits": wots["expected_prob_bits"],
             "qs_curve": qs_curve,
         })
 
-    return {"fips205_table": rows, "wots_single_fault_dp": wots_cache}
+    # Explicit structural anomaly check: SLH-DSA-256 (n=32) 0x200 checksum carry collapse
+    w192, w256 = wots_cache[24], wots_cache[32]
+    anomaly = {
+        "name": "SLH-DSA-256 (n=32) WOTS+ 0x200 Base-16 Checksum Carry-Collapse Anomaly",
+        "slh_dsa_192_p10_bits": w192["p10_easy_fault_bits"],
+        "slh_dsa_256_p10_bits": w256["p10_easy_fault_bits"],
+        "slh_dsa_192_expected_bits": w192["expected_prob_bits"],
+        "slh_dsa_256_expected_bits": w256["expected_prob_bits"],
+        "n32_z_distance_to_0x200": w256["z_distance_to_0x200_carry"],
+        "n32_c1_collapse_rate": w256["carry_0x200_c1_collapse_rate"],
+        "level5_weaker_than_level3_under_1fault": (
+            w256["p10_easy_fault_bits"] < w192["p10_easy_fault_bits"]
+            and w256["expected_prob_bits"] < w192["expected_prob_bits"]
+        ),
+    }
+
+    return {
+        "fips205_table": rows,
+        "wots_single_fault_dp": wots_cache,
+        "wots_0x200_carry_collapse_anomaly": anomaly,
+    }
 
 
 # =============================================================================
@@ -692,19 +729,28 @@ def main() -> None:
     p12a = evaluate_fips205_slh_dsa()
     hdr = (
         f"{'SLH-DSA Set':<14s} | {'h':>2s} | {'d':>2s} | {'a':>2s} | {'k':>2s} | "
-        f"{'FORS@2^64':>9s} | {'Q-Grover':>8s} | {'@2^65':>6s} | {'@2^68':>6s} | "
-        f"{'Cliff/2x':>8s} | {'U=2^30':>6s} | {'1-Fault':>7s}"
+        f"{'FORS@2^64':>9s} | {'Q-Grov':>6s} | {'Q-MD64':>6s} | {'@2^65':>6s} | {'@2^68':>6s} | "
+        f"{'Cliff/2x':>8s} | {'U=2^30':>6s} | {'1F-Med':>6s} | {'1F-p10':>6s}"
     )
     print(hdr)
     print("-" * len(hdr))
     for r in p12a["fips205_table"]:
         print(
             f"{r['name']:<14s} | {r['h']:>2d} | {r['d_layers']:>2d} | {r['a']:>2d} | {r['k']:>2d} | "
-            f"{r['fors_at_2p64_classical_bits']:>9.2f} | {r['fors_at_2p64_quantum_bits']:>8.2f} | "
-            f"{r['fors_at_2p65_bits']:>6.2f} | {r['fors_at_2p68_bits']:>6.2f} | "
-            f"{-r['post_cap_cliff_bits_per_doubling']:>+8.2f} | {r['multiuser_2p30_targeted_bits']:>6.1f} | "
-            f"{r['wots_single_fault_median_bits']:>7.2f}"
+            f"{r['fors_at_2p64_classical_bits']:>9.2f} | {r['fors_at_2p64_quantum_bits']:>6.2f} | "
+            f"{r['fors_at_2p64_quantum_maxdepth64_bits']:>6.2f} | {r['fors_at_2p65_bits']:>6.2f} | "
+            f"{r['fors_at_2p68_bits']:>6.2f} | {-r['post_cap_cliff_bits_per_doubling']:>+8.2f} | "
+            f"{r['multiuser_2p30_targeted_bits']:>6.1f} | {r['wots_single_fault_median_bits']:>6.2f} | "
+            f"{r['wots_single_fault_p10_bits']:>6.2f}"
         )
+    an = p12a["wots_0x200_carry_collapse_anomaly"]
+    print(
+        f"\n[STRUCTURAL ANOMALY] {an['name']}: "
+        f"SLH-DSA-256 (n=32, z={an['n32_z_distance_to_0x200']} sigma to 0x200, "
+        f"c1-collapse={an['n32_c1_collapse_rate']*100:.1f}%) has p10={an['slh_dsa_256_p10_bits']:.2f}b / "
+        f"E[p]={an['slh_dsa_256_expected_bits']:.2f}b < SLH-DSA-192 p10={an['slh_dsa_192_p10_bits']:.2f}b / "
+        f"E[p]={an['slh_dsa_192_expected_bits']:.2f}b!"
+    )
 
     print("\n" + "=" * 114)
     print("THEOREM 12B: NIST FIPS 203 (ML-KEM) EXACT DISCRETE-CONVOLUTION DFR & FAILURE-BOOSTING VS HQC")
