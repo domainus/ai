@@ -30,17 +30,22 @@ result. New checks: signed-zero BF16 logits through the real bit comparator, Boo
 flags and exact evidence IDs, a profiler stand-in where a 100 us flush and 1 us same-name kernels of the replay meet,
 the L2 size in the run hash and the preflight, shakedown checkpoint names and distinctness, the regenerated synthetic
 shard digests, one argv grammar for startup and validator, exact launch counts, environment types, telemetry and
-duration bounds, subclass buffers and a failing ``set_extra_state`` in ``FP8Linear`` loads, partial-cast callbacks
+duration bounds, subclass buffers in ``FP8Linear`` loads, partial-cast callbacks
 in ``_apply``, and the retained-artifact check before and after the canonical run.
 
 Schema v3 regressions (GPT 6.2 Astra v2 RTX 5080 audit, ``hooks_v2.py``): a load pre-hook that appends to
 ``error_msgs`` (with and without a key migration), or under a strict load to ``missing_keys`` / ``unexpected_keys``,
 leaves the layer, its pointers, a captured graph and eager output unchanged for both ``assign`` settings, while an
-earlier sibling's error does not veto the layer and a clean migration still loads; a failing ``set_extra_state`` that
-transposes, rebinds (``set_``, ``.data =``), resizes or unsqueezes a buffer, or transposes an ``expand()`` or
-inference buffer, is rolled back on the same objects and pointers of the destination and of an assigned source. The
+earlier sibling's error does not veto the layer and a clean migration still loads. The
 driver pins the 3-line chronological log prefix (70f438b, 55b784a, f36cb60; 789 bytes) and both superseded
 receipts (db60660, 1c8ab9a), and ``external_evidence_complete`` returns ``False`` for a malformed status.
+
+Commit 1i (the leaf-module extra-state contract, replacing the staging isolation of commits 1c-1h): a subclass that
+defines ``get_extra_state`` or ``set_extra_state`` is refused at class creation; one patched onto the class or the
+instance (directly or by a load pre-hook) raises ``TypeError`` before any write, for both ``assign`` and ``strict``
+settings, with the layer, the caller's tensors and a captured graph unchanged; ``_extra_state`` is an unexpected key of
+a plain layer; a parent module holds the extra state; and an ordinary subclass whose own state load must fail
+(``expand()``, inference and FP4 destinations, ``requires_grad`` rules of ``assign=True``) writes nothing.
 """
 
 import copy
@@ -51,8 +56,6 @@ import math
 import os
 import re
 import subprocess
-import warnings
-import weakref
 from dataclasses import asdict
 from datetime import timedelta
 from pathlib import Path
@@ -1908,9 +1911,12 @@ def test_cpu_load_keys_match_exactly_as_pytorch(nested):
     assert _kept(layer, held)
 
 
-class _TaggedFP8Linear(f8m.FP8Linear):
-    """A subclass with extra state: ``_extra_state`` is its key."""
-    tag = None
+class _Tagged(nn.Module):
+    """The leaf-module contract: extra state lives on a parent that holds the ``FP8Linear`` as a child."""
+
+    def __init__(self, linear):
+        super().__init__()
+        self.linear, self.tag = linear, None
 
     def get_extra_state(self):
         return {"tag": self.tag}
@@ -1918,19 +1924,21 @@ class _TaggedFP8Linear(f8m.FP8Linear):
     def set_extra_state(self, state):
         self.tag = state["tag"]
 
+    def forward(self, x):
+        return self.linear(x)
+
 
 def test_cpu_extra_state_and_load_pre_hooks_follow_pytorch():
     codes, scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, True)
-    tagged, source = _TaggedFP8Linear(codes, scale, mode=f8m.ROWWISE), _TaggedFP8Linear(codes, scale * 2, mode=f8m.ROWWISE)
+    tagged = _Tagged(f8m.FP8Linear(codes, scale, mode=f8m.ROWWISE))
+    source = _Tagged(f8m.FP8Linear(codes, scale * 2, mode=f8m.ROWWISE))
     source.tag = "v2"
     state = source.state_dict()
-    assert "_extra_state" in state
+    assert "_extra_state" in state and "linear._extra_state" not in state
     tagged.load_state_dict(state)
-    assert tagged.tag == "v2" and torch.equal(tagged.weight_scale, scale * 2)
-    held = _held(tagged)
+    assert tagged.tag == "v2" and torch.equal(tagged.linear.weight_scale, scale * 2)
     with pytest.raises(RuntimeError, match="Missing key.*_extra_state"):
         tagged.load_state_dict({k: v for k, v in state.items() if k != "_extra_state"})
-    assert _kept(tagged, held)
     layer = _cpu_layer(f8m.ROWWISE)
     old = {"codes": codes.view(torch.uint8).clone(), "weight_scale": scale.clone()}
 
@@ -2733,14 +2741,6 @@ class _CalibratedFP8Linear(f8m.FP8Linear):
         self.register_buffer("scratch", torch.zeros(2), persistent=False)
 
 
-class _FailingExtraFP8Linear(_CalibratedFP8Linear):
-    def get_extra_state(self):
-        return {"tag": 1}
-
-    def set_extra_state(self, state):
-        raise RuntimeError("extra state refused")
-
-
 def _sub(cls, seed):
     g = torch.Generator().manual_seed(seed)
     codes, scale = f8m.quantize_weight(torch.randn(32, 64, generator=g) * 0.02, True)
@@ -2782,18 +2782,6 @@ def test_cpu_subclass_buffers_load_with_the_fp8_buffers(assign):
     assert torch.equal(model[1].calibration, source.calibration)
 
 
-@pytest.mark.parametrize("assign", [False, True])
-def test_cpu_failed_set_extra_state_leaves_the_layer_unchanged(assign):
-    layer, source = _sub(_FailingExtraFP8Linear, 0), _sub(_CalibratedFP8Linear, 9)
-    state = {**{k: v.clone() for k, v in source.state_dict().items()}, "_extra_state": {"tag": 2}}
-    held, registries = _all_held(layer), (dict(layer._buffers), dict(layer._parameters))
-    with pytest.raises(RuntimeError, match="extra state refused"):
-        layer.load_state_dict(state, assign=assign)
-    assert _all_kept(layer, held) and layer.buffers_valid()
-    assert all(layer._buffers[n] is t for n, t in registries[0].items()) and set(layer._buffers) == set(registries[0])
-    assert not torch.equal(layer.weight_bytes, source.weight_bytes)
-
-
 def test_cpu_conversions_read_the_converted_scale():
     for mode in MODES3:
         layer = _cpu_layer(mode)
@@ -2806,29 +2794,15 @@ def test_cpu_conversions_read_the_converted_scale():
 
 
 # ======================================================================================
-# Commit 1d: standalone evidence identity, subclass aliasing / requires_grad / rollback
+# Commit 1d: standalone evidence identity, subclass aliasing / requires_grad
 # ======================================================================================
 class _ParamFP8Linear(_CalibratedFP8Linear):
-    """Subclass with a scalar calibration buffer, non-persistent scratch buffer, frozen Parameter and extra state."""
+    """Subclass with a scalar calibration buffer, non-persistent scratch buffer and a frozen Parameter."""
 
-    def __init__(self, *args, fail_extra=False, **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.register_buffer("cal", torch.tensor(7.0))
         self.frozen = nn.Parameter(torch.ones(2), requires_grad=False)
-        self.tag = "init"
-        self._fail_extra = fail_extra
-
-    def get_extra_state(self):
-        return {"tag": self.tag}
-
-    def set_extra_state(self, state):
-        if self._fail_extra:
-            self.tag = "mutated_before_raise"
-            self.new_attr = 42
-            with torch.no_grad():
-                self.scratch.fill_(99.0)
-            raise RuntimeError("mutated and refused")
-        self.tag = state["tag"]
 
 
 def test_cpu_subclass_swap_aliasing_and_assign_requires_grad():
@@ -2851,36 +2825,10 @@ def test_cpu_subclass_swap_aliasing_and_assign_requires_grad():
         "calibration": torch.arange(4.0) + 3.0,
         "cal": torch.tensor(9.0),
         "frozen": nn.Parameter(torch.full((2,), 5.0), requires_grad=True),
-        "_extra_state": {"tag": "ok"},
     }
     layer.load_state_dict(incoming, assign=True)
     assert layer.frozen is incoming["frozen"] and layer.frozen.requires_grad is False
-    assert torch.equal(layer.frozen, torch.full((2,), 5.0)) and layer.tag == "ok"
-
-
-@pytest.mark.parametrize("assign", [False, True])
-def test_cpu_failed_set_extra_state_rolls_back_attributes_and_scratch(assign):
-    codes, scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
-    layer = _ParamFP8Linear(codes, scale, mode=f8m.TENSOR_DYN, fail_extra=True)
-    with torch.no_grad():
-        layer.scratch.copy_(torch.tensor([1.5, 2.5]))
-    held = _all_held(layer)
-    other_codes, other_scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
-    incoming_param = nn.Parameter(torch.full((2,), 8.0), requires_grad=True)
-    state = {
-        "weight_bytes": other_codes.view(torch.uint8).clone(),
-        "weight_scale": other_scale.clone(),
-        "calibration": torch.arange(4.0) + 11.0,
-        "cal": torch.tensor(12.0),
-        "frozen": incoming_param,
-        "_extra_state": {"tag": "new"},
-    }
-    with pytest.raises(RuntimeError, match="mutated and refused"):
-        layer.load_state_dict(state, assign=assign)
-    assert _all_kept(layer, held) and layer.buffers_valid()
-    assert layer.tag == "init" and not hasattr(layer, "new_attr")
-    assert torch.equal(layer.scratch, torch.tensor([1.5, 2.5]))
-    assert layer.frozen.requires_grad is False and incoming_param.requires_grad is True
+    assert torch.equal(layer.frozen, torch.full((2,), 5.0))
 
 
 def test_standalone_external_evidence_rejects_empty_or_duplicated_units(v3_canonical, shakedown, tmp_path):
@@ -3022,94 +2970,6 @@ def test_verify_external_evidence_validates_units_and_paths_before_hashing(v3_ca
     assert hash_calls == []
 
 
-class _ExpandInferenceFP8Linear(_ParamFP8Linear):
-    """Subclass with untouched/mutated expand() non-persistent buffers and an inference-mode scratch buffer."""
-
-    def __init__(self, *args, mutate_frozen_grad=True, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._mutate_frozen_grad = mutate_frozen_grad
-        with torch.inference_mode():
-            inf_scratch = torch.tensor([1.5, 2.5])
-        self.register_buffer("scratch", inf_scratch, persistent=False)
-        self.register_buffer("untouched_exp", torch.tensor([3.5]).expand(4), persistent=False)
-        self.register_buffer("mut_exp", torch.tensor([4.5]).expand(4), persistent=False)
-
-    def set_extra_state(self, state):
-        if self._fail_extra:
-            self.tag = "mutated_before_raise"
-            self.new_attr = 42
-            if self._mutate_frozen_grad:
-                self.frozen.requires_grad_(True)
-            with torch.inference_mode():
-                self.scratch.fill_(99.0)
-            self.mut_exp[0] = 99.0
-            raise RuntimeError("mutated expand and inference buffers before raise")
-        self.tag = state["tag"]
-
-
-@pytest.mark.parametrize("assign", [False, True])
-@pytest.mark.parametrize("inside_inference", [False, True])
-def test_cpu_failed_set_extra_state_rolls_back_expand_and_inference_buffers(assign, inside_inference):
-    codes, scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
-    layer = _ExpandInferenceFP8Linear(codes, scale, mode=f8m.TENSOR_DYN, fail_extra=True)
-    held = _all_held(layer)
-    other_codes, other_scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
-    incoming_param = nn.Parameter(torch.full((2,), 8.0), requires_grad=True)
-    state = {
-        "weight_bytes": other_codes.view(torch.uint8).clone(),
-        "weight_scale": other_scale.clone(),
-        "calibration": torch.arange(4.0) + 11.0,
-        "cal": torch.tensor(12.0),
-        "frozen": incoming_param,
-        "_extra_state": {"tag": "new"},
-    }
-    if inside_inference:
-        with torch.inference_mode():
-            with pytest.raises(RuntimeError, match="mutated expand and inference buffers"):
-                layer.load_state_dict(state, assign=assign)
-    else:
-        with pytest.raises(RuntimeError, match="mutated expand and inference buffers"):
-            layer.load_state_dict(state, assign=assign)
-    assert _all_kept(layer, held) and layer.buffers_valid()
-    assert layer.tag == "init" and not hasattr(layer, "new_attr")
-    assert layer.frozen.requires_grad is False and incoming_param.requires_grad is True
-    assert torch.equal(layer.scratch, torch.tensor([1.5, 2.5]))
-    assert torch.equal(layer.untouched_exp, torch.full((4,), 3.5))
-    assert torch.equal(layer.mut_exp, torch.full((4,), 4.5))
-
-
-@pytest.mark.parametrize("inside_inference", [False, True])
-def test_cpu_failed_set_extra_state_rolls_back_incoming_inference_parameter(inside_inference):
-    codes, scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
-    layer = _ExpandInferenceFP8Linear(codes, scale, mode=f8m.TENSOR_DYN, fail_extra=True, mutate_frozen_grad=False)
-    held = _all_held(layer)
-    other_codes, other_scale = f8m.quantize_weight(torch.randn(32, 64) * 0.02, False)
-    with torch.inference_mode():
-        incoming_param = nn.Parameter(torch.full((2,), 8.0), requires_grad=True)
-    state = {
-        "weight_bytes": other_codes.view(torch.uint8).clone(),
-        "weight_scale": other_scale.clone(),
-        "calibration": torch.arange(4.0) + 11.0,
-        "cal": torch.tensor(12.0),
-        "frozen": incoming_param,
-        "_extra_state": {"tag": "new"},
-    }
-    if inside_inference:
-        with torch.inference_mode():
-            with pytest.raises(RuntimeError, match="mutated expand and inference buffers"):
-                layer.load_state_dict(state, assign=True)
-    else:
-        with pytest.raises(RuntimeError, match="mutated expand and inference buffers"):
-            layer.load_state_dict(state, assign=True)
-    assert _all_kept(layer, held) and layer.buffers_valid()
-    assert layer.tag == "init" and not hasattr(layer, "new_attr")
-    assert layer.frozen.requires_grad is False
-    assert incoming_param.is_inference() is True and incoming_param.requires_grad is True
-    assert torch.equal(layer.scratch, torch.tensor([1.5, 2.5]))
-    assert torch.equal(layer.untouched_exp, torch.full((4,), 3.5))
-    assert torch.equal(layer.mut_exp, torch.full((4,), 4.5))
-
-
 # ======================================================================================
 # Schema v3: the GPT 6.2 Astra v2 RTX 5080 audit (pre-hook rejection, extra-state view rollback)
 # ======================================================================================
@@ -3212,106 +3072,6 @@ def test_an_earlier_sibling_error_does_not_veto_a_clean_layer_load_and_migration
     assert dst(x)[0, 0].item() == -1.0 and dst.input_scale is None
     replay()
     assert (dst.weight_bytes is held and out["y"][0, 0].item() == -1.0) if not assign else out["y"][0, 0].item() == 1.0
-
-
-def _set_other(m):
-    m.weight_bytes.set_(torch.zeros(64, 64, dtype=torch.uint8, device=m.weight_bytes.device))
-
-
-def _inference_transpose(m):
-    with torch.inference_mode():
-        m.inf_grid.t_()
-
-
-SETTER_MUTATIONS = {
-    "transpose": lambda m: m.weight_bytes.t_(),
-    "fill_and_transpose": lambda m: m.weight_bytes.fill_(0).t_(),
-    "set_other": _set_other,
-    "data_cpu_float": lambda m: setattr(m.weight_bytes, "data", torch.zeros(2, 2, dtype=torch.float32, device="cpu")),
-    "resize_zero": lambda m: m.weight_bytes.resize_(0),
-    "unsqueeze_scalar_scale": lambda m: m.weight_scale.unsqueeze_(0),
-    "expand_transpose": lambda m: m.grid.t_(),
-    "inference_transpose": _inference_transpose,
-}
-
-
-class _MutatingExtraFP8Linear(f8m.FP8Linear):
-    """``hooks_v2.py``'s ``Extra``: ``set_extra_state`` changes a buffer's view (``SETTER_MUTATIONS``), then raises.
-    Also holds a 0-stride ``expand()`` buffer and an inference-mode buffer."""
-
-    mutation = "transpose"
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        device = self.weight_bytes.device
-        self.register_buffer("grid", torch.tensor([[0.5]], device=device).expand(4, 8), persistent=False)
-        with torch.inference_mode():
-            inference = torch.arange(6.0, device=device).reshape(2, 3)
-        self.register_buffer("inf_grid", inference, persistent=False)
-
-    def get_extra_state(self):
-        return "format A"
-
-    def set_extra_state(self, state):
-        SETTER_MUTATIONS[self.mutation](self)
-        raise ValueError("unknown orientation")
-
-
-def _buffer_views(layer):
-    """Identity, pointer, view metadata, flags and values of every buffer."""
-    return {n: (t, t.data_ptr(), tuple(t.shape), t.stride(), t.storage_offset(), t.dtype, t.device, t.is_inference(),
-                t.requires_grad, t.clone())
-            for n, t in layer._buffers.items() if t is not None}
-
-
-def _same_views(layer, views):
-    now = {n: t for n, t in layer._buffers.items() if t is not None}
-    return set(now) == set(views) and all(
-        now[n] is t and (t.data_ptr(), tuple(t.shape), t.stride(), t.storage_offset(), t.dtype, t.device,
-                         t.is_inference(), t.requires_grad) == tuple(rest[:8]) and torch.equal(t, rest[8])
-        for n, (t, *rest) in views.items())
-
-
-@needs_fp8
-@pytest.mark.parametrize("assign", [False, True])
-@pytest.mark.parametrize("keep_vars", [False, True])
-@pytest.mark.parametrize("inside_inference", [False, True])
-@pytest.mark.parametrize("mutation", sorted(SETTER_MUTATIONS))
-def test_failed_set_extra_state_restores_views_of_destination_and_source(mutation, assign, keep_vars,
-                                                                         inside_inference):
-    """The destination keeps its objects, pointers, strides and values (``buffers_valid``, graph and eager +1), and an
-    assigned source (``keep_vars=True``: the very tensors the setter mutates) keeps its views too."""
-    x = torch.ones(17, 64, device="cuda")
-    w = torch.eye(64, device="cuda")
-    dst, src = _MutatingExtraFP8Linear.from_weight(w, f8m.TENSOR_DYN), _MutatingExtraFP8Linear.from_weight(-w, f8m.TENSOR_DYN)
-    dst.mutation = mutation
-    replay, out = _graph_layer(dst, x)
-    before, source = _buffer_views(dst), _buffer_views(src)
-    assert before["weight_bytes"][3] == (64, 1)
-    state = src.state_dict(keep_vars=keep_vars)
-    with torch.inference_mode(inside_inference), pytest.raises(ValueError, match="unknown orientation"):
-        dst.load_state_dict(state, assign=assign)
-    assert _same_views(dst, before) and dst.buffers_valid() and dst.weight_bytes.stride() == (64, 1)
-    assert _same_views(src, source) and src.buffers_valid() and src.weight_bytes.stride() == (64, 1)
-    assert dst.mutation == mutation and "mutation" in dst.__dict__
-    replay()
-    assert out["y"][0, 0].item() == 1.0 and dst(x)[0, 0].item() == 1.0 and src(x)[0, 0].item() == -1.0
-    if keep_vars:  # the caller's tensors themselves (installed with assign=True) are back as they were
-        assert all(state[n] is src._buffers[n] for n in ("weight_bytes", "weight_scale"))
-
-
-@pytest.mark.parametrize("assign", [False, True])
-@pytest.mark.parametrize("mutation", ["transpose", "set_other", "data_cpu_float", "resize_zero",
-                                      "unsqueeze_scalar_scale", "expand_transpose", "inference_transpose"])
-def test_cpu_failed_set_extra_state_restores_views(mutation, assign):
-    codes, scale = f8m.quantize_weight(torch.randn(64, 64) * 0.02, False)
-    dst, src = (_MutatingExtraFP8Linear(codes, s, mode=f8m.TENSOR_DYN) for s in (scale, scale * 2))
-    dst.mutation = mutation
-    before, source = _buffer_views(dst), _buffer_views(src)
-    with pytest.raises(ValueError, match="unknown orientation"):
-        dst.load_state_dict(src.state_dict(keep_vars=True), assign=assign)
-    assert _same_views(dst, before) and dst.buffers_valid()
-    assert _same_views(src, source) and src.buffers_valid()
 
 
 @pytest.mark.parametrize("assign", [False, True])
@@ -3457,161 +3217,10 @@ def test_pre_hook_adding_a_duplicate_entry_still_vetoes_atomically(which, assign
         assert dst.buffers_valid() and dst(x)[0, 0].item() == -1.0
 
 
-def _grad_copy_view(m):
-    m.vbuf.copy_(m.p[0])
-
-
-def _inference_data(m):
-    with torch.inference_mode():
-        m.input_scale.data = torch.zeros_like(m.input_scale)
-
-
-def _normal_data_on_inference_buffer(m):
-    with torch.inference_mode(False):
-        m.inf_grid.data = torch.zeros(2, 3, device=m.inf_grid.device)
-
-
-def _float_requires_grad(m):
-    m.weight_bytes.data = m.weight_bytes.float()
-    m.weight_bytes.requires_grad_(True)
-
-
-ROLLBACK_ROWS = {  # Astra's five setter failure rows (and their view and reverse variants)
-    "1_float_requires_grad": _float_requires_grad,
-    "2_scale_requires_grad": lambda m: m.input_scale.requires_grad_(True),
-    "3_grad_copy": lambda m: m.weight_scale.copy_(m.p[0, 0]),
-    "3_grad_copy_view": _grad_copy_view,
-    "4_inference_data": _inference_data,
-    "4_normal_data_on_inference_buffer": _normal_data_on_inference_buffer,
-    "5_grow_storage": lambda m: m.weight_bytes.resize_(8192),
-    "5_free_storage": lambda m: m.weight_bytes.untyped_storage().resize_(0),
-}
-
-
-class _RowFP8Linear(f8m.FP8Linear):
-    """``set_extra_state`` runs one ``ROLLBACK_ROWS`` mutation, then raises. Holds a trainable ``Parameter`` ``p``,
-    a non-persistent view buffer and a non-persistent inference-mode buffer."""
-
-    row = "1_float_requires_grad"
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        device = self.weight_bytes.device
-        self.p = nn.Parameter(torch.full((2, 4), 3.0, device=device))
-        self.register_buffer("vbuf", torch.zeros(2, 4, device=device)[1], persistent=False)
-        with torch.inference_mode():
-            inference = torch.arange(6.0, device=device).reshape(2, 3)
-        self.register_buffer("inf_grid", inference, persistent=False)
-
-    def get_extra_state(self):
-        return "format A"
-
-    def set_extra_state(self, state):
-        ROLLBACK_ROWS[self.row](self)
-        raise ValueError("original setter failure")
-
-
-def _full_state(t):
-    """Everything the rollback promises for one tensor."""
-    return (id(t), t.data_ptr(), tuple(t.shape), t.stride(), t.storage_offset(), t.dtype,
-            t.device, t.is_inference(), t.requires_grad, t.is_leaf, t.grad_fn is None, t.untyped_storage().nbytes(),
-            t.detach().clone())
-
-
-def _same_full_state(tensors: dict, saved: dict) -> bool:
-    return set(tensors) == set(saved) and all(
-        _full_state(t)[:-1] == saved[n][:-1] and torch.equal(t.detach(), saved[n][-1]) for n, t in tensors.items())
-
-
-def _tensors(layer):
-    return {n: t for n, t in (*layer._buffers.items(), *layer._parameters.items()) if t is not None}
-
-
-@needs_fp8
-@pytest.mark.parametrize("live_views", [False, True])
-@pytest.mark.parametrize("assign", [False, True])
-@pytest.mark.parametrize("keep_vars", [False, True])
-@pytest.mark.parametrize("inside_inference", [False, True])
-@pytest.mark.parametrize("row", sorted(ROLLBACK_ROWS))
-def test_failed_setter_rows_roll_back_the_full_tensor_state(row, inside_inference, keep_vars, assign, live_views):
-    """The original ``ValueError`` propagates with no note, and the destination, the source and the incoming
-    checkpoint tensors keep their objects, pointers, storage sizes, views, dtypes, inference-ness, leaf status and
-    ``requires_grad``: the setter only ever ran on staged copies (staging isolation), so even the storage
-    reallocations (``resize_(8192)``, ``untyped_storage().resize_(0)``) leave the captured graph replaying the
-    destination. ``live_views``: the caller holds a view of every tensor."""
-    x = torch.ones(17, 64, device="cuda")
-    w = torch.eye(64, device="cuda")
-    scale = torch.tensor(0.1, device="cuda")
-    dst = _RowFP8Linear.from_weight(w, f8m.TENSOR_STATIC, scale)
-    src = _RowFP8Linear.from_weight(-w, f8m.TENSOR_STATIC, scale)
-    with torch.no_grad():
-        src.p.fill_(5.0)
-    dst.row = row
-    replay, out = _graph_layer(dst, x)
-    before = {n: _full_state(t) for n, t in _tensors(dst).items()}
-    source = {n: _full_state(t) for n, t in _tensors(src).items()}
-    state = src.state_dict(keep_vars=keep_vars)
-    incoming = {k: _full_state(v) for k, v in state.items() if isinstance(v, torch.Tensor)}
-    tensors = (*_tensors(dst).values(), *_tensors(src).values(), *(v for v in state.values() if torch.is_tensor(v)))
-    live = [t.view(-1)[:1] for t in tensors] * live_views
-    with torch.inference_mode(inside_inference), pytest.raises(ValueError, match="original setter failure") as raised:
-        dst.load_state_dict(state, assign=assign)
-    notes = getattr(raised.value, "__notes__", None)
-    del raised  # the traceback cycle would keep this test's CUDA graph alive until a GC inside a later capture
-    assert not notes and len(live) == 16 * live_views
-    assert _same_full_state(_tensors(dst), before) and _same_full_state(_tensors(src), source)
-    assert _same_full_state({k: v for k, v in state.items() if isinstance(v, torch.Tensor)}, incoming)
-    assert dst.buffers_valid() and src.buffers_valid() and dst.row == row
-    wb = dst.weight_bytes
-    assert wb.dtype == torch.uint8 and tuple(wb.shape) == (64, 64) and wb.stride() == (64, 1)
-    assert wb.untyped_storage().nbytes() == 4096 and not wb.requires_grad and wb.is_leaf
-    assert not dst.input_scale.requires_grad and dst.weight_scale.grad_fn is None and dst.vbuf.is_leaf
-    assert not dst.input_scale.is_inference() and dst.inf_grid.is_inference()
-    replay()  # every row, the storage reallocations included: the pre-load graph still reads the destination
-    assert out["y"][0, 0].item() == 1.0 and dst.weight_bytes.data_ptr() == before["weight_bytes"][1]
-    assert dst(x)[0, 0].item() == 1.0 and src(x)[0, 0].item() == -1.0
-
-
-@pytest.mark.parametrize("live_views", [False, True])
-@pytest.mark.parametrize("assign", [False, True])
-@pytest.mark.parametrize("row", sorted(ROLLBACK_ROWS))
-def test_cpu_failed_setter_rows_roll_back_the_full_tensor_state(row, assign, live_views):
-    codes, scale = f8m.quantize_weight(torch.randn(64, 64) * 0.02, False)
-    dst = _RowFP8Linear(codes, scale, mode=f8m.TENSOR_STATIC, input_scale=torch.tensor(0.1))
-    src = _RowFP8Linear(codes, scale * 2, mode=f8m.TENSOR_STATIC, input_scale=torch.tensor(0.2))
-    dst.row = row
-    before = {n: _full_state(t) for n, t in _tensors(dst).items()}
-    source = {n: _full_state(t) for n, t in _tensors(src).items()}
-    live = [t.view(-1)[:1] for t in (*_tensors(dst).values(), *_tensors(src).values())] * live_views
-    with pytest.raises(ValueError, match="original setter failure") as raised:
-        dst.load_state_dict(src.state_dict(keep_vars=True), assign=assign)
-    notes = getattr(raised.value, "__notes__", None)
-    del raised  # the traceback cycle would keep this test's CUDA graph alive until a GC inside a later capture
-    assert not notes and len(live) == 12 * live_views
-    assert _same_full_state(_tensors(dst), before) and dst.buffers_valid()
-    assert _same_full_state(_tensors(src), source) and src.buffers_valid()
-
-
 # ======================================================================================
-# v3 commit 1c: staging isolation of set_extra_state (Astra's three post-hoc rollback impossibilities)
+# v3 commit 1i: the leaf-module extra-state contract (replaces the staging isolation of 1c-1h)
 # ======================================================================================
 DEVICES = [pytest.param("cuda", marks=needs_fp8), "cpu"]
-
-
-def _staged_pair(cls, device, row):
-    """A destination and a source ``_RowFP8Linear`` subclass (identity weights, ``-1`` for the source), source
-    ``p = 5``. On CUDA the destination is captured: ``(dst, src, replay, out)`` (``None`` on the CPU)."""
-    w, scale = torch.eye(64, device=device), torch.tensor(0.1, device=device)
-    dst, src = cls.from_weight(w, f8m.TENSOR_STATIC, scale), cls.from_weight(-w, f8m.TENSOR_STATIC, scale)
-    with torch.no_grad():
-        src.p.fill_(5.0)
-    dst.row = row
-    if device != "cuda":
-        return dst, src, None, None
-    x = torch.ones(17, 64, device="cuda")
-    replay, out = _graph_layer(dst, x)
-    out["x"] = x  # the captured input must outlive the capture
-    return dst, src, replay, out
 
 
 def _graph_reads(dst, replay, out, value):
@@ -3622,182 +3231,325 @@ def _graph_reads(dst, replay, out, value):
     return out["y"][0, 0].item() == value and dst(torch.ones(17, 64, device="cuda"))[0, 0].item() == value
 
 
-def _raised_without_notes(load):
-    with pytest.raises(ValueError) as raised:
-        load()
-    notes, message = getattr(raised.value, "__notes__", None), str(raised.value)
-    del raised  # the traceback cycle would keep a CUDA graph alive until a GC inside a later capture
-    return not notes and message
+def _full_state(t):
+    """Identity, pointer, view, flags, autograd status, storage size and values of one tensor."""
+    return (id(t), t.data_ptr(), tuple(t.shape), t.stride(), t.storage_offset(), t.dtype, t.device, t.is_inference(),
+            t.requires_grad, t.is_leaf, t.grad_fn is None, t.untyped_storage().nbytes(), t.detach().clone())
 
 
-@pytest.mark.parametrize("device", DEVICES)
-def test_failed_setter_never_touches_an_assigned_leaf_view_held_by_a_weakref(device):
-    """Astra case 1: ``sd["weight_scale"]`` is a leaf view held by a weakref, loaded with ``assign=True``; the setter
-    runs ``self.weight_scale.copy_(self.p[0, 0])`` and raises. The caller's tensor stays a leaf with its bytes."""
-    dst, src, replay, out = _staged_pair(_RowFP8Linear, device, "3_grad_copy")
-    before = {n: _full_state(t) for n, t in _tensors(dst).items()}
-    sd = src.state_dict()
-    sd["weight_scale"] = sd["weight_scale"].view(())
-    ref, held = weakref.ref(sd["weight_scale"]), _full_state(sd["weight_scale"])
-    assert _raised_without_notes(lambda: dst.load_state_dict(sd, assign=True)) == "original setter failure"
-    ws = sd["weight_scale"]
-    assert ref() is ws and ws.is_leaf is True and ws.requires_grad is False and ws.grad_fn is None
-    assert _full_state(ws)[:-1] == held[:-1] and torch.equal(ws, held[-1])
-    assert _same_full_state(_tensors(dst), before) and dst.buffers_valid() and dst.row == "3_grad_copy"
-    assert _graph_reads(dst, replay, out, 1.0)
+def _same_values(a, b) -> bool:
+    """Bit for bit (a 1-byte dtype through ``uint8``: ``torch.equal`` has no FP4 kernel)."""
+    a, b = a.detach(), b.detach()
+    if a.dtype != b.dtype:
+        return False
+    return torch.equal(a.view(torch.uint8), b.view(torch.uint8)) if a.element_size() == 1 else torch.equal(a, b)
 
 
-STAGED_ACTIONS = {
-    "cache_detach": lambda m: m.cache.detach_(),
-    "cache_backward": lambda m: m.cache.sum().backward(),
-    "grad_zero": lambda m: m.p.grad.zero_(),
-    "tag_only": lambda m: None,
-    "scale_mul": lambda m: m.weight_scale.mul_(2.0),
+def _same_full_state(tensors: dict, saved: dict) -> bool:
+    return set(tensors) == set(saved) and all(
+        _full_state(t)[:-1] == saved[n][:-1] and _same_values(t, saved[n][-1]) for n, t in tensors.items())
+
+
+def _tensors(layer):
+    return {n: t for n, t in (*layer._buffers.items(), *layer._parameters.items()) if t is not None}
+
+
+def _caller(state):
+    return {k: v for k, v in state.items() if isinstance(v, torch.Tensor)}
+
+
+class _LeafStateFP8Linear(f8m.FP8Linear):
+    """An ordinary subclass (no extra state): a persistent buffer ``cal``, a trainable ``Parameter`` ``p``, a frozen
+    ``Parameter`` ``frozen``, a non-persistent ``expand()`` buffer and a non-persistent inference buffer."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        device = self.weight_bytes.device
+        self.register_buffer("cal", torch.zeros(4, device=device))
+        self.p = nn.Parameter(torch.full((2, 4), 3.0, device=device))
+        self.frozen = nn.Parameter(torch.ones(2, device=device), requires_grad=False)
+        self.register_buffer("grid", torch.tensor([[0.5]], device=device).expand(4, 8), persistent=False)
+        with torch.inference_mode():
+            inference = torch.arange(6.0, device=device).reshape(2, 3)
+        self.register_buffer("inf_grid", inference, persistent=False)
+
+
+def _leaf_pair(cls, device):
+    """Destination (identity weights) and source (``-1``) layers of ``cls``; on CUDA the destination is captured:
+    ``(dst, src, replay, out)`` (``None`` on the CPU)."""
+    w, scale = torch.eye(64, device=device), torch.tensor(0.1, device=device)
+    dst, src = cls.from_weight(w, f8m.TENSOR_STATIC, scale), cls.from_weight(-w, f8m.TENSOR_STATIC, scale)
+    if device != "cuda":
+        return dst, src, None, None
+    x = torch.ones(17, 64, device="cuda")
+    replay, out = _graph_layer(dst, x)
+    out["x"] = x  # the captured input must outlive the capture
+    return dst, src, replay, out
+
+
+@pytest.mark.parametrize("via", ["own", "mixin", "grandchild"])
+@pytest.mark.parametrize("methods", [("get_extra_state",), ("set_extra_state",), ("get_extra_state", "set_extra_state")])
+def test_cpu_a_subclass_defining_extra_state_is_refused_at_class_creation(methods, via):
+    body = {n: (lambda self, *args: None) for n in methods}
+    with pytest.raises(TypeError, match="leaf module without extra state.*compose it in a parent nn.Module"):
+        if via == "own":
+            type("Sub", (f8m.FP8Linear,), body)
+        elif via == "mixin":  # inherited from a class listed before FP8Linear
+            type("Sub", (type("Mixin", (), body), f8m.FP8Linear), {})
+        else:
+            type("Sub", (_LeafStateFP8Linear,), body)
+    plain = type("Plain", (f8m.FP8Linear,), {"tag": None, "extra_repr": lambda self: "plain"})  # ordinary: allowed
+    assert plain.get_extra_state is nn.Module.get_extra_state and plain.set_extra_state is nn.Module.set_extra_state
+
+
+def _patch_class(monkeypatch, cls, name, calls):
+    monkeypatch.setattr(cls, name, lambda self, *args: calls.append(name) or "state", raising=False)
+
+
+EXTRA_PATCHES = {  # how a get_extra_state / set_extra_state reaches an FP8Linear after class creation
+    "class_set": "class", "class_get": "class", "instance_set": "instance", "instance_get": "instance",
+    "hook_instance_set": "hook", "hook_instance_get": "hook", "hook_class_set": "hook",
 }
 
 
-class _StagedFP8Linear(_RowFP8Linear):
-    """``set_extra_state`` records what it sees, runs one ``STAGED_ACTIONS`` entry, then raises unless ``fail`` is
-    off."""
-
-    fail = True
-
-    def get_extra_state(self):
-        return {"tag": "B"}
-
-    def set_extra_state(self, state):
-        self.tag = state["tag"]
-        wb = self.weight_bytes
-        y = self(torch.ones(17, 64, device=wb.device))[0, 0].item() if wb.is_cuda else None
-        self.seen = {"valid": self.buffers_valid(), "ptr": wb.data_ptr(), "y": y}
-        STAGED_ACTIONS[self.row](self)
-        if self.fail:
-            raise ValueError("staged setter failure")
-
-
-def _with_cache(dst):
-    dst.register_buffer("cache", dst.p * 2, persistent=False)  # a computed non-leaf (``MulBackward0``)
-    return dst.cache
-
-
-def _live_cache(dst, cache, p) -> bool:
-    """``dst.cache`` is ``cache``, still ``MulBackward0`` of ``p``: a backward puts exactly 2 into ``p.grad``."""
-    ok = (dst.cache is cache and not cache.is_leaf and cache.requires_grad is True
-          and type(cache.grad_fn).__name__ == "MulBackward0")
-    grad = None if p.grad is None else p.grad.clone()
-    cache.sum().backward(retain_graph=True)
-    gained = p.grad - (0 if grad is None else grad)
-    return ok and torch.equal(gained, torch.full_like(p, 2.0))
-
-
 @pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("keep_vars", [False, True])
+@pytest.mark.parametrize("extra_key", [False, True])
+@pytest.mark.parametrize("strict", [True, False])
 @pytest.mark.parametrize("assign", [False, True])
-@pytest.mark.parametrize("action", ["cache_detach", "cache_backward"])
-def test_failed_setter_never_touches_a_computed_non_leaf_buffer(action, assign, keep_vars, device):
-    """Astra case 2: ``cache = dst.p * 2`` is a non-persistent buffer; the setter runs ``self.cache.detach_()`` (or a
-    backward through it) and raises. ``dst.cache`` keeps its ``grad_fn`` and no gradient reached ``dst.p``."""
-    dst, src, replay, out = _staged_pair(_StagedFP8Linear, device, action)
-    cache, p = _with_cache(dst), dst.p
-    before = {n: _full_state(t) for n, t in _tensors(dst).items()}
-    state = src.state_dict(keep_vars=keep_vars)
-    assert _raised_without_notes(lambda: dst.load_state_dict(state, assign=assign)) == "staged setter failure"
-    assert _same_full_state(_tensors(dst), before) and dst.p is p and p.grad is None and src.p.grad is None
-    assert "tag" not in dst.__dict__ and "seen" not in dst.__dict__ and dst.buffers_valid()
+@pytest.mark.parametrize("patch", sorted(EXTRA_PATCHES))
+def test_extra_state_patched_onto_a_layer_is_refused_before_any_write(patch, assign, strict, extra_key, device,
+                                                                      monkeypatch):
+    """A ``get_extra_state`` / ``set_extra_state`` patched onto the class or the instance (directly, or by a load
+    pre-hook) raises ``TypeError`` from ``_load_from_state_dict`` before any key check or write: the destination,
+    the caller's tensors and the captured CUDA graph keep their objects, pointers, strides and bytes, and the
+    patched method never runs. A patch present at entry fires before the pre-hooks run."""
+    cls = type("Throwaway", (_LeafStateFP8Linear,), {})  # a class patch never outlives the test
+    dst, src, replay, out = _leaf_pair(cls, device)
+    with torch.no_grad():
+        src.cal.fill_(2.0)
+        src.p.fill_(5.0)
+    state = src.state_dict(keep_vars=assign)
+    if extra_key:
+        state["_extra_state"] = "format A"
+    name = "set_extra_state" if patch.endswith("_set") else "get_extra_state"
+    calls, hook_calls = [], []
+    if EXTRA_PATCHES[patch] == "class":
+        _patch_class(monkeypatch, cls, name, calls)
+    elif EXTRA_PATCHES[patch] == "instance":
+        setattr(dst, name, lambda *args: calls.append(name))
+        assert name in dst.__dict__
+    else:
+        def attach(module, *args):
+            hook_calls.append(1)
+            if patch == "hook_class_set":
+                _patch_class(monkeypatch, cls, name, calls)
+            else:
+                setattr(module, name, lambda *a: calls.append(name))
+        dst.register_load_state_dict_pre_hook(attach)
+    before, caller = {n: _full_state(t) for n, t in _tensors(dst).items()}, {
+        k: _full_state(v) for k, v in _caller(state).items()}
+    with pytest.raises(TypeError, match="leaf module without extra state"):
+        dst.load_state_dict(state, strict=strict, assign=assign)
+    assert calls == [] and hook_calls == ([1] if EXTRA_PATCHES[patch] == "hook" else [])
+    assert _same_full_state(_tensors(dst), before) and dst.buffers_valid()
+    assert _same_full_state(_caller(state), caller)
     assert _graph_reads(dst, replay, out, 1.0)
-    assert _live_cache(dst, cache, p)
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("assign,keep_vars", [(False, False), (False, True), (True, True)])
-def test_failed_setter_never_touches_grad_buffers(assign, keep_vars, device):
-    """Astra case 3: ``dst.p.grad`` and ``src.p.grad`` are all ones; the setter zeroes ``self.p.grad`` and raises.
-    Both gradients keep their objects, pointers and values (``assign=True, keep_vars=True``: the setter's
-    ``self.p`` stands for ``src.p`` itself)."""
-    dst, src, replay, out = _staged_pair(_StagedFP8Linear, device, "grad_zero")
-    dst.p.grad, src.p.grad = torch.ones_like(dst.p), torch.ones_like(src.p)
-    grads = [(g, g.data_ptr()) for g in (dst.p.grad, src.p.grad)]
-    before = {n: _full_state(t) for n, t in _tensors(dst).items()}
-    state = src.state_dict(keep_vars=keep_vars)
-    assert _raised_without_notes(lambda: dst.load_state_dict(state, assign=assign)) == "staged setter failure"
-    for owner, (g, ptr) in zip((dst, src), grads):
-        assert owner.p.grad is g and g.data_ptr() == ptr and torch.equal(g, torch.ones_like(g))
+    nested = nn.Sequential(nn.Identity(), dst)  # under a prefix too (the hook patch is already in place)
+    with pytest.raises(TypeError, match=r"at '1\.'"):
+        nested.load_state_dict({f"1.{k}": v for k, v in state.items()}, strict=strict, assign=assign)
     assert _same_full_state(_tensors(dst), before) and _graph_reads(dst, replay, out, 1.0)
 
 
 @pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("keep_vars", [False, True])
 @pytest.mark.parametrize("assign", [False, True])
-def test_a_returning_setter_commits_to_the_real_tensors(assign, keep_vars, device):
-    """A setter that only sets an attribute (and reads the staged layer: valid, already holding the loaded values)
-    keeps the live pointers (``assign=False``: the old graph replays the loaded weights) or installs the exact
-    incoming tensors (``assign=True``), and leaves the untouched ``cache`` (``MulBackward0``) and ``p.grad``."""
-    dst, src, replay, out = _staged_pair(_StagedFP8Linear, device, "tag_only")
-    dst.fail = False
-    cache, p = _with_cache(dst), dst.p
-    dst.p.grad = torch.ones_like(dst.p)
-    grad = dst.p.grad
-    held = {n: (t, t.data_ptr()) for n, t in _tensors(dst).items()}
-    state = src.state_dict(keep_vars=keep_vars)
-    dst.load_state_dict(state, assign=assign)
-    assert dst.tag == "B" and dst.seen["valid"] and dst.buffers_valid()
-    assert dst.seen["y"] in (None, -1.0)  # the staged layer already computed with the loaded weights
-    assert dst.seen["ptr"] != dst.weight_bytes.data_ptr()  # ... on staged copies
-    if assign:
-        assert all(dst._buffers[n] is state[n] for n in ("weight_bytes", "weight_scale", "input_scale"))
-        assert dst.p is state["p"] if keep_vars else torch.equal(dst.p, state["p"])
-        assert grad.data_ptr() == held["p"][0].grad.data_ptr() and torch.equal(grad, torch.ones_like(grad))
-    else:
-        assert all(_tensors(dst)[n] is t and t.data_ptr() == ptr for n, (t, ptr) in held.items())
-        assert dst.p.grad is grad and torch.equal(grad, torch.ones_like(grad)) and torch.equal(dst.p, src.p)
-        assert _graph_reads(dst, replay, out, -1.0)  # the pre-load graph replays the loaded weights in place
-    assert torch.equal(dst.weight_bytes, src.weight_bytes) and (device == "cpu" or dst(
-        torch.ones(17, 64, device="cuda"))[0, 0].item() == -1.0)
-    assert _live_cache(dst, cache, p)
+@pytest.mark.parametrize("prefix", ["", "1."])
+def test_an_extra_state_key_is_unexpected_for_a_plain_layer(prefix, assign, device):
+    """``nn.Module``'s rule for a module without extra state: a strict load raises with the layer, its pointers and
+    the captured graph unchanged; a non-strict one loads the buffers and returns the key in ``unexpected_keys``."""
+    dst, src, replay, out = _leaf_pair(f8m.FP8Linear, device)
+    module = nn.Sequential(nn.Identity(), dst) if prefix else dst
+    state = {**{prefix + k: v.clone() for k, v in src.state_dict().items()}, prefix + "_extra_state": {"tag": 1}}
+    before = {n: _full_state(t) for n, t in _tensors(dst).items()}
+    with pytest.raises(RuntimeError, match=rf"Unexpected key\(s\).*\"{re.escape(prefix)}_extra_state\""):
+        module.load_state_dict(state, assign=assign)
+    assert _same_full_state(_tensors(dst), before) and _graph_reads(dst, replay, out, 1.0)
+    keys = module.load_state_dict(state, strict=False, assign=assign)
+    assert keys.unexpected_keys == [prefix + "_extra_state"] and keys.missing_keys == [] and dst.buffers_valid()
+    assert torch.equal(dst.weight_bytes, src.weight_bytes) and "_extra_state" not in dst.state_dict()
+    if not assign:  # loaded in place: the old graph replays the new weights
+        assert dst.weight_bytes.data_ptr() == before["weight_bytes"][1] and _graph_reads(dst, replay, out, -1.0)
+
+
+class _CalibratedParent(nn.Module):
+    """A parent holding ``FP8Linear`` as a child and the extra state the layer may not hold (``fail``: its setter
+    raises)."""
+
+    def __init__(self, linear, fail=False):
+        super().__init__()
+        self.linear, self.tag, self.fail = linear, "init", fail
+
+    def get_extra_state(self):
+        return {"tag": self.tag}
+
+    def set_extra_state(self, state):
+        if self.fail:
+            raise ValueError("unknown calibration format")
+        self.tag = state["tag"]
+
+    def forward(self, x):
+        return self.linear(x)
 
 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("assign", [False, True])
-def test_a_returning_setter_commits_in_place_mutations(assign, device):
-    """``self.weight_scale.mul_(2.0)`` in a returning setter: written into the live buffer in place
-    (``assign=False``: same pointer, the old graph replays it) or installed as the staged copy (``assign=True``:
-    the caller's tensor is not mutated)."""
-    dst, src, replay, out = _staged_pair(_StagedFP8Linear, device, "scale_mul")
-    dst.fail = False
-    scale, ptr = dst.weight_scale, dst.weight_scale.data_ptr()
-    state = src.state_dict()
-    incoming = state["weight_scale"].clone()
-    dst.load_state_dict(state, assign=assign)
-    assert torch.equal(dst.weight_scale, incoming * 2.0) and dst.buffers_valid()
-    if assign:
-        assert dst.weight_scale is not state["weight_scale"] and torch.equal(state["weight_scale"], incoming)
-        assert dst.weight_bytes is state["weight_bytes"]
-    else:
-        assert dst.weight_scale is scale and scale.data_ptr() == ptr
-        assert _graph_reads(dst, replay, out, -2.0)
+def test_a_parent_module_holds_the_extra_state_of_an_fp8_layer(assign, device):
+    """The composition the contract asks for loads cleanly: the parent's extra state and the child's buffers, in place
+    (``assign=False``: the graph captured before the load replays the new weights). A failing parent setter raises
+    before the child loads (PyTorch loads a parent before its children), so the layer and its graph are unchanged."""
+    dst, src, replay, out = _leaf_pair(_LeafStateFP8Linear, device)
+    parent, source = _CalibratedParent(dst), _CalibratedParent(src)
+    source.tag = "v2"
+    with torch.no_grad():
+        src.cal.fill_(2.0)
+    state = source.state_dict()
+    assert {"_extra_state", "linear.weight_bytes", "linear.cal", "linear.p"} <= set(state)
+    assert not any(k.startswith("linear._extra") for k in state)
+    before = {n: _full_state(t) for n, t in _tensors(dst).items()}
+    failing = _CalibratedParent(dst, fail=True)
+    with pytest.raises(ValueError, match="unknown calibration format"):
+        failing.load_state_dict(state, assign=assign)
+    assert _same_full_state(_tensors(dst), before) and _graph_reads(dst, replay, out, 1.0)
+    keys = parent.load_state_dict(state, assign=assign)
+    assert keys.missing_keys == [] and keys.unexpected_keys == [] and parent.tag == "v2" and dst.buffers_valid()
+    assert torch.equal(dst.weight_bytes, src.weight_bytes) and torch.equal(dst.cal, src.cal)
+    if not assign:
+        assert dst.weight_bytes.data_ptr() == before["weight_bytes"][1] and _graph_reads(dst, replay, out, -1.0)
+    elif device == "cuda":
+        assert parent(out["x"])[0, 0].item() == -1.0
 
 
-def _registry_edits(m):
-    m._buffers["vbuf"] = torch.full((4,), 7.0, device=m.p.device)
-    m.register_buffer("fresh", torch.ones(3, device=m.p.device))
-    m.p.grad.zero_()
-    del m.inf_grid
+def _nonleaf_parameter(device):
+    p = nn.Parameter(torch.zeros(2, device=device), requires_grad=False)
+    p.copy_(torch.ones(2, device=device, requires_grad=True) * 2)  # a Parameter with a grad_fn (non-leaf)
+    assert type(p) is nn.Parameter and not p.is_leaf and p.requires_grad
+    return p
 
 
-STAGED_ACTIONS["registry_edits"] = _registry_edits
+def _inference(t):
+    with torch.inference_mode():
+        return t.clone()
+
+
+def _inference_parameter(device):
+    with torch.inference_mode():
+        return nn.Parameter(torch.full((2, 4), 6.0, device=device), requires_grad=False)
+
+
+def _fp4(byte, device):
+    return torch.full((4,), byte, dtype=torch.uint8, device=device).view(torch.float4_e2m1fn_x2)
+
+
+class _AtomicFP8Linear(_LeafStateFP8Linear):
+    """``_LeafStateFP8Linear`` plus one persistent destination a copy load can fail on (``extra``): ``e``, an
+    ``expand()`` buffer; ``inf``, an inference buffer; ``fp4``, a packed FP4 buffer (``copy_`` from FP32 is
+    refused). ``cal`` is registered first, so a load that is not atomic would have written it."""
+
+    def __init__(self, *args, extra=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        device = self.weight_bytes.device
+        if extra == "e":
+            self.register_buffer("e", torch.ones(1, device=device).expand(3))
+        elif extra == "inf":
+            self.register_buffer("inf", _inference(torch.zeros(3, device=device)))
+        elif extra == "fp4":
+            self.register_buffer("fp4", _fp4(0, device))
+
+
+# case -> (assign, extra buffer, bad keys (device, dst), error, fails inside inference mode too,
+#          keys of a load that succeeds instead (device, dst), and whether it runs inside inference mode)
+ATOMIC_CASES = {
+    "expand_distinct": (False, "e", lambda d, m: {"e": torch.arange(3.0, device=d)}, "single memory location", True,
+                        lambda d, m: {"e": m.state_dict()["e"]}, False),  # the self-load of the expand buffer
+    "inference_destination": (False, "inf", lambda d, m: {"inf": torch.ones(3, device=d)}, "[Ii]nference", False,
+                              lambda d, m: {"inf": torch.ones(3, device=d)}, True),
+    "failing_cast": (False, "fp4", lambda d, m: {"fp4": torch.ones(4, device=d)}, "copy|Float4", True,
+                     lambda d, m: {"fp4": _fp4(0x22, d)}, False),
+    "nonleaf_parameter_requires_grad": (True, None, lambda d, m: {"frozen": _nonleaf_parameter(d)}, "non-leaf", True,
+                                        lambda d, m: {"frozen": torch.full((2,), 4.0, device=d)}, False),
+    "integer_to_trainable": (True, None, lambda d, m: {"p": torch.ones(2, 4, dtype=torch.int32, device=d)},
+                             "floating point", True, lambda d, m: {"p": torch.ones(2, 4, device=d)}, False),
+    "inference_to_trainable": (True, None, lambda d, m: {"p": _inference(torch.ones(2, 4, device=d))}, "[Ii]nference",
+                               False, lambda d, m: {"p": _inference(torch.ones(2, 4, device=d))}, True),
+    "inference_parameter_to_trainable": (True, None, lambda d, m: {"p": _inference_parameter(d)}, "[Ii]nference",
+                                         False, lambda d, m: {"p": _inference_parameter(d)}, True),
+}
+
+
+ATOMIC_PARAMS = [(case, inside) for case in sorted(ATOMIC_CASES) for inside in (False, True)
+                 if not inside or ATOMIC_CASES[case][4]]  # an inference case loads inside inference mode (good load)
 
 
 @pytest.mark.parametrize("device", DEVICES)
-def test_a_returning_setter_commits_registry_edits_and_grad_updates(device):
-    dst, src, replay, out = _staged_pair(_StagedFP8Linear, device, "registry_edits")
-    dst.fail = False
-    dst.p.grad = torch.ones_like(dst.p)
-    grad, ptr = dst.p.grad, dst.p.grad.data_ptr()
-    dst.load_state_dict(src.state_dict())
-    assert torch.equal(dst.vbuf, torch.full((4,), 7.0, device=device)) and "inf_grid" not in dst._buffers
-    assert torch.equal(dst.fresh, torch.ones(3, device=device)) and "fresh" in dst.state_dict()
-    assert dst.p.grad is grad and grad.data_ptr() == ptr and torch.equal(grad, torch.zeros_like(grad))
-    assert dst.buffers_valid() and _graph_reads(dst, replay, out, -1.0)
+@pytest.mark.parametrize("case,inside_inference", ATOMIC_PARAMS)
+def test_a_failing_subclass_state_load_writes_nothing(case, inside_inference, device):
+    """An ordinary subclass (no extra state) whose own parameter or buffer load must fail raises before any live write:
+    the dry run on isolated stand-ins finds it, so the FP8 buffers, ``cal`` (registered first), every other tensor of
+    the layer (objects, pointers, strides, storage sizes, flags, bytes), the caller's tensors and the captured graph
+    are unchanged. The matching good load then succeeds (in place for ``assign=False``: the graph replays it)."""
+    assign, extra, bad, match, _, good, good_inside = ATOMIC_CASES[case]
+    w, scale = torch.eye(64, device=device), torch.tensor(0.1, device=device)
+    dst = _AtomicFP8Linear.from_weight(w, f8m.TENSOR_STATIC, scale, extra=extra)
+    src = _AtomicFP8Linear.from_weight(-w, f8m.TENSOR_STATIC, scale, extra=extra)
+    replay = out = None
+    if device == "cuda":
+        x = torch.ones(17, 64, device="cuda")
+        replay, out = _graph_layer(dst, x)
+        out["x"] = x  # the captured input must outlive the capture
+    with torch.no_grad():
+        src.cal.fill_(2.0)
+    base = {k: v for k, v in src.state_dict().items() if k != extra}
+    state = {**base, **bad(device, dst)}
+    before = {n: _full_state(t) for n, t in _tensors(dst).items()}
+    caller = {k: _full_state(v) for k, v in _caller(state).items()}
+    with torch.inference_mode(inside_inference), pytest.raises(RuntimeError, match=match):
+        dst.load_state_dict(state, assign=assign)
+    assert _same_full_state(_tensors(dst), before) and dst.buffers_valid()
+    assert _same_full_state(_caller(state), caller)
+    assert _graph_reads(dst, replay, out, 1.0)
+    fixed = {**base, **good(device, dst)}
+    with torch.inference_mode(good_inside):
+        keys = dst.load_state_dict(fixed, assign=assign)
+    assert keys.missing_keys == [] and keys.unexpected_keys == [] and dst.buffers_valid()
+    assert torch.equal(dst.cal, src.cal) and torch.equal(dst.weight_bytes, src.weight_bytes)
+    if not assign:
+        assert dst.weight_bytes.data_ptr() == before["weight_bytes"][1] and _graph_reads(dst, replay, out, -1.0)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_clone_isolated_is_a_metadata_twin_on_fresh_storage(device):
+    """The dry-run stand-in keeps class, dtype, device, sizes, strides (0 strides of ``expand()``), neg and conj bits,
+    inference-ness, ``requires_grad`` and leaf status, shares no storage, and a write to it never reaches the original;
+    a sparse or nested tensor or a ``Tensor`` subclass is returned as it is."""
+    leaf = torch.ones(1, device=device, requires_grad=True)
+    cases = [torch.arange(6.0, device=device).reshape(2, 3).t(), torch.ones(1, device=device).expand(2, 3),
+             leaf.expand(3), nn.Parameter(torch.ones(2, device=device)), _nonleaf_parameter(device),
+             nn.Parameter(torch.ones(2, device=device), requires_grad=False), torch._neg_view(torch.ones(2, device=device)),
+             torch.ones(2, dtype=torch.complex64, device=device).conj(), _inference(torch.ones(2, device=device)),
+             _inference_parameter(device), torch.ones(4, dtype=torch.int32, device=device)[1:]]
+    for t in cases:
+        c = f8m._clone_isolated(t)
+        assert type(c) is type(t) and c.dtype == t.dtype and c.device == t.device and c.shape == t.shape
+        assert c.stride() == t.stride() and (c.is_neg(), c.is_conj()) == (t.is_neg(), t.is_conj())
+        assert (c.is_inference(), c.requires_grad, c.is_leaf) == (t.is_inference(), t.requires_grad, t.is_leaf)
+        assert c.untyped_storage().data_ptr() != t.untyped_storage().data_ptr() and not f8m._overlap(c, t)
+        assert c.is_leaf or c.grad_fn is not None and c.grad_fn is not t.grad_fn
+    with torch.no_grad():
+        plain = torch.zeros(3, device=device)
+        f8m._clone_isolated(plain).fill_(7.0)
+    assert plain.tolist() == [0.0] * 3
+    sub = torch.ones(2).as_subclass(type("Sub", (torch.Tensor,), {}))
+    for t in (torch.ones(3).to_sparse(), torch.nested.nested_tensor([torch.ones(2)]), sub, "not a tensor"):
+        assert f8m._clone_isolated(t) is t
 
 
 class _TwoBufferFP8Linear(f8m.FP8Linear):
@@ -3814,7 +3566,7 @@ class _TwoBufferFP8Linear(f8m.FP8Linear):
 
 @pytest.mark.parametrize("device", DEVICES)
 def test_a_failing_subclass_buffer_copy_raises_before_any_write(device):
-    """A copy into the inference buffer ``b`` outside inference mode fails: it is found on a staged copy before
+    """A copy into the inference buffer ``b`` outside inference mode fails: it is found on a dry-run stand-in before
     the FP8 buffers or ``a`` change."""
     w = torch.eye(64, device=device)
     dst, src = _TwoBufferFP8Linear.from_weight(w, f8m.TENSOR_DYN), _TwoBufferFP8Linear.from_weight(-w, f8m.TENSOR_DYN)
@@ -3829,212 +3581,6 @@ def test_a_failing_subclass_buffer_copy_raises_before_any_write(device):
         dst.load_state_dict(state)
     assert torch.equal(dst.a, state["a"]) and torch.equal(dst.b, state["b"]) and torch.equal(dst.weight_bytes,
                                                                                             src.weight_bytes)
-
-
-# ======================================================================================
-# v3 commit 1d: live aliases are staged too; elementwise write-back; retain_grad; native self-load
-# ======================================================================================
-def _alias_of(m):
-    """The live alias of ``weight_scale`` a test wired: ``m.alias_attr`` or ``m.p.scale``."""
-    return m.__dict__["alias_attr"] if "alias_attr" in m.__dict__ else m.p.scale
-
-
-ALIAS_WIRINGS = {  # Astra reproducer 0 and its cousins: a live tensor attribute that aliases a loaded buffer
-    "p_scale": lambda m: setattr(m.p, "scale", m.weight_scale),
-    "p_scale_view": lambda m: setattr(m.p, "scale", m.weight_scale.view(-1)),
-    "alias_attr": lambda m: setattr(m, "alias_attr", m.weight_scale),
-}
-STAGED_ACTIONS.update({
-    "alias_zero": lambda m: _alias_of(m).zero_(),
-    "siblings_fill": lambda m: (m.a.fill_(2.0), m.b.fill_(3.0)),
-    "alias_fill": lambda m: m.alias.fill_(9.0),
-    "pair_rebind": lambda m: m.pair.set_(torch.tensor([0.0, 0.0, 2.0, 3.0], device=m.pair.device).untyped_storage(),
-                                         2, (2,), (1,)),
-    "cache_grad_zero": lambda m: m.cache.grad.zero_(),
-})
-
-
-def _gain_double(m):
-    with torch.no_grad():
-        m.gain.mul_(2.0)
-
-
-def _gain_grad(m):
-    m.gain.grad = torch.ones_like(m.gain)
-
-
-def _gain_tag(m):
-    m.gain.tag = "t"
-
-
-STAGED_ACTIONS.update(gain_double=_gain_double, gain_grad=_gain_grad, gain_tag=_gain_tag)
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("wiring,assign", [("p_scale", False), ("p_scale_view", False), ("alias_attr", False),
-                                           ("alias_attr", True)])
-def test_failed_setter_never_touches_a_live_alias_of_a_buffer(wiring, assign, device):
-    """Astra 1c reproducer 0: ``dst.p.scale = dst.weight_scale`` (or a view of it, or a module attribute), and a
-    cycle ``dst.p.self_ref = dst.p``; the setter zeroes the alias and raises. The alias was staged with the buffer
-    (one staged storage), so no live tensor changed: the captured graph replays 1."""
-    dst, src, replay, out = _staged_pair(_StagedFP8Linear, device, "alias_zero")
-    ALIAS_WIRINGS[wiring](dst)
-    dst.p.self_ref = dst.p
-    alias, scale = _alias_of(dst), dst.weight_scale.clone()
-    before = {n: _full_state(t) for n, t in _tensors(dst).items()}
-    assert _raised_without_notes(lambda: dst.load_state_dict(src.state_dict(), assign=assign)) == "staged setter failure"
-    assert _same_full_state(_tensors(dst), before) and torch.equal(dst.weight_scale, scale)
-    assert _alias_of(dst) is alias and torch.equal(alias.reshape(()), scale) and dst.p.self_ref is dst.p
-    assert "tag" not in dst.__dict__ and dst.buffers_valid() and _graph_reads(dst, replay, out, 1.0)
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("wiring", sorted(ALIAS_WIRINGS))
-def test_a_returning_setter_writes_a_live_alias_through_and_keeps_it(wiring, device):
-    """The returning variant: the zero reaches the live ``weight_scale`` at its pointer (the old graph replays 0),
-    and the untouched alias slots keep the live objects (``dst.p.scale is dst.weight_scale``), not staged copies."""
-    dst, src, replay, out = _staged_pair(_StagedFP8Linear, device, "alias_zero")
-    dst.fail = False
-    ALIAS_WIRINGS[wiring](dst)
-    dst.p.self_ref = dst.p
-    scale, ptr, alias, p = dst.weight_scale, dst.weight_scale.data_ptr(), _alias_of(dst), dst.p
-    dst.load_state_dict(src.state_dict())
-    assert dst.weight_scale is scale and scale.data_ptr() == ptr and scale.item() == 0.0
-    assert _alias_of(dst) is alias and alias.data_ptr() == ptr and dst.p is p and p.self_ref is p
-    assert (alias is scale) == (wiring != "p_scale_view") and dst.tag == "B" and dst.buffers_valid()
-    assert _graph_reads(dst, replay, out, 0.0)
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("fail", [False, True])
-def test_setter_alias_of_an_assigned_tensor_after_load_matches_native_or_rolls_back(fail, device):
-    """``assign=True`` with a live attribute alias of the old ``weight_scale``: a failing setter leaves it, a
-    returning one zeroes the old tensor (as natively: ``assign`` replaced the buffer, the alias still names the old
-    one) while ``dst.weight_scale`` is the exact incoming tensor."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "alias_zero")
-    dst.fail = fail
-    old = dst.weight_scale
-    dst.alias_attr, value = old, old.clone()
-    sd = src.state_dict()
-    incoming = sd["weight_scale"].clone()
-    if fail:
-        assert _raised_without_notes(lambda: dst.load_state_dict(sd, assign=True)) == "staged setter failure"
-        assert dst.weight_scale is old and torch.equal(old, value)
-    else:
-        dst.load_state_dict(sd, assign=True)
-        assert dst.weight_scale is sd["weight_scale"] and torch.equal(sd["weight_scale"], incoming)
-        assert old.item() == 0.0
-    assert dst.alias_attr is old and dst.buffers_valid()
-
-
-SIBLINGS = {"strided": (slice(0, None, 2), slice(1, None, 2)), "overlapping": (slice(0, 4), slice(2, None))}
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("assign", [False, True])
-@pytest.mark.parametrize("siblings", sorted(SIBLINGS))
-def test_a_returning_setter_writes_sibling_views_elementwise(siblings, assign, device):
-    """Astra 1c reproducer 1: buffers ``a`` and ``b`` view one base (``base[::2]`` and ``base[1::2]``, or the
-    overlapping ``base[:4]`` and ``base[2:]``); the setter fills ``a`` with 2 and ``b`` with 3. The base ends as
-    natively (``[2, 3, 2, 3, 2, 3]`` / ``[2, 2, 3, 3, 3, 3]``): no gap of one view overwrites the other."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "siblings_fill")
-    dst.fail = False
-    base = torch.zeros(6, device=device)
-    sa, sb = SIBLINGS[siblings]
-    dst.register_buffer("a", base[sa], persistent=False)
-    dst.register_buffer("b", base[sb], persistent=False)
-    a, b = dst.a, dst.b
-    native = torch.zeros(6, device=device)
-    native[sa].fill_(2.0)
-    native[sb].fill_(3.0)
-    dst.load_state_dict(src.state_dict(), assign=assign)
-    assert dst.a is a and dst.b is b and a.data_ptr() == base.data_ptr() and torch.equal(base, native)
-    assert native.tolist() == ([2.0, 3.0] * 3 if siblings == "strided" else [2.0, 2.0, 3.0, 3.0, 3.0, 3.0])
-
-
-@pytest.mark.parametrize("device", DEVICES)
-def test_a_returning_setter_never_writes_an_assigned_caller_tensor_through_a_live_alias(device):
-    """Astra 1c reproducer 2: a non-persistent ``alias = sd["weight_scale"].view(())`` and ``assign=True``; the
-    setter fills ``self.alias`` with 9. The caller's ``sd["weight_scale"]`` keeps 1/448 and is installed as it is;
-    the alias (which overlaps a caller tensor) is installed as its staged copy holding 9."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "alias_fill")
-    dst.fail = False
-    sd = src.state_dict()
-    incoming = sd["weight_scale"].clone()
-    dst.register_buffer("alias", sd["weight_scale"].view(()), persistent=False)
-    dst.load_state_dict(sd, assign=True)
-    assert torch.equal(sd["weight_scale"], incoming) and incoming.item() == pytest.approx(1 / 448)
-    assert dst.weight_scale is sd["weight_scale"] and dst.alias.item() == 9.0 and dst.buffers_valid()
-    assert not f8m._overlap(dst.alias, sd["weight_scale"])
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("action", ["gain_double", "gain_grad", "gain_tag"])
-def test_a_returning_setter_advances_version_only_for_written_elements(action, device):
-    """Astra 1c reproducer 3: ``y = x * gain`` saved ``gain`` for backward; a returning setter that doubles
-    ``gain`` advances ``gain._version`` to 1 and ``y.backward()`` raises the in-place error, exactly as the native
-    control; a setter that only sets a tag or a ``.grad`` writes no element, so the backward still works."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
-    dst.fail = False
-    dst.register_buffer("gain", torch.full((2,), 3.0, device=device, requires_grad=True), persistent=False)
-    gain, x = dst.gain, torch.ones(2, device=device, requires_grad=True)
-    y = (x * gain).sum()
-    native, x2 = torch.full((2,), 3.0, device=device, requires_grad=True), torch.ones(2, device=device,
-                                                                                         requires_grad=True)
-    y2 = (x2 * native).sum()
-    STAGED_ACTIONS[action](SimpleNamespace(gain=native))
-    dst.load_state_dict(src.state_dict())
-    assert dst.gain is gain and gain._version == native._version == (action == "gain_double")
-    assert torch.equal(gain, native) and gain.is_leaf and gain.requires_grad
-    if action == "gain_double":
-        for out in (y, y2):
-            with pytest.raises(RuntimeError, match="modified by an inplace operation"):
-                out.backward()
-    else:
-        assert getattr(gain, "tag", None) == getattr(native, "tag", None)
-        assert (gain.grad is None) == (native.grad is None)
-        y.backward()
-        y2.backward()
-        assert torch.equal(x.grad, x2.grad) and torch.equal(gain.grad, native.grad)
-
-
-@pytest.mark.parametrize("device", DEVICES)
-def test_a_returning_setter_that_rebinds_storage_installs_the_rebound_tensor(device):
-    """Astra 1c reproducer 4: the setter ``set_()``s a 2-element buffer to offset 2 of fresh storage (same shape and
-    stride). The commit keeps the rebinding (offset 2, the new storage, ``[2, 3]``), not a write into the old one."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "pair_rebind")
-    dst.fail = False
-    dst.register_buffer("pair", torch.zeros(2, device=device), persistent=False)
-    old = dst.pair
-    dst.load_state_dict(src.state_dict())
-    pair = dst.pair
-    assert pair.storage_offset() == 2 and pair.untyped_storage().nbytes() == 16 and pair.tolist() == [2.0, 3.0]
-    assert pair.untyped_storage().data_ptr() != old.untyped_storage().data_ptr() and old.tolist() == [0.0, 0.0]
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("assign", [False, True])
-@pytest.mark.parametrize("fail", [True, False])
-def test_setter_on_a_retained_non_leaf_grad_rolls_back_or_commits_in_place(fail, assign, device):
-    """Astra 1c reproducer 5: ``cache = p[0, :2] * 2`` with ``cache.retain_grad()`` and a backward, so
-    ``cache.grad == [1, 1]``; the setter zeroes ``self.cache.grad``. A failing setter leaves it; a returning one
-    zeroes the live ``cache.grad`` in place. ``cache`` keeps its ``grad_fn``, and no warning is raised."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "cache_grad_zero")
-    dst.fail = fail
-    dst.register_buffer("cache", dst.p[0, :2] * 2, persistent=False)
-    cache = dst.cache
-    cache.retain_grad()
-    cache.sum().backward()
-    grad, ptr, fn = cache.grad, cache.grad.data_ptr(), cache.grad_fn
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        if fail:
-            assert _raised_without_notes(lambda: dst.load_state_dict(src.state_dict(), assign=assign)) == (
-                "staged setter failure")
-        else:
-            dst.load_state_dict(src.state_dict(), assign=assign)
-    assert dst.cache is cache and cache.grad_fn is fn and cache.retains_grad and not cache.is_leaf
-    assert cache.grad is grad and grad.data_ptr() == ptr and grad.tolist() == ([1.0, 1.0] if fail else [0.0, 0.0])
 
 
 class _ExpandBufferFP8Linear(f8m.FP8Linear):
@@ -4089,9 +3635,6 @@ def test_a_self_load_of_a_persistent_expand_buffer_matches_native(device):
     assert _all_kept(frozen, held) and frozen.buffers_valid()
 
 
-# ======================================================================================
-# v3 commit 1e: exact non-leaf view staging; self-loads sharing a storage; new views rebind to live storage
-# ======================================================================================
 class _NonLeafExpandFP8Linear(f8m.FP8Linear):
     """A persistent non-leaf ``expand()`` buffer ``cache`` (``torch.ones(1, requires_grad=True).expand(3)``)."""
 
@@ -4100,21 +3643,12 @@ class _NonLeafExpandFP8Linear(f8m.FP8Linear):
         self.register_buffer("cache", torch.ones(1, device=self.weight_bytes.device, requires_grad=True).expand(3))
 
 
-class _NonLeafExpandSetterFP8Linear(_NonLeafExpandFP8Linear):
-    def get_extra_state(self):
-        return "tag"
-
-    def set_extra_state(self, state):
-        self.tag = state
-
-
 @pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("setter", [False, True])
-def test_a_load_into_a_non_leaf_expand_buffer_raises_before_any_write(setter, device):
-    """Astra 1d finding 1: the staged copy of a non-leaf ``expand(3)`` buffer keeps its 0 stride, so loading distinct
-    values into it raises the overlapping-write error on the staged copy, before ``_commit`` writes a byte (the
+def test_a_load_into_a_non_leaf_expand_buffer_raises_before_any_write(device):
+    """Astra 1d finding 1: the dry-run stand-in of a non-leaf ``expand(3)`` buffer keeps its 0 stride, so loading distinct
+    values into it raises the overlapping-write error on the dry-run stand-in, before ``_commit`` writes a byte (the
     captured graph still replays 1, ``cache`` keeps its view and ``grad_fn``); its self-load still succeeds."""
-    cls = _NonLeafExpandSetterFP8Linear if setter else _NonLeafExpandFP8Linear
+    cls = _NonLeafExpandFP8Linear
     w = torch.eye(64, device=device)
     dst, src = cls.from_weight(w, f8m.TENSOR_DYN), cls.from_weight(-w, f8m.TENSOR_DYN)
     native = nn.Module()
@@ -4145,22 +3679,13 @@ class _SharedSelfLoadFP8Linear(f8m.FP8Linear):
         self.register_buffer("b", base.expand(3))
 
 
-class _SharedSelfLoadSetterFP8Linear(_SharedSelfLoadFP8Linear):
-    def get_extra_state(self):
-        return "tag"
-
-    def set_extra_state(self, state):
-        self.tag = state
-
-
 @pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("setter", [False, True])
 @pytest.mark.parametrize("pair", ["expand", "base"])
-def test_self_loads_of_buffers_sharing_a_storage_match_native(pair, setter, device):
+def test_self_loads_of_buffers_sharing_a_storage_match_native(pair, device):
     """Astra 1d finding 2: ``m.load_state_dict(m.state_dict())`` with two self-loaded buffers on one storage succeeds
     as for a native ``nn.Module`` (both views and the shared storage kept); loading new values into ``a`` while
     ``b`` self-loads raises as natively, before any FP8 buffer changes."""
-    cls = _SharedSelfLoadSetterFP8Linear if setter else _SharedSelfLoadFP8Linear
+    cls = _SharedSelfLoadFP8Linear
     w = torch.eye(64, device=device)
     m, src = cls.from_weight(w, f8m.TENSOR_DYN, pair=pair), cls.from_weight(-w, f8m.TENSOR_DYN, pair=pair)
     native = nn.Module()
@@ -4185,196 +3710,6 @@ def test_self_loads_of_buffers_sharing_a_storage_match_native(pair, setter, devi
     assert _all_kept(m, held) and m.buffers_valid() and _graph_reads(m, replay, out, 1.0)
 
 
-def _weight_scale_view(m):
-    m.alias = m.weight_scale.view(-1)
-
-
-def _twin_views(m):
-    m.twin1 = m.twin2 = m.weight_scale.view(-1)
-
-
-REBIND_WIRINGS = {  # where the setter stores its new view, and the view a test reads back
-    "alias_attr": (_weight_scale_view, lambda m: m.alias),
-    "alias_buffer": (lambda m: m.register_buffer("alias", m.weight_scale.view(-1)), lambda m: m._buffers["alias"]),
-    "p_attr": (lambda m: setattr(m.p, "alias", m.weight_scale.view(-1)), lambda m: m.p.alias),
-    "twin_attrs": (_twin_views, lambda m: m.twin1),
-}
-STAGED_ACTIONS.update({f"rebind_{k}": wire for k, (wire, _) in REBIND_WIRINGS.items()})
-STAGED_ACTIONS.update({
-    "rebind_vbuf_slice": lambda m: setattr(m, "alias", m.vbuf[1:]),
-    "rebind_p_view": lambda m: setattr(m, "alias", m.p.view(-1)),
-    "rebind_ws_attr_p_view": lambda m: setattr(m.weight_scale, "alias", m.p.view(-1)),
-    "rebind_alias_fill": lambda m: (_weight_scale_view(m), m.alias.fill_(9.0)),
-})
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("wiring", sorted(REBIND_WIRINGS))
-def test_a_returning_setter_view_of_a_buffer_shares_the_live_buffer(wiring, device):
-    """Astra 1d finding 3: a view of a staged buffer the setter stores (``self.alias = self.weight_scale.view(-1)``,
-    a new buffer, an attribute of a ``Parameter``, two attributes at once) becomes the same view of the committed
-    live buffer: zeroing it zeroes ``dst.weight_scale`` and the captured graph replays 0."""
-    dst, src, replay, out = _staged_pair(_StagedFP8Linear, device, f"rebind_{wiring}")
-    dst.fail = False
-    scale, ptr = dst.weight_scale, dst.weight_scale.data_ptr()
-    dst.load_state_dict(src.state_dict())
-    alias = REBIND_WIRINGS[wiring][1](dst)
-    assert dst.weight_scale is scale and alias.data_ptr() == ptr and alias.shape == (1,) and alias.is_leaf
-    assert alias.untyped_storage().data_ptr() == scale.untyped_storage().data_ptr()
-    if wiring == "twin_attrs":
-        assert dst.twin1 is dst.twin2
-    assert _graph_reads(dst, replay, out, -1.0)  # the source's weights loaded
-    alias.zero_()
-    assert scale.item() == 0.0 and dst.buffers_valid() and _graph_reads(dst, replay, out, 0.0)
-
-
-@pytest.mark.parametrize("device", DEVICES)
-def test_a_returning_setter_slice_of_a_strided_buffer_rebinds_at_its_offset(device):
-    """``self.alias = self.vbuf[1:]`` (``vbuf`` is row 1 of a live ``2x4`` storage) views the live storage at
-    ``vbuf``'s offset plus 1: a write through it reaches ``dst.vbuf``."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "rebind_vbuf_slice")
-    dst.fail = False
-    vbuf = dst.vbuf
-    dst.load_state_dict(src.state_dict())
-    alias = dst.alias
-    assert dst.vbuf is vbuf and alias.untyped_storage().data_ptr() == vbuf.untyped_storage().data_ptr()
-    assert alias.storage_offset() == vbuf.storage_offset() + 1 == 5 and alias.shape == (3,)
-    alias.fill_(7.0)
-    assert vbuf.tolist() == [0.0, 7.0, 7.0, 7.0]
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("action", ["rebind_p_view", "rebind_ws_attr_p_view"])
-def test_a_returning_setter_differentiable_view_of_a_parameter_reaches_it(action, device):
-    """``self.alias = self.p.view(-1)`` (or the same view stored on ``weight_scale``, committed before ``p``) becomes
-    a differentiable view of the live ``dst.p``: same storage, and a backward through it fills ``dst.p.grad``."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
-    dst.fail = False
-    p = dst.p
-    dst.load_state_dict(src.state_dict())
-    alias = dst.alias if action == "rebind_p_view" else dst.weight_scale.alias
-    assert dst.p is p and alias.data_ptr() == p.data_ptr() and alias.shape == (8,) and not alias.is_leaf
-    alias.sum().backward()
-    assert p.grad is not None and torch.equal(p.grad, torch.ones_like(p))
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("action", ["rebind_alias_attr", "rebind_alias_fill"])
-def test_a_returning_setter_view_of_an_assigned_buffer_matches_native(action, device):
-    """``assign=True``: an untouched view shares the installed caller ``sd["weight_scale"]`` (as natively); a view the
-    setter wrote through stays on the installed staged copy with ``weight_scale`` (the caller tensor untouched)."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
-    dst.fail = False
-    sd = src.state_dict()
-    incoming = sd["weight_scale"].clone()
-    dst.load_state_dict(sd, assign=True)
-    ws, alias = dst.weight_scale, dst.alias
-    assert alias.untyped_storage().data_ptr() == ws.untyped_storage().data_ptr() and alias.data_ptr() == ws.data_ptr()
-    assert torch.equal(sd["weight_scale"], incoming) and dst.buffers_valid()
-    if action == "rebind_alias_attr":
-        assert ws is sd["weight_scale"]
-    else:
-        assert ws is not sd["weight_scale"] and ws.item() == 9.0
-        assert sd["weight_scale"].untyped_storage().data_ptr() != ws.untyped_storage().data_ptr()
-
-
-@pytest.mark.parametrize("device", DEVICES)
-def test_a_returning_setter_view_of_a_repaired_buffer_shares_it(device):
-    """An inference-mode ``weight_scale`` cannot be written, so the load repairs it on fresh storage; the setter's
-    ``self.alias = self.weight_scale.view(-1)`` shares the repaired live buffer."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "rebind_alias_attr")
-    dst.fail = False
-    with torch.inference_mode():
-        dst._buffers["weight_scale"] = dst.weight_scale.clone()
-    old = dst.weight_scale
-    dst.load_state_dict(src.state_dict())
-    ws, alias = dst.weight_scale, dst.alias
-    assert ws is not old and not ws.is_inference() and alias.data_ptr() == ws.data_ptr() and dst.buffers_valid()
-    assert torch.equal(ws, src.weight_scale)
-    alias.zero_()
-    assert ws.item() == 0.0
-    if device == "cuda":
-        assert dst(torch.ones(17, 64, device="cuda"))[0, 0].item() == 0.0
-
-
-# ======================================================================================
-# v3 commit 1f: caller attribute edits decided first; rebound views share the version counter; FP8 self-loads in
-# the fixed point; bit-exact non-leaf view staging
-# ======================================================================================
-STAGED_ACTIONS.update({
-    "ws_attr_alias": lambda m: setattr(m.weight_scale, "alias", m.weight_scale.view(-1)),
-    "alias_then_tag": lambda m: (_weight_scale_view(m), setattr(m.weight_scale, "tag", 1)),
-    "rebind_p_detached_view": lambda m: setattr(m, "alias", m.p.detach().view(-1)),
-    "rebind_ws_int32": lambda m: setattr(m, "alias", m.weight_scale.view(torch.int32)),
-})
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("action", ["ws_attr_alias", "alias_then_tag"])
-def test_a_setter_view_on_an_assigned_caller_tensor_stays_on_the_installed_copy(action, device):
-    """Astra 1e finding 1: under ``assign=True`` the setter hangs a view on ``weight_scale``
-    (``self.weight_scale.alias = self.weight_scale.view(-1)``, or ``self.alias = ...`` plus a ``tag``), so the
-    caller's tensor cannot be installed. The view shares the installed staged copy: zeroing it zeroes
-    ``dst.weight_scale`` and the caller's ``sd["weight_scale"]`` keeps ``1/448`` and its attributes."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
-    dst.fail = False
-    sd = src.state_dict()
-    caller = sd["weight_scale"]
-    assert caller.item() == torch.tensor(1 / 448).item()
-    dst.load_state_dict(sd, assign=True)
-    ws = dst.weight_scale
-    alias = ws.alias if action == "ws_attr_alias" else dst.alias
-    assert ws is not caller and ws.untyped_storage().data_ptr() != caller.untyped_storage().data_ptr()
-    assert alias.untyped_storage().data_ptr() == ws.untyped_storage().data_ptr() and alias.data_ptr() == ws.data_ptr()
-    assert "alias" not in caller.__dict__ and "tag" not in caller.__dict__
-    if action == "alias_then_tag":
-        assert ws.tag == 1
-    alias.zero_()
-    assert ws.item() == 0.0 and caller.item() == torch.tensor(1 / 448).item()
-
-
-REBIND_VERSIONED = {  # action -> (the live tensor its view reads, the same view made natively from it)
-    "rebind_alias_attr": ("weight_scale", lambda t: t.view(-1)),
-    "rebind_p_detached_view": ("p", lambda t: t.detach().view(-1)),
-    "rebind_vbuf_slice": ("vbuf", lambda t: t[1:]),
-    "rebind_ws_int32": ("weight_scale", lambda t: t.view(torch.int32)),
-}
-
-
-def _inplace_backward_error(live, view) -> tuple[bool, str]:
-    """Save ``live`` for backward, zero ``view`` in place, run the backward: (``live._version`` advanced, the
-    error with version numbers masked)."""
-    x = torch.ones(live.shape, device=live.device, requires_grad=True)
-    loss = (x * live).sum()
-    version = live._version
-    view.zero_()
-    with pytest.raises(RuntimeError, match="modified by an inplace operation") as raised:
-        loss.backward()
-    message = re.sub(r"version \d+", "version N", str(raised.value))
-    del raised
-    return live._version > version, message
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("action", sorted(REBIND_VERSIONED))
-def test_a_returning_setter_view_shares_the_live_version_counter(action, device):
-    """Astra 1e finding 2: a view the setter stores (``self.alias = self.weight_scale.view(-1)``, a detached view of
-    a ``Parameter``, the offset slice ``vbuf[1:]``, the cross-dtype ``view(torch.int32)``) becomes a real view of the
-    live tensor: an in-place write through it advances the live ``_version``, so a backward that saved the live
-    tensor raises PyTorch's in-place modification error exactly as through a native view."""
-    owner, native_view = REBIND_VERSIONED[action]
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
-    dst.fail = False
-    live = getattr(dst, owner)
-    dst.load_state_dict(src.state_dict())
-    assert getattr(dst, owner) is live
-    alias = dst.alias
-    assert alias.untyped_storage().data_ptr() == live.untyped_storage().data_ptr()
-    advanced, message = _inplace_backward_error(live, alias)
-    assert advanced and torch.equal(alias, torch.zeros_like(alias))
-    assert (advanced, message) == _inplace_backward_error(live, native_view(live))
-
-
 class _CacheExpandFP8Linear(f8m.FP8Linear):
     """A persistent buffer ``cache = weight_scale.expand(3)`` on the FP8 scale's own storage."""
 
@@ -4383,22 +3718,13 @@ class _CacheExpandFP8Linear(f8m.FP8Linear):
         self.register_buffer("cache", self.weight_scale.expand(3))
 
 
-class _CacheExpandSetterFP8Linear(_CacheExpandFP8Linear):
-    def get_extra_state(self):
-        return "tag"
-
-    def set_extra_state(self, state):
-        self.tag = state
-
-
 @pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("setter", [False, True])
-def test_a_self_load_of_a_buffer_on_the_fp8_scale_matches_native(setter, device):
+def test_a_self_load_of_a_buffer_on_the_fp8_scale_matches_native(device):
     """Astra 1e finding 3: ``m.load_state_dict(m.state_dict())`` with ``cache = weight_scale.expand(3)`` succeeds as
     natively (the self-copy of ``weight_scale`` writes nothing, so ``cache`` self-loads too), keeping the shared
     storage and the 0 stride; loading another ``weight_scale`` alongside the self-loaded ``cache`` raises before any
     FP8 buffer changes."""
-    cls = _CacheExpandSetterFP8Linear if setter else _CacheExpandFP8Linear
+    cls = _CacheExpandFP8Linear
     w = torch.eye(64, device=device)
     m, src = cls.from_weight(w, f8m.TENSOR_DYN), cls.from_weight(2 * w, f8m.TENSOR_DYN)
     native = nn.Module()
@@ -4415,445 +3741,3 @@ def test_a_self_load_of_a_buffer_on_the_fp8_scale_matches_native(setter, device)
     with pytest.raises(RuntimeError, match="single memory location"):
         m.load_state_dict({**src.state_dict(), "cache": m.state_dict()["cache"]})
     assert _all_kept(m, held) and m.buffers_valid() and m.cache is cache and cache.stride() == (0,)
-
-
-def _float_bits(bits: int, device) -> torch.Tensor:
-    return torch.tensor([bits - (1 << 32) if bits >= 1 << 31 else bits], dtype=torch.int32, device=device).view(
-        torch.float32)
-
-
-class _BitCacheFP8Linear(f8m.FP8Linear):
-    """A non-leaf view attribute ``cache = leaf.view(1)`` holding exact float bits; the setter stores
-    ``self.alias = self.cache.view(-1)``."""
-
-    def __init__(self, *args, bits=0x80000000, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.cache = _float_bits(bits, self.weight_bytes.device).requires_grad_(True).view(1)
-
-    def get_extra_state(self):
-        return "tag"
-
-    def set_extra_state(self, state):
-        self.alias = self.cache.view(-1)
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("bits", [0x80000000, 0x7F800001, 0xFFC00123], ids=["neg_zero", "snan", "nan_payload"])
-def test_a_non_leaf_view_is_staged_bit_exact(bits, device):
-    """Astra 1e finding 4: a non-leaf view ``cache`` holding ``-0.0`` (or a NaN payload) is staged bit for bit, so the
-    setter's ``self.alias = self.cache.view(-1)`` rebinds to the committed ``cache``: both keep the exact bits and
-    share its storage."""
-    m = _BitCacheFP8Linear.from_weight(torch.eye(64, device=device), f8m.TENSOR_DYN, bits=bits)
-    cache = m.cache
-    m.load_state_dict(m.state_dict())
-    alias = m.alias
-    assert m.cache is cache and not cache.is_leaf and not alias.is_leaf
-    assert alias.untyped_storage().data_ptr() == cache.untyped_storage().data_ptr() and alias.data_ptr() == cache.data_ptr()
-    for t in (cache, alias):
-        assert t.detach().view(torch.int32).item() & 0xFFFFFFFF == bits
-
-
-# ======================================================================================
-# v3 commit 1g: every staged install/real decision is final before any attribute resolves (caller attribute chains
-# at any depth); a cross-dtype rebound view slices only its own aligned byte span (any storage size)
-# ======================================================================================
-def _links(t, depth: int) -> list:
-    """``[t, t.child]`` (depth 1), or ``[t, t.a, t.a.b, ...]``: every link of a chain ``depth`` attributes long."""
-    out = [t]
-    for name in ("child",) if depth == 1 else ("a", "b", "c")[:depth]:
-        out.append(getattr(out[-1], name))
-    return out
-
-
-def _chain(t, depth: int):
-    return _links(t, depth)[-1]
-
-
-def _wire_chain(caller, depth: int) -> None:
-    """``caller.child = caller.view(-1)`` (depth 1), or ``caller.a.b... = caller.view(-1)`` one per level."""
-    node = caller
-    for name in ("child",) if depth == 1 else ("a", "b", "c")[:depth]:
-        setattr(node, name, caller.view(-1))
-        node = getattr(node, name)
-
-
-STAGED_ACTIONS.update({
-    "chain1_alias": lambda m: setattr(_chain(m.weight_scale, 1), "alias", m.weight_scale.view(-1)),
-    "chain2_alias": lambda m: setattr(_chain(m.weight_scale, 2), "alias", m.weight_scale.view(-1)),
-    "chain3_alias": lambda m: setattr(_chain(m.weight_scale, 3), "alias", m.weight_scale.view(-1)),
-    "chain1_zero": lambda m: _chain(m.weight_scale, 1).zero_(),
-})
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("action,depth", [("chain1_alias", 1), ("chain2_alias", 2), ("chain3_alias", 3),
-                                          ("chain1_zero", 1)])
-def test_a_setter_edit_down_a_caller_attribute_chain_stays_on_the_installed_copies(action, depth, device):
-    """Astra 1f finding 1: ``caller = sd["weight_scale"]`` carries ``caller.child = caller.view(-1)`` (or a chain
-    ``caller.a.b...`` of such views) and ``assign=True``; the setter hangs ``self.weight_scale.view(-1)`` on the last
-    link (or zeroes ``child``). Every link the edit reaches is installed as its staged copy on one isolated storage
-    with ``weight_scale``: a write through the new view (or the zero) reaches ``dst.weight_scale``, while the caller
-    keeps ``1/448`` and no link of the caller's chain gains an attribute."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
-    dst.fail = False
-    sd = src.state_dict()
-    caller = sd["weight_scale"]
-    _wire_chain(caller, depth)
-    links = _links(caller, depth)
-    attrs = [dict(t.__dict__) for t in links]
-    value = torch.tensor(1 / 448).item()
-    dst.load_state_dict(sd, assign=True)
-    ws = dst.weight_scale
-    assert ws is not caller and ws.untyped_storage().data_ptr() != caller.untyped_storage().data_ptr()
-    last = _chain(ws, depth)
-    if action != "chain1_zero":
-        last.alias.zero_()
-    assert ws.item() == 0.0  # the zero (or a write through the setter's view) reached ``dst.weight_scale``
-    assert caller.item() == value and all(t.item() == value for t in links)
-    assert [dict(t.__dict__) for t in links] == attrs and not hasattr(_chain(caller, depth), "alias")
-    assert all(t.untyped_storage().data_ptr() == ws.untyped_storage().data_ptr() for t in _links(ws, depth))
-    assert dst.buffers_valid()
-
-
-def _cache3(m):
-    m.register_buffer("cache", torch.ones(3, device=m.p.device))
-
-
-def _cache5(m):
-    m.register_buffer("cache", torch.ones(5, device=m.p.device))
-
-
-def _odd_storage_scale(m):
-    """``weight_scale`` reads the first 4 bytes of a 5-byte storage."""
-    ws = m.weight_scale
-    raw = torch.zeros(5, dtype=torch.uint8, device=ws.device)
-    raw[:4] = ws.detach().reshape(1).view(torch.uint8)
-    m._buffers["weight_scale"] = torch.empty(0, device=ws.device).set_(raw.untyped_storage(), 0, (), ())
-
-
-CROSS_DTYPE_VIEWS = {  # action -> (setup, the live tensor its view reads, the same view made natively from it)
-    "cache3_int64": (_cache3, "cache", lambda t: t[:2].view(torch.int64)),
-    "cache5_offset_int64": (_cache5, "cache", lambda t: t[2:4].view(torch.int64)),
-    "odd_ws_int32": (_odd_storage_scale, "weight_scale", lambda t: t.view(torch.int32)),
-    "odd_ws_uint8": (_odd_storage_scale, "weight_scale", lambda t: t.view(-1).view(torch.uint8)[1:3]),
-}
-STAGED_ACTIONS.update({a: (lambda native, owner: lambda m: setattr(m, "alias", native(getattr(m, owner))))(n, o)
-                       for a, (_, o, n) in CROSS_DTYPE_VIEWS.items()})
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("action", sorted(CROSS_DTYPE_VIEWS))
-def test_a_cross_dtype_setter_view_shares_the_live_version_counter_in_any_storage(action, device):
-    """Astra 1f finding 2: a cross-dtype view the setter stores, in a storage whose size is no multiple of the view's
-    element size (``ones(3)[:2].view(torch.int64)``, the offset ``ones(5)[2:4].view(torch.int64)``, the 4-byte
-    ``weight_scale`` of a 5-byte storage viewed as ``int32`` or as a ``uint8`` slice), becomes a real view of the live
-    tensor: zeroing it advances the live ``_version`` and a backward that saved the live tensor raises PyTorch's
-    in-place modification error exactly as through the native view."""
-    setup, owner, native_view = CROSS_DTYPE_VIEWS[action]
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
-    dst.fail = False
-    setup(dst)
-    setup(src)  # a persistent ``cache`` on both sides
-    live = getattr(dst, owner)
-    nbytes = live.untyped_storage().nbytes()
-    dst.load_state_dict(src.state_dict())
-    assert getattr(dst, owner) is live and live.untyped_storage().nbytes() == nbytes
-    alias = dst.alias
-    expected = native_view(live)
-    assert alias.untyped_storage().data_ptr() == live.untyped_storage().data_ptr()
-    assert (alias.dtype, alias.shape, alias.stride(), alias.data_ptr()) == (
-        expected.dtype, expected.shape, expected.stride(), expected.data_ptr())
-    advanced, message = _inplace_backward_error(live, alias)
-    assert advanced and torch.equal(alias, torch.zeros_like(alias))
-    assert (advanced, message) == _inplace_backward_error(live, native_view(live))
-
-
-# ======================================================================================
-# v3 commit 1h: every staged copy of a caller tensor's descendants is a caller copy; an installed caller copy carries
-# the caller copies on its staged storage; staged copies and rebound views keep the exact version-counter classes of
-# the originals; staged storage slices start on a 16-byte boundary
-# ======================================================================================
-SCALE = torch.tensor(1 / 448).item()
-STAGED_ACTIONS.update({
-    "child_zero": lambda m: m.weight_scale.child.zero_(),
-    "child_tag": lambda m: setattr(m.weight_scale.child, "tag", 1),
-    "ref_zero": lambda m: m.weight_scale.ref.zero_(),
-    "ws_tag": lambda m: setattr(m.weight_scale, "tag", 1),
-    "a_tag": lambda m: setattr(m.weight_scale.a, "tag", 1),
-    "child_alias": lambda m: setattr(m.weight_scale.child, "alias", m.weight_scale.view(-1)),
-    "p_tag": lambda m: setattr(m.p, "tag", 1),
-    "cache_int64": lambda m: setattr(m, "alias", m.cache[1:3].view(torch.int64)),
-    "cache_c128": lambda m: setattr(m, "alias", m.cache[1:5].view(torch.complex128)),
-    "b_int64": lambda m: setattr(m, "alias", m.b[:2].view(torch.int64)),
-    "b_zero": lambda m: m.b.zero_(),
-})
-
-
-def test_same_version_counter_is_exact_and_changes_no_version():
-    """``_same_version_counter`` tells a view, a ``detach()`` and a ``Parameter`` of a tensor (0-dim included) from a
-    ``set_`` tensor on the same storage, an inference tensor and a non-tensor, and leaves every ``_version`` as it
-    was."""
-    x = torch.ones(3)
-    x.add_(1)
-    scalar = torch.tensor(1.0)
-    with torch.inference_mode():
-        inference = torch.ones(3)
-    cases = [(x, x.view(-1), True), (x, x.detach(), True), (x, nn.Parameter(x), True), (scalar, scalar.view(-1), True),
-             (x, torch.empty(0).set_(x.untyped_storage(), 0, (3,), (1,)), False), (x, torch.ones(3), False),
-             (x, inference, False), (inference, inference, True), (x, 1.0, False)]
-    for a, b, same in cases:
-        versions = [t._version for t in (a, b) if isinstance(t, torch.Tensor) and not t.is_inference()]
-        assert f8m._same_version_counter(a, b) is same and f8m._same_version_counter(b, a) is same
-        assert [t._version for t in (a, b) if isinstance(t, torch.Tensor) and not t.is_inference()] == versions
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("action", ["child_zero", "child_tag"])
-def test_a_setter_edit_of_a_caller_descendant_never_reaches_the_caller(action, device):
-    """Astra 1g defect 1: the caller's ``c = sd["weight_scale"]`` carries an unrelated ``c.child = ones(1)``
-    (``assign=True``); the setter zeroes ``self.weight_scale.child`` (or only tags it). ``c.child`` keeps ``[1.0]``
-    and no attribute, ``c`` keeps 1/448; ``dst.weight_scale`` and its child are the installed staged copies holding
-    the edit."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
-    dst.fail = False
-    sd = src.state_dict()
-    caller = sd["weight_scale"]
-    caller.child = child = torch.ones(1, device=device)
-    dst.load_state_dict(sd, assign=True)
-    ws = dst.weight_scale
-    assert ws is not caller and ws.child is not child and caller.child is child and not f8m._overlap(ws.child, child)
-    assert child.tolist() == [1.0] and child.__dict__ == {} and caller.item() == SCALE
-    assert ws.child.tolist() == [0.0] if action == "child_zero" else (ws.child.tag == 1 and ws.child.tolist() == [1.0])
-    assert dst.buffers_valid()
-
-
-@pytest.mark.parametrize("device", DEVICES)
-def test_a_caller_attribute_naming_a_live_tensor_is_still_written_in_place(device):
-    """Control for defect 1: ``c.ref = dst.live_t`` names a live attribute; the setter zeroes
-    ``self.weight_scale.ref``. The live tensor is zeroed in place (same object, storage, an advanced ``_version``)
-    and the caller's ``c`` is installed as it is, its ``ref`` still the live tensor."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "ref_zero")
-    dst.fail = False
-    dst.live_t = live = torch.ones(2, device=device)
-    ptr, version = live.data_ptr(), live._version
-    sd = src.state_dict()
-    caller = sd["weight_scale"]
-    caller.ref = live
-    dst.load_state_dict(sd, assign=True)
-    assert dst.live_t is live and live.data_ptr() == ptr and live.tolist() == [0.0, 0.0] and live._version > version
-    assert dst.weight_scale is caller and caller.ref is live and caller.item() == SCALE
-
-
-def _caller_siblings(c):
-    c.a = torch.ones(2, device=c.device)
-    c.b = c.a.view(-1)
-
-
-CALLER_STORAGE_WIRINGS = {  # action -> (wire the caller, the installed view a test zeroes, the copy it must reach)
-    "ws_tag": (lambda c: setattr(c, "child", c.view(-1)), lambda ws: ws.child, lambda ws: ws),
-    "a_tag": (_caller_siblings, lambda ws: ws.b, lambda ws: ws.a),
-}
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("action", sorted(CALLER_STORAGE_WIRINGS))
-def test_an_installed_caller_copy_carries_the_caller_copies_on_its_storage(action, device):
-    """Astra 1g defect 2: ``c.child = c.view(-1)`` and the setter only tags ``self.weight_scale`` (or siblings
-    ``c.a = ones(2)``, ``c.b = c.a.view(-1)`` and the setter tags ``self.weight_scale.a``), ``assign=True``. The
-    installed copy takes the caller copies on its staged storage with it: zeroing ``dst.weight_scale.child`` (or
-    ``.b``) zeroes ``dst.weight_scale`` (or ``.a``), never the caller's tensors."""
-    wire, view, owner = CALLER_STORAGE_WIRINGS[action]
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
-    dst.fail = False
-    sd = src.state_dict()
-    caller = sd["weight_scale"]
-    wire(caller)
-    held = {k: v.detach().clone() for k, v in caller.__dict__.items()}
-    dst.load_state_dict(sd, assign=True)
-    ws = dst.weight_scale
-    assert ws is not caller and view(ws).untyped_storage().data_ptr() == owner(ws).untyped_storage().data_ptr()
-    assert not f8m._overlap(view(ws), caller) and all(not f8m._overlap(view(ws), t) for t in caller.__dict__.values())
-    view(ws).zero_()
-    assert torch.equal(owner(ws), torch.zeros_like(owner(ws)))
-    assert caller.item() == SCALE and all(torch.equal(caller.__dict__[k], v) for k, v in held.items())
-    if action == "a_tag":
-        assert ws.a.tag == 1 and "tag" not in caller.a.__dict__
-
-
-CALLER_CHILDREN = {  # how the caller's child reads the caller's storage, and whether it shares its version counter
-    "view": (lambda c: c.view(-1), True),
-    "set_": (lambda c: torch.empty(0, device=c.device).set_(c.untyped_storage(), 0, (1,), (1,)), False),
-}
-
-
-def _child_write_after_saving_scale(scale, child):
-    """Save ``scale`` for backward (``x * scale``), zero ``child`` in place, run the backward: ``(raised, x.grad)``."""
-    x = torch.tensor(2.0, device=scale.device, requires_grad=True)
-    loss = x * scale
-    child.zero_()
-    try:
-        loss.backward()
-    except RuntimeError as error:
-        assert "modified by an inplace operation" in str(error)
-        return True, None
-    return False, x.grad.item()
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("kind", sorted(CALLER_CHILDREN))
-def test_installed_caller_copies_keep_the_version_counters_of_the_caller(kind, device):
-    """Astra 1g defect 3: ``c.child = c.view(-1)`` and the setter hangs ``self.weight_scale.view(-1)`` on
-    ``self.weight_scale.child`` (``assign=True``), so both are installed. Zeroing ``dst.weight_scale.child`` after
-    ``loss = x * dst.weight_scale`` makes the backward raise, as natively (one version counter). The converse
-    ``c.child = empty(0).set_(c.untyped_storage(), ...)`` has its own counter: the backward runs, as natively."""
-    make, shared = CALLER_CHILDREN[kind]
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "child_alias")
-    dst.fail = False
-    sd = src.state_dict()
-    caller = sd["weight_scale"]
-    caller.child = make(caller)
-    native = caller.clone()
-    native.child = make(native)
-    dst.load_state_dict(sd, assign=True)
-    ws = dst.weight_scale
-    assert ws is not caller and ws.child.untyped_storage().data_ptr() == ws.untyped_storage().data_ptr()
-    assert ws.child.alias.data_ptr() == ws.data_ptr() and not f8m._overlap(ws, caller)
-    staged, natively = (_child_write_after_saving_scale(ws, ws.child),
-                        _child_write_after_saving_scale(native, native.child))
-    assert staged == natively == ((True, None) if shared else (False, 0.0))
-    assert caller.item() == SCALE and caller.child.item() == SCALE
-
-
-@pytest.mark.parametrize("device", DEVICES)
-def test_an_assigned_parameter_child_view_stays_a_view_of_the_installed_copy(device):
-    """A caller ``Parameter`` ``p = sd["p"]`` (``keep_vars=True``) carries ``p.child = p.view(-1)``; the setter tags
-    ``self.p`` (``assign=True``). ``dst.p.child`` is a differentiable view of the installed ``dst.p`` (one storage,
-    one version counter, gradients reach ``dst.p``) with no edge to the caller's ``p``."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "p_tag")
-    dst.fail = False
-    sd = src.state_dict(keep_vars=True)
-    caller = sd["p"]
-    caller.child = caller.view(-1)
-    dst.load_state_dict(sd, assign=True)
-    p = dst.p
-    assert p is not caller and p.tag == 1 and "tag" not in caller.__dict__ and p.child._base is p
-    assert p.child.untyped_storage().data_ptr() == p.untyped_storage().data_ptr() and not f8m._overlap(p, caller)
-    version = p._version
-    with torch.no_grad():
-        p.child.zero_()
-    assert p._version > version and torch.equal(p, torch.zeros_like(p)) and torch.equal(caller, torch.full_like(p, 5.0))
-    p.child.sum().backward()
-    assert torch.equal(p.grad, torch.ones_like(p)) and caller.grad is None
-
-
-ALIGNED_CACHES = {  # case -> (action, the live cache, the setter's view made natively from it)
-    "offset_int64": ("cache_int64", lambda d: torch.ones(4, device=d)[1:], lambda t: t[1:3].view(torch.int64)),
-    "non_leaf_int64": ("cache_int64", lambda d: (torch.ones(4, device=d, requires_grad=True) * 2)[1:],
-                       lambda t: t[1:3].view(torch.int64)),
-    "offset_complex128": ("cache_c128", lambda d: torch.ones(10, device=d)[3:],
-                          lambda t: t[1:5].view(torch.complex128)),
-}
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("case", sorted(ALIGNED_CACHES))
-def test_a_setter_cross_dtype_view_at_an_offset_matches_native(case, device):
-    """Astra 1g defect 4: ``dst.cache = ones(4)[1:]`` (also a non-leaf ``(ones(4, requires_grad=True) * 2)[1:]``)
-    and the setter stores ``self.cache[1:3].view(torch.int64)`` (or ``ones(10)[3:]`` and
-    ``[1:5].view(torch.complex128)``). Staged storage keeps every byte offset modulo 16, so the view is legal as
-    natively and becomes the native view of the live cache, sharing its version counter."""
-    action, make, native_view = ALIGNED_CACHES[case]
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
-    dst.fail = False
-    dst.cache = cache = make(device)
-    dst.load_state_dict(src.state_dict())
-    alias, expected = dst.alias, native_view(cache)
-    assert dst.cache is cache and alias.untyped_storage().data_ptr() == cache.untyped_storage().data_ptr()
-    assert (alias.dtype, alias.shape, alias.stride(), alias.data_ptr()) == (
-        expected.dtype, expected.shape, expected.stride(), expected.data_ptr())
-    advanced, message = _inplace_backward_error(cache, alias)
-    assert advanced and torch.equal(alias, torch.zeros_like(alias))
-    assert (advanced, message) == _inplace_backward_error(cache, native_view(cache))
-
-
-def _twin_counters(owner, device, equal_versions: bool):
-    """``owner.a = ones(3)`` and ``owner.b`` on its storage with a version counter of its own (``set_``); with
-    ``equal_versions`` both are at version 1."""
-    owner.a = torch.ones(3, device=device)
-    owner.b = torch.empty(0, device=device).set_(owner.a.untyped_storage(), 0, (3,), (1,))
-    if equal_versions:
-        owner.a.add_(0)
-    return owner.a, owner.b
-
-
-def _alias_write_after_saving_b(a, b, alias):
-    """Save ``b`` for backward, zero ``alias``, run the backward (it must raise): the ``(a, b)`` version advances."""
-    x = torch.ones(3, device=b.device, requires_grad=True)
-    loss = (x * b).sum()
-    before = a._version, b._version
-    alias.zero_()
-    with pytest.raises(RuntimeError, match="modified by an inplace operation"):
-        loss.backward()
-    return a._version - before[0], b._version - before[1]
-
-
-@pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("equal_versions", [False, True])
-def test_a_setter_view_of_one_of_two_counters_on_a_storage_follows_its_own(equal_versions, device):
-    """Astra 1g defect 5: ``dst.a = ones(3)`` and ``dst.b = empty(0).set_(dst.a.untyped_storage(), ...)`` share a
-    storage with two version counters (also at equal versions); the setter stores ``self.b[:2].view(torch.int64)``
-    (copy load). Zeroing it advances ``dst.b`` only, ``(0, 1)``, and a backward that saved ``dst.b`` raises, as
-    natively; ``dst.a._version`` is not touched by the load."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "b_int64")
-    dst.fail = False
-    a, b = _twin_counters(dst, device, equal_versions)
-    native = SimpleNamespace()
-    native_a, native_b = _twin_counters(native, device, equal_versions)
-    versions = a._version, b._version
-    dst.load_state_dict(src.state_dict())
-    assert dst.a is a and dst.b is b and (a._version, b._version) == versions
-    assert dst.alias.untyped_storage().data_ptr() == a.untyped_storage().data_ptr()
-    native_alias = native_b[:2].view(torch.int64)
-    assert dst.alias.data_ptr() == a.data_ptr() and dst.alias.dtype == native_alias.dtype
-    assert _alias_write_after_saving_b(a, b, dst.alias) == _alias_write_after_saving_b(
-        native_a, native_b, native_alias) == (0, 1)
-
-
-def _b_set_views(m):
-    m.u = torch.empty(0, device=m.b.device).set_(m.b.untyped_storage(), 0, (3,), (1,))
-    m.w = m.u.view(-1)
-
-
-STAGED_ACTIONS["b_set_views"] = _b_set_views
-
-
-@pytest.mark.parametrize("device", DEVICES)
-def test_a_setter_set_view_of_a_shared_storage_keeps_a_counter_of_its_own(device):
-    """With ``dst.a`` / ``dst.b`` as in defect 5, the setter stores ``self.u = empty(0).set_(self.b.untyped_storage(),
-    ...)`` and ``self.w = self.u.view(-1)``. Both are rebound onto the live storage sharing one counter of their own:
-    zeroing ``dst.w`` advances ``dst.u`` and neither ``dst.a`` nor ``dst.b``, as natively."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "b_set_views")
-    dst.fail = False
-    a, b = _twin_counters(dst, device, False)
-    dst.load_state_dict(src.state_dict())
-    u, w = dst.u, dst.w
-    assert u.untyped_storage().data_ptr() == w.untyped_storage().data_ptr() == a.untyped_storage().data_ptr()
-    versions = a._version, b._version, u._version
-    w.zero_()
-    assert (a._version, b._version, u._version) == (versions[0], versions[1], versions[2] + 1)
-    assert a.tolist() == [0.0, 0.0, 0.0]
-
-
-@pytest.mark.parametrize("device", DEVICES)
-def test_a_setter_write_through_one_of_two_counters_advances_only_its_tensor(device):
-    """With ``dst.a`` / ``dst.b`` as in defect 5, the setter runs ``self.b.zero_()``. The write-back advances
-    ``dst.b._version`` and leaves ``dst.a._version`` as it was (both read the zeroed storage), as natively."""
-    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "b_zero")
-    dst.fail = False
-    a, b = _twin_counters(dst, device, False)
-    native = SimpleNamespace()
-    native_a, native_b = _twin_counters(native, device, False)
-    STAGED_ACTIONS["b_zero"](native)
-    dst.load_state_dict(src.state_dict())
-    assert dst.a is a and dst.b is b and a.tolist() == native_a.tolist() == [0.0, 0.0, 0.0]
-    assert (a._version, b._version) == (native_a._version, native_b._version) == (0, 2)

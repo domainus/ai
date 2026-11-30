@@ -52,8 +52,11 @@ duration checks.
 
 Schema v3 supersedes the v2 result (f36cb60, result commit 1c8ab9a) after the GPT 6.2 Astra v2 RTX 5080 audit
 (``SUPERSEDED_RECEIPTS``): a load pre-hook that reports an error (or, strict, a missing or unexpected key) now leaves
-the ``FP8Linear`` untouched, and a failing ``set_extra_state`` also rolls back the view metadata and storage binding
-of the buffers, parameters and assigned incoming tensors. The log prefix grows to the three prior openings.
+the ``FP8Linear`` untouched, and ``FP8Linear`` is a leaf module without extra state: a subclass that defines
+``get_extra_state`` or ``set_extra_state`` is refused at class creation, one patched onto the class or the instance
+(by a load pre-hook too) raises ``TypeError`` before any write, extra state belongs to a parent ``nn.Module`` that
+holds the layer, and a subclass's own parameters and buffers load only after a dry run on isolated stand-ins. The
+log prefix grows to the three prior openings.
 
 ``cycle6_c6_04*.json`` is reserved: only the canonical protocol, on an idle sm_120+ device, from a clean committed
 tree, in this checkout, may write it, once (atomic no-replace publication). The producer commit must not contain it.
