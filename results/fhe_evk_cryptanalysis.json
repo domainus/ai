@@ -1,0 +1,515 @@
+{
+  "galois_commutation_verification": {
+    "N": 16,
+    "M_5_orthogonal": true,
+    "M_conj_involution": true,
+    "exact_identity_Mg_Xt_eq_Xgt_Mg": true,
+    "breaks_simple_cyclic_shift_invariance": true
+  },
+  "deployed_fhe_evk_audit": [
+    {
+      "name": "HEStd-128 (PQ-capped, dnum=3)",
+      "library": "OpenFHE/HEStd",
+      "N": 32768,
+      "log2_Q": 584,
+      "d_num": 3,
+      "log2_P": 195,
+      "log2_PQ": 779,
+      "h": 192,
+      "pq_capped_in_design": true,
+      "usvp_at_Q_bits": 185.12,
+      "ring_rep_at_Q_bits": 140.56,
+      "evk_zero_circ_usvp_PQ_bits": 129.55,
+      "evk_zero_circ_noring_hybrid_PQ_bits": 117.05,
+      "evk_ring_rep_PQ_unb_bits": 106.76,
+      "evk_ring_rep_PQ_ram64_bits": 116.55,
+      "coupled_2N_boot_usvp_bits": 308.09,
+      "erosion_Q_to_PQ_usvp_bits": 55.57,
+      "erosion_Q_to_PQ_ring_bits": 33.8,
+      "multisample_m_used_gt_N": false,
+      "details": {
+        "evk_noring": {
+          "mode": "RepTree-NonRing(eps=0)",
+          "k": 4690,
+          "w": 20,
+          "eps": 0,
+          "beta": 312,
+          "d_used": 56564,
+          "m_used": 28486,
+          "ram_bits": 101.67,
+          "t_bkz": 110.04
+        },
+        "evk_ring_unb": {
+          "mode": "RepTree-Ring(eps=0)",
+          "k": 5725,
+          "w": 16,
+          "eps": 0,
+          "beta": 295,
+          "d_used": 54488,
+          "m_used": 27445,
+          "ram_bits": 92.62,
+          "t_bkz": 105.02
+        },
+        "evk_ring_64": {
+          "mode": "RepTree-Ring(eps=1)",
+          "k": 6760,
+          "w": 13,
+          "eps": 1,
+          "beta": 279,
+          "d_used": 52464,
+          "m_used": 26456,
+          "ram_bits": 63.7,
+          "t_bkz": 105.74
+        },
+        "m_usvp_PQ": 32441
+      }
+    },
+    {
+      "name": "HEStd-128 (Q=779 + P, dnum=3)",
+      "library": "Misconfig dnum=3",
+      "N": 32768,
+      "log2_Q": 779,
+      "d_num": 3,
+      "log2_P": 260,
+      "log2_PQ": 1039,
+      "h": 192,
+      "pq_capped_in_design": false,
+      "usvp_at_Q_bits": 129.55,
+      "ring_rep_at_Q_bits": 106.76,
+      "evk_zero_circ_usvp_PQ_bits": 90.95,
+      "evk_zero_circ_noring_hybrid_PQ_bits": 87.49,
+      "evk_ring_rep_PQ_unb_bits": 78.52,
+      "evk_ring_rep_PQ_ram64_bits": 79.01,
+      "coupled_2N_boot_usvp_bits": 215.96,
+      "erosion_Q_to_PQ_usvp_bits": 38.6,
+      "erosion_Q_to_PQ_ring_bits": 28.24,
+      "multisample_m_used_gt_N": false,
+      "details": {
+        "evk_noring": {
+          "mode": "RepTree-NonRing(eps=1)",
+          "k": 3655,
+          "w": 14,
+          "eps": 1,
+          "beta": 210,
+          "d_used": 58587,
+          "m_used": 29474,
+          "ram_bits": 71.67,
+          "t_bkz": 80.26
+        },
+        "evk_ring_unb": {
+          "mode": "RepTree-Ring(eps=0)",
+          "k": 4690,
+          "w": 11,
+          "eps": 0,
+          "beta": 197,
+          "d_used": 56414,
+          "m_used": 28336,
+          "ram_bits": 69.99,
+          "t_bkz": 76.4
+        },
+        "evk_ring_64": {
+          "mode": "RepTree-Ring(eps=1)",
+          "k": 4690,
+          "w": 10,
+          "eps": 1,
+          "beta": 198,
+          "d_used": 56502,
+          "m_used": 28424,
+          "ram_bits": 62.03,
+          "t_bkz": 76.7
+        },
+        "m_usvp_PQ": 32572
+      }
+    },
+    {
+      "name": "HEStd-128 (Q=779 + P, dnum=4)",
+      "library": "Misconfig dnum=4",
+      "N": 32768,
+      "log2_Q": 779,
+      "d_num": 4,
+      "log2_P": 195,
+      "log2_PQ": 974,
+      "h": 192,
+      "pq_capped_in_design": false,
+      "usvp_at_Q_bits": 129.55,
+      "ring_rep_at_Q_bits": 106.76,
+      "evk_zero_circ_usvp_PQ_bits": 98.55,
+      "evk_zero_circ_noring_hybrid_PQ_bits": 93.51,
+      "evk_ring_rep_PQ_unb_bits": 84.59,
+      "evk_ring_rep_PQ_ram64_bits": 85.03,
+      "coupled_2N_boot_usvp_bits": 234.09,
+      "erosion_Q_to_PQ_usvp_bits": 31.0,
+      "erosion_Q_to_PQ_ring_bits": 22.17,
+      "multisample_m_used_gt_N": false,
+      "details": {
+        "evk_noring": {
+          "mode": "RepTree-NonRing(eps=0)",
+          "k": 3655,
+          "w": 16,
+          "eps": 0,
+          "beta": 233,
+          "d_used": 58597,
+          "m_used": 29484,
+          "ram_bits": 82.59,
+          "t_bkz": 86.99
+        },
+        "evk_ring_unb": {
+          "mode": "RepTree-Ring(eps=0)",
+          "k": 4690,
+          "w": 11,
+          "eps": 0,
+          "beta": 219,
+          "d_used": 56433,
+          "m_used": 28355,
+          "ram_bits": 69.99,
+          "t_bkz": 82.84
+        },
+        "evk_ring_64": {
+          "mode": "RepTree-Ring(eps=1)",
+          "k": 4690,
+          "w": 11,
+          "eps": 1,
+          "beta": 220,
+          "d_used": 56514,
+          "m_used": 28436,
+          "ram_bits": 61.38,
+          "t_bkz": 83.13
+        },
+        "m_usvp_PQ": 32575
+      }
+    },
+    {
+      "name": "CKKS-Boot-N16 (PQ=1553, h=192)",
+      "library": "OpenFHE/Lattigo",
+      "N": 65536,
+      "log2_Q": 1165,
+      "d_num": 3,
+      "log2_P": 388,
+      "log2_PQ": 1553,
+      "h": 192,
+      "pq_capped_in_design": true,
+      "usvp_at_Q_bits": 187.29,
+      "ring_rep_at_Q_bits": 141.52,
+      "evk_zero_circ_usvp_PQ_bits": 131.43,
+      "evk_zero_circ_noring_hybrid_PQ_bits": 118.55,
+      "evk_ring_rep_PQ_unb_bits": 107.05,
+      "evk_ring_rep_PQ_ram64_bits": 118.36,
+      "coupled_2N_boot_usvp_bits": 310.85,
+      "erosion_Q_to_PQ_usvp_bits": 55.86,
+      "erosion_Q_to_PQ_ring_bits": 34.47,
+      "multisample_m_used_gt_N": false,
+      "details": {
+        "evk_noring": {
+          "mode": "RepTree-NonRing(eps=1)",
+          "k": 9381,
+          "w": 18,
+          "eps": 1,
+          "beta": 310,
+          "d_used": 112878,
+          "m_used": 56723,
+          "ram_bits": 99.42,
+          "t_bkz": 110.45
+        },
+        "evk_ring_unb": {
+          "mode": "RepTree-Ring(eps=0)",
+          "k": 11450,
+          "w": 15,
+          "eps": 0,
+          "beta": 292,
+          "d_used": 108602,
+          "m_used": 54516,
+          "ram_bits": 97.16,
+          "t_bkz": 105.13
+        },
+        "evk_ring_64": {
+          "mode": "RepTree-Ring(eps=0)",
+          "k": 13520,
+          "w": 11,
+          "eps": 0,
+          "beta": 274,
+          "d_used": 104300,
+          "m_used": 52284,
+          "ram_bits": 59.09,
+          "t_bkz": 103.86
+        },
+        "m_usvp_PQ": 65231
+      }
+    },
+    {
+      "name": "CKKS-Boot-N16 (PQ=1553, h=64)",
+      "library": "Legacy Boot h=64",
+      "N": 65536,
+      "log2_Q": 1165,
+      "d_num": 3,
+      "log2_P": 388,
+      "log2_PQ": 1553,
+      "h": 64,
+      "pq_capped_in_design": true,
+      "usvp_at_Q_bits": 187.0,
+      "ring_rep_at_Q_bits": 95.69,
+      "evk_zero_circ_usvp_PQ_bits": 131.43,
+      "evk_zero_circ_noring_hybrid_PQ_bits": 89.95,
+      "evk_ring_rep_PQ_unb_bits": 77.84,
+      "evk_ring_rep_PQ_ram64_bits": 77.84,
+      "coupled_2N_boot_usvp_bits": 310.55,
+      "erosion_Q_to_PQ_usvp_bits": 55.57,
+      "erosion_Q_to_PQ_ring_bits": 17.85,
+      "multisample_m_used_gt_N": false,
+      "details": {
+        "evk_noring": {
+          "mode": "RepTree-NonRing(eps=1)",
+          "k": 25937,
+          "w": 10,
+          "eps": 1,
+          "beta": 179,
+          "d_used": 79603,
+          "m_used": 40004,
+          "ram_bits": 69.52,
+          "t_bkz": 71.63
+        },
+        "evk_ring_unb": {
+          "mode": "RepTree-Ring(eps=0)",
+          "k": 28007,
+          "w": 7,
+          "eps": 0,
+          "beta": 162,
+          "d_used": 75244,
+          "m_used": 37715,
+          "ram_bits": 61.64,
+          "t_bkz": 66.58
+        },
+        "evk_ring_64": {
+          "mode": "RepTree-Ring(eps=0)",
+          "k": 28007,
+          "w": 7,
+          "eps": 0,
+          "beta": 162,
+          "d_used": 75244,
+          "m_used": 37715,
+          "ram_bits": 61.64,
+          "t_bkz": 66.58
+        },
+        "m_usvp_PQ": 65198
+      }
+    },
+    {
+      "name": "CKKS-Boot-N15 (PQ=880, h=192)",
+      "library": "Aggressive Boot",
+      "N": 32768,
+      "log2_Q": 704,
+      "d_num": 4,
+      "log2_P": 176,
+      "log2_PQ": 880,
+      "h": 192,
+      "pq_capped_in_design": true,
+      "usvp_at_Q_bits": 146.81,
+      "ring_rep_at_Q_bits": 117.59,
+      "evk_zero_circ_usvp_PQ_bits": 111.71,
+      "evk_zero_circ_noring_hybrid_PQ_bits": 103.61,
+      "evk_ring_rep_PQ_unb_bits": 93.67,
+      "evk_ring_rep_PQ_ram64_bits": 96.3,
+      "coupled_2N_boot_usvp_bits": 265.09,
+      "erosion_Q_to_PQ_usvp_bits": 35.1,
+      "erosion_Q_to_PQ_ring_bits": 23.92,
+      "multisample_m_used_gt_N": false,
+      "details": {
+        "evk_noring": {
+          "mode": "RepTree-NonRing(eps=1)",
+          "k": 4690,
+          "w": 18,
+          "eps": 1,
+          "beta": 260,
+          "d_used": 56640,
+          "m_used": 28562,
+          "ram_bits": 90.41,
+          "t_bkz": 94.83
+        },
+        "evk_ring_unb": {
+          "mode": "RepTree-Ring(eps=1)",
+          "k": 5725,
+          "w": 14,
+          "eps": 1,
+          "beta": 245,
+          "d_used": 54533,
+          "m_used": 27490,
+          "ram_bits": 81.07,
+          "t_bkz": 90.39
+        },
+        "evk_ring_64": {
+          "mode": "RepTree-Ring(eps=0)",
+          "k": 4690,
+          "w": 11,
+          "eps": 0,
+          "beta": 257,
+          "d_used": 56429,
+          "m_used": 28351,
+          "ram_bits": 53.5,
+          "t_bkz": 94.27
+        },
+        "m_usvp_PQ": 32549
+      }
+    },
+    {
+      "name": "BFV/CKKS-N14 (Q=438 + P, h=128)",
+      "library": "SEAL/OpenFHE N14",
+      "N": 16384,
+      "log2_Q": 438,
+      "d_num": 4,
+      "log2_P": 110,
+      "log2_PQ": 548,
+      "h": 128,
+      "pq_capped_in_design": false,
+      "usvp_at_Q_bits": 111.0,
+      "ring_rep_at_Q_bits": 85.94,
+      "evk_zero_circ_usvp_PQ_bits": 84.09,
+      "evk_zero_circ_noring_hybrid_PQ_bits": 78.3,
+      "evk_ring_rep_PQ_unb_bits": 69.41,
+      "evk_ring_rep_PQ_ram64_bits": 69.41,
+      "coupled_2N_boot_usvp_bits": 200.92,
+      "erosion_Q_to_PQ_usvp_bits": 26.91,
+      "erosion_Q_to_PQ_ring_bits": 16.53,
+      "multisample_m_used_gt_N": false,
+      "details": {
+        "evk_noring": {
+          "mode": "RepTree-NonRing(eps=1)",
+          "k": 2344,
+          "w": 14,
+          "eps": 1,
+          "beta": 186,
+          "d_used": 28408,
+          "m_used": 14368,
+          "ram_bits": 67.18,
+          "t_bkz": 72.2
+        },
+        "evk_ring_unb": {
+          "mode": "RepTree-Ring(eps=1)",
+          "k": 3379,
+          "w": 9,
+          "eps": 1,
+          "beta": 163,
+          "d_used": 26291,
+          "m_used": 13286,
+          "ram_bits": 56.1,
+          "t_bkz": 65.36
+        },
+        "evk_ring_64": {
+          "mode": "RepTree-Ring(eps=1)",
+          "k": 3379,
+          "w": 9,
+          "eps": 1,
+          "beta": 163,
+          "d_used": 26291,
+          "m_used": 13286,
+          "ram_bits": 56.1,
+          "t_bkz": 65.36
+        },
+        "m_usvp_PQ": 16207
+      }
+    },
+    {
+      "name": "HElib-BGV-N15 (PQ=1050, h=120)",
+      "library": "HElib BGV (t=1)",
+      "N": 32768,
+      "log2_Q": 788,
+      "d_num": 3,
+      "log2_P": 262,
+      "log2_PQ": 1050,
+      "h": 120,
+      "pq_capped_in_design": true,
+      "usvp_at_Q_bits": 127.8,
+      "ring_rep_at_Q_bits": 93.33,
+      "evk_zero_circ_usvp_PQ_bits": 89.78,
+      "evk_zero_circ_noring_hybrid_PQ_bits": 81.66,
+      "evk_ring_rep_PQ_unb_bits": 71.03,
+      "evk_ring_rep_PQ_ram64_bits": 71.03,
+      "coupled_2N_boot_usvp_bits": 213.33,
+      "erosion_Q_to_PQ_usvp_bits": 38.02,
+      "erosion_Q_to_PQ_ring_bits": 22.3,
+      "multisample_m_used_gt_N": false,
+      "details": {
+        "evk_noring": {
+          "mode": "RepTree-NonRing(eps=0)",
+          "k": 5725,
+          "w": 12,
+          "eps": 0,
+          "beta": 183,
+          "d_used": 54417,
+          "m_used": 27374,
+          "ram_bits": 70.23,
+          "t_bkz": 72.26
+        },
+        "evk_ring_unb": {
+          "mode": "RepTree-Ring(eps=1)",
+          "k": 6760,
+          "w": 9,
+          "eps": 1,
+          "beta": 171,
+          "d_used": 52297,
+          "m_used": 26289,
+          "ram_bits": 61.1,
+          "t_bkz": 68.69
+        },
+        "evk_ring_64": {
+          "mode": "RepTree-Ring(eps=1)",
+          "k": 6760,
+          "w": 9,
+          "eps": 1,
+          "beta": 171,
+          "d_used": 52297,
+          "m_used": 26289,
+          "ram_bits": 61.1,
+          "t_bkz": 68.69
+        },
+        "m_usvp_PQ": 32564
+      }
+    }
+  ],
+  "experiment_d_evk_rot_recovery": {
+    "N": 16,
+    "h": 4,
+    "Q": 77,
+    "P": 1009,
+    "PQ": 77693,
+    "log2_Q": 6.27,
+    "log2_PQ": 16.25,
+    "galois_g": 5,
+    "m_use": 12,
+    "n_trials": 6,
+    "recovery_rate_Q_pk": "2/6",
+    "recovery_rate_PQ_evk_rot5_only": "6/6",
+    "rec_Q_count": 2,
+    "rec_PQ_evk_count": 6,
+    "trials": [
+      {
+        "seed": 0,
+        "recovered_from_Q_pk": true,
+        "recovered_from_PQ_evk_rot5": true
+      },
+      {
+        "seed": 1,
+        "recovered_from_Q_pk": false,
+        "recovered_from_PQ_evk_rot5": true
+      },
+      {
+        "seed": 2,
+        "recovered_from_Q_pk": false,
+        "recovered_from_PQ_evk_rot5": true
+      },
+      {
+        "seed": 3,
+        "recovered_from_Q_pk": false,
+        "recovered_from_PQ_evk_rot5": true
+      },
+      {
+        "seed": 4,
+        "recovered_from_Q_pk": false,
+        "recovered_from_PQ_evk_rot5": true
+      },
+      {
+        "seed": 5,
+        "recovered_from_Q_pk": true,
+        "recovered_from_PQ_evk_rot5": true
+      }
+    ]
+  }
+}
