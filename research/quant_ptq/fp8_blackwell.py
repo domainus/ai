@@ -102,22 +102,35 @@ Inputs
        ``copy_``, the same ``requires_grad`` rule), so one that would fail (an inference destination outside
        inference mode, an integer tensor for a ``Parameter`` that requires grad) raises before any tensor changes.
        Incoming sources overlapping any destination buffer or parameter are staged aside before the first write.
-    6. ``set_extra_state`` runs on isolated staged copies (staging isolation): every buffer and parameter of the
-       layer (persistent or not, ``expand()``/strided and inference-mode ones included) is cloned onto fresh
-       storage with its view, dtype, flags, instance attributes and ``.grad``, already holding the values the load
-       gives it; a non-leaf buffer becomes a non-leaf of a private leaf, disconnected from the live autograd graph.
-       When the setter raises, the registries, the dict attributes (hook tables) and ``__dict__`` are put back and
-       the original exception propagates unchanged (no note). No destination tensor, captured CUDA graph pointer
-       (even after a ``resize_()`` or ``untyped_storage().resize_()`` in the setter), caller ``assign=True``
-       checkpoint tensor (even a leaf view held by a weakref), computed non-leaf ``grad_fn`` or ``.grad`` buffer
-       was ever exposed to the setter, so all of them are unchanged. When the setter returns, the real tensors are
-       loaded (step 4 and 5) and its changes are kept: attribute and registry edits, and in-place tensor changes,
-       which are written into the loaded tensor (same ``data_ptr``, so a captured graph replays them) when it
-       belongs to the layer and has the same layout and flags, else installed as the staged copy. An untouched
-       staged copy is discarded, so ``assign=True`` installs the exact incoming tensors. Not isolated: ``Tensor``
-       subclasses, sparse and nested tensors (the setter sees the real object), child modules, and external objects
-       or mutable Python containers the setter changes in place; a tensor the setter stores elsewhere (an attribute
-       or a container) is a staged copy.
+    6. ``set_extra_state`` runs on isolated staged copies (staging isolation). Staged are every buffer and
+       parameter of the layer (persistent or not, ``expand()``/strided and inference-mode ones included), their
+       ``.grad`` (also a non-leaf's after ``retain_grad()``), every plain ``Tensor``/``Parameter`` held in the
+       ``__dict__`` of a staged tensor, and every direct plain ``Tensor``/``Parameter`` attribute of the layer's
+       ``__dict__``, each once (an alias stays an alias, a cycle a cycle). Live tensors that share a storage are
+       staged as views of one copy of that storage (``dst.p.scale = dst.weight_scale.view(-1)`` still views the
+       staged buffer); a buffer written in place by the load is staged holding the loaded values, and an
+       ``assign=True`` incoming tensor on storage of its own (never shared with a live tensor). A non-leaf becomes
+       a non-leaf of a private leaf, disconnected from the live autograd graph. When the setter raises, the
+       registries, the dict attributes (hook tables) and ``__dict__`` are put back and the original exception
+       propagates unchanged (no note): no live tensor, view, captured CUDA graph pointer (even after a
+       ``resize_()`` or ``untyped_storage().resize_()`` in the setter), caller ``assign=True`` tensor, ``grad_fn`` or
+       ``.grad`` was exposed to it, so all of them are unchanged. When the setter returns, the real tensors are
+       loaded (step 4 and 5) and its changes are committed slot by slot: a registry entry, an attribute or a
+       ``.grad`` it added, rebound or deleted follows it (a staged tensor stored there stands for its real one); a
+       slot it left keeps the real object. A staged tensor it changed only in its logical elements is written into
+       the real one elementwise with ``copy_`` (same ``data_ptr``, so a captured graph replays it; the gaps of a
+       strided view untouched; ``_version`` advances, so autograd sees the write), unless the real one shares
+       storage with a caller ``assign=True`` tensor; one whose storage binding, offset, layout or flags changed
+       (``set_()``, ``requires_grad_()``, say), or that overlaps a caller tensor, is installed as the staged copy.
+       An unchanged staged tensor writes nothing, so ``assign=True`` installs the exact incoming tensors. Not
+       isolated: ``Tensor`` subclasses, sparse and nested tensors (the setter sees the real object), child modules,
+       live tensors reached only through Python containers (``list``, ``tuple``, ``dict``), other objects or
+       closures, external objects or containers the setter changes in place, and tensors the setter stores
+       outside those slots, in a container or another object (they stay staged copies). A staged non-leaf has its own storage, so it shares none with a live
+       view of the same tensor.
+
+    A subclass state key whose incoming tensor is the destination's own view (``m.load_state_dict(m.state_dict())``)
+    loads by PyTorch's self-copy no-op, as in ``nn.Module``, so an ``expand()`` buffer reloads itself.
 
 Every launch runs on the current stream without a host synchronization or a device-to-host copy, so the
 module is CUDA-graph capturable. Warm up each shape eagerly once before capture (the first call compiles the
@@ -448,101 +461,77 @@ def _span(t: Tensor) -> tuple:
     return t.device, start + low * size, start + (high + 1) * size
 
 
-def _byte_view(t: Tensor) -> Tensor | None:
-    """A contiguous ``uint8`` tensor over the storage bytes ``t`` reads (gaps of a strided view included), an
-    inference tensor exactly when ``t`` is one. ``None`` when ``t`` reads no element or its storage no longer holds
-    the span (a storage shrunk under it)."""
+def _byte_range(t) -> tuple[int, int] | None:
+    """(first byte, end byte) of the span ``t`` reads in its storage; ``None`` when ``t`` reads no element, has no
+    storage or its storage no longer holds the span (a storage shrunk under it)."""
     if not _readable(t) or t.numel() == 0:
         return None
     low, high = _extent(t)
     es = t.element_size()
-    start, nbytes = (t.storage_offset() + low) * es, (high - low + 1) * es
-    st = t.untyped_storage()
-    if start < 0 or start + nbytes > st.nbytes():
+    start, end = (t.storage_offset() + low) * es, (t.storage_offset() + high + 1) * es
+    return (start, end) if start >= 0 and end <= t.untyped_storage().nbytes() else None
+
+
+def _byte_view(t: Tensor) -> Tensor | None:
+    """A contiguous ``uint8`` tensor over the storage bytes ``t`` reads (gaps of a strided view included), an
+    inference tensor exactly when ``t`` is one. ``None`` when ``_byte_range`` is."""
+    span = _byte_range(t)
+    if span is None:
         return None
     with torch.inference_mode(bool(t.is_inference())), torch.no_grad():
-        return torch.empty(0, dtype=torch.uint8, device=t.device).set_(st, start, (nbytes,), (1,))
+        return torch.empty(0, dtype=torch.uint8, device=t.device).set_(
+            t.untyped_storage(), span[0], (span[1] - span[0],), (1,))
 
 
-def _clone_isolated(t):
-    """A copy of ``t`` on fresh storage that shares no storage and no autograd edge with ``t``.
+def _broadcast_index(t: Tensor) -> tuple:
+    """The index that keeps one element of every 0-stride (``expand()``) dimension: each logical element once."""
+    return tuple(slice(0, 1) if size > 1 and stride == 0 else slice(None) for size, stride in zip(t.shape, t.stride()))
 
-    A leaf keeps its class (``Tensor`` or ``Parameter``), dtype, device, sizes, strides (an ``expand()`` buffer keeps
-    its 0 strides; the storage offset is that of the copied byte span), neg and conj bits, inference-ness,
-    ``requires_grad``, instance attributes and an isolated copy of its ``.grad``. A non-leaf that requires grad
-    becomes a non-leaf of a private leaf (``grad_fn`` ``AddBackward0``), so neither ``detach_()`` nor ``backward()`` on
-    the copy reaches ``t``'s graph. Anything else (``None``, a non-tensor, a sparse or nested tensor, a ``Tensor``
-    subclass) is returned as it is: it is not isolated."""
-    if t is None or not isinstance(t, Tensor):
-        return t
-    if t.is_meta:
-        c = t.detach().clone()
-        return nn.Parameter(c, requires_grad=t.requires_grad) if isinstance(t, nn.Parameter) else c
-    if not _readable(t) or type(t) not in (Tensor, nn.Parameter):
-        return t
-    if not t.is_leaf:
-        if t.requires_grad and not t.is_inference():
-            with torch.inference_mode(False), torch.enable_grad():
-                leaf = _clone_isolated(t.detach())
-                leaf.requires_grad_(True)
-                c = leaf + 0
-            c.__dict__.update(t.__dict__)
-            return c
-        return _clone_isolated(t.detach())
-    is_inf, had_grad, saved_grad = bool(t.is_inference()), bool(t.requires_grad), t.grad
-    with torch.inference_mode(is_inf), torch.no_grad():
-        base = t.detach()
-        raw = _byte_view(base)
-        if raw is None:
-            c = base.clone()
-        else:
-            copy = raw.clone()
-            c = torch.empty(0, dtype=base.dtype, device=base.device).set_(
-                copy.untyped_storage(), -_extent(base)[0], tuple(base.shape), tuple(base.stride()))
-            if base.is_neg():
-                c = torch._neg_view(c)
-            if base.is_conj():
-                c = c.conj()
-        if isinstance(t, nn.Parameter):
-            c = nn.Parameter(c, requires_grad=had_grad)
-        elif had_grad:
-            c.requires_grad_(True)
-    c.__dict__.update(t.__dict__)
-    if saved_grad is not None:
-        c.grad = _clone_isolated(saved_grad)
-    return c
+
+def _logical_bytes(t) -> Tensor | None:
+    """The bits of the logical elements ``t`` reads (each ``expand()`` element once, no gap of a strided view, so a
+    sibling slice of the same storage does not count), as a flat ``uint8`` tensor: bit exact, NaN payloads
+    included. ``None`` when ``_byte_range`` is."""
+    if _byte_range(t) is None:
+        return None
+    with torch.inference_mode(bool(t.is_inference())), torch.no_grad():
+        flat = _resolved(t.detach()[_broadcast_index(t)]).reshape(-1)
+        return torch.empty(flat.shape, dtype=flat.dtype, device=flat.device).copy_(flat).view(torch.uint8)
+
+
+def _grad_of(t):
+    """``t.grad`` where PyTorch keeps one (a leaf, or a non-leaf after ``retain_grad()``), else ``None`` (reading the
+    ``.grad`` of any other non-leaf warns)."""
+    return t.grad if isinstance(t, Tensor) and (t.is_leaf or t.retains_grad) else None
+
+
+def _same_view(a, b) -> bool:
+    """``a`` and ``b`` read the same elements with the same dtype and flags (``copy_`` between them is PyTorch's
+    self-copy no-op, legal even into an ``expand()`` view)."""
+    return (_readable(a) and _readable(b) and a.device == b.device and a.dtype == b.dtype
+            and a.data_ptr() == b.data_ptr() and tuple(a.shape) == tuple(b.shape) and a.stride() == b.stride()
+            and a.is_neg() == b.is_neg() and a.is_conj() == b.is_conj())
 
 
 def _fingerprint(t) -> tuple:
-    """``(metadata, bytes, attributes, grad, grad fingerprint)`` of a staged tensor: what ``_same_fingerprint``
-    compares to see whether ``set_extra_state`` changed it (storage binding and size, view, dtype, device, flags,
-    the bytes it reads, its instance attributes, and its ``.grad`` object and state)."""
+    """``(metadata, logical bytes)`` of a staged tensor, what a returning ``set_extra_state`` may change in place:
+    storage binding and size, storage offset, view, dtype, device, flags (``retains_grad`` included) and the bits
+    of its logical elements. (Its attributes and ``.grad`` are compared slot by slot in ``_Staging.commit``.)"""
     if not _readable(t):
-        return (type(t), getattr(t, "requires_grad", None)), None, {}, None, None
-    leaf = bool(t.is_leaf)
-    grad = t.grad if leaf else None
+        return (type(t), getattr(t, "requires_grad", None)), None
     st = t.untyped_storage()
     meta = (type(t), st.data_ptr(), st.nbytes(), t.storage_offset(), tuple(t.shape), t.stride(), t.dtype, t.device,
-            bool(t.is_inference()), leaf, t.requires_grad, t.is_neg(), t.is_conj())
-    view = _byte_view(t)
-    return (meta, None if view is None else view.clone(), dict(t.__dict__), grad,
-            None if grad is None else _fingerprint(grad))
+            bool(t.is_inference()), bool(t.is_leaf), t.requires_grad, bool(t.retains_grad), t.is_neg(), t.is_conj())
+    return meta, _logical_bytes(t)
 
 
 def _same_attrs(a: dict, b: dict) -> bool:
     return a.keys() == b.keys() and all(a[k] is b[k] for k in a)
 
 
-def _same_fingerprint(a: tuple, b: tuple) -> bool:
-    (meta_a, data_a, attrs_a, grad_a, gfp_a), (meta_b, data_b, attrs_b, grad_b, gfp_b) = a, b
-    return (meta_a == meta_b and (data_a is None) == (data_b is None)
-            and (data_a is None or torch.equal(data_a, data_b)) and _same_attrs(attrs_a, attrs_b)
-            and grad_a is grad_b and (gfp_a is None or _same_fingerprint(gfp_a, gfp_b)))
-
-
 def _same_layout_and_flags(a, b) -> bool:
-    """``a`` and ``b`` read the same layout (class, dtype, device, sizes, strides) with the same flags, so the bytes
-    of one can be written into the other's span."""
+    """``a`` and ``b`` read the same layout (class, dtype, device, sizes, strides) with the same flags, so the
+    elements of one can be written into the other."""
     return (_readable(a) and _readable(b) and type(a) is type(b) and a.dtype == b.dtype and a.device == b.device
             and tuple(a.shape) == tuple(b.shape) and a.stride() == b.stride()
             and (bool(a.is_inference()), a.is_leaf, a.requires_grad, a.is_neg(), a.is_conj())
@@ -550,20 +539,198 @@ def _same_layout_and_flags(a, b) -> bool:
 
 
 def _write_back(real: Tensor, staged: Tensor) -> bool:
-    """Write ``staged``'s bytes and instance attributes into ``real`` in place (its storage and ``data_ptr`` stay).
-    ``False`` (nothing written) when the two differ in layout or flags or a span is unreadable."""
+    """Write the logical elements of ``staged`` into ``real`` in place with ``copy_`` (its storage and ``data_ptr``
+    stay, the gaps of a strided view are not touched, and ``real._version`` advances as for any in-place write, so
+    autograd sees it). ``False`` (nothing written) when the two differ in layout or flags or the copy is refused
+    (internal overlap, say)."""
     if not _same_layout_and_flags(real, staged):
         return False
-    if real.numel():
-        dst, src = _byte_view(real), _byte_view(staged)
-        if dst is None or src is None or dst.numel() != src.numel():
-            return False
+    expanded = any(size > 1 and stride == 0 for size, stride in zip(real.shape, real.stride()))
+    idx = _broadcast_index(real)
+    try:
         with torch.inference_mode(bool(real.is_inference())), torch.no_grad():
-            dst.copy_(src)
-    if not _same_attrs(real.__dict__, staged.__dict__):
-        real.__dict__.clear()
-        real.__dict__.update(staged.__dict__)
+            if expanded:  # one write per logical element (``copy_`` refuses a 0-stride destination)
+                real[idx].copy_(staged[idx])
+            else:
+                real.copy_(staged)
+    except RuntimeError:
+        return False
     return True
+
+
+
+class _Staging:
+    """Isolated staged copies of a layer's live tensors for ``set_extra_state``, and the commit of what a returning
+    setter did to them.
+
+    ``roots`` are the live tensors the setter can reach (registries and direct ``__dict__`` attributes). Every plain
+    ``Tensor`` or ``Parameter`` reachable from them through tensor attributes (``t.__dict__``) and ``.grad`` (a
+    non-leaf's after ``retain_grad()``) is staged once (``stage``, memoized by object, so aliases and cycles stay
+    aliases and cycles). Tensors that share a live storage are staged as views of one copy of the union of their
+    spans, so a write through one staged view is seen by the others as it would be live. A non-leaf that requires
+    grad becomes a non-leaf of a private leaf (own storage). ``Tensor`` subclasses, sparse and nested tensors are
+    returned as they are (not isolated). ``fresh`` stages an incoming ``assign=True`` tensor on its own storage,
+    never shared with a live one."""
+
+    def __init__(self, roots=(), caller=()):
+        self.memo, self.origin, self.before, self.done = {}, {}, {}, {}
+        self.held, self.caller = [], list(caller)  # ``held`` keeps every original and copy alive: ids stay unique
+        self.groups = {}  # (device, storage pointer) -> [first byte, end byte, element size, any normal, copy]
+        seen, stack = set(), list(roots)
+        while stack:
+            t = stack.pop()
+            if not isinstance(t, Tensor) or id(t) in seen or type(t) not in (Tensor, nn.Parameter) or t.is_meta:
+                continue
+            seen.add(id(t))
+            self.held.append(t)
+            stack.extend(v for v in t.__dict__.values() if isinstance(v, Tensor))
+            if (g := _grad_of(t)) is not None:
+                stack.append(g)
+            if not _readable(t) or (span := _byte_range(t)) is None:
+                continue
+            group = self.groups.setdefault((t.device, t.untyped_storage().data_ptr()), [*span, 1, False, None])
+            group[0], group[1] = min(group[0], span[0]), max(group[1], span[1])
+            group[2], group[3] = max(group[2], t.element_size()), group[3] or not t.is_inference()
+
+    def _shared(self, t):
+        """(storage copy, its first byte in the live storage) of ``t``'s group, made on first use; ``None`` when
+        ``t`` was not discovered within one (a private copy then)."""
+        group = self.groups.get((t.device, t.untyped_storage().data_ptr()))
+        span = _byte_range(t)
+        base = None if group is None else group[0] // group[2] * group[2]  # aligned for every element size
+        if span is None or base is None or span[1] > group[1] or span[0] < base or base % t.element_size():
+            return None
+        if group[4] is None:
+            with torch.inference_mode(not group[3]), torch.no_grad():
+                raw = torch.empty(0, dtype=torch.uint8, device=t.device).set_(
+                    t.untyped_storage(), base, (group[1] - base,), (1,))
+                group[4] = raw.clone().untyped_storage(), base
+        return group[4]
+
+    def _copy_leaf(self, t, shared: bool):
+        """A leaf copy of a plain leaf ``t`` (class, view, flags, ``requires_grad``; no attributes or grad)."""
+        is_inf, had_grad = bool(t.is_inference()), bool(t.requires_grad)
+        with torch.inference_mode(is_inf), torch.no_grad():
+            base = t.detach()
+            where, raw = self._shared(base) if shared else None, None
+            if where is None:
+                raw = _byte_view(base)
+                if raw is not None:  # a private copy of exactly the span ``t`` reads
+                    where = raw.clone().untyped_storage(), _byte_range(base)[0]
+            if where is None:  # no readable span (a storage shrunk under it): an ordinary copy
+                c = base.clone()
+            else:
+                st, first = where
+                es = base.element_size()
+                c = torch.empty(0, dtype=base.dtype, device=base.device).set_(
+                    st, (base.storage_offset() * es - first) // es, tuple(base.shape), tuple(base.stride()))
+                if base.is_neg():
+                    c = torch._neg_view(c)
+                if base.is_conj():
+                    c = c.conj()
+            if isinstance(t, nn.Parameter):
+                return nn.Parameter(c, requires_grad=had_grad)
+            return c.requires_grad_(True) if had_grad else c
+
+    def _copy(self, t, shared: bool):
+        if t.is_meta:
+            c = t.detach().clone()
+            return nn.Parameter(c, requires_grad=t.requires_grad) if isinstance(t, nn.Parameter) else c
+        if not _readable(t) or type(t) not in (Tensor, nn.Parameter):
+            return t
+        if t.is_leaf:
+            return self._copy_leaf(t, shared)
+        if not (t.requires_grad and not t.is_inference()):
+            return self._copy_leaf(t.detach(), shared)
+        with torch.inference_mode(False), torch.enable_grad():
+            leaf = self._copy_leaf(t.detach(), shared).requires_grad_(True)
+            c = leaf + 0
+        if t.retains_grad:
+            c.retain_grad()
+        return c
+
+    def _record(self, t, c):
+        """Remember ``c`` as the staged copy of ``t`` and give it ``t``'s attributes and ``.grad``, staged."""
+        self.held.extend((t, c))
+        self.origin[id(c)] = t
+        c.__dict__.update({k: self.stage(v) for k, v in t.__dict__.items()})
+        if (g := _grad_of(t)) is not None:
+            sg = self.stage(g)
+            c.grad = sg if sg is not c else g  # a tensor cannot be its own grad
+        return c
+
+    def stage(self, t):
+        """The memoized staged copy of a live tensor (``t`` itself when it is not isolated)."""
+        if not isinstance(t, Tensor):
+            return t
+        if id(t) in self.memo:
+            return self.memo[id(t)]
+        c = self._copy(t, shared=True)
+        if c is t:
+            return t
+        self.memo[id(t)] = c
+        return self._record(t, c)
+
+    def fresh(self, t):
+        """A staged copy of an incoming tensor on its own storage (its attributes and grad staged as usual)."""
+        c = self._copy(t, shared=False) if isinstance(t, Tensor) else t
+        return t if c is t else self._record(t, c)
+
+    def snapshot(self, extra=()) -> None:
+        """Fingerprint every staged copy (and ``extra``), right before the setter runs."""
+        for c in (*(c for c in self.held if id(c) in self.origin), *extra):
+            if isinstance(c, Tensor) and id(c) not in self.before:
+                self.held.append(c)
+                self.before[id(c)] = _fingerprint(c)
+
+    def resolve(self, v):
+        """What a slot holding ``v`` after the setter keeps: the committed real tensor for a staged copy, else ``v``."""
+        return self.commit(self.origin[id(v)], v) if isinstance(v, Tensor) and id(v) in self.origin else v
+
+    def commit(self, real, staged):
+        """Commit a returning setter's changes to ``staged`` to ``real`` (the tensor it stood for) and return the
+        tensor the slot keeps: ``real`` when ``staged`` is unchanged, or changed only in its logical elements (written
+        back in place by ``_write_back``: same storage binding, layout and flags, and ``real`` shares no storage with
+        a caller ``assign=True`` tensor); else ``staged``, installed. Attributes the setter left in place keep the
+        real objects (committed in turn); added, rebound or deleted ones follow the setter; likewise ``.grad``."""
+        if id(staged) in self.done:
+            return self.done[id(staged)]
+        before = self.before.get(id(staged))
+        if before is None or real is None or real is staged:
+            return staged
+        meta, data = before
+        now = _fingerprint(staged)
+        caller = any(_overlap(real, c) for c in self.caller)
+        if now[0] == meta and (data is None) == (now[1] is None) and (data is None or torch.equal(data, now[1])):
+            target = real  # the elements are unchanged: no write, so ``real._version`` stays
+        else:
+            target = real if now[0] == meta and not caller and _write_back(real, staged) else staged
+        self.done[id(staged)] = target  # a cycle back to ``staged`` resolves to the same tensor
+        final = {k: self.resolve(v) for k, v in staged.__dict__.items()}
+        g = _grad_of(staged)
+        new_grad = self.resolve(g) if g is not None else None
+        if target is real and caller and (not _same_attrs(real.__dict__, final) or _grad_of(real) is not new_grad):
+            target = self.done[id(staged)] = staged  # never edit a caller's tensor: install the staged copy
+        if not _same_attrs(target.__dict__, final):
+            target.__dict__.clear()
+            target.__dict__.update(final)
+        if staged.retains_grad and target.requires_grad and not target.is_leaf and not target.retains_grad:
+            target.retain_grad()
+        if (target.is_leaf or target.retains_grad) and target.grad is not new_grad and new_grad is not target:
+            try:
+                target.grad = new_grad
+            except RuntimeError:  # the setter rebound ``staged`` to another layout: it keeps its staged grad
+                pass
+        return target
+
+
+def _clone_isolated(t):
+    """A copy of ``t`` on fresh storage that shares no storage and no autograd edge with ``t`` (``_Staging.stage``
+    with no live storage to share): class, dtype, device, sizes, strides (an ``expand()`` buffer keeps its 0
+    strides), neg and conj bits, inference-ness, ``requires_grad``, ``retains_grad``, staged instance attributes and
+    ``.grad``. A non-leaf that requires grad becomes a non-leaf of a private leaf. A ``Tensor`` subclass, sparse or
+    nested tensor (or a non-tensor) is returned as it is."""
+    return _Staging().stage(t)
 
 
 def _assigned_param(value: Tensor, requires_grad: bool) -> nn.Parameter:
@@ -880,16 +1047,18 @@ class FP8Linear(nn.Module):
             if strict and _requested_strict():  # load_state_dict raises; nothing has changed
                 return
         final, sources, device = self._plan(incoming, assign, where)
-        staged_params, staged_buffers = self._stage_given(given, assign)  # raises before the first write
+        self_loads = self._self_loads(final, sources, given, assign)
+        setter = has_extra and extra in state_dict
+        if not setter:  # (with a setter, _load_with_extra_state stages them, also before any write)
+            self._stage_given(given, assign, self_loads)  # raises before the first write
         if not assign and (sources or given):
-            dests = ([t for t in final.values() if t is not None]
-                     + [self._parameters[n] if n in self._parameters else self._buffers[n] for n in given])
+            dests = [t for t in final.values() if t is not None] + [self._destination(n) for n in given]
             sources = {n: s.detach().clone() if any(_overlap(s, d) for d in dests) else s for n, s in sources.items()}
-            given = {n: v.detach().clone() if any(_overlap(v, d) for d in dests) else v for n, v in given.items()}
-        if has_extra and extra in state_dict:
-            caller = {*incoming, *given} if assign else set()
-            self._load_with_extra_state(state_dict[extra], final, sources, given, assign, device, staged_params,
-                                        staged_buffers, caller)
+            given = {n: v if n in self_loads else v.detach().clone() if any(_overlap(v, d) for d in dests) else v
+                     for n, v in given.items()}
+        if setter:
+            caller = [*incoming.values(), *given.values()] if assign else []
+            self._load_with_extra_state(state_dict[extra], final, sources, given, assign, device, self_loads, caller)
         else:
             self._commit(final, sources, device)
             self._load_other_state(given, assign)
@@ -902,16 +1071,38 @@ class FP8Linear(nn.Module):
                     and n not in self._non_persistent_buffers_set})
         return out
 
-    def _stage_given(self, given: dict, assign: bool) -> tuple[dict, dict]:
+    def _destination(self, name: str) -> Tensor:
+        """The live parameter or buffer a subclass state key loads into."""
+        return self._parameters[name] if name in self._parameters else self._buffers[name]
+
+    def _self_loads(self, final: dict, sources: dict, given: dict, assign: bool) -> set:
+        """The subclass state keys (``assign=False``) whose incoming tensor is the destination's own view, as in
+        ``m.load_state_dict(m.state_dict())``, while no other destination of the load overlaps it. ``nn.Module``
+        loads such a key by PyTorch's self-copy no-op (legal even into an ``expand()`` buffer, and it advances
+        ``_version``), so the layer neither stages it aside nor copies a staged-aside copy into it."""
+        if assign:
+            return set()
+        written = [final[n] for n in sources if final[n] is not None] + [self._destination(n) for n in given]
+        out = set()
+        for name, value in given.items():
+            old = self._destination(name)
+            if _same_view(value, old) and not any(_overlap(value, d) for d in written if d is not old):
+                out.add(name)
+        return out
+
+    def _stage_given(self, given: dict, assign: bool, self_loads=(), stage=_clone_isolated,
+                     fresh=_clone_isolated) -> tuple[dict, dict]:
         """Validate the load of a subclass's own parameters and buffers on isolated copies before any live write:
         ``({name: staged Parameter}, {name: staged buffer})`` holding the values after the load. With ``assign`` an
         incompatible ``requires_grad`` raises ``RuntimeError``; a copy load runs the very ``copy_`` of
         ``_load_other_state`` on a copy of the destination (an inference destination outside inference mode, a
-        failing cast or device copy raise here, before the FP8 buffers or any other tensor change)."""
+        failing cast or device copy raise here, before the FP8 buffers or any other tensor change); a self-load
+        (``self_loads``) runs the self-copy, which raises exactly when ``nn.Module``'s does. ``stage`` copies a
+        destination and ``fresh`` an assigned incoming tensor (``_Staging`` under ``set_extra_state``)."""
         params, buffers = {}, {}
         for name, value in given.items():
             is_param = name in self._parameters
-            old = self._parameters[name] if is_param else self._buffers[name]
+            old = self._destination(name)
             if assign:
                 if is_param:
                     if old.requires_grad and not (value.is_floating_point() or value.is_complex()):
@@ -919,14 +1110,14 @@ class FP8Linear(nn.Module):
                                            "requires grad (only floating point and complex tensors can require grad)")
                     if isinstance(value, nn.Parameter) and value.requires_grad != old.requires_grad and not value.is_leaf:
                         raise RuntimeError(f"{name}: assign=True cannot change requires_grad of a non-leaf Parameter")
-                    params[name] = _assigned_param(_clone_isolated(value), old.requires_grad)
+                    params[name] = _assigned_param(fresh(value), old.requires_grad)
                 else:
-                    buffers[name] = _clone_isolated(value)
+                    buffers[name] = fresh(value)
                 continue
-            staged = _clone_isolated(old)
+            staged = stage(old)
             if staged is not old:  # a Tensor subclass or sparse tensor is not isolated: no dry run on it
                 with torch.no_grad():
-                    staged.copy_(value)
+                    staged.copy_(staged.detach() if name in self_loads else value)
             (params if is_param else buffers)[name] = staged
         return params, buffers
 
@@ -948,42 +1139,48 @@ class FP8Linear(nn.Module):
                     self._buffers[name].copy_(value)
 
     def _load_with_extra_state(self, extra_state, final: dict, sources: dict, given: dict, assign: bool,
-                               device: torch.device, given_params: dict, given_buffers: dict, caller: set) -> None:
-        """Staging isolation: run ``set_extra_state`` on isolated copies of every buffer and parameter, holding the
-        values the load will give them (``_clone_isolated``). If it raises, put the registries, the dict attributes
-        (hook tables) and ``__dict__`` back and re-raise: no live or caller tensor was ever exposed to it. If it
-        returns, load the real tensors (``_commit``, ``_load_other_state``) and keep its changes (``_keep_changes``)."""
+                               device: torch.device, self_loads: set, caller: list) -> None:
+        """Staging isolation: run ``set_extra_state`` on isolated copies (``_Staging``) of every buffer and parameter,
+        their attribute tensors and grads, and the direct tensor attributes of the layer, holding the values the load
+        will give them. If it raises, put the registries, the dict attributes (hook tables) and ``__dict__`` back and
+        re-raise: no live or caller tensor was ever exposed to it. If it returns, load the real tensors
+        (``_commit``, ``_load_other_state``) and commit its changes (``_Staging.commit``) slot by slot."""
         shapes = self._shapes()
         saved_attrs = dict(self.__dict__)
         saved_dicts = {k: dict(v) for k, v in saved_attrs.items() if isinstance(v, dict)}  # registries, hook tables
         saved_buffers, saved_params = dict(self._buffers), dict(self._parameters)
         saved_non_persistent = set(self._non_persistent_buffers_set)
+        attrs = {k: v for k, v in saved_attrs.items() if type(v) in (Tensor, nn.Parameter) and k not in self._NAMES}
+        staging = _Staging((*saved_buffers.values(), *saved_params.values(), *attrs.values()), caller)
         fp8 = {}
         for name, shape in shapes.items():
+            target = final[name]
             if name not in sources:  # assigned incoming tensor, or a kept buffer an omitted key leaves as it is
-                fp8[name] = _clone_isolated(final[name])
+                fp8[name] = staging.fresh(target) if any(target is c for c in caller) else staging.stage(target)
                 continue
-            buf = (torch.empty(shape, dtype=self._dtype(name), device=device) if final[name] is None
-                   else _clone_isolated(final[name]))
+            buf = (torch.empty(shape, dtype=self._dtype(name), device=device) if target is None
+                   else staging.stage(target))
             with torch.no_grad():
                 buf.copy_(sources[name])
             fp8[name] = buf
         if self.mode not in STATIC_MODES:
             fp8["input_scale"] = None
+        given_params, given_buffers = self._stage_given(given, assign, self_loads, staging.stage, staging.fresh)
         staged_buffers = {}  # the registry order of the layer, then any FP8 name it did not hold
         for n, t in saved_buffers.items():
             staged_buffers[n] = (fp8.pop(n) if n in self._NAMES else
-                                 given_buffers[n] if n in given_buffers else _clone_isolated(t))
+                                 given_buffers[n] if n in given_buffers else staging.stage(t))
         staged_buffers.update(fp8)
-        staged_params = {n: given_params[n] if n in given_params else _clone_isolated(p)
+        staged_params = {n: given_params[n] if n in given_params else staging.stage(p)
                          for n, p in saved_params.items() if n not in self._NAMES}
-        before = {**{("b", n): _fingerprint(t) for n, t in staged_buffers.items()},
-                  **{("p", n): _fingerprint(t) for n, t in staged_params.items()}}
+        staged_attrs = {k: staging.stage(v) for k, v in attrs.items()}
+        staging.snapshot((*staged_buffers.values(), *staged_params.values()))
         try:
             for name in self._NAMES:  # the staged layer holds its FP8 buffers under their names only
                 self.__dict__.pop(name, None)
                 self._modules.pop(name, None)
                 self._non_persistent_buffers_set.discard(name)
+            self.__dict__.update(staged_attrs)
             self._buffers.clear()
             self._buffers.update(staged_buffers)
             self._parameters.clear()
@@ -1014,37 +1211,20 @@ class FP8Linear(nn.Module):
         self._modules.update(post_modules)
         self._non_persistent_buffers_set.clear()
         self._non_persistent_buffers_set.update(post_non_persistent)
-        for registry, post, staged, tag in ((self._buffers, post_buffers, staged_buffers, "b"),
-                                            (self._parameters, post_params, staged_params, "p")):
-            self._keep_changes(registry, post, staged, {n: before[tag, n] for n in staged}, caller)
-
-    @staticmethod
-    def _keep_changes(registry: dict, post: dict, staged: dict, before: dict, caller: set) -> None:
-        """Commit what a returning ``set_extra_state`` did to the staged ``registry``: a removed entry is removed,
-        an added or replaced one installed, and a staged tensor it changed in place is written into the loaded
-        tensor (``_write_back``: same storage and ``data_ptr``) when that tensor belongs to the layer and has the
-        same layout and flags, else installed. An unchanged staged tensor leaves the loaded tensor in place."""
-        for name in staged:
-            if name not in post:
-                registry.pop(name, None)
-        for name, t in post.items():
-            if name not in staged or t is not staged[name]:
-                registry[name] = t
-                continue
-            if t is None or _same_fingerprint(_fingerprint(t), before[name]):
-                continue
-            real = registry.get(name)
-            if real is t:
-                continue
-            if real is None or name in caller or not _write_back(real, t):
-                registry[name] = t
-                continue
-            grad = t.grad if t.is_leaf else None
-            grad_before, grad_fp = before[name][3:]
-            if real.is_leaf and (grad is not grad_before
-                                 or (grad is not None and not _same_fingerprint(_fingerprint(grad), grad_fp))):
-                if grad is None or real.grad is None or not _write_back(real.grad, grad):
-                    real.grad = grad
+        for registry, staged in ((self._buffers, staged_buffers), (self._parameters, staged_params)):
+            for n, t in staged.items():  # a staged registry entry stands for the tensor the load installed
+                if isinstance(t, Tensor) and registry.get(n) is not None:
+                    staging.origin[id(t)] = registry[n]
+        for registry, post, staged in ((self._buffers, post_buffers, staged_buffers),
+                                       (self._parameters, post_params, staged_params)):
+            for name in staged:
+                if name not in post:  # removed by the setter
+                    registry.pop(name, None)
+            for name, t in post.items():  # kept, replaced or added: a staged copy commits to its real tensor
+                registry[name] = staging.resolve(t)
+        for k, v in list(self.__dict__.items()):  # direct tensor attributes, the same way
+            if isinstance(v, Tensor):
+                self.__dict__[k] = staging.resolve(v)
 
     def quantize_input(self, x2: Tensor) -> tuple[Tensor, Tensor]:
         return quantize_activation(x2, self.mode, self.input_scale)
