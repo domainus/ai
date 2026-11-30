@@ -6,10 +6,12 @@ This directory contains the formal arXiv-formatted LaTeX preprint consolidating 
 
 | File | Description |
 |---|---|
-| [`t3_code_consolidated_findings_arxiv.pdf`](t3_code_consolidated_findings_arxiv.pdf) | Compiled arXiv-formatted PDF of the consolidated technical monograph (built via `tectonic 0.17.0`). |
-| [`t3_code_consolidated_findings_arxiv.tex`](t3_code_consolidated_findings_arxiv.tex) | Self-contained arXiv-formatted LaTeX preprint (`11pt`, `a4paper`, `article`, inline `thebibliography`, `\resizebox`-guarded tables) covering all six verified T3 Code research programs, raw-artifact tables, falsified hypotheses, caveats, and cryptographic provenance. |
-| [`t3_code_consolidated_findings_arxiv.bib`](t3_code_consolidated_findings_arxiv.bib) | Companion BibTeX bibliography of all primary references, standards, and IACR ePrints cited in the monograph. |
-| [`dual_lwe_dsp_eprint.pdf`](dual_lwe_dsp_eprint.pdf) | Compiled LLNCS IACR ePrint PDF on finite-$q$ additive-energy moments, unconditional $\mathrm{DSP}_\beta$ geometric localization, and exact FIPS 203/204 failure & platykurtic tails (mirror of [`../research/dual_lwe_dsp_eprint/paper/main.pdf`](../research/dual_lwe_dsp_eprint/paper/main.pdf)). |
+| [`t3_code_consolidated_findings_arxiv.pdf`](t3_code_consolidated_findings_arxiv.pdf) | Compiled arXiv-formatted PDF of the consolidated technical monograph covering all six T3 Code research programs (14 pages, `tectonic 0.17.0`). |
+| [`t3_code_consolidated_findings_arxiv.tex`](t3_code_consolidated_findings_arxiv.tex) | LaTeX source for the consolidated monograph (`11pt`, `a4paper`, inline `thebibliography`). |
+| [`t3_code_consolidated_findings_arxiv.bib`](t3_code_consolidated_findings_arxiv.bib) | Companion BibTeX bibliography for the consolidated monograph. |
+| [`planar_weight6_qldpc_arxiv.pdf`](planar_weight6_qldpc_arxiv.pdf) | **Standalone arXiv / *PRX Quantum*-style PDF** on the exhaustive 33,475-tile weight-6 planar open-boundary qLDPC census, `Fam1_3x4_k12`, tri-oracle SAT/MILP verification, and live `Stim` + `BP-LSD` circuit-level distance & threshold benchmarks (source: [`planar_weight6_qldpc_arxiv.tex`](planar_weight6_qldpc_arxiv.tex), figure: [`figures/planar_qldpc_stim_threshold.pdf`](figures/planar_qldpc_stim_threshold.pdf)). |
+| [`blackwell_polar_nvfp4_arxiv.pdf`](blackwell_polar_nvfp4_arxiv.pdf) | **Standalone arXiv PDF** for Cycles 1–6 AI systems: `PolarSwitch`/`SchattenSwitch` (RTX 5080 & M5 Max), bit-exact `sm_120` MMA arithmetic + chunked SYRK, Muon iso-loss PTQ, and `C6-02`/`C6-03` NVFP4 fusion & Pareto frontiers (8 pages; source: [`blackwell_polar_nvfp4_arxiv.tex`](blackwell_polar_nvfp4_arxiv.tex), figure: [`figures/blackwell_nvfp4_pareto_and_speedup.pdf`](figures/blackwell_nvfp4_pareto_and_speedup.pdf)). |
+| [`dual_lwe_dsp_eprint.pdf`](dual_lwe_dsp_eprint.pdf) | Compiled LLNCS IACR ePrint PDF on finite-$q$ additive-energy moments, unconditional $\mathrm{DSP}_\beta$ geometric localization, and exact FIPS 203/204 failure & platykurtic tails (10 pages; mirror of [`../research/dual_lwe_dsp_eprint/paper/main.pdf`](../research/dual_lwe_dsp_eprint/paper/main.pdf)). |
 | [`../research/dual_lwe_dsp_eprint/paper/main.tex`](../research/dual_lwe_dsp_eprint/paper/main.tex) | LaTeX source for the standalone LLNCS IACR ePrint manuscript. |
 
 ## Building the PDF (TeX Live / Overleaf / arXiv)

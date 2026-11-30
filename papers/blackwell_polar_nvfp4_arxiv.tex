@@ -1,0 +1,318 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\emergencystretch=2em
+\renewcommand{\_}{\textunderscore\allowbreak}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\fnorm}[1]{\norm{#1}_{\mathrm{F}}}
+\newcommand{\opnorm}[1]{\norm{#1}_{2}}
+\newcommand{\fl}{\mathrm{fl}}
+\newcommand{\code}[1]{{\small\texttt{#1}}}
+
+\title{\textbf{Verifiable Low-Precision Polar Orthogonalization, Exact \texttt{sm\_120} Tensor-Core Arithmetic, and Blackwell NVFP4 W4A4 Inference}\\[0.45em]
+\large Autonomous Systems Research Cycles 1--6 on NVIDIA RTX~5080 and Apple M5 Max}
+
+\author{
+  \textbf{domainus/ai Autonomous Research Program}\\[0.25em]
+  \small Multi-Model Engineering \& Cross-Model Adversarial Verification Collective\\
+  \small (Claude Opus 5.5, GPT 6.2 Astra, Gemini 4 Neon, Claude Fable 5.2)\\[0.25em]
+  \small Repository: \url{https://github.com/domainus/ai}
+}
+
+\date{November 30, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Matrix-orthogonalized optimizers such as Muon accelerate language-model pretraining by replacing elementwise preconditioning with approximate polar factors of two-dimensional momentum matrices, yet introduce coupled systems and numerical bottlenecks: low-precision matrix-polynomial kernel overhead, hidden Tensor-Core accumulation truncation at extreme aspect ratios, and elevated sensitivity to 4-bit and 2-bit post-training quantization (PTQ). Across six adversarially audited autonomous research cycles (33 experiments, 17 verified wins, 25 cross-model audits, 2,609 RTX~5080 tests, and 109 Apple M5 Max tests), we establish three tightly connected contributions:
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Zero-Sync Polar Orthogonalization (\code{PolarSwitch} \& \code{SchattenSwitch}):} Register-minimal symmetric-rank-$k$ (SYRK) and fused symmetric-product (\code{symprod}) kernels with tile-norm fusion achieve up to $2.700\times$ CUDA-graph speedup over eager Polar Express on NVIDIA RTX~5080 (\code{sm\_120}; $1.034$--$1.132\times$ over \code{PS3\_55\_blackwell} for \code{SS3\_53}) and up to $2.505\times$ over dense MLX on Apple M5 Max ($64\times 64$ Metal~4 tiles, closed-lid caveat). In end-to-end FineWeb-Edu pretraining, Blackwell switch kernels improve throughput by $+2.84$--$3.08\%$ at \code{120m} and $+12.0$--$15.5\%$ at wide widths ($w \in \{1536, 2048\}$) while preserving $\mu$P width transfer ($\max |\beta| \le 0.082$).
+  \item \textbf{Exact Bit-Level \code{sm\_120} Tensor-Core MMA Model \& Native Long-$K$ Chunked SYRK:} Investigating a $15.6\%$ Gram-diagonal deficit at $K = 2^{25}$, we reverse-engineer and verify an exact bit-level specification of RTX~5080 \code{mma.sync.\allowbreak aligned.\allowbreak m16n8k16.\allowbreak row.col.\allowbreak f32.\{f16,bf16\}} featuring unnormalized field-exponent alignment with hardware floor $-133$, two guard bits with round-toward-zero truncation, and exact 17-term summation ($1{,}027{,}034/1{,}027{,}034$ bitwise matches, $91{,}742/91{,}742$ integer-oracle checks). Our native $K > 65536$ FP64-accumulated chunked SYRK incurs zero regression for $K \le 65536$ ($260/260$ bitwise identical, $0.9979$--$1.0027\times$ CUDA-graph time), eliminates all $52/654$ spectral ceiling violations, and accelerates $K = 2^{25}$ workloads by $27.98$--$83.97\times$.
+  \item \textbf{Muon Quantization Geometry, Small-Shape NVFP4 Fusion, and Selective Mixed-Precision Pareto Frontiers:} In a 5-seed per-seed validation-matched iso-loss study (\code{50m} FineWeb-Edu), Muon incurs $1.57$--$2.98\times$ larger PTQ $\Delta\mathrm{NLL}$ than AdamW across all six primary NVFP4/MXFP4/INT2 cells ($\text{Holm } p \le 0.000312$), explained by $4.5\times$ higher mean stable rank ($172.49$ vs.\ $38.08$) and $3.6\times$ lower activation-Hessian alignment ($1.153$ vs.\ $4.146$). We document honest negative outcomes for AdamW cooldown, identity RTN QAT, weight-only AWQ, equal-token wide rotated W4A4 QAT ($2.22$--$4.31\times$ step time), and native Blackwell FP8 W8A8 selective retention ($87.79$--$89.40\% < 95\%$ bar in \code{C6-04 v2}). Conversely, fusing online PDL activation quantization with direct \code{cublasLtMatmul} beats BF16 cuBLAS in $31/32$ CUDA-graph cells across 8 shapes (up to $5.748\times$), and exploiting extreme first-block sensitivity (\code{blocks.0} accounts for $50.96\%$ of W4A4 error at \code{50m} and $36.65\%$ at \code{120m}) cuts W4A4 $\Delta\mathrm{NLL}$ by $47.8$--$57.0\%$ while remaining $1.0192$--$1.1903\times$ faster than \code{torch.compile} BF16.
+\end{enumerate}
+\end{abstract}
+
+\noindent\textbf{arXiv Subject Classes:} \code{cs.LG} (Machine Learning); \code{cs.DC} (Distributed, Parallel, and Cluster Computing); \code{cs.AR} (Hardware Architecture); \code{math.NA} (Numerical Analysis).\\
+\noindent\textbf{Keywords:} Polar orthogonalization, Muon optimizer, NVIDIA Blackwell (\code{sm\_120}), Tensor-Core floating-point arithmetic, NVFP4 W4A4 quantization, selective mixed precision, Apple Silicon Metal~4.
+
+\tableofcontents
+\vspace{0.4em}
+\hrule
+\vspace{0.8em}
+
+% ==============================================================================
+\section{Introduction and Adversarial Verification Protocol}
+\label{sec:intro}
+% ==============================================================================
+
+Optimizers based on matrix orthogonalization, notably Muon~\cite{jordan2024muon}, apply polynomial iterations such as Newton--Schulz or Polar Express~\cite{amsel2025polarexpress} to project each hidden weight gradient or momentum matrix $G \in \R^{m \times n}$ toward its polar factor $U = G(G^\top G)^{-1/2}$. While orthogonalized updates deliver substantial token-efficiency gains over AdamW in language-model pretraining, deploying them end-to-end on modern accelerators exposes three coupled bottlenecks: (i) low-precision symmetric matrix-polynomial kernels suffer from synchronization and launch overhead on consumer Blackwell GPUs (\code{sm\_120}) and Apple Silicon GPUs; (ii) long-$K$ Tensor-Core symmetric products silently accumulate downward bias due to undocumented hardware rounding rules; and (iii) orthogonalized weight matrices exhibit flat singular spectra that amplify post-training quantization (PTQ) degradation under native 4-bit Blackwell NVFP4 (\code{float4\_e2m1fn\_x2} with group-16 \code{float8\_e4m3fn} scales) W4A4 inference.
+
+This paper consolidates the verified findings of Cycles~1--6 of the \code{domainus/ai} research program (\code{origin/main} commit \code{81ae062}, plus Cycle~6 \code{C6-04 v2/v3} status). Every promoted track was subjected to a strict \emph{cross-model adversarial audit protocol}:
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Hardware Fleet:} Primary GPU runs execute on Linux x86-64 with an NVIDIA GeForce RTX~5080 16\,GB (\code{sm\_120}, driver \code{615.78.08}, Python~3.13.12, PyTorch~\code{2.14.1+cu130}, CUDA~13.0, Triton~\code{3.8.0}, AMD Ryzen~7 5800X3D). Apple Silicon benchmarks execute on Apple M5 Max (40-core GPU, 128\,GiB unified memory, MLX~\code{0.32.5}, Metal~4).
+  \item \textbf{Measurement Hygiene:} Microbenchmarks enforce $4\times$ L2 cache flushes ($268\,\text{MB}$ on RTX~5080), balanced Williams interleaving, CUDA-event and wall-clock distributions, idle-GPU checks, and zero \code{Memcpy DtoH} syncs inside CUDA-graphable paths. Language-model runs use SHA-256-pinned FineWeb-Edu~\cite{penedo2024fineweb} \code{sample-10BT} GPT-2 shards (\code{train.bin}: $26{,}004{,}518$ tokens, \code{015ab83c}; \code{val.bin}: $2{,}002{,}330$ tokens, \code{371b64a5}; \code{test.bin}: $2{,}000{,}081$ tokens, \code{4eb46f14}) with pre-test selection freezes and append-only test-access logs.
+  \item \textbf{Independent Adversarial Audits:} Every implementation by one frontier model was audited at high reasoning effort by a different model performing live hardware replay, raw-sample statistical reconstruction, negative-probe fuzzing, and Git-blob closure checks. Promotion holds (\code{FAIL}) remained in place until all blocking findings passed live re-audit.
+\end{itemize}
+
+% ==============================================================================
+\section{Low-Precision Polar Orthogonalization on Blackwell and Apple M5 Max}
+\label{sec:polar}
+% ==============================================================================
+
+\subsection{PolarSwitch and Schatten-8 Pre-Scaled Circuits (\code{C3-03})}
+
+For $G \in \R^{m \times n}$ with $r = \min(m,n) \le K = \max(m,n)$ (transposing tall inputs so $X \in \R^{r \times K}$), \code{PolarSwitch} (\code{PS3\_55}, \code{PS2\_55}) and \code{SchattenSwitch} (\code{SS3\_54}, \code{SS3\_53}, \code{SS3\_35}, \code{SS3\_34}) factor two-segment odd matrix polynomials into register-minimal $r \times r$ symmetric Gram buffers $B[\cdot]$:
+\begin{equation}
+  B[0] = X X^\top \;\;(\text{\code{\_syrk}}), \qquad
+  B[\mathrm{dst}] = a B[\mathrm{src}]^2 + b B[\mathrm{add}] + c I \;\;(\text{\code{\_symprod}}), \qquad
+  X \leftarrow B[\mathrm{last}] X.
+\end{equation}
+Whereas \code{PS3\_55} scales $X$ by $\fnorm{G}$---overestimating $\opnorm{G}$ by $\sim 3.2\times$ on harvested Muon momenta---\code{SchattenSwitch} extracts the Schatten-8 upper bound $\lambda_{\max}(R) \le \fnorm{R^2}^{1/2}$ directly from the first squaring $R^2$ already computed in segment~1 ($u_{\mathrm{safe}} = 1.05$) at zero extra $\mathcal{O}(r^3)$ matrix multiplications. To prevent FP16 subnormal underflow for $r \ge 1024$, segment~1 applies an exact power-of-two prescale $X_h = \fl(64 G/\fnorm{G})$ (so $\mathrm{tr}(R_h) = 4096$ and $R^2$ stores $2^{-11} R_h^2$ via $\alpha = 2^{13}/P^4$, $P=64$) and folds the rounding residual $\fnorm{X_h X_h^\top - R_h} \le u \fnorm{R_h} + r 2^{-25}$ ($u = 2^{-11}$ FP16, $2^{-8}$ BF16) into the device-side scale bound.
+
+In \code{C3-03}, deterministic zero-atomic tile-norm reduction (\code{\_tile\_sumsq}) was fused into \code{\_syrk\_norm\_kernel} and \code{\_square\_norm\_kernel} with a direct Triton~3.8 C launcher (host overhead $8.9 \to 5.4\,\mu\text{s}$), yielding $14$--$16$ kernels, $0$ \code{Memcpy DtoH} syncs, $0/55$ CUDA-graph capture errors, $0.0$ graph-vs-eager bitwise diff, and $0/117$ Tier-1 divergences (Table~\ref{tab:c3_03}).
+
+\begin{table}[t]
+\centering
+\caption{RTX~5080 (\code{sm\_120}) CUDA-graph replay latency (ms, $4\times$ 268\,MB L2 flush, 22 Williams blocks $\times 5$ iters) and held-out FineWeb-Edu Nesterov polar error (\code{C3-03}, \code{results/cycle3\_c3\_03\_cuda\_graph\_bench.json}). Ratios are vs.\ same-run \code{ps3\_55\_bw\_fp16}.}
+\label{tab:c3_03}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Method (kernels) & Status & $(512,2048)$ & $(1024,4096)$ & $(2048,8192)$ & $4096^2$ & $(4,1024,4096)$ & Held-Out Err \\
+\midrule
+\code{ss3\_54\_bw\_fp16} (16) & Verified & 0.1270 (0.987$\times$) & \textbf{0.5018} (1.031$\times$) & \textbf{3.0177} (1.026$\times$) & \textbf{9.9086} (1.062$\times$) & \textbf{1.8176} (1.017$\times$) & \textbf{0.0389} \\
+\code{ss3\_53\_bw\_fp16} (15) & Verified & \textbf{0.1212} (1.034$\times$) & \textbf{0.4837} (1.070$\times$) & \textbf{2.9278} (1.057$\times$) & \textbf{9.2959} (1.132$\times$) & \textbf{1.7630} (1.049$\times$) & 0.0548 \\
+\code{ps3\_55\_bw\_fp16} (16) & Verified & 0.1253 (1.000$\times$) & 0.5175 (1.000$\times$) & 3.0954 (1.000$\times$) & 10.5212 (1.000$\times$) & 1.8485 (1.000$\times$) & 0.0619 \\
+\code{ps2\_55\_bw\_fp16} & Verified & 0.1251 & 0.5175 & 3.0956 & 10.5159 & 1.8487 & 0.0802 \\
+\code{ss3\_35\_bw\_fp16} (15) & Caveated & 0.1208 (1.037$\times$) & 0.4813 (1.075$\times$) & 2.9172 (1.061$\times$) & 9.2447 (1.138$\times$) & 1.7524 (1.055$\times$) & 0.0640 \\
+\code{ss3\_34\_bw\_fp16} (14) & Caveated & 0.1147 (1.093$\times$) & 0.4608 (1.123$\times$) & 2.8164 (1.099$\times$) & 8.6070 (1.222$\times$) & 1.6968 (1.089$\times$) & 0.2146 \\
+\code{pe\_triton\_bf16} & Baseline & 0.1966 & 0.8649 & 5.6709 & 13.2680 & 3.2700 & 0.0924 \\
+\code{pe\_eager} & Baseline & 0.2199 & 1.1540 & 7.9057 & 20.0259 & 4.3592 & 0.0960 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{End-to-End FineWeb-Edu Transfer, Wide Crossover, $\mu$P, and Apple M5 Max (\code{C4-01a}, \code{C4-03}, \code{T4-01}, \code{C3-04})}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{FineWeb-Edu \code{120m} Long-Budget Transfer (\code{C4-01a}, 27 runs, $0/27$ divergences):} Over 640 steps ($20.97\text{M}$ tokens, 3 seeds), \code{muon\_ss3\_53} ($86{,}172$\,tok/s, $4.64621$ test NLL), \code{muon\_ss3\_54} ($86{,}086$, $4.64464$), and \code{muon\_ps3\_blackwell} ($86{,}014$, $4.64693$) gain $+2.84$--$3.03\%$ throughput over \code{muon\_pe\_compiled} ($83{,}640$, $4.64099$; Holm $p \le 0.0068$) at loss parity and beat \code{adamw} ($5.11236$) by $-0.465$ to $-0.471$\,nats. Under a fixed $300\,\text{s}$ compute budget, Blackwell switches run $22$--$24$ extra steps ($+2.90$--$3.08\%$ tok/s), cutting test NLL by $0.0191$--$0.0221$\,nats (\code{ps3\_blackwell} $4.48218$ vs.\ \code{pe\_compiled} $4.50289$, family/ref Holm $p = 0.0138/0.0275$).
+  \item \textbf{Wide Crossover \& Common-Checkpoint Check (\code{C4-03}):} Across 36 wide runs ($64$ steps $\times 16{,}384$ tok/step, 3 seeds), orthogonalizer share rises from $4.60\%/9.31\%$ (\code{ps3}/\code{pe\_compiled}) at \code{w768} to $10.20\%/21.30\%$ at \code{w2048}. \code{ss3\_53}/\code{ss3\_54} beat \code{pe\_compiled} by $+12.0$--$12.4\%$ at \code{w1536} and $+15.1$--$15.5\%$ at \code{w2048} (joint $p \le 0.00016$), and \code{ss3\_53} beats \code{ps3\_blackwell} at both \code{w1536} ($+0.68\%$, $p=0.0247$) and \code{w2048} ($+0.82\%$, $p=0.0203$). Conversely, a short-budget $100\,\text{s}$ \code{ss3\_54} loss lead did not replicate across 5 seeds at common checkpoints $128/256/384$ (all Holm $p = 1.0$).
+  \item \textbf{Falsified Hybrid Switching (\code{C3-02}) \& $\mu$P Width Transfer (\code{T4-01}):} Switching at step~40 to \code{SS3\_34} regressed \code{50m} test NLL by $+0.0104$--$0.0112$\,nats and was falsified. On CPU $\mu$P coordinate checks ($128 \to 1024$, 3 seeds), all Muon orthogonalizers (\code{svd\_exact}, \code{PE}, \code{PS3\_55}, \code{SS3\_*}) passed ($\max |\beta| = 0.078$--$0.082$) while SP ($1.553$--$2.599$) and \code{readout\_lr\_power=1} ($0.975$--$1.049$) failed.
+  \item \textbf{Apple M5 Max Metal~4 $64\times 64$ SYRK (\code{C3-04}):} Porting the circuits to Apple M5 Max (40-core GPU, MLX~\code{0.32.5}, $109/109$ live tests) yielded up to $2.484\times$ (FP16) / $2.505\times$ (BF16) paired speedups over dense MLX for \code{PS3\_55} and $2.139\times$ for \code{SS3\_54} at $4096^2$ (cutting median polar error $0.1259 \to 0.0539$; Table~\ref{tab:m5_max}). Caveats: closed-lid thermal ramp ($+8.5$--$10.5\%$ at $4096^2$, paired ratio drift $\le 1.4\%$), open-lid replication pending, and FP32 stays dense ($0.88\times$).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Apple M5 Max (40-core GPU, MLX~\code{0.32.5}) paired dense/Metal speedups using $64\times 64$ Metal~4 SYRK/symprod tiles (\code{C3-04}, \code{reports/m5\_max\_cycle3.md}).}
+\label{tab:m5_max}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Shape (protocol) & Dtype & Dense/Fused Prim. & \code{PE} & \code{PS3\_55} & \code{SS3\_54} & \code{SS3\_53} & \code{SS3\_35} \\
+\midrule
+$512\times 2048$ (60 blk) & FP16 / BF16 & 1.22$\times$ / 1.28$\times$ & 0.992$\times$ / 0.983$\times$ & 1.257$\times$ / 1.242$\times$ & 1.208$\times$ / --- & 1.196$\times$ / --- & 1.183$\times$ / 1.158$\times$ \\
+$1024\times 4096$ (60 blk) & FP16 / BF16 & 1.72$\times$ / 1.59$\times$ & 1.164$\times$ / 1.162$\times$ & 1.662$\times$ / 1.662$\times$ & 1.539$\times$ / --- & 1.452$\times$ / --- & 1.455$\times$ / 1.489$\times$ \\
+$2048\times 2048$ (60 blk) & FP16 / BF16 & 2.17$\times$ / 2.15$\times$ & 1.188$\times$ / 1.183$\times$ & 2.489$\times$ / 2.461$\times$ & 2.080$\times$ / --- & 1.962$\times$ / --- & 1.998$\times$ / 1.977$\times$ \\
+$4096\times 4096$ (60 blk) & FP16 / BF16 & 2.99$\times$ / 3.04$\times$ & 1.280$\times$ / 1.254$\times$ & 2.484$\times$ / 2.505$\times$ & 2.139$\times$ / --- & 2.037$\times$ / --- & 2.078$\times$ / 2.127$\times$ \\
+\midrule
+$2048\times 512$ (10 blk, tall) & FP16 / BF16 & --- & 1.039$\times$ / 0.959$\times$ & 1.361$\times$ / 1.248$\times$ & 1.183$\times$ / --- & 1.167$\times$ / --- & 1.056$\times$ / 1.114$\times$ \\
+$4096\times 1024$ (10 blk, tall) & FP16 / BF16 & --- & 1.140$\times$ / 1.167$\times$ & 1.610$\times$ / 1.698$\times$ & 1.456$\times$ / --- & 1.333$\times$ / --- & 1.388$\times$ / 1.530$\times$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ==============================================================================
+\section{Exact \texttt{sm\_120} Tensor-Core MMA Arithmetic and Native Chunked SYRK}
+\label{sec:mma}
+% ==============================================================================
+
+In \code{C4-03} Part~C, stress-testing $(4, 2^{25})$ and $(2^{25}, 2)$ revealed a $15.6\%$ downward Gram-diagonal bias ($\sim 5.34\times 10^{-9}$ per product across $K \in [2^{16}, 2^{22}]$), causing $52/654$ grid cells to breach spectral ceilings ($1.130$--$1.179$). Eliminating operand rounding, subnormals, and prescaling isolated sequential FP32 Tensor-Core MMA accumulation truncation; an adversarial 4-term FP16 counterexample (\code{0x1.2c63f4p-5} vs.\ \code{0x1.2c63f2p-5}) then forced exact PTX/SASS reverse-engineering in \code{C5-01}:
+
+\begin{proposition}[Bit-Exact RTX~5080 \code{sm\_120} \code{m16n8k16} FP32-Accumulating MMA Model]
+\label{prop:sm120}
+For \code{mma.sync.\allowbreak aligned.\allowbreak m16n8k16.\allowbreak row.col.\allowbreak f32.\{f16,bf16\}.\{f16,bf16\}.f32} computing $D = C + \sum_{k=0}^{15} a_k b_k$, let $e(x) = \max(\lfloor \log_2 |x|\rfloor, e_{\min})$ be the unnormalized field exponent ($e_{\min} = -14$ for FP16, $-126$ for BF16/FP32). For finite operands:
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt]
+  \item Every product $p_k = a_k b_k$ is formed exactly. The alignment exponent over nonzero terms uses unnormalized field exponents with hardware floor $-133$:
+  \[
+    E = \max\!\Bigl(-133,\; e(C),\; \max_{k:\, a_k b_k \neq 0}\bigl(e(a_k) + e(b_k)\bigr)\Bigr).
+  \]
+  \item All 17 addends ($C, p_0, \dots, p_{15}$) are truncated toward zero (RTZ) to multiples of $2^{E-25}$ (24 significand + 2 guard bits, no sticky bit) and summed exactly in a single wide adder (permutation-invariant, no intermediate tree normalization).
+  \item The exact sum is truncated toward zero to FP32 (exact zero encodes as $+0$, including negative underflow); any NaN, $\infty\cdot 0$, or opposing infinities yields canonical \code{0x7fffffff}.
+\end{enumerate}
+\end{proposition}
+
+Live hardware verification on RTX~5080 passed $\mathbf{1{,}027{,}034 / 1{,}027{,}034}$ bitwise dot products ($226/226$ digests, $0$ mismatches across stress inputs, all 11 SYRK configs, and audit seeds), $\mathbf{91{,}742 / 91{,}742}$ independent Python-integer-oracle checks separating floor $-133$ from $-134/-132$/unfloored, $\mathbf{567{,}840 / 567{,}840}$ lane permutations, and $31/31$ special-value cases.
+
+\paragraph{Zero-Regression Native Chunked SYRK (\code{C5-01}):}
+Routing $K > \code{SYRK\_CHUNK\_GATE} = 65{,}536$ to \code{\_syrk\_chunked} (FP32 partial Grams over $4{,}096$-column chunks accumulated in FP64 with single-rounded FP64-to-FP16/BF16 stores, verified across $253{,}962$ FP16 and $261{,}130$ BF16 midpoint words) achieved: (i) \textbf{zero regression for $K \le 65{,}536$} ($260/260$ bitwise identical to pre-\code{C5-01} blobs; $0.9979$--$1.0027\times$ CUDA-graph GPU time across 30 cells / 40 Williams rounds); and (ii) \textbf{long-$K$ accuracy and speed} ($0/654$ spectral violations, $654/654$ bitwise parity with \code{ChunkedGram}, max diagonal bias $\le 3.60\times 10^{-3}$ BF16 / $4.58\times 10^{-4}$ FP16 / $2.26\times 10^{-5}$ FP32, and $\mathbf{27.98\text{--}83.97\times}$ speedup on $K = 2^{25}$ Opus stress shapes).
+
+% ==============================================================================
+\section{Muon Quantization Sensitivity, Small-Shape NVFP4 Fusion, and Selective Mixed Precision}
+\label{sec:nvfp4}
+% ==============================================================================
+
+\subsection{Five-Seed Iso-Loss Muon-vs-AdamW PTQ Study and Honest Negatives (\code{C5-02}, \code{C5-03}, \code{C6-01})}
+
+Resolving the iso-token confound of \code{T5-01} and seed-mismatch of \code{C4-01b}, \code{C5-02} matched each of five \code{50m} FineWeb-Edu seeds on \code{val.bin} (Muon 320 steps vs.\ AdamW 672--944 steps; val gap $[-0.001325, +0.003328]$, test gap $\le 0.006743$\,nats). Using exact FP64-Hessian GPTQ~\cite{frantar2023gptq} with validation-selected \code{adaptive\_butterfly\_b16\_gptq}, Muon suffered $\mathbf{1.57\text{--}2.98\times}$ larger PTQ $\Delta\mathrm{NLL}$ across all six primary cells ($\text{Holm}_6\, p \le 0.000312$, Table~\ref{tab:c5_02}). Rather than unweighted weight error ($0.01423$ Muon vs.\ $0.01639$ AdamW), the mechanism is spectral geometry: Muon's orthogonalized weights have $4.5\times$ higher mean stable rank ($\fnorm{W}^2/\opnorm{W}^2 = 172.49$ vs.\ $38.08$) and $3.6\times$ lower activation-Hessian alignment ($1.153$ vs.\ $4.146$), increasing layerwise relative output error $3.7\times$ ($0.002159$ vs.\ $0.000577$).
+
+\begin{table}[t]
+\centering
+\caption{Five-seed per-seed iso-loss \code{test.bin} PTQ contrast (\code{50m} FineWeb-Edu, \code{C5-02}, \code{results/cycle5\_c5\_02\_isoloss\_ptq\_mitigation.json}). Native W4A4 rows executed 60 \code{sm\_120} FP4 GEMMs/fwd ($\le 0.000171$\,nats hardware-vs-FP32 emulation diff).}
+\label{tab:c5_02}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Primary Test Cell & Muon $\Delta\mathrm{NLL}$ & AdamW $\Delta\mathrm{NLL}$ & Ratio & 95\% CI ($\Delta\mathrm{NLL}$ diff) & Holm $p$ (6) & Holm $p$ (48) & Final NLL diff \\
+\midrule
+NVFP4 g16 (W4A16) & 0.002137 & 0.000970 & 2.20$\times$ & [0.000956, 0.001377] & 0.000312 & 0.003227 & $+0.004830$ \\
+NVFP4 dyn W4A4 & 0.011267 & 0.007188 & 1.57$\times$ & [0.003215, 0.004941] & 0.000312 & 0.005266 & $+0.007741$ \\
+NVFP4 static W4A4 & 0.011188 & 0.007081 & 1.58$\times$ & [0.003298, 0.004915] & 0.000312 & 0.004401 & $+0.007770$ \\
+MXFP4 g32 (W4A16) & 0.003675 & 0.002103 & 1.75$\times$ & [0.001325, 0.001821] & 0.000245 & 0.002082 & $+0.005236$ \\
+INT2 g16 (W2A16) & 0.033265 & 0.011572 & 2.87$\times$ & [0.020001, 0.023385] & 0.000022 & 0.000175 & $+0.025356$ \\
+INT2 g32 (W2A16) & 0.053958 & 0.018116 & 2.98$\times$ & [0.032615, 0.039069] & 0.000033 & 0.000283 & $+0.039505$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+All four training-time and weight-only mitigation families yielded honest negative results at matched tokens: (i) \textbf{AdamW cooldown} (\code{C5-02}) degraded final NLL by $+0.0206$--$0.0262$\,nats; (ii) \textbf{identity RTN QAT} (\code{C5-02}) degraded final dynamic W4A4 NLL by $+0.002982$\,nats; (iii) \textbf{weight-only AWQ} (\code{C5-02}) was neutral ($p \ge 0.485$), whereas live hardware W4A4 AWQ (\code{C5-03}, \code{120m}) reached $+0.01521$ $\Delta\mathrm{NLL}$ while proving \textbf{activation quantization accounts for $80.6\%$} of dynamic W4A4 loss ($\text{Holm } p = 0.000889$); and (iv) \textbf{wide Kronecker Hadamard/DCT-IV rotated W4A4 QAT} (\code{C6-01}, 27 checkpoints) cost $2.22$--$4.31\times$ step time without beating token-matched BF16 training + wide PTQ, because activation quantization remained $78.7$--$82.5\%$ of W4A4 loss even after collapsing global activation kurtosis from $49.51 \to 0.28$.
+
+\subsection{Small-Shape NVFP4 Fusion (\code{C6-02}), Selective Mixed-Precision (\code{C6-03}), and FP8 Tier (\code{C6-04})}
+
+Fusing online Programmatic Dependent Launch (PDL) activation quantization with direct \code{cublasLtMatmul} fused-$\alpha$ scaling (\code{C6-02}) beat BF16 cuBLAS in $\mathbf{31/32}$ same-session CUDA-graph cells across all 8 transformer shapes (Table~\ref{tab:c6_02} and Figure~\ref{fig:pareto}a), reaching $1.598$--$1.760\times$ at $(16,4096,4096)$ and $5.279$--$5.748\times$ at $(2048,8192,8192)$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/blackwell_nvfp4_pareto_and_speedup.pdf}
+\caption{Raw-artifact performance on NVIDIA RTX~5080 (\code{sm\_120}): (a) \code{C6-02} CUDA-graph speedups vs.\ BF16 cuBLAS across all 8 transformer shapes (31/32 wins); (b) \code{C6-03} end-to-end \code{120m} strict Pareto frontier comparing selective BF16 retention and shared cross-block mixing against \code{torch.compile} BF16 ($10.803\,\text{ms}$).}
+\label{fig:pareto}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Exact same-session RTX~5080 CUDA-graph medians ($\mu$s) and speedups vs.\ BF16 cuBLAS across all 8 shapes / 32 cells (\code{C6-02}, \code{results/cycle6\_c6\_02\_nvfp4\_small\_shape\_fusion.json}). Asterisks ($^*$) mark cells delegated to the \code{C5-03} large-shape path.}
+\label{tab:c6_02}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Shape $(M,N,K)$ & BF16 cuBLAS ($\mu$s) & \code{none} ($\mu$s, $\times$) & \code{had\_b16} ($\mu$s, $\times$) & \code{bfly\_b16} ($\mu$s, $\times$) & \code{had\_static\_gs} ($\mu$s, $\times$) \\
+\midrule
+$(16,4096,4096)$ & 45.989 & 26.843 (1.713$\times$) & 26.733 (1.720$\times$) & 28.784 (1.598$\times$) & 26.131 (1.760$\times$) \\
+$(128,4096,4096)$ & 55.406 & 28.358 (1.954$\times$) & 27.760 (1.996$\times$) & 30.210 (1.834$\times$) & 26.648 (2.079$\times$) \\
+$(1024,512,1408)$ & 22.834 & 20.387 (1.120$\times$) & 20.686 (1.104$\times$) & 24.480 (0.933$\times$) & 18.349 (1.244$\times$) \\
+$(1024,1408,512)$ & 22.117 & 16.434 (1.346$\times$) & 16.582 (1.334$\times$) & 18.346 (1.206$\times$) & 14.834 (1.491$\times$) \\
+$(1024,768,2048)$ & 41.858 & 24.797 (1.688$\times$) & 25.098 (1.668$\times$) & 31.037 (1.349$\times^*$) & 21.816 (1.919$\times$) \\
+$(1024,2048,768)$ & 38.821 & 19.981 (1.943$\times$) & 20.490 (1.895$\times$) & 22.630 (1.715$\times$) & 18.494 (2.099$\times$) \\
+$(1024,4096,4096)$ & 340.435 & 81.854 (4.159$\times$) & 81.870 (4.158$\times$) & 90.798 (3.749$\times^*$) & 78.648 (4.329$\times$) \\
+$(2048,8192,8192)$ & 2369.638 & 431.670 (5.489$\times^*$) & 437.862 (5.412$\times$) & 448.922 (5.279$\times^*$) & 412.264 (5.748$\times$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Layerwise sensitivity profiling (\code{C6-03}) revealed extreme concentration: \code{blocks.0} alone accounts for $\mathbf{50.96\%}$ of uniform W4A4 error at \code{50m} (Gini $0.557$) and $\mathbf{36.65\%}$ at \code{120m}. Retaining only the top 12 validation-ranked layers (20\%) in BF16---optionally paired with shared gate/up Kronecker-Hadamard or butterfly mixing---cut W4A4 $\Delta\mathrm{NLL}$ by $\mathbf{55.4\%}$ at \code{50m} while staying $1.0402\times$ faster than \code{torch.compile} BF16, and by $\mathbf{47.8\text{--}57.0\%}$ at \code{120m} while staying $1.0192$--$1.1903\times$ faster (Table~\ref{tab:c6_03} and Figure~\ref{fig:pareto}b).
+
+\begin{table}[t]
+\centering
+\caption{Strict end-to-end Pareto frontier points on RTX~5080 (\code{C6-03}, \code{results/cycle6\_c6\_03\_selective\_mixed\_precision.json}).}
+\label{tab:c6_03}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Model & Method / Schedule & BF16 Layers & Test NLL & Test $\Delta\mathrm{NLL}$ & Latency (ms) & vs.\ \code{bf16\_compiled} \\
+\midrule
+\code{50m} & \code{had\_b16\_gptq\_static@uniform} & 0 / 60 & 5.39415 & $+0.01206$ & 10.396 & 1.1275$\times$ \\
+\code{50m} & \code{had\_b16\_gptq\_static@top\_4\_val} & 4 / 60 & 5.38904 & $+0.00695$ & 10.664 & 1.0991$\times$ \\
+\code{50m} & \code{had\_b16\_gptq\_static@top\_6\_val} & 6 / 60 & 5.38845 & $+0.00636$ & 10.809 & 1.0844$\times$ \\
+\code{50m} & \code{had\_b16\_gptq\_static@top\_12\_val} & 12 / 60 & 5.38747 & $+0.00538$ & 11.268 & 1.0402$\times$ \\
+\code{50m} & \code{bf16\_compiled} (reference) & 60 / 60 & 5.38205 & $-0.00003$ & 11.721 & 1.0000$\times$ \\
+\midrule
+\code{120m} & \code{had\_b16\_gptq\_static@uniform} & 0 / 60 & 4.64100 & $+0.01664$ & 8.086 & 1.3360$\times$ \\
+\code{120m} & \code{had\_b16\_gptq\_static@top\_4\_val} & 4 / 60 & 4.63568 & $+0.01132$ & 8.390 & 1.2876$\times$ \\
+\code{120m} & \code{had\_b16\_gptq\_static@top\_12\_val} & 12 / 60 & 4.63305 & $+0.00869$ & 9.076 & 1.1903$\times$ \\
+\code{120m} & \code{shared\_kron\_had\_full\_gptq@top\_12\_val} & 12 / 60 & 4.63195 & $+0.00759$ & 10.054 & 1.0745$\times$ \\
+\code{120m} & \code{shared\_cross\_full\_bfly\_b16\_gptq@top\_12\_val} & 12 / 60 & 4.63151 & $+0.00715$ & 10.600 & 1.0192$\times$ \\
+\code{120m} & \code{bf16\_compiled} (reference) & 60 / 60 & 4.62429 & $-0.00007$ & 10.803 & 1.0000$\times$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+In \code{C6-04 v2} (\code{feat/c6-04-rtx5080-validation}, commit \code{1c8ab9a}), replacing the BF16 retention tier with native Blackwell FP8 W8A8 achieved $1.310\times$ (\code{fp8\_rowwise\_dyn}, $7/8$ shapes), $1.486\times$ (\code{fp8\_tensor\_dyn}, $6/8$), and $1.570\times$ (\code{fp8\_tensor\_static}, $8/8$) Part~A geomean speedups vs.\ BF16, but yielded an honest negative quality-retention result: no FP8 mode met the predeclared $95\%$ BF16-retention bar (best mode \code{fp8\_rowwise\_dyn}: $87.79\%$ val / $89.40\%$ test at \code{50m}, $88.29\%$ val at \code{120m}). Final \code{C6-04 v3} staging-isolation checks are closing out Cycle~6 on \code{origin/exp/c6-04-remediate-v3}.
+
+% ==============================================================================
+\section{Scope Caveats, Artifact Provenance, and Conclusion}
+\label{sec:provenance}
+% ==============================================================================
+
+\paragraph{Explicit Caveats:} (1) Several LM ablation tracks (\code{C4-01a}, \code{C5-03}, \code{C6-01}, \code{C6-03}, \code{C6-04 v2}) use $n=3$ seeds ($\mathrm{df}=2$, exact sign-flip $p \ge 0.25$); (2) Proposition~\ref{prop:sm120} is empirically certified specifically for NVIDIA GeForce RTX~5080 (\code{sm\_120}) \code{m16n8k16} FP16/BF16 instructions; and (3) M5 Max \code{C3-04} runs occurred with a closed clamshell lid (open-lid $4096^2$ replication and FP32 Metal acceleration remain pending).
+
+\begin{table}[t]
+\centering
+\caption{Cryptographic SHA-256 prefixes (16 hex chars) of canonical Cycle 3--6 result artifacts on \code{origin/main} (\code{81ae062}).}
+\label{tab:sha}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+Track & Canonical Artifact Path & SHA-256 Prefix \\
+\midrule
+\code{C3-03} & \code{results/cycle3\_c3\_03\_cuda\_graph\_bench.json} & \code{ba20c418a2876a23} \\
+\code{C3-04} & \code{results/m5\_max\_ab\_ss3\_cycle3.json} / \code{m5\_max\_tall\_cycle4.json} & \code{040224cb88056adc} / \code{a260303cf9a22ba1} \\
+\code{C4-01a} / \code{C4-02} / \code{C4-03} & \code{results/cycle4\_c4\_\{01a\_120m\_summary,02\_nvfp4\_e2e,03\_summary\}.json} & \code{22bebb7e} / \code{5889cb67} / \code{ad7100c1} \\
+\code{C5-01} / \code{C5-02} / \code{C5-03} & \code{results/cycle5\_c5\_\{01\_syrk\_and\_mma,02\_isoloss\_ptq\_mitigation,03\_nvfp4\_120m\_fusion\}.json} & \code{52821ce6} / \code{98ca25e6} / \code{e0e435ef} \\
+\code{C6-01} / \code{C6-02} / \code{C6-03} & \code{results/cycle6\_c6\_\{01\_wide\_rotated\_qat,02\_nvfp4\_small\_shape\_fusion,03\_selective\_mixed\_precision\}.json} & \code{c490a415} / \code{eefdda21} / \code{d40bd895} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Conclusion:} Pairing register-minimal symmetric kernels with exact hardware arithmetic verification and selective mixed-precision retention resolves both sides of the Muon-on-Blackwell systems stack: up to $2.70\times$ faster polar orthogonalization with bit-exact long-$K$ stability, and up to $1.19\times$ faster-than-compiled-BF16 NVFP4 inference that eliminates half of W4A4 quantization error without the $2.2$--$4.3\times$ cost of rotated QAT.
+
+\begin{thebibliography}{9}
+
+\bibitem{jordan2024muon}
+K.~Jordan, Y.~Jin, V.~Boza, J.~You, F.~Cesista, L.~Newhouse, and J.~Bernstein.
+\newblock Muon: An optimizer for hidden layers in neural networks, 2024.
+
+\bibitem{amsel2025polarexpress}
+N.~Amsel, D.~Persson, C.~Musco, and R.~M.~Gower.
+\newblock The Polar Express: Optimal matrix sign methods and their application to the Muon algorithm.
+\newblock \emph{arXiv:2505.16932}, 2025.
+
+\bibitem{penedo2024fineweb}
+G.~Penedo, H.~Kydl\'{\i}\v{c}ek, L.~B.~Allal, A.~Lozhkov, M.~Mitchell, C.~Raffel, L.~von~Werra, and T.~Wolf.
+\newblock The FineWeb datasets: Decanting the web for the finest text data at scale.
+\newblock \emph{arXiv:2406.17557}, 2024.
+
+\bibitem{frantar2023gptq}
+E.~Frantar, S.~Ashkboos, T.~Hoefler, and D.~Alistarh.
+\newblock GPTQ: Accurate post-training quantization for generative pre-trained transformers.
+\newblock In \emph{ICLR}, 2023.
+
+\end{thebibliography}
+
+\end{document}
