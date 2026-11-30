@@ -1,0 +1,78 @@
+=== SUITE 1: UNCONDITIONAL DSP_beta TAIL & TRANSFER (SEMISTABLE ANNULAR TRUNCATION) ===
+  (a) Exact boundary sweep at m = 2*beta + 1 (kappa=4, eps=0.02):
+  beta |    m |  log10 B(k=1) | log10 B(k=b-1) |  log10 Sum B | worst k |  log2 K_max
+  --------------------------------------------------------------------------------
+    29 |   59 |         -0.03 |           1.03 |         3.73 |      25 |      -431.1
+    41 |   83 |         -3.20 |          -1.30 |        -1.19 |      40 |      -314.0
+    42 |   85 |         -3.50 |          -1.53 |        -1.46 |      41 |      -291.1
+    48 |   97 |         -5.42 |          -3.00 |        -3.00 |      47 |      -107.1
+    50 |  101 |         -6.09 |          -3.53 |        -3.53 |      49 |       -27.1
+    52 |  105 |         -6.78 |          -4.07 |        -4.07 |      51 |        10.4
+    55 |  111 |         -7.85 |          -4.92 |        -4.91 |      54 |        13.9
+    60 |  121 |         -9.72 |          -6.40 |        -6.40 |      59 |        20.1
+   100 |  201 |        -27.38 |         -20.95 |       -20.95 |      99 |        78.5
+   170 |  341 |        -66.24 |         -54.17 |       -54.17 |     169 |       207.2
+   400 |  801 |       -230.35 |        -199.38 |      -199.38 |     399 |       751.8
+  => FALSIFIED beta>=29: at (m=59, beta=29), B(k=28) = 10^1.03 >> 1!
+  => EXACT THRESHOLDS: beta_0(Sum B<=0.01) = 45 (sup log10=-2.23); beta_1(K_max>=2^(0.0818*b)) = 51!
+
+  (b) Cryptographic ML-KEM / ML-DSA dimensions (kappa=4, eps=0.02):
+       (m, beta) |  log10 B(k=1) | log10 B(k=b-1) |  log10 Sum B |  log2 K_max
+  --------------------------------------------------------------------------
+       (801,400) |       -230.35 |        -199.38 |      -199.38 |       751.8
+      (1000,400) |       -356.20 |        -322.62 |      -322.62 |      1170.9
+      (1251,625) |       -420.57 |        -370.92 |      -370.92 |      1383.4
+      (1741,870) |       -647.97 |        -577.91 |      -577.91 |      2138.6
+      (2048,400) |      -1033.66 |        -995.77 |      -995.77 |      3427.0
+  => Exact interior check (m=1000, beta=400, k=200): log10(B) = -37057.3 (super-exponentially tiny!)
+  => Lemma 1.2 HNF q-binomial Euler identity check (m=7, beta=3, 15 primes): |LHS - RHS| = 1.11e-16 [EXACT!]
+
+=== SUITE 2: SHARPENED DETERMINISTIC CANTELLI-FOURIER LOCALIZATION (THEOREMS 2A', 2B', 2C) ===
+  Case      |  Exact FP | Old Thm 2B | New Thm 2B' | Thm 2C(Linf) | Gain 2B'/2B | Gap(2C)
+  --------------------------------------------------------------------------------------
+  5A_R35    | 8.740e-04 |  4.414e-06 |   2.131e-04 |    2.902e-04 |      48.29x |   1.59b
+  5A_R60    | 8.740e-04 |  1.878e-05 |   1.489e-04 |    2.426e-04 |       7.93x |   1.85b
+  5B_R45    | 9.974e-03 |  9.685e-05 |   1.034e-03 |    1.902e-03 |      10.67x |   2.39b
+  5B_R140   | 2.239e-03 |  1.555e-04 |   2.113e-04 |    5.487e-04 |       1.36x |   2.03b
+  5C_R80    | 3.114e-02 |  2.524e-03 |   7.115e-03 |    1.109e-02 |       2.82x |   1.49b
+
+  Proposition 2.1 (Skewed-Lattice Impossibility): exact u_0 = 1.895494, u_0/pi = 0.603355
+    eps=0.01   (M= 1000): exact FP(1/2)=6.028000e-04, FP*(R/eps)=0.602800 (theory 0.603355)
+    eps=0.002  (M= 5000): exact FP(1/2)=1.206400e-04, FP*(R/eps)=0.603200 (theory 0.603355)
+    eps=0.0005 (M=20000): exact FP(1/2)=3.016000e-05, FP*(R/eps)=0.603200 (theory 0.603355)
+
+  Polar-Coordinate Second-Moment Check (Problem 3 fix: ratio -> 1/sqrt(1-u^2) = 1.461022, NO 1/beta!):
+    beta= 40: E[Phi(U*rho)^2]/Phi(U)^2 = 1.370013  (theory 1/s* = 1.461022)
+    beta=100: E[Phi(U*rho)^2]/Phi(U)^2 = 1.418457  (theory 1/s* = 1.461022)
+    beta=200: E[Phi(U*rho)^2]/Phi(U)^2 = 1.438351  (theory 1/s* = 1.461022)
+    beta=400: E[Phi(U*rho)^2]/Phi(U)^2 = 1.449265  (theory 1/s* = 1.461022)
+
+=== SUITE 3: 3-PHASE DIAGRAM & TYPICAL-LATTICE ESS COLLAPSE OF D_{Lambda\{0}, s_w} ===
+  BDGL-matched Gaussian width:  s_w = sqrt(4/(3e)) = 0.700361
+  Exact 3-Phase boundaries:     Phase I <= 0.707107 < Phase II < 0.857764 <= Phase III
+  Shannon-vs-Renyi2 excess:     0.5*log2(e/2) - 0.5*log2(4/3) = +0.013829 bits/dim (L2 diverges!)
+  Haar L2-divergence window:    lambda_1/gh in (0.73791, 0.89770)
+  Pointwise ESS threshold:      lambda_1/gh < t_ESS = 0.974555
+  Typical-lattice ESS collapse: log2(N_eff)/beta = +0.054364 << BDGL V_R = +0.207519!
+  Numerator variance check:     2*h(t_*) = -0.856159; v(0.95) = -0.831031 (DIVERGES!), v(0.99) = -0.857444 (conv; c_crit=0.9882)
+
+=== SUITE 4: HARDY-LITTLEWOOD UNIVERSAL FLOOR, CORNISH-FISHER & ML-DSA PLATYKURTIC GAP ===
+  (a) Exact Cornish-Fisher Pre-factor Verification: Ratio -> exp(-(z^2 + 2) / 6):
+   gamma |  z=Phi^-1 |  beta=100 |  beta=400 | beta=1000 | beta=4000 |   b=16000 | Exact Limit
+  -----------------------------------------------------------------------------------------
+    0.01 |   -2.3263 |   0.26202 |   0.27663 |   0.28188 |   0.28634 |   0.28855 |     0.29074
+    0.50 |   -0.0000 |   0.71483 |   0.71610 |   0.71636 |   0.71649 |   0.71652 |     0.71653
+    0.99 |    2.3263 |   0.31717 |   0.30428 |   0.29937 |   0.29509 |   0.29292 |     0.29074
+
+  (b) Doubled Unconditional DSP_beta Exponent: log2(alpha_G) = -0.163550 => Pr >= 1 - 2^(-0.081775*beta + O(sqrt(beta)))
+
+  (c) Exact Finite-q Platykurtic Shannon-Entropy Gap (Full-Rank q-ary Active Coords):
+  Distribution (Standard)      |  Var(e) | H1 (bits) |   Gauss H | Delta H1/c |  m_act=512
+  --------------------------------------------------------------------------------------
+  CBD_2 (ML-KEM-768/1024)      |  1.0000 |  2.030639 |  2.047096 |  -0.016457 |      -8.4b
+  CBD_3 (ML-KEM-512)           |  1.5000 |  2.333362 |  2.339577 |  -0.006215 |      -3.2b
+  Unif[-2,2] (ML-DSA-44/87)    |  2.0000 |  2.321928 |  2.547096 |  -0.225167 |    -115.3b
+  Unif[-4,4] (ML-DSA-65)       |  6.6667 |  3.169925 |  3.415578 |  -0.245653 |    -125.8b
+  Continuous Unif[-a,a]        |   a^2/3 |  log2(2a) |   Gauss H |  -0.254614 |    -130.4b
+
+ALL SUITE 1-4 ASSERTIONS PASSED 100%!

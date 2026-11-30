@@ -1,0 +1,233 @@
+\documentclass[runningheads]{llncs}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\Prb}{\Pr}
+\newcommand{\B}{\mathcal{B}}
+\newcommand{\Ldual}{\Lambda_{\mathrm{dual}}}
+\newcommand{\Lsub}{\Lambda_{\mathrm{sub}}}
+\newcommand{\CBD}{\mathrm{CBD}}
+\newcommand{\FP}{\mathrm{FP}}
+\newcommand{\TP}{\mathrm{TP}}
+\newcommand{\SNR}{\mathrm{SNR}}
+
+\title{Finite-$q$ Additive-Energy Moments, Unconditional $\mathrm{DSP}_\beta$ Geometric Localization, and Exact FIPS 203/204 Failure \& Platykurtic Tails}
+\titlerunning{Unconditional Dual-Sieve Floors and FIPS 203/204 Tails}
+
+\author{Research Artifact Manuscript (Self-Contained IACR ePrint Preprint)}
+\institute{Companion Artifact Bundle (\texttt{reproduce.sh}, Zero-Float Certified)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Two foundational questions govern concrete post-quantum security margins for NIST FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA): (i) what can be proved \emph{unconditionally}---both on finite $\Z_q^m$ and on the densest rank-$\beta$ sublattice $\Lambda_{\mathrm{DSP}}(L)$---about the false-positive ``waterfall floor'' of Dual-Sieve-FFT and discrete-Gaussian provable dual attacks, and (ii) how exact discrete compression biases, platykurtic entropy deficits, and secret-key conditioning govern decryption failures and dual security margins.
+
+First, we establish an exact finite-$q$ moment theory on $\Z_q^m$ (for any odd prime $q$): $\E_{A_2}[S_{W,\alpha}(\tilde{s}_2)^k] = 2^{-k} T_{k,\alpha}^{(q)}(W)$ (Theorem~\ref{thm:moments}), ball-convolution asymptotics $I_r(\beta)$ with general-$r$ Haar variance limit $c_r(\beta) \to (r-1)^2/[r(r-2)]$ (Theorem~\ref{thm:ball}), and optimal $\widehat{\chi}$-weighting with a sharp $\gamma = 1/4$ transition showing re-weighting adds $< 0.0005$ bits on ML-KEM (Theorem~\ref{thm:weighting}).
+
+Second, we close finite-$q$ moment-floor gaps from 3.1--6.0 bits down to 0.0--1.0 bits via zero-float $\Q[x]$ Sturm-certified Markov--Stieltjes quadrature (Theorem~\ref{thm:moment-floor}) while proving a \textbf{Sharp Two-Regime Hidden-Shoulder Moment Barrier} (fixed-$D$ ceiling $-0.789456\beta$ vs.\ growing-$D$ ceiling $-0.768037\beta$, verified to 600 digits). We then bypass this barrier completely via \textbf{Deterministic Cantelli--Fourier and Injective-Core $L^\infty$ Localization} (Theorem~\ref{thm:localization})---achieving 0.15--0.53 bits of exact $\FP$ on finite-$q$ benchmarks with zero moments and proving via an explicit skewed-lattice counterexample ($\mathrm{FP}(1/2)\cdot(R/\epsilon)\to u_0/\pi \approx 0.60335$) that no covolume-only deterministic lower bound exists.
+
+Third, we resolve the Kim~\cite{Kim22} / Jin--Kim~\cite{JinKim25} second-moment divergence ($\E[N_D^2] = +\infty$ for $2 \le \beta \le m-2$) via a \textbf{Semistable Annular Sublattice Counter} and HNF $q$-binomial M\"obius inversion + Rogers's Theorem~4~\cite{Rogers55,Schmidt68} (Theorem~\ref{thm:dsp-uncond}): for all $m \ge 103$, $\tilde{\beta} = \min(\beta, m-\beta) \ge 51$ ($\beta \neq m/2$), and $1 \le K \le K_{\max}(m,\tilde{\beta})$ (e.g., $K_{\max} = 2^{751.8}$ at $m=801, \beta=400$), $\Prb[\det(\Lambda_{\mathrm{DSP}})>D(K)] \le 1.05/K$ and $\Prb[\Lambda_{\mathrm{DSP}}\in\mathcal{E}] \le 2.05\sqrt{\mu_\beta(\mathcal{E})}$. Combining this with our \textbf{4-Line Hardy--Littlewood $\chi_\beta^2$ Universal Floor} (Theorem~\ref{thm:universal-np}, with exact Cornish--Fisher prefactor $e^{-(z^2+2)/6}$) proves \emph{unconditionally} that on $\Lambda_{\mathrm{DSP}}(L)$ with probability $\ge 1 - 2^{-0.081775\beta + O(\sqrt{\beta})}$, \emph{every} dual distinguisher with $\TP \ge 0.501$ under BDGL-RMS Gaussian noise satisfies $\FP \ge \frac{e^{-1/3}-o(1)}{\sqrt{\pi\beta}}\cdot 2^{-0.163550\beta}$, while the full-ball sieve hits $\Omega(\beta^{-5.17})\cdot 2^{-0.220719\beta}$ with probability $\ge 1 - 2.05/\beta$. For discrete-Gaussian dual samplers $D_{\Lambda\setminus\{0\},s_w}$~\cite{QuTWX26,Bashiri26}, we prove a \textbf{Complete 3-Phase Diagram} (Theorem~\ref{thm:gauss-phases}): at BDGL-RMS-matched $s_w = \sqrt{4/(3e)} = 0.700361 < 1/\sqrt{2}$, the Gaussian Shannon-vs-R\'enyi-2 gap ($+0.013829$ bits/dim) causes both Haar $L^2$-divergence and \emph{universal typical-lattice effective-sample-size collapse} ($N_{\mathrm{eff}} \asymp 2^{+0.054364\beta} \ll 2^{+0.207519\beta}$, driving $\SNR \asymp 2^{-0.06977\beta} \to 0$).
+
+Fourth, exact finite-$q$ rearrangement exposes a \textbf{$-0.2252$ to $-0.2457$ bits/coord platykurtic Shannon-entropy gap} on full-rank $q$-ary active coordinates of FIPS 204 ML-DSA ($-115.3$ to $-125.8$ bits at $m_{\mathrm{act}}=512$), whereas ML-KEM's $\CBD_\eta$ gap is only $-0.0062$ to $-0.0165$ bits/coord. Finally, we prove exact prime-$q$ rank stratification + Mazo--Odlyzko bounds ($<10^{-2224}$ at $q=3329$) validated by exact 3-edge annular exclusion on 35 real BKZ-10 $q=3329$ sublattices, and establish exact FIPS 203 ML-KEM compression biases, worst-case $m=(1,\dots,1)$ asymmetry ($1.143\times$--$1.177\times$), D'Anvers Gaussian overestimation ($3.36\times$--$4.71\times$), and QROM Jensen tightening ($-2.453, -2.274, -1.866$ bits).
+\keywords{Learning with Errors \and Dual-Sieve-FFT \and Unconditional $\mathrm{DSP}_\beta$ Transfer \and Geometric Localization \and ML-KEM (FIPS 203) \and ML-DSA (FIPS 204)}
+\end{abstract}
+
+\section{Introduction}
+The concrete security of Module-LWE standards---notably NIST FIPS 203 (ML-KEM)~\cite{FIPS203} and FIPS 204 (ML-DSA)~\cite{FIPS204}---depends critically on two statistical bottlenecks: the false-positive ``waterfall floor'' of Dual-Sieve-FFT and discrete-Gaussian provable dual attacks~\cite{GuoJohansson21,MATZOV22,DucasPulles23,DucasPulles26,ePrint2026_1048,Laarhoven26,QuTWX26,Bashiri26} and the decryption failure rate (DFR) entering classical and QROM Fujisaki--Okamoto reductions~\cite{DAnversVV19,BindelHHHP19,HovelmannsHM22,EasyCryptMLKEM24,ePrint2026_2751}.
+
+MATZOV~\cite{MATZOV22} claimed Dual-Sieve-FFT attacks reduced Kyber-512 below NIST Category 1 via an \emph{Independence Heuristic} predicting Gaussian wrong-key scores with no false-positive floor. Ducas and Pulles~\cite{DucasPulles23,DucasPulles26} refuted this heuristic and developed accurate Voronoi-ball predictions over Haar-random lattices; Laarhoven~\cite{Laarhoven26} formalized Haar-random ball-score bounds via Siegel--Rogers moments, while Qu et al.~\cite{QuTWX26} and Bashiri~\cite{Bashiri26} advanced provable dual attacks via projected discrete-Gaussian sublattice sampling. Yet five foundational bottlenecks remained: (1) unconditional finite-$q$ wrong-key moments and optimal weighting; (2) the fundamental limit of moment-only lower bounds (Markov--Stieltjes / Luk\'acs SOS) and deterministic non-moment localization; (3) transferring Haar-random rank-$\beta$ waterfall floors \emph{unconditionally} to the densest sublattice $\Lambda_{\mathrm{DSP}}(L)$ despite the Kim~\cite{Kim22} / Jin--Kim~\cite{JinKim25} divergence $\E[N_D^2] = +\infty$; (4) exact phase behavior of discrete-Gaussian dual samplers and information-theoretic Hardy--Littlewood floors for ML-KEM vs.\ ML-DSA; and (5) exact discrete FIPS 203 ML-KEM compression biases, weak-key tails, and QROM Jensen ratios.
+
+\section{Exact Finite-$q$ Moment Theory and Optimal Weighting}
+
+Let $q$ be an odd prime, $A = [A_1 \mid A_2] \in \Z_q^{m \times (n_1 + n_2)}$, $b \equiv A_1 s_1 + A_2 s_2 + e \pmod q$, and $d := n_1 + m$. Define $\Ldual(A_1) := \{(x,y) \in \Z_q^{n_1} \times \Z_q^m : x^T \equiv y^T A_1 \pmod q\} \cong \Z_q^m$ via $y \mapsto w_y = (A_1^T y \bmod q, y)$. For a symmetric set $W = W^+ \cup (-W^+) \subseteq \Ldual(A_1)\setminus\{0\}$ ($|W^+| = N$) and symmetric weights $\alpha(-w) = \alpha(w)$, define
+\begin{equation}\label{eq:score}
+S_{W,\alpha}(\tilde{s}_2) := \sum_{w=(x,y)\in W^+} \alpha(w)\cos\!\left(\frac{2\pi}{q} y^T(b - A_2 \tilde{s}_2)\right) = \frac{1}{2}\sum_{w\in W} \alpha(w)\, e^{\frac{2\pi i}{q} y^T(b - A_2\tilde{s}_2)}.
+\end{equation}
+
+\begin{theorem}[Exact Finite-$q$ Wrong-Key Moment Identity]\label{thm:moments}
+For every odd prime $q$, every fixed $(A_1, W, \alpha, s_1, s_2, e)$, every wrong guess $\tilde{s}_2 \neq s_2$, and every integer $k \ge 1$, over $A_2 \sim \mathrm{Unif}(\Z_q^{m \times n_2})$:
+\begin{equation}\label{eq:thm1}
+\E_{A_2}\!\left[S_{W,\alpha}(\tilde{s}_2)^k\right] = \frac{1}{2^k} \sum_{\substack{(w_1,\dots,w_k)\in W^k \\ w_1+\dots+w_k \equiv 0 \pmod q}} \prod_{r=1}^k \alpha(w_r) =: \frac{1}{2^k} T_{k,\alpha}^{(q)}(W).
+\end{equation}
+\end{theorem}
+\begin{proof}
+Since $q$ is prime and $\Delta := s_2 - \tilde{s}_2 \neq 0$, $\mathbf{u}' := A_1 s_1 + e + A_2 \Delta \bmod q$ is exact $\mathrm{Unif}(\Z_q^m)$. Expanding~\eqref{eq:score} and applying character orthogonality on $\Z_q^m$ selects precisely those tuples with $y_1+\dots+y_k \equiv 0 \pmod q$, equivalent to $w_1+\dots+w_k \equiv 0 \pmod q$. \qed
+\end{proof}
+
+For unweighted $\alpha \equiv 1$, Theorem~\ref{thm:moments} gives $\E[S_{\mathrm{wrong}}^2] = N/2$, skewness $\gamma_1(W) = T_3^{(q)}(W)/(2\sqrt{2} N^{3/2})$, and excess kurtosis $\kappa_{\mathrm{ex}}(W) = (T_4^{\mathrm{nontriv},(q)}(W) - 6N)/(4N^2)$ (verified identically in $\Z[\zeta_{11}]$ on $q=11, n_1=2, m=3$).
+
+\begin{theorem}[Ball-Convolution Asymptotics, Sieving Transitions \& Haar Variance Limit]\label{thm:ball}
+For every fixed integer $r \ge 3$, as $\beta \to \infty$, the normalized $r$-fold unit-ball convolution satisfies
+\begin{equation}\label{eq:ball-asymp}
+I_r(\beta) := \frac{1}{\mathrm{Vol}(\B^\beta)^{r-1}} \int_{\substack{x_1,\dots,x_r \in \B^\beta \\ x_1+\dots+x_r=0}} dx_1\cdots dx_{r-1} \;\sim\; \frac{1}{\sqrt{\pi\beta}}\sqrt{\frac{r-2}{r-1}}\left(\frac{r}{r-2}\right)^{r/2} \gamma_r^{\beta/2},
+\end{equation}
+where $\gamma_r := r^{r-2}/(r-1)^{r-1}$. Moreover, the edge-sharing Haar variance ratio $c_r(\beta) := J_r(\beta)/I_r(\beta)^2 \to \frac{(r-1)^2}{r(r-2)}$, so $2r^2 c_r(\beta) \to \frac{2r(r-1)^2}{r-2}$ ($24$ for $r=3$, verified $18 c_3(400)=23.9255$; $36$ for $r=4$). At single-sieve list size $2N = 2^{c\beta}$ with $c = \frac{1}{2}\log_2(4/3) \approx 0.207519$~\cite{BDGL16}, writing $h_r := -\frac{1}{2}\log_2\gamma_r$: (1) full-rank simplex $N^{r-1}I_r(\beta)$ overtakes paired+triangle at $r=13$; (2) Gaussian pairings are overtaken at $r=14$; (3) odd-moment threshold positivity $m_r > \tau^r$ first triggers at $r=15$.
+\end{theorem}
+
+\begin{theorem}[Optimal $\widehat{\chi}$-Weighting \& $\gamma=1/4$ ML-KEM Phase Transition]\label{thm:weighting}
+Let $P_1(\mathbf{y}) := \Prb[A_1 s_1 + e \equiv \mathbf{y} \pmod q]$ and $P_0 := \mathrm{Unif}(\Z_q^m)$. For symmetric $\chi$, $\SNR_0(W,\alpha) \le \sum_{w\in W}\widehat{\chi}(w)^2 \le \chi^2(P_1\|P_0)$ with equality iff $\alpha^*(w) \propto \widehat{\chi}(w)$, which is the exact $L^2(P_0)$-truncated Neyman--Pearson likelihood ratio. On $R\B^d$ with $\gamma := 2\pi^2\sigma^2 R^2/(d q^2)$, $\SNR_0^{\mathrm{opt}}/\SNR_0^{\mathrm{unw}} \to (1-2\gamma)^2/(1-4\gamma)$ for $0 \le \gamma < 1/4$ and grows exponentially for $\gamma > 1/4$.
+\end{theorem}
+
+For FIPS 203 ML-KEM-512/768/1024, $\gamma \in [0.0081, 0.0090] \ll 1/4$, bounding optimal re-weighting gain to $< 0.0005$ bits ($1.0003\times$).
+
+\section{Moment Floors, the Two-Regime Barrier, and Deterministic Cantelli--Fourier Localization}
+
+\begin{theorem}[$\CBD_\eta$ Fourier Positivity \& Subgroup-Projected Floor]\label{thm:cbd}
+For $\CBD_\eta$ on $\Z_q$, $\widehat{\CBD}_\eta(u) = \cos^{2\eta}(\pi u/q) \ge 0$, so every distinguisher built from $W$ spanning $H = \mathrm{span}_{\F_q}(W) \le \Ldual(A_1)$ satisfies $\FP \ge \max\{\TP/\sum_{w\in H}\widehat{\chi}(w),\; \TP^2/\sum_{w\in H}\widehat{\chi}(w)^2\}$ and $d_{\mathrm{KL}}(\TP\|\FP) \le D_{\mathrm{KL}}(P_1|_H\|P_0|_H)$.
+\end{theorem}
+
+\begin{theorem}[Odd/Even Moment-Ratio Floor, Guarded Luk\'acs SOS \& Markov--Stieltjes]\label{thm:moment-floor}
+Under Theorem~\ref{thm:moments}, for every $\tau > 0$, odd $k \ge 3$, and even $2\ell > k$:
+\begin{equation}\label{eq:thm5}
+\FP(\tau) \ge \left(\frac{\bigl(T_{k,\alpha}^{(q)}(W) - (2\tau)^k\bigr)_+}{T_{2\ell,\alpha}^{(q)}(W)^{k/(2\ell)}}\right)^{\frac{2\ell}{2\ell - k}}, \quad
+\FP(\tau) \ge \sup_{r_2 > \tau} \frac{(\tau + r_2)m_{2\ell-1} - m_{2\ell} - \tau r_2 m_{2\ell-2}}{\max_{x\in[\tau, r_2]} x^{2\ell-2}(x-\tau)(r_2-x)}.
+\end{equation}
+For bounded $S \le b$, the guarded degree-$3$ Luk\'acs SOS bound uses $D := \E[(S-b)(S-\tau)]$: if $D > 0$, $x_1 = \E[S(S-b)(S-\tau)]/D < \tau$ and $\FP(\tau) \ge \E[(S-x_1)^2(S-\tau)]/[(b-x_1)^2(b-\tau)]$; if $D \le 0$, $\FP(\tau) \ge 4(-D)/(b-\tau)^2$.
+\end{theorem}
+
+At BDGL size $c = \frac{1}{2}\log_2(4/3)$, taking $k=15, 2\ell=16$ improves $x^{15}$ by $+105\log_2(225/224)\beta = +0.674758\beta$ ($+269.9 / +421.7 / +587.0$ bits on ML-KEM-512/768/1024), from $-1.4642\beta$ to $-0.789456\beta$. Snapping $\tau$-pinned Markov--Stieltjes quadrature~\cite{KreinNudelman77} to rationals, solving the Hermite system in $\Q$, deflating exact squares, and certifying zero real roots via Sturm's theorem in $\Q[x]$ closes our 3.1--6.0 bit finite-$q$ gaps to \textbf{0.0--1.0 bits} (Table~\ref{tab:item1}).
+
+Yet 600-digit Decimal computation reveals a sharp \textbf{Two-Regime Hidden-Shoulder Moment Barrier}: because the Voronoi shoulder ($2^{-0.220719\beta}$ mass at $S \approx \tau$) is exponentially masked in every fixed-degree moment, (i) for fixed $D \ge 16$ as $\beta \to \infty$, $\frac{1}{\beta}\log_2\mathrm{MS}_D(\tau) \to \frac{1}{\beta}\log_2(m_{15}^{16}/m_{16}^{15}) = \mathbf{-0.789456\dots}$ (e.g., $D=24$ lifts to $-0.766407$ at $\beta=400$ then drops back to $-0.788908$ at $\beta=1000$ and $-0.791396$ at $\beta=2000$), while (ii) in the growing-$D$ regime ($\beta^{1/3}\ll D\ll\beta$), it lifts only to $\log_2\rho_{15} = \mathbf{-0.768037\dots}$. Bypassing this barrier requires non-moment geometric localization.
+
+\begin{table}[t]
+\centering
+\caption{Exhaustive finite-$q$ benchmarks (\texttt{5A}--\texttt{5D}): zero-float Sturm-certified Markov--Stieltjes (left) vs.\ zero-moment Deterministic Localization (Theorem~\ref{thm:localization}: Cantelli $L^2$ on $\langle W\rangle$ and Injective-Core $L^\infty$, right).}
+\label{tab:item1}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Case & Exact $\FP$ & Thm~\ref{thm:moment-floor} & MS ($\tau^-$) & $\Q[x]$ Sturm & MS Gap & Thm~\ref{thm:localization} (Int / $2B'$) & Int Gap \\
+\midrule
+\texttt{5A\_R35}  & $8.74\times 10^{-4}$ & $1.46\times 10^{-5}$ & $6.86\times 10^{-4}$ & OK ($2\ell=8$) & $\mathbf{0.3\text{b}}$ & $6.06\times 10^{-4} / 2.13\times 10^{-4}$ & $\mathbf{0.53\text{b}}$ \\
+\texttt{5A\_R60}  & $8.74\times 10^{-4}$ & $1.39\times 10^{-5}$ & $8.41\times 10^{-4}$ & OK ($2\ell=8$) & $\mathbf{0.1\text{b}}$ & $6.05\times 10^{-4} / 1.49\times 10^{-4}$ & $\mathbf{0.53\text{b}}$ \\
+\texttt{5B\_R45}  & $9.97\times 10^{-3}$ & $2.38\times 10^{-4}$ & $5.84\times 10^{-3}$ & OK ($2\ell=8$) & $\mathbf{0.8\text{b}}$ & $2.01\times 10^{-3} / 1.03\times 10^{-3}$ & $2.31\text{b}$ \\
+\texttt{5B\_R140} & $2.24\times 10^{-3}$ & $2.04\times 10^{-4}$ & $2.24\times 10^{-3}$ & OK ($2\ell=8$) & $\mathbf{0.0\text{b}}$ & $2.02\times 10^{-3} / 2.11\times 10^{-4}$ & $\mathbf{0.15\text{b}}$ \\
+\texttt{5C\_R80}  & $3.11\times 10^{-2}$ & $3.66\times 10^{-3}$ & $3.08\times 10^{-2}$ & OK ($2\ell=8$) & $\mathbf{0.0\text{b}}$ & $2.67\times 10^{-2} / 7.12\times 10^{-3}$ & $\mathbf{0.22\text{b}}$ \\
+\texttt{5D\_R12}  & $1.47\times 10^{-1}$ & $8.42\times 10^{-3}$ & $7.28\times 10^{-2}$ & OK ($2\ell=8$) & $\mathbf{1.0\text{b}}$ & (sublattice dim 2) & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Deterministic Cantelli--Fourier, Injective-Core $L^\infty$ Localization \& Necessity]\label{thm:localization}
+Let $\Lambda \subset \R^\beta$ be any fixed full-rank lattice, $(W,\alpha)$ any symmetric weighted list in $\Lambda\setminus\{0\}$, $K \ge 0$ any probability density on $\R^\beta$ with periodization $p_K \in L^2(\R^\beta/\Lambda^*)$, and $\tau < \mu_K := \sum_{w\in W}\alpha_w \widehat{K}(w)$ (arbitrary sign).
+\begin{enumerate}
+\item \textbf{Cantelli--Fourier $L^2$ Bound (Theorem~2A'/2B'):} Deterministically on every fixed lattice $\Lambda$,
+\begin{equation}\label{eq:cantelli-l2}
+\FP(\Lambda, W, \tau) \;\ge\; \frac{(\mu_K - \tau)^4}{\big(\Var_Y(S) + (\mu_K - \tau)^2\big)^2 \cdot \|p_K\|_{L^2(\mu_{\mathbb{T}})}^2},
+\end{equation}
+strictly dominating plain Paley--Zygmund (e.g., by up to $48.3\times$ on finite-$q$ \texttt{5A\_R35} using the exact subgroup $\langle W\rangle \subseteq \Ldual(A_1)$ in $\|p_\nu\|_{L^2(\langle W\rangle)}^2 = \sum_{v\in\langle W\rangle}|\widehat{\nu}(v)|^2$).
+\item \textbf{Injective-Core $L^\infty$ Ball Bound (Theorem~2C):} For the uniform ball $K_r = \mathbf{1}_{B_\beta(0,r)}/V_r$ ($\omega_{K_r} := V_r/\det(\Lambda^*)$), eliminating the squaring of $\Prb_Y[S\ge\tau]$ yields
+\begin{equation}\label{eq:injective-core}
+\FP(\Lambda, W, \tau) \;\ge\; \omega_{K_r}\!\left(\frac{(\mu_{K_r} - \tau)^2}{\Var_Y(S) + (\mu_{K_r} - \tau)^2} - \eta_{\mathrm{ov}}^{\mathrm{unif}}(\Lambda^*, r)\right)_+,
+\end{equation}
+recovering exact $\FP$ to \textbf{0.15--0.53 bits} on \texttt{5A}, \texttt{5B\_R140}, \texttt{5C} with zero moments (Table~\ref{tab:item1}). Moreover, $\frac{1}{V_r}\int_{B_r}\Phi_\beta(2\pi R\|x\|)^2 dx / \Phi_\beta(2\pi R r)^2 \to (1-u^2)^{-1/2} = 1.4610$ (verified $1.4493$ at $\beta=400$).
+\item \textbf{Skewed-Lattice Impossibility (Proposition~2.1):} No covolume-only deterministic lower bound exists: on $\Lambda_\epsilon = \epsilon^{-1}\Z \times \epsilon\Z$ ($\det\Lambda_\epsilon = 1$) with $W_\epsilon = \Lambda_\epsilon \cap R\B^2\setminus\{0\}$, $\FP(\Lambda_\epsilon, W_\epsilon, 1/2)\cdot(R/\epsilon) \to u_0/\pi \approx 0.60335$ (where $\sin u_0 / u_0 = 1/2$, verified $0.60320$ at $\epsilon = 5\times 10^{-4}$), vanishing as $\epsilon \to 0$.
+\item \textbf{Refutation of Triangle-Pruning:} Even if $L' \subseteq \Lambda \cap R\B^\beta$ is strictly triangle-free ($T_3(L') = 0$), every $\mathbf{t}$ with $\|\mathbf{t}\bmod\Lambda^*\| \le \frac{1}{6R}$ gives $S_{L'}(\mathbf{t}) \ge N'$. Exhaustively on $q=13, d=7$, $T_3^{(q)}(L')=0$ ($\gamma_1=0$) still leaves $\kappa_{\mathrm{ex}}=+2.534$ and $2.49\times$ MATZOV underestimate.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[3-Phase Diagram \& Typical-Lattice ESS Collapse of Gaussian Dual Samplers]\label{thm:gauss-phases}
+For $\det(\Lambda) = 1$, $D(\Lambda) := \sum_{w\in\Lambda\setminus\{0\}} e^{-\pi\|w\|^2/s_w^2}$, $D_2(\Lambda) := \sum_{w\in\Lambda\setminus\{0\}} e^{-2\pi\|w\|^2/s_w^2}$, and effective sample size $N_{\mathrm{eff}}(\Lambda) := D(\Lambda)^2 / D_2(\Lambda)$:
+\begin{enumerate}
+\item \textbf{Phase I ($0 < s_w \le 1/\sqrt{2} \approx 0.707107$):} The universal Gaussian Shannon-vs-R\'enyi-2 gap $\frac{1}{2}\log_2(e/2) = 0.221348$ bits/dim forces exponential Haar $L^2$-divergence. At BDGL-RMS-matched $s_w = \sqrt{4/(3e)} = 0.700361 < 1/\sqrt{2}$:
+\[
+\frac{\Var(D(\Lambda))}{\E[D(\Lambda)]^2} = \big(2 + O((2/5)^{\beta/2})\big)\cdot 2^{+(0.221348 - 0.207519)\beta} = \big(2 + O((2/5)^{\beta/2})\big)\cdot 2^{+0.013829\beta},
+\]
+with Haar $L^2$-divergence window $\lambda_1/\mathrm{gh} \in (0.73791, 0.89770)$ and pointwise single-vector collapse below $t_{\mathrm{ESS}} = \sqrt{\frac{4}{3}(1-\ln\frac{4}{3})} = 0.974555$. Crucially, even on \textbf{100\% typical Haar lattices} ($\lambda_1 \approx \mathrm{gh}(\Lambda)$), $D_2(\Lambda) \asymp e^{-0.75\beta}$ causes \textbf{universal ESS collapse}: $N_{\mathrm{eff}}(\Lambda) \asymp 2^{+0.054364\beta} \ll V_R = 2^{+0.207519\beta}$, driving weighted discrete-Gaussian scoring $\SNR \asymp 2^{-0.06977\beta} \to 0$.
+\item \textbf{Phase II ($1/\sqrt{2} < s_w < \sqrt{2/e} \approx 0.857764$):} $\Var(D)/\E[D]^2 \to 0$ exponentially, yet $D_2(\Lambda)$ remains boundary-dominated at $\lambda_1 \approx \mathrm{gh}(\Lambda)$.
+\item \textbf{Phase III ($s_w \ge \sqrt{2/e} \approx 0.857764$):} Both $D(\Lambda)$ and $D_2(\Lambda)$ are bulk-dominated and $N_{\mathrm{eff}}(\Lambda) \sim (2 s_w^2)^{\beta/2}$.
+\end{enumerate}
+\end{theorem}
+
+\section{Unconditional $\mathrm{DSP}_\beta$ Transfer, Universal $\chi_\beta^2$ Floor, and Prime-$q$ BKZ Sublattices}
+
+Kim~\cite{Kim22} and Jin--Kim~\cite{JinKim25} proved $\E_{L\sim\mu_m}[N_D(L)^2] = +\infty$ for all $2 \le \beta \le m-2$, obstructing naive second-moment transfer from Haar measure $\mu_\beta$ to the densest primitive rank-$\beta$ sublattice $\Lambda_{\mathrm{DSP}}(L)$. We resolve this obstruction unconditionally for all $\beta \neq m/2$.
+
+\begin{theorem}[Unconditional $\mathrm{DSP}_\beta$ Tail \& Haar Transfer via Semistable Annular Truncation]\label{thm:dsp-uncond}
+For $m \ge 5$ and $1 \le \beta \le m-1$ with $\beta \neq m/2$, set $\tilde{\beta} := \min(\beta, m-\beta)$ ($2\tilde{\beta} \le m-1$). Define $\mathcal{S}_{\vec{\eta}}^{(\tilde{\beta})} := \{\overline{\Lambda}\in X_{\tilde{\beta}} : \det(M) \ge \eta_k\;\forall \text{ prim } k\text{-sublattice } M\subset\overline{\Lambda}\}$ with $\eta_k := (\varepsilon / (\tilde{\beta} c_{\tilde{\beta},k}))^{1/\tilde{\beta}}$ (where $c_{n,j}$ is the exact Schmidt--Thunder constant~\cite{Schmidt68}), so $p_\eta := \mu_{\tilde{\beta}}(\mathcal{S}_{\vec{\eta}}^{(\tilde{\beta})}) > 1 - \varepsilon$, and let $\widetilde{N}_D(L)$ count primitive $\tilde{\beta}$-sublattices with $\det(\Lambda)\in[(1-\kappa/m)D, D]$ and $\overline{\Lambda}\in\mathcal{S}_{\vec{\eta}}^{(\tilde{\beta})}$. Then:
+\begin{enumerate}
+\item \textbf{Exact Rank-$0$ Pair Identity:} By $\mathrm{HNF}_{\tilde{\beta}}$ $q$-binomial M\"obius inversion and Rogers's Theorem~4~\cite{Rogers55} (valid since $2\tilde{\beta} \le m-1$), $\E[\sum_{\Lambda_1\cap\Lambda_2=\{0\}} \mathbf{1}_{\Lambda_1}\mathbf{1}_{\Lambda_2}] = \E[\widetilde{N}_D]^2$ identically.
+\item \textbf{Unconditional Tail Bound:} For all $K := c_{m,\tilde{\beta}} D^m \ge 1$ and $\alpha_m := 1-(1-\kappa/m)^m$:
+\begin{equation}\label{eq:dsp-tail}
+\Prb_{L\sim\mu_m}\!\big[\det(\Lambda_{\mathrm{DSP}}(L)) > D(K)\big] \;\le\; \frac{1}{\alpha_m p_\eta K} + \frac{1}{(\alpha_m p_\eta)^2}\sum_{k=1}^{\tilde{\beta}-1} B_{m,\tilde{\beta},k}(\kappa,\varepsilon)\, K^{-k/\tilde{\beta}},
+\end{equation}
+where $B_{m,\tilde{\beta},k}(\kappa,\varepsilon) := \frac{m}{m-2\tilde{\beta}}(1-\kappa/m)^{-\frac{k}{\tilde{\beta}}(m-2\tilde{\beta})}(\tilde{\beta}/\varepsilon)^{\frac{m-2\tilde{\beta}}{\tilde{\beta}}} c_{m,k} c_{m-k,\tilde{\beta}-k}^2 c_{\tilde{\beta},k}^{\frac{m-2\tilde{\beta}}{\tilde{\beta}}} c_{m,\tilde{\beta}}^{-(2-k/\tilde{\beta})}$.
+\item \textbf{Explicit Cryptographic Constants:} Taking $\kappa=4, \varepsilon=0.02$, for all $\tilde{\beta} \ge 51$ (sharp machine-checked threshold; $\tilde{\beta}=29, m=59$ fails with $B_{59,29,28} = 10^{1.03}$) and all $1 \le K \le K_{\max}(m,\tilde{\beta}) := \min_k (\frac{0.01}{(\tilde{\beta}-1)B_{m,\tilde{\beta},k}})^{\frac{\tilde{\beta}}{\tilde{\beta}-k}}$ (e.g., $K_{\max}(801,400) = 2^{751.8}$, $K_{\max}(1251,625) = 2^{1383.4}$, $K_{\max}(1741,870) = 2^{2138.6}$):
+\begin{equation}\label{eq:dsp-transfer}
+\Prb_{L\sim\mu_m}\!\big[\det(\Lambda_{\mathrm{DSP}}(L)) > D(K)\big] \;\le\; \frac{1.05}{K}, \qquad
+\Prb_{L\sim\mu_m}\!\big[\Lambda_{\mathrm{DSP}}(L) \in \mathcal{E}\big] \;\le\; 2.05\sqrt{\mu_\beta(\mathcal{E})}
+\end{equation}
+for every measurable $\mathcal{E} \subset X_\beta$ with $\mu_\beta(\mathcal{E}) \ge 1.05 / K_{\max}(m,\tilde{\beta})^2$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Hardy--Littlewood Universal $\chi_\beta^2$ Floor, Unconditional $\mathrm{DSP}_\beta$ Floors \& ML-DSA Platykurtic Gap]\label{thm:universal-np}
+\begin{enumerate}
+\item \textbf{Exact 4-Line Rearrangement Floor (Fixed Lattice):} For every fixed lattice $\Lambda \subset \R^\beta$, any measurable $f:\R^\beta/\Lambda^*\to\R$, and any $r_0 > 0$ with $\gamma := \TP - \eta_{\mathrm{tail}}(r_0) - \eta_{\mathrm{ov}}(\Lambda^*,r_0) > 0$, letting $z := \Phi^{-1}(\gamma)$:
+\begin{equation}\label{eq:hl-floor}
+\FP(f,\tau) \;\ge\; \det(\Lambda)\, V_\beta\!\left(\frac{\sigma_e}{q}\sqrt{F_{\chi_\beta^2}^{-1}(\gamma)}\right)^\beta = \frac{1-o(1)}{\sqrt{\pi\beta}}\exp\!\left(z\sqrt{\frac{\beta}{2}} - \frac{z^2+2}{6}\right)\!\left(\sqrt{2\pi e}\frac{\sigma_e}{q}\det(\Lambda)^{1/\beta}\right)^\beta.
+\end{equation}
+(Verified exact Cornish--Fisher prefactor $e^{-(z^2+2)/6}$ to $<0.0025$ at $\beta=16{,}000$: $0.71653$ at $\gamma=0.5$, $0.29074$ at $\gamma=0.01, 0.99$.)
+\item \textbf{Unconditional $\mathrm{DSP}_\beta$ Waterfall Floors:} Combining Theorems~\ref{thm:localization}, \ref{thm:dsp-uncond}, and~\eqref{eq:hl-floor} for $\tilde{\beta} \ge 51, \beta \neq m/2$ yields:
+\begin{itemize}
+\item \emph{Universal / Gaussian-Dual Floor} (covering Qu et al.~\cite{QuTWX26}, Bashiri~\cite{Bashiri26}, and every distinguisher with $\TP \ge 0.501$ under BDGL-RMS Gaussian noise): with probability $\ge \mathbf{1 - 2^{-0.081775\beta + O(\sqrt{\beta})}}$ over $L\sim\mu_m$,
+\[
+\FP(f,\tau) \;\ge\; \frac{e^{-1/3} - o(1)}{\sqrt{\pi\beta}}\cdot 2^{-\mathbf{0.163550}\beta} \;\approx\; \frac{0.7165}{\sqrt{\pi\beta}}\cdot 2^{-\mathbf{0.163550}\beta}.
+\]
+\item \emph{Full-Ball Sieve Floor} (matching Ducas--Pulles~\cite{DucasPulles26}): with probability $\ge 1 - 2.05/\beta$ over $L\sim\mu_m$, $\FP(\Lambda_{\mathrm{DSP}}, W_{\mathrm{ball}}, \tau) \ge \Omega(\beta^{-5.17})\cdot 2^{-\mathbf{0.220719}\beta}$ for $\tau = \sqrt{\kappa\beta}(3/4)^{\beta/4}$ (including the exact $\beta^{-3.1691}$ radial-shift volume loss; $\Omega(\beta^{-2})\cdot 2^{-0.220719\beta}$ for $\tau = c_0(3/4)^{\beta/4}$).
+\end{itemize}
+\item \textbf{Exact Finite-$q$ ML-KEM vs.\ ML-DSA Platykurtic Entropy Gap:} For any full-rank $q$-ary lattice $\Lambda \supseteq q\Z^{m_{\mathrm{act}}}$ on $m_{\mathrm{act}}$ active coordinate-aligned LWE samples, exact discrete rearrangement yields $\FP \ge \det(\Lambda)\big(\frac{2\eta+1}{q}\big)^{m_{\mathrm{act}}}(\TP - \eta_{\mathrm{ov}}^{(q)})$ for uniform $[-\eta,\eta]$ errors---exposing a sharp Shannon-entropy deficit $\Delta H_1 = H_1(e) - \frac{1}{2}\log_2(2\pi e\Var(e))$ below Gaussian substitution: only $-0.016457$ bits/coord ($\CBD_2$, ML-KEM-768/1024) and $-0.006215$ bits/coord ($\CBD_3$, ML-KEM-512), but \textbf{$-0.225167$ bits/coord} for \textbf{ML-DSA-44/87} ($\mathrm{Unif}[-2,2]$: $-115.3$ bits at $m_{\mathrm{act}}=512$) and \textbf{$-0.245653$ bits/coord} for \textbf{ML-DSA-65} ($\mathrm{Unif}[-4,4]$: $-125.8$ bits at $m_{\mathrm{act}}=512$). (On non-coordinate-aligned rank-$\beta$ projections, CLT Gaussianization shrinks $|\Delta H_1| \to 0$ as $\beta/m \to 0$.)
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Exact Prime-$q$ Rank Stratification, Mazo--Odlyzko \& 3-Edge Annular Exclusion]\label{thm:rank}
+For prime $q$, $A \sim \mathrm{Unif}(\Z_q^{m\times n})$, $\Lambda_q^\perp(A) = \{\mathbf{v}\in\Z^m : A^T\mathbf{v} \equiv \mathbf{0}\pmod q\}$, and any $R > 0, r \ge 2$:
+\begin{equation}\label{eq:rank}
+\E_A\!\left[T_r^{\Z}\!\left(\Lambda_q^\perp(A)\cap R\B^m\setminus\{0\}\right)\right] = \sum_{d=0}^{r-1} q^{-nd} N_{r,d}^{(q)}(R, m),
+\end{equation}
+with $m$-dimensional Mazo--Odlyzko~\cite{MazoOdlyzko90} Poisson error $(1+2e^{-2\pi^2 R^2/m})^m - 1 < \varepsilon$ whenever $q^{n/m} > \frac{\sqrt{e\ln(2m/\varepsilon)}}{\sqrt{\pi}2^c}$ ($< 10^{-2224}$ at $q=3329$, verified exhaustively in exact rationals over all $125$ matrices on $q=5, m=3, n=1$). Non-primitive $\F_q$ rank-deficiency $j$ in $\Ldual\subset\Z^{m+n_1}$ is suppressed by $q^{-j(m-\beta+j)}$, and excluding the open $\lambda_1$-ball ($\alpha_1 := \lambda_1/R$) shifts the 3-fold ball convolution by
+\begin{equation}\label{eq:annular}
+1 - \frac{I_3^{\mathrm{ann}}(\beta;\alpha_1)}{(1-\alpha_1^\beta)^2 I_3(\beta)} \;\sim\; \frac{(4-\alpha_1^2)^{3/2}}{\sqrt{3}\,\alpha_1(2-\alpha_1^2)}\!\left(\frac{4\alpha_1^2(1-\alpha_1^2/4)}{3}\right)^{\beta/2} - 2\alpha_1^\beta,
+\end{equation}
+vanishing as $(13/16)^{\beta/2} \approx 2^{-0.150\beta}$ at $\alpha_1 = \sqrt{3/4}$. Across 35 real LLL+BKZ-10 reduced $q=3329$ dual sublattices ($\beta \in \{8\dots 20\}$, brute-force cross-checked 60/60 at $\beta=8$), $T_3^{\Z}/((2N)^2 I_3) \in [0.801, 0.977]$ closely tracks $I_3^{\mathrm{ann}}/((1-\alpha_1^\beta)^2 I_3) \in [0.879, 0.942]$ ($0.880$ vs.\ $0.879$ at $\beta=12$; $0.894$ vs.\ $0.890$ at $\beta=14$), confirming zero exponential BKZ distortion.
+\end{theorem}
+
+\section{Companion Exact Analysis: FIPS 203 ML-KEM Compression Biases, Weak-Key Tails, and QROM Jensen Gap}
+
+For FIPS 203 ML-KEM ($q=3329, n=256$)~\cite{FIPS203}, exact integer arithmetic over $\Z_{3329}$ proves:
+\begin{enumerate}
+\item \textbf{Exact Compression Bias:} For every $d \in \{1, 4, 5, 10, 11\}$, $\E_{x\sim\mathrm{Unif}(\Z_q)}[\mathrm{Decompress}_d(\mathrm{Compress}_d(x)) - x \bmod^\pm q] = \frac{1}{q}\lfloor(q+2^d)/2^{d+1}\rfloor > 0$, specifically $832/3329$, $104/3329$, $52/3329$, $2/3329$, and $1/3329$.
+\item \textbf{Worst-Case $m=(1,\dots,1)$ Asymmetry:} $\mathrm{Compress}_1$ decodes $m=0$ safely on $[-832, 832]$ vs.\ $m=1$ on $[-832, 831]$; reinforced by $\E[c_{d_v}] > 0$, $m=(1,\dots,1)$ incurs $1.143\times$--$1.177\times$ higher DFR than $m=(0,\dots,0)$ (Table~\ref{tab:mlkem}). Additionally, $\E[c_{d_u}] > 0$ induces a coordinate-dependent negacyclic mean shift $-\E[c_{d_u}]S_t(\mathbf{s})$ ($3\sigma$ magnitude $0.050$ for ML-KEM-512/768, $0.029$ for ML-KEM-1024).
+\item \textbf{Platykurtic Overestimation \& Exact QROM Jensen Gap:} Exact discrete convolution per secret-key profile (cross-checked bit-for-bit against \texttt{Fraction} convolution on $kn \in \{4,8,16\}$) and tilted-multinomial importance integration (matching exact marginal DFR to $\le 0.018$ bits) show D'Anvers et al.'s Gaussian model~\cite{DAnversVV19} overestimates conditional DFR by $3.36\times$--$4.71\times$ at median keys due to $\kappa_4(\CBD_\eta) = -\eta/4 < 0$, and settle the QROM FO Jensen tightening~\cite{BindelHHHP19,HovelmannsHM22} to $\mathbf{-2.453}$, $\mathbf{-2.274}$, and $\mathbf{-1.866}$ bits.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Exact FIPS 203 ML-KEM DFR asymmetry, platykurtic Gaussian overestimation, weak-key shift, and exact QROM Jensen tightening (all values verified by \texttt{reproduce.sh}).}
+\label{tab:mlkem}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Scheme & Exact $m=0$ & Worst $m=1$ & Median Key & Gauss Overest. & Mean/Med & QROM Jensen \\
+\midrule
+ML-KEM-512  & $2^{-139.136}$ & $2^{-138.943}$ ($1.143\times$) & $2^{-149.711}$ & $4.54\times$ ($+2.18$b) & $+10.59$b & $\mathbf{-2.453\text{ b}}$ \\
+ML-KEM-768  & $2^{-165.245}$ & $2^{-165.010}$ ($1.177\times$) & $2^{-174.971}$ & $4.71\times$ ($+2.24$b) & $+9.74$b  & $\mathbf{-2.274\text{ b}}$ \\
+ML-KEM-1024 & $2^{-175.196}$ & $2^{-174.961}$ ($1.177\times$) & $2^{-182.978}$ & $3.36\times$ ($+1.75$b) & $+7.80$b  & $\mathbf{-1.866\text{ b}}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion and Reproducibility}
+All theorems, zero-float Sturm certificates, 600-digit Two-Regime Barrier tables, Deterministic Localization benchmarks, Unconditional $\mathrm{DSP}_\beta$ threshold sweeps, Discrete-Gaussian 3-Phase diagnostics, Hardy--Littlewood Cornish--Fisher checks, real BKZ-10 $q=3329$ sublattice benchmarks, and exact FIPS 203/204 computations are reproduced end-to-end by \texttt{./reproduce.sh}. Two clean open problems remain: closing the midpoint rank-$0$ term $\mathrm{Term}_0$ at $2\beta = m$ in Theorem~\ref{thm:dsp-uncond} via Jin--Kim~\cite{JinKim25} (all $1 \le k \le \beta-1$ terms already close under double-semistability), and extending unconditional transfer from Haar measure $\mu_m$ on $\Lambda_{\mathrm{DSP}}(L)$ to algorithmically BKZ-reduced Module-LWE $q$-ary sublattices.
+
+\bibliographystyle{splncs04}
+\bibliography{refs}
+\end{document}

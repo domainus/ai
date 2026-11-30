@@ -1,0 +1,586 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{remark}{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prb}{\Pr}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\fnorm}[1]{\norm{#1}_{\mathrm{F}}}
+\newcommand{\opnorm}[1]{\norm{#1}_{2}}
+\newcommand{\fl}{\mathrm{fl}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\CBD}{\mathrm{CBD}}
+\newcommand{\FP}{\mathrm{FP}}
+\newcommand{\TP}{\mathrm{TP}}
+\newcommand{\SNR}{\mathrm{SNR}}
+
+\title{\textbf{Computer-Verifiable Advances in Low-Precision AI Systems, Cryptanalysis of Modern Standards, GPU Integer Factorization, and Planar Weight-6 qLDPC Codes}\\[0.5em]
+\large Consolidated Technical Monograph of Multi-Thread Autonomous Research in \texttt{domainus/ai}}
+
+\author{
+  \textbf{domainus/ai Autonomous Research Collective}\\[0.25em]
+  \small Multi-Model Engineering, Proof Construction, and Adversarial Verification Fleet\\
+  \small (Gemini 4 Neon, Claude Opus 5.5, GPT 6.2 Astra, GPT 6.2 Sol, Claude Fable 5.2)\\[0.25em]
+  \small Repository: \url{https://github.com/domainus/ai}
+}
+
+\date{November 30, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present a consolidated, computer-verifiable technical report synthesizing the empirical, algorithmic, and mathematical findings produced across six parallel autonomous research programs executed in T3 Code within the \code{domainus/ai} repository through November 30, 2026. Every headline result is backed by reproducible code, raw JSON or formal solver artifacts, explicit falsification checks, and documented hardware or statistical caveats. Our six core contributions are:
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Verifiable Polar Orthogonalization, Exact \code{sm\_120} Tensor-Core Arithmetic, and Blackwell NVFP4 W4A4 Inference (Cycles 1--6):} Register-minimal symmetric-rank-$k$ (SYRK) and fused symmetric-product (\code{symprod}) kernels accelerate polar orthogonalization up to $2.700\times$ over eager Polar Express on NVIDIA RTX~5080 (\code{sm\_120}) and up to $2.505\times$ over dense MLX on Apple M5 Max (closed-lid caveat), improving FineWeb-Edu pretraining throughput by $+2.84$--$3.08\%$ at \code{120m} and $+12.0$--$15.5\%$ at wide widths ($w \in \{1536, 2048\}$). We establish an exact bit-level model of RTX~5080 \code{m16n8k16} FP16/BF16-to-FP32 MMA arithmetic (alignment floor $-133$, 2 guard bits, RTZ truncation, exact 17-term sum; $1{,}027{,}034/1{,}027{,}034$ bitwise matches) and a zero-regression native $K > 65536$ FP64-accumulated chunked SYRK ($27.98$--$83.97\times$ faster at $K = 2^{25}$). In 5-seed per-seed validation-matched iso-loss PTQ, Muon incurs $1.57$--$2.98\times$ larger $\Delta\mathrm{NLL}$ than AdamW ($\text{Holm } p \le 0.000312$), explained by $4.5\times$ higher mean stable rank ($172.49$ vs.\ $38.08$) and $3.6\times$ lower signal-Hessian alignment. While AdamW cooldown, identity QAT, weight-only AWQ, and wide rotated W4A4 QAT fail to beat BF16+PTQ at matched tokens, fusing PDL activation quantization with \code{cublasLtMatmul} beats BF16 cuBLAS in $31/32$ CUDA-graph cells (up to $5.748\times$), and selective mixed-precision retention (\code{blocks.0} accounts for $50.96\%$ of W4A4 loss at \code{50m} and $36.65\%$ at \code{120m}) cuts W4A4 $\Delta\mathrm{NLL}$ by $47.8$--$57.0\%$ while remaining $1.0192$--$1.1903\times$ faster than \code{torch.compile} BF16. In Cycle~6 \code{C6-04 v2}, native Blackwell FP8 W8A8 tiers beat BF16 microbenchmarks ($1.310$--$1.570\times$ geomean) but fall short of a $95\%$ BF16-retention bar ($87.79$--$89.40\%$).
+  \item \textbf{GPU-Accelerated GNFS v12 to 416 Bits and Quantitative RSA-2048 Feasibility Audit:} Upgrading a custom C/CUDA General Number Field Sieve with $W=128$ GPU Block Lanczos, 2-slice GPU Tier-2 buckets, and u192/u384 filters solves a general 416-bit (125-digit) semiprime on a single RTX~5080 + Ryzen~7~5800X3D in $1{,}256.57\,\text{s}$ ($20.94\,\text{min}$; $2{,}482{,}282 \times 2{,}482{,}454$ binary matrix; $168/168$ tests passing) while confirming a $\sim 7.6\times 10^7$ to $1.8\times 10^{13}$ RTX-5080-year classical wall for RSA-2048. A companion primary-source audit of classical records through RSA-896 (Sep 2026) and fault-tolerant quantum estimates (22.6k--900k physical qubits) reconstructs the Pappalardo et al.\ (2026) 22,593 cat-qubit proposal and exposes a sharp exponential survival cliff: doubling QEC cycle time from $1\,\mu\text{s}$ to $2\,\mu\text{s}$ raises the minimum active bit-flip lifetime $T_{\mathrm{bf}}$ for a $\le 7$-day run by $14.6\times$ ($12.6\,\text{yr} \to 184.0\,\text{yr}$).
+  \item \textbf{Autonomous Frontier Cryptanalysis of Existing and Emerging Standards (Waves 1--8 + 11 Sibling Packages):} Over 278 CPU-verified tests across 12 cryptanalysis packages quantify concrete weak points in low-memory SVP sieving ($0.3131$ classical / $0.2902$ quantum at $M_3$), FHE and verifiable FHE MACs ($100\%$ unit-key BFV forgery; $20/20$ real-noise CKKS midpoint key recovery), NIST FIPS~203--206 and Round~3 PQC candidates (Keyber \code{2026/2766} single-fault ML-KEM KeyGen SIFA with $100\%$ full key recovery on $\mathcal{R}_{32}/\mathcal{R}_{64}$; Asiacrypt 2026 BP-PCO; QR-UOV, UOV/MAYO/SNOVA, SQIsign~v3.0 post-Wesolowski \code{2026/1486}, FAEST/SDitH/MQOM), code-ISD via FMM Hamming NNS, algebraic lattice automorphisms beyond HAWK, ZK-SNARK algebraic/FRI/WHIR soundness repricing, NIST IR~8214C threshold signatures, PQ protocols (Signal SPQR $27.5\times$ PCS healing dilation, PQ-MLS ETK, RFC~10073 malleability vs.\ nested hybrids, PQ-HPKE MAL-BIND), and NISTIR~8552 accordions (catching a $16{,}384\times$ bit-vs-block unit trap and verifying \code{2026/2811} $O(1)$ EtE key-commitment collapse vs.\ \code{CACH}).
+  \item \textbf{Unconditional $\mathrm{DSP}_\beta$ Dual-Sieve Floors and Exact FIPS 203/204 Tails:} Resolving the Kim / Jin--Kim second-moment divergence via a semistable annular sublattice counter and Rogers's Theorem~4, we prove unconditionally that on $\Lambda_{\mathrm{DSP}}(L)$ with probability $\ge 1 - 2^{-0.081775\beta + O(\sqrt{\beta})}$, every dual distinguisher with $\TP \ge 0.501$ under BDGL-RMS Gaussian noise satisfies $\FP \ge \frac{e^{-1/3}-o(1)}{\sqrt{\pi\beta}}\cdot 2^{-0.163550\beta}$, prove typical-lattice effective-sample-size collapse for discrete-Gaussian dual samplers at $s_w = \sqrt{4/(3e)} < 1/\sqrt{2}$, and isolate a $-0.2252$ to $-0.2457$\,bits/coord platykurtic entropy deficit on full-rank active coordinates of FIPS~204 ML-DSA.
+  \item \textbf{Exhaustive Exact-SAT Discovery of Weight-6 Planar Open-Boundary qLDPC Codes:} A $100\%$ exhaustive census of all $33{,}475$ canonical weight-6 planar tile codes in $3\times 3$, $3\times 4$, and $4\times 4$ boxes solves Open Problem~V.3 of Liang et al.\ (\emph{PRX Quantum} 2025), discovering the $x$-symmetric cross-trinomial $k=12$ family $f(x,y)=1+xy+x^2y^3$, $g(x,y)=x^2+xy+y^3$ with analytical distance $d = 2\min(\lfloor L_x/2\rfloor,\lfloor L_y/3\rfloor)$ and tri-oracle (CryptoMiniSat/CaDiCaL/HiGHS) certified codes \code{[[117,12,6]]} ($-32.0\%$ qubits vs.\ Liang Table~1), \code{[[192,12,8]]} ($kd^2/n = 4.000$, $-27.3\%$ qubits), and \code{[[300,12,10]]}, alongside two $k=10$ families dominating Liang Table~1 at every distance $d=6,\dots,10$.
+  \item \textbf{Companion Verified Baselines:} Independent dual-implementation verification of published 22-, 23-, and 24-step standard-IV and 20-/38-step semi-free-start SHA-256 collision witnesses ($5/5$ tests), plus a consumer-hardware $B=1$ local LLM decode roofline synthesis documenting MoE union-of-experts and hybrid-SSM speculative composability traps.
+\end{enumerate}
+\end{abstract}
+
+\noindent\textbf{arXiv Subject Classes:} \code{cs.CR} (Cryptography and Security); \code{cs.LG} (Machine Learning); \code{cs.DC} (Distributed, Parallel, and Cluster Computing); \code{quant-ph} (Quantum Physics); \code{math.NT} (Number Theory).\\
+\noindent\textbf{Keywords:} Polar orthogonalization, Muon, Blackwell NVFP4, \code{sm\_120} MMA arithmetic, GPU GNFS, RSA-2048 feasibility, post-quantum cryptanalysis, dual-sieve lower bounds, planar weight-6 qLDPC codes, verifiable research.
+
+\tableofcontents
+\vspace{0.5em}
+\hrule
+\vspace{1em}
+
+% ==============================================================================
+\section{Introduction, Fleet Architecture, and Verification Standards}
+\label{sec:intro}
+% ==============================================================================
+
+Autonomous AI-assisted research faces a central epistemic hazard: rapid iteration can easily generate plausible-sounding but unverified heuristics, silent benchmark confounds, unit mismatches, or unreproducible local state. Across the \code{domainus/ai} research program, we enforce a strict \emph{computer-verifiable research methodology} spanning multiple parallel T3 Code threads:
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Hardware Fleet:} Primary GPU experiments execute on \code{bazzite} (Linux x86-64, NVIDIA GeForce RTX~5080 16\,GB, compute capability \code{sm\_120}, driver \code{615.78.08}, Python~3.13.12, PyTorch~\code{2.14.1+cu130}, CUDA~13.0, Triton~\code{3.8.0}, AMD Ryzen~7 5800X3D) under strict single-GPU exclusivity. Apple Silicon experiments run on \code{Ryan's MacBook Pro} (macOS arm64, Apple M5 Max, 40-core GPU, 128\,GiB unified memory, MLX~\code{0.32.5} / Metal~4). Cryptanalysis, symbolic algebra, SAT/MILP verification, and proof checking execute deterministically on CPU.
+  \item \textbf{Cross-Model Adversarial Auditing:} In the core AI systems sprint (Section~\ref{sec:ai_systems}), every track implemented by one frontier model undergoes independent adversarial verification (live replay, raw-sample statistical reconstruction, negative-probe fuzzing, Git-blob closure) by a different model from the collective. In the physics qLDPC (Section~\ref{sec:qldpc}) and cryptanalysis (Sections~\ref{sec:cryptanalysis}--\ref{sec:dual_lwe}) tracks, claims are verified by solver-free or multi-paradigm external oracles (CryptoMiniSat~5, CaDiCaL~1.9.5, HiGHS MILP, SymPy symbolic algebra, and zero-float $\Q[x]$ Sturm certification).
+  \item \textbf{Honest Negative Results and Active-Thread Boundaries:} We explicitly report falsified hypotheses (e.g., hybrid polar switching \code{C3-02}, equal-token rotated W4A4 QAT \code{C6-01}, \code{C6-04 v2} failing the $95\%$ FP8 retention bar, $4\times 4$ weight-6 qLDPC sparsity, and the classical GNFS wall at RSA-2048). Work currently executing in live T3 Code threads as of November 30, 2026---namely \code{C6-04 v3} pre-audit/regeneration, three Wave 9/10 cryptanalysis threads (Blind-RSA/PQ-OPRF/OPAQUE, Shamir/RaptorQ-AVID/VRF, and ZK Lookups/LatticeFold+/Multi-OOD DEEP), turn~7 of \code{Modern Cryptography Security Weaknesses}, and turn~67 of \code{Polynomial-Time Integer Factorization}---is clearly separated from finalized, verified results.
+\end{itemize}
+
+% ==============================================================================
+\section{Verifiable Polar Orthogonalization, Exact \texttt{sm\_120} MMA Arithmetic, and Blackwell NVFP4 W4A4 Inference}
+\label{sec:ai_systems}
+% ==============================================================================
+
+\noindent\textit{Source thread: \code{AI Research Autonomous Sprint} (\code{main} at \code{81ae062}, 33 experiments, 17 verified wins, 25 adversarial audits, 2,609 RTX~5080 tests + 109 M5 Max tests; plus active \code{C6-04} on \code{feat/c6-04-rtx5080-validation} and \code{origin/exp/c6-04-remediate-v3}).}
+
+\subsection{Low-Precision PolarSwitch and SchattenSwitch Kernels (\code{C3-01}--\code{C3-04}, \code{T4-01})}
+
+Matrix-orthogonalized optimizers such as Muon~\cite{jordan2024muon} approximate the polar factor $U = G(G^\top G)^{-1/2}$ of $G \in \R^{m \times n}$ ($r = \min(m,n) \le K = \max(m,n)$) via odd matrix polynomials~\cite{amsel2025polarexpress}. Our \code{PolarSwitch} (\code{PS3\_55}, \code{PS2\_55}) and \code{SchattenSwitch} (\code{SS3\_54}, \code{SS3\_53}, \code{SS3\_35}, \code{SS3\_34}) circuits factor two-segment iterations into $r \times r$ symmetric Gram primitives (\code{\_syrk\_kernel}, \code{\_symprod\_kernel}) with FP32 accumulation and single rounding. Instead of normalizing by $\fnorm{G}$ (which overestimates $\opnorm{G}$ by $\sim 3.2\times$ on harvested Muon momenta), \code{SchattenSwitch} extracts the Schatten-8 bound $\lambda_{\max}(R) \le \fnorm{R^2}^{1/2}$ directly from the first squaring $R^2$ already required by segment~1 (with exact power-of-two prescaling $X_h = \fl(64 G / \fnorm{G})$, stored $2^{-11} R_h^2$ via $\alpha = 2^{13}/P^4$, and rigorous rounding residual $u\fnorm{R_h} + r 2^{-25}$ for $u = 2^{-11}$ in FP16 or $2^{-8}$ in BF16).
+
+In \code{C3-03}, fusing deterministic zero-atomic tile-norm reduction (\code{\_tile\_sumsq}) into SYRK/square kernels and using a direct Triton~3.8 C launcher reduced launch counts to $14$--$16$ kernels with $0$ \code{Memcpy DtoH} syncs, $0/55$ CUDA-graph capture failures, $0.0$ graph-vs-eager bitwise difference, and $0/117$ Tier-1 divergences (Table~\ref{tab:c3_03_rtx5080}).
+
+\begin{table}[t]
+\centering
+\caption{RTX~5080 (\code{sm\_120}) CUDA-graph replay latency (ms, $4\times$ 268\,MB L2 flush, 22 Williams blocks $\times 5$ iters) and held-out FineWeb-Edu Nesterov polar error (\code{C3-03}, \code{results/cycle3\_c3\_03\_cuda\_graph\_bench.json}). Ratios in parentheses are vs.\ same-run \code{ps3\_55\_bw\_fp16}.}
+\label{tab:c3_03_rtx5080}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Method (kernels) & Status & $(512,2048)$ & $(1024,4096)$ & $(2048,8192)$ & $4096^2$ & $(4,1024,4096)$ & Held-Out Err \\
+\midrule
+\code{ss3\_54\_bw\_fp16} (16) & Verified & 0.1270 (0.987$\times$) & \textbf{0.5018} (1.031$\times$) & \textbf{3.0177} (1.026$\times$) & \textbf{9.9086} (1.062$\times$) & \textbf{1.8176} (1.017$\times$) & \textbf{0.0389} \\
+\code{ss3\_53\_bw\_fp16} (15) & Verified & \textbf{0.1212} (1.034$\times$) & \textbf{0.4837} (1.070$\times$) & \textbf{2.9278} (1.057$\times$) & \textbf{9.2959} (1.132$\times$) & \textbf{1.7630} (1.049$\times$) & 0.0548 \\
+\code{ps3\_55\_bw\_fp16} (16) & Verified & 0.1253 (1.000$\times$) & 0.5175 (1.000$\times$) & 3.0954 (1.000$\times$) & 10.5212 (1.000$\times$) & 1.8485 (1.000$\times$) & 0.0619 \\
+\code{ps2\_55\_bw\_fp16} & Verified & 0.1251 & 0.5175 & 3.0956 & 10.5159 & 1.8487 & 0.0802 \\
+\code{ss3\_35\_bw\_fp16} (15) & Caveated & 0.1208 (1.037$\times$) & 0.4813 (1.075$\times$) & 2.9172 (1.061$\times$) & 9.2447 (1.138$\times$) & 1.7524 (1.055$\times$) & 0.0640 \\
+\code{ss3\_34\_bw\_fp16} (14) & Caveated & 0.1147 (1.093$\times$) & 0.4608 (1.123$\times$) & 2.8164 (1.099$\times$) & 8.6070 (1.222$\times$) & 1.6968 (1.089$\times$) & 0.2146 \\
+\code{pe\_triton\_bf16} & Baseline & 0.1966 & 0.8649 & 5.6709 & 13.2680 & 3.2700 & 0.0924 \\
+\code{pe\_eager} & Baseline & 0.2199 & 1.1540 & 7.9057 & 20.0259 & 4.3592 & 0.0960 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{End-to-End FineWeb-Edu Transfer, Apple M5 Max Port, and $\mu$P (\code{C4-01a}, \code{C4-03}, \code{C3-04}, \code{T4-01}).}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{FineWeb-Edu \code{120m} \& Wide Crossover:} Over 640 steps ($20.97\text{M}$ tokens on FineWeb-Edu~\cite{penedo2024fineweb}, 3 seeds, \code{C4-01a}), \code{muon\_ss3\_53} ($86{,}172$\,tok/s, $4.64621$ test NLL), \code{muon\_ss3\_54} ($86{,}086$, $4.64464$), and \code{muon\_ps3\_blackwell} ($86{,}014$, $4.64693$) beat \code{muon\_pe\_compiled} ($83{,}640$, $4.64099$) by $+2.84$--$3.03\%$ throughput ($\text{Holm } p \le 0.0068$) at loss parity and beat \code{adamw} ($5.11236$) by $-0.465$ to $-0.471$\,nats. Under fixed $300\,\text{s}$ compute, Blackwell switches run $22$--$24$ extra steps ($+2.90$--$3.08\%$ tok/s), cutting test NLL by $0.0191$--$0.0221$\,nats. Across 36 wide runs (\code{C4-03} Part~A), \code{ss3\_53}/\code{ss3\_54} beat \code{pe\_compiled} by $+12.0$--$12.4\%$ at \code{w1536} and $+15.1$--$15.5\%$ at \code{w2048} (joint $p \le 0.00016$), and \code{ss3\_53} beats \code{ps3\_blackwell} at both \code{w1536} ($+0.68\%$, $p=0.0247$) and \code{w2048} ($+0.82\%$, $p=0.0203$). On CPU $\mu$P coordinate checks ($128 \to 1024$, \code{T4-01}), all Muon orthogonalizers pass cleanly ($\max |\beta| = 0.078$--$0.082$ vs.\ SP $1.553$--$2.599$).
+  \item \textbf{Apple M5 Max Metal~4 $64\times 64$ SYRK (\code{C3-04}):} Porting the circuits to M5 Max (40-core GPU, MLX~\code{0.32.5}, $109/109$ live tests) achieved paired dense/Metal speedups up to $2.484\times$ (FP16) / $2.505\times$ (BF16) for \code{PS3\_55} and $2.139\times$ (FP16) for \code{SS3\_54} at $4096^2$ (cutting median polar error from $0.1259 \to 0.0539$), and $1.610\times$ (FP16) / $1.698\times$ (BF16) on tall $(4096, 1024)$ inputs (Table~\ref{tab:m5_max}). Caveat: all runs recorded closed clamshell lid ($+8.5$--$10.5\%$ thermal drift at $4096^2$; within-block ratio drift $\le 1.4\%$); open-lid replication and FP32 Metal acceleration ($0.88\times$) remain open.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Apple M5 Max (40-core GPU, MLX~\code{0.32.5}) paired dense/Metal speedups using $64\times 64$ Metal~4 SYRK/symprod tiles (\code{C3-04}, \code{reports/m5\_max\_cycle3.md}). Dashes mark BF16-gated circuits lacking coherent rank-one BF16 verification.}
+\label{tab:m5_max}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Shape (protocol) & Dtype & Dense/Fused Prim. & \code{PE} & \code{PS3\_55} & \code{SS3\_54} & \code{SS3\_53} & \code{SS3\_35} \\
+\midrule
+$512\times 2048$ (60 blk) & FP16 / BF16 & 1.22$\times$ / 1.28$\times$ & 0.992$\times$ / 0.983$\times$ & 1.257$\times$ / 1.242$\times$ & 1.208$\times$ / --- & 1.196$\times$ / --- & 1.183$\times$ / 1.158$\times$ \\
+$1024\times 4096$ (60 blk) & FP16 / BF16 & 1.72$\times$ / 1.59$\times$ & 1.164$\times$ / 1.162$\times$ & 1.662$\times$ / 1.662$\times$ & 1.539$\times$ / --- & 1.452$\times$ / --- & 1.455$\times$ / 1.489$\times$ \\
+$2048\times 2048$ (60 blk) & FP16 / BF16 & 2.17$\times$ / 2.15$\times$ & 1.188$\times$ / 1.183$\times$ & 2.489$\times$ / 2.461$\times$ & 2.080$\times$ / --- & 1.962$\times$ / --- & 1.998$\times$ / 1.977$\times$ \\
+$4096\times 4096$ (60 blk) & FP16 / BF16 & 2.99$\times$ / 3.04$\times$ & 1.280$\times$ / 1.254$\times$ & 2.484$\times$ / 2.505$\times$ & 2.139$\times$ / --- & 2.037$\times$ / --- & 2.078$\times$ / 2.127$\times$ \\
+\midrule
+$2048\times 512$ (10 blk, tall) & FP16 / BF16 & --- & 1.039$\times$ / 0.959$\times$ & 1.361$\times$ / 1.248$\times$ & 1.183$\times$ / --- & 1.167$\times$ / --- & 1.056$\times$ / 1.114$\times$ \\
+$4096\times 1024$ (10 blk, tall) & FP16 / BF16 & --- & 1.140$\times$ / 1.167$\times$ & 1.610$\times$ / 1.698$\times$ & 1.456$\times$ / --- & 1.333$\times$ / --- & 1.388$\times$ / 1.530$\times$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Exact \code{sm\_120} Tensor-Core MMA Arithmetic and Native Chunked SYRK (\code{C5-01})}
+
+Investigating a $15.6\%$ downward Gram-diagonal deficit at $K = 2^{25}$ (\code{C4-03} Part~C, causing $52/654$ spectral ceiling violations), we reverse-engineered and bit-exact verified the RTX~5080 (\code{sm\_120}) MMA instruction \code{mma.sync.aligned.m16n8k16.row.col.f32.\{f16,bf16\}.\{f16,bf16\}.f32}:
+
+\begin{proposition}[Exact RTX~5080 \code{sm\_120} \code{m16n8k16} FP32-Accumulating MMA Rule]
+\label{prop:sm120}
+Let $e(x) = \max(\lfloor \log_2 |x|\rfloor, e_{\min})$ be the unnormalized field exponent ($e_{\min} = -14$ for FP16, $-126$ for BF16/FP32). For finite operands of $D = C + \sum_{k=0}^{15} a_k b_k$:
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt]
+  \item Every product $p_k = a_k b_k$ is computed exactly; the alignment exponent over nonzero terms uses unnormalized field exponents with a hardware floor of $-133$: $E = \max\!\bigl(-133, e(C), \max_{a_k b_k \neq 0}(e(a_k) + e(b_k))\bigr)$.
+  \item All $17$ addends ($C, p_0, \dots, p_{15}$) are truncated toward zero (RTZ) to multiples of $2^{E-25}$ (24 significand + 2 guard bits, no sticky bit) and summed exactly in a single wide adder (permutation-invariant).
+  \item The exact sum is truncated toward zero to FP32 (exact zero encodes as $+0$, including negative underflow); NaN, $\infty\cdot 0$, or $\infty - \infty$ produces canonical \code{0x7fffffff}.
+\end{enumerate}
+\end{proposition}
+
+Live RTX~5080 verification confirmed $\mathbf{1{,}027{,}034 / 1{,}027{,}034}$ bitwise matches ($226/226$ digests, $0$ mismatches), $\mathbf{91{,}742 / 91{,}742}$ integer-oracle checks separating floor $-133$ from $-134/-132$/unfloored, $\mathbf{567{,}840 / 567{,}840}$ lane permutations, and $31/31$ special-value edge cases. Dispatching $K > 65{,}536$ to native FP64-accumulated 4096-column chunked SYRK (\code{\_syrk\_chunked}) achieved zero regression for $K \le 65{,}536$ ($260/260$ bitwise identical to pre-\code{C5-01} blobs; $0.9979$--$1.0027\times$ CUDA-graph GPU time), $0/654$ spectral violations, and $\mathbf{27.98\text{--}83.97\times}$ speedup at $K = 2^{25}$.
+
+\subsection{Muon Quantization Sensitivity, Small-Shape NVFP4 Fusion, and Selective Mixed Precision (\code{C5-02}, \code{C5-03}, \code{C6-01}--\code{C6-04})}
+
+In a 5-seed per-seed validation-matched iso-loss study (\code{50m} FineWeb-Edu, \code{C5-02}; val gap $[-0.001325, +0.003328]$, test gap $\le 0.006743$\,nats) using exact FP64-Hessian GPTQ~\cite{frantar2023gptq}, Muon incurred $\mathbf{1.57\text{--}2.98\times}$ larger PTQ $\Delta\mathrm{NLL}$ than AdamW across all six primary NVFP4/MXFP4/INT2 cells ($\text{Holm}_6\, p \le 0.000312$, Table~\ref{tab:c5_02_isoloss}). Unweighted weight error does not explain the gap ($0.01423$ Muon vs.\ $0.01639$ AdamW); instead, Muon's orthogonalized weights exhibit $4.5\times$ higher mean stable rank ($172.49$ vs.\ $38.08$) and $3.6\times$ lower activation-Hessian alignment ($1.153$ vs.\ $4.146$), producing $3.7\times$ larger layerwise output error ($0.002159$ vs.\ $0.000577$).
+
+\begin{table}[t]
+\centering
+\caption{Five-seed per-seed iso-loss \code{test.bin} PTQ contrast (\code{50m} FineWeb-Edu, \code{C5-02}, \code{results/cycle5\_c5\_02\_isoloss\_ptq\_mitigation.json}) under validation-selected \code{adaptive\_butterfly\_b16\_gptq}.}
+\label{tab:c5_02_isoloss}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Primary Test Cell & Muon $\Delta\mathrm{NLL}$ & AdamW $\Delta\mathrm{NLL}$ & Ratio & 95\% CI ($\Delta\mathrm{NLL}$ diff) & Holm $p$ (6) & Holm $p$ (48) & Final NLL diff \\
+\midrule
+NVFP4 g16 (W4A16) & 0.002137 & 0.000970 & 2.20$\times$ & [0.000956, 0.001377] & 0.000312 & 0.003227 & $+0.004830$ \\
+NVFP4 dyn W4A4 & 0.011267 & 0.007188 & 1.57$\times$ & [0.003215, 0.004941] & 0.000312 & 0.005266 & $+0.007741$ \\
+NVFP4 static W4A4 & 0.011188 & 0.007081 & 1.58$\times$ & [0.003298, 0.004915] & 0.000312 & 0.004401 & $+0.007770$ \\
+MXFP4 g32 (W4A16) & 0.003675 & 0.002103 & 1.75$\times$ & [0.001325, 0.001821] & 0.000245 & 0.002082 & $+0.005236$ \\
+INT2 g16 (W2A16) & 0.033265 & 0.011572 & 2.87$\times$ & [0.020001, 0.023385] & 0.000022 & 0.000175 & $+0.025356$ \\
+INT2 g32 (W2A16) & 0.053958 & 0.018116 & 2.98$\times$ & [0.032615, 0.039069] & 0.000033 & 0.000283 & $+0.039505$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Honest Negatives (\code{C5-02}, \code{C6-01}):} AdamW cooldown ($+0.0206$--$0.0262$\,nats worse final NLL), identity-coordinate RTN QAT ($+0.002982$\,nats worse dynamic W4A4), weight-only AWQ ($p \ge 0.485$), and equal-token wide Hadamard-rotated W4A4 QAT (\code{C6-01}, 27 checkpoints, $2.22$--$4.31\times$ step time) all failed to beat plain Muon plus wide PTQ. Even though full-width Kronecker Hadamard/DCT-IV rotation collapsed global activation kurtosis from $49.51 \to 0.28$, activation quantization remained $78.7$--$82.5\%$ of W4A4 loss (confirming \code{C5-03}'s $80.6\%$ share, $\text{Holm } p = 0.000889$).
+
+\paragraph{Small-Shape NVFP4 Fusion (\code{C6-02}):} Fusing online Programmatic Dependent Launch (PDL) activation quantization with direct \code{cublasLtMatmul} fused-$\alpha$ scaling (\code{results/cycle6\_c6\_02\_nvfp4\_small\_shape\_fusion.json}) outperformed BF16 cuBLAS in $\mathbf{31/32}$ same-session CUDA-graph cells across all 8 transformer shapes (Table~\ref{tab:c6_02_fusion}), reaching $1.598$--$1.760\times$ at small-batch decode $(16,4096,4096)$ and $5.279$--$5.748\times$ at large prefill $(2048,8192,8192)$.
+
+\begin{table}[t]
+\centering
+\caption{Exact same-session RTX~5080 CUDA-graph medians ($\mu$s) and speedups vs.\ BF16 cuBLAS across all 8 shapes / 32 cells (\code{C6-02}, \code{results/cycle6\_c6\_02\_nvfp4\_small\_shape\_fusion.json}). Asterisks ($^*$) mark cells delegated to the \code{C5-03} large-shape path.}
+\label{tab:c6_02_fusion}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Shape $(M,N,K)$ & BF16 cuBLAS ($\mu$s) & \code{none} ($\mu$s, $\times$) & \code{had\_b16} ($\mu$s, $\times$) & \code{bfly\_b16} ($\mu$s, $\times$) & \code{had\_static\_gs} ($\mu$s, $\times$) \\
+\midrule
+$(16,4096,4096)$ & 45.989 & 26.843 (1.713$\times$) & 26.733 (1.720$\times$) & 28.784 (1.598$\times$) & 26.131 (1.760$\times$) \\
+$(128,4096,4096)$ & 55.406 & 28.358 (1.954$\times$) & 27.760 (1.996$\times$) & 30.210 (1.834$\times$) & 26.648 (2.079$\times$) \\
+$(1024,512,1408)$ & 22.834 & 20.387 (1.120$\times$) & 20.686 (1.104$\times$) & 24.480 (0.933$\times$) & 18.349 (1.244$\times$) \\
+$(1024,1408,512)$ & 22.117 & 16.434 (1.346$\times$) & 16.582 (1.334$\times$) & 18.346 (1.206$\times$) & 14.834 (1.491$\times$) \\
+$(1024,768,2048)$ & 41.858 & 24.797 (1.688$\times$) & 25.098 (1.668$\times$) & 31.037 (1.349$\times^*$) & 21.816 (1.919$\times$) \\
+$(1024,2048,768)$ & 38.821 & 19.981 (1.943$\times$) & 20.490 (1.895$\times$) & 22.630 (1.715$\times$) & 18.494 (2.099$\times$) \\
+$(1024,4096,4096)$ & 340.435 & 81.854 (4.159$\times$) & 81.870 (4.158$\times$) & 90.798 (3.749$\times^*$) & 78.648 (4.329$\times$) \\
+$(2048,8192,8192)$ & 2369.638 & 431.670 (5.489$\times^*$) & 437.862 (5.412$\times$) & 448.922 (5.279$\times^*$) & 412.264 (5.748$\times$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Selective Mixed-Precision Pareto Frontiers (\code{C6-03}) and FP8 Tier Evaluation (\code{C6-04 v2/v3}):}
+Layerwise sensitivity profiling in \code{C6-03} revealed severe concentration: \code{blocks.0} alone accounts for $\mathbf{50.96\%}$ of uniform W4A4 error at \code{50m} (Gini $0.557$) and $\mathbf{36.65\%}$ at \code{120m}. Retaining just the top 12 validation-ranked layers in BF16 (20\% of layers) plus shared gate/up cross-block mixing reduced W4A4 $\Delta\mathrm{NLL}$ by $\mathbf{55.4\%}$ at \code{50m} ($+0.01206 \to +0.00538$) while staying $\mathbf{1.0402\times}$ faster than \code{torch.compile} BF16 ($11.268$ vs.\ $11.721\,\text{ms}$), and by $\mathbf{47.8\text{--}57.0\%}$ at \code{120m} ($+0.01664 \to +0.00869$ / $+0.00715$) while staying $\mathbf{1.0192\text{--}1.1903\times}$ faster than \code{torch.compile} BF16 ($9.076$--$10.600$ vs.\ $10.803\,\text{ms}$; Table~\ref{tab:c6_03_pareto}). In \code{C6-04 v2} (\code{feat/c6-04-rtx5080-validation}, commit \code{1c8ab9a}), replacing the BF16 retention tier with native Blackwell FP8 W8A8 achieved $1.310\times$ (\code{fp8\_rowwise\_dyn}, $7/8$ shapes), $1.486\times$ (\code{fp8\_tensor\_dyn}, $6/8$), and $1.570\times$ (\code{fp8\_tensor\_static}, $8/8$) Part~A geomean speedups vs.\ BF16, but produced an honest negative quality-retention outcome: no FP8 mode reached the predeclared $95\%$ BF16-retention threshold (best mode \code{fp8\_rowwise\_dyn}: $87.79\%$ val / $89.40\%$ test at \code{50m}, $88.29\%$ val at \code{120m}). Staging-isolation fixes for \code{C6-04 v3} (\code{origin/exp/c6-04-remediate-v3}, commit \code{ceb532a}, $905$ passed tests) are undergoing final adversarial audit prior to clean regeneration.
+
+\begin{table}[t]
+\centering
+\caption{Strict end-to-end Pareto frontier points for \code{50m} and \code{120m} FineWeb-Edu models on RTX~5080 (\code{C6-03}, \code{results/cycle6\_c6\_03\_selective\_mixed\_precision.json}). Speedup is relative to \code{bf16\_compiled}.}
+\label{tab:c6_03_pareto}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Model & Method / Schedule & BF16 Layers & Test NLL & Test $\Delta\mathrm{NLL}$ & Latency (ms) & vs.\ \code{bf16\_compiled} \\
+\midrule
+\code{50m} & \code{had\_b16\_gptq\_static@uniform} & 0 / 60 & 5.39415 & $+0.01206$ & 10.396 & 1.1275$\times$ \\
+\code{50m} & \code{had\_b16\_gptq\_static@top\_4\_val} & 4 / 60 & 5.38904 & $+0.00695$ & 10.664 & 1.0991$\times$ \\
+\code{50m} & \code{had\_b16\_gptq\_static@top\_6\_val} & 6 / 60 & 5.38845 & $+0.00636$ & 10.809 & 1.0844$\times$ \\
+\code{50m} & \code{had\_b16\_gptq\_static@top\_12\_val} & 12 / 60 & 5.38747 & $+0.00538$ & 11.268 & 1.0402$\times$ \\
+\code{50m} & \code{bf16\_compiled} (reference) & 60 / 60 & 5.38205 & $-0.00003$ & 11.721 & 1.0000$\times$ \\
+\midrule
+\code{120m} & \code{had\_b16\_gptq\_static@uniform} & 0 / 60 & 4.64100 & $+0.01664$ & 8.086 & 1.3360$\times$ \\
+\code{120m} & \code{had\_b16\_gptq\_static@top\_4\_val} & 4 / 60 & 4.63568 & $+0.01132$ & 8.390 & 1.2876$\times$ \\
+\code{120m} & \code{had\_b16\_gptq\_static@top\_12\_val} & 12 / 60 & 4.63305 & $+0.00869$ & 9.076 & 1.1903$\times$ \\
+\code{120m} & \code{shared\_kron\_had\_full\_gptq@top\_12\_val} & 12 / 60 & 4.63195 & $+0.00759$ & 10.054 & 1.0745$\times$ \\
+\code{120m} & \code{shared\_cross\_full\_bfly\_b16\_gptq@top\_12\_val} & 12 / 60 & 4.63151 & $+0.00715$ & 10.600 & 1.0192$\times$ \\
+\code{120m} & \code{bf16\_compiled} (reference) & 60 / 60 & 4.62429 & $-0.00007$ & 10.803 & 1.0000$\times$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ==============================================================================
+\section{GPU-Accelerated GNFS v12 to 416 Bits and RSA-2048 Feasibility Audit}
+\label{sec:factoring}
+% ==============================================================================
+
+\noindent\textit{Source threads: \code{Polynomial-Time Integer Factorization} (branch \code{research/polynomial-prime-factoring}, 14 commits through \code{81b4e094}, $168/168$ factoring tests passing; turn~67 running) and \code{RSA-2048 Factoring Feasibility} (\code{reports/rsa-2048-factoring-feasibility.md}).}
+
+\subsection{GNFS v12 Engine Architecture and 160b--416b Empirical Crossover}
+
+Across 14 commits on \code{research/polynomial-prime-factoring}, we systematically benchmarked both non-standard/structural factoring proposals (Boneh--Durfee/unravelled Coppersmith lattices, Schnorr-style CVP/SVP lattices, multivariate polytope congruences, Regev-inspired classical experiments) and an end-to-end C/CUDA General Number Field Sieve (\code{research/factoring/c\_gnfs\_engine.c}, \code{c\_gnfs\_cuda.h}, \code{c\_gnfs\_cuda\_la.h}). Version~12 (\code{81b4e094}) introduces:
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+  \item $W = 128$ GPU Block Lanczos (\code{u64\_2}) with top-128 dense row bit-packing, degree-sorted CSR, SMEM-broadcast \code{inner3\_128}, and 32\,KB SMEM \code{update\_xv\_128};
+  \item 2-slice GPU Tier-2 sieve buckets (\code{bk\_e} $\le 524{,}288$) with Mertens \code{cap\_bkt}, $11.2$\,GB VRAM budgeting, Cross-SQ $M=8$ Montgomery batch inversion, and \code{u192}/\code{u384} norm filters;
+  \item Accelerated algebraic square root via binary GCD/Jacobi, \code{QuadChar.cd\_q} precomputation, exact-square large-prime stripping, half-precision Newton--Hensel lifting, and 2-prime $\F_{p^d}$ verification.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Live SIQS Turbo v2 vs.\ CPU and RTX~5080 GPU GNFS v12 crossover benchmark (\code{research/polynomial-prime-factoring}, \code{results/factoring\_gnfs\_crossover.json}, $168/168$ tests). Live SIQS/GNFS crossover occurs at 224 bits (fitted $L$-notation crossover: $204.0$ bits).}
+\label{tab:gnfs_crossover}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+Bits & SIQS Turbo (s) & GNFS CPU (s) & GNFS GPU v12 (s) & Sieve (s) & Lanczos (s) & Sqrt (s) & Relations & Matrix Dim \\
+\midrule
+224 & 7.16 & 4.14 & \textbf{0.80} & 0.23 & 0.09 & 0.48 & 109,615 & $20{,}155 \times 20{,}330$ \\
+256 & 26.79 & 19.69 & \textbf{2.55} & 0.98 & 0.43 & 0.92 & 322,830 & $51{,}213 \times 51{,}389$ \\
+280 & 184.16 & 51.00 & \textbf{14.32} & 6.17 & 1.05 & 4.46 & 399,379 & $85{,}099 \times 85{,}271$ \\
+300 & $>360$ & 189.34 & \textbf{24.80} & 18.21 & 1.34 & 2.39 & 489,704 & $131{,}242 \times 131{,}414$ \\
+320 & --- & --- & \textbf{56.60} & 47.57 & 3.33 & 3.53 & 689,191 & $212{,}569 \times 212{,}741$ \\
+352 & --- & --- & \textbf{125.05} & 100.23 & 12.10 & 10.21 & 1,900,180 & $522{,}712 \times 522{,}912$ \\
+384 & --- & --- & \textbf{415.28} & 303.47 & 42.86 & 63.48 & 4,527,282 & $1{,}130{,}454 \times 1{,}130{,}609$ \\
+400 & --- & --- & \textbf{682.27} & 526.11 & 96.65 & 52.99 & 6,473,621 & $1{,}754{,}496 \times 1{,}754{,}664$ \\
+\textbf{416} & --- & --- & \textbf{1,256.57} & 989.46 & 180.54 & 79.01 & 9,252,902 & $2{,}482{,}282 \times 2{,}482{,}454$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+As documented in Table~\ref{tab:gnfs_crossover}, GNFS v12 improved 384-bit wall time from $552.10\,\text{s} \to 415.28\,\text{s}$ ($1.33\times$), 400-bit from $808.28\,\text{s} \to 682.27\,\text{s}$ ($1.185\times$), and established a verified single-workstation \textbf{416-bit (125-digit)} frontier in $1{,}256.57\,\text{s}$ (degree~5), with a 432-bit diagnostic probe confirming active 2-slice buckets at $11{,}899$\,rels/s ($99.65\%$ GPU-filtered). Anchoring $L_N[1/3, c] = \exp((c+o(1))(\ln N)^{1/3}(\ln\ln N)^{2/3})$ at our 416-bit solve ($L_N[1/3] = 20.99$) places honest RSA-2048 ($L_N[1/3] = 42.13$) at $\sim 7.6\times 10^7$ RTX-5080-years under the empirical $256$--$416\text{b}$ fit ($c_{\mathrm{emp}}=1.342$) and $\sim 1.8\times 10^{13}$ RTX-5080-years under the asymptotic constant $c = (64/9)^{1/3} \approx 1.923$.
+
+\subsection{Primary-Source RSA-2048 Audit and Cat-Qubit Exponential-Cliff Sensitivity}
+
+Our companion literature and resource-accounting audit (\code{reports/rsa-2048-factoring-feasibility.md}, literature cutoff Nov 2026) confirms that \textbf{no public result demonstrates general-purpose factoring of a properly generated RSA-2048 modulus}: classical public records reached RSA-260 (862b, Sep~3, 2026) and RSA-896 (896b, Sep~19, 2026) via GPU-ported CADO-NFS~\cite{boudot2020rsa250}, leaving a 1,152-bit ($>10^{10}\times$) classical gap. On the quantum side, fault-tolerant RSA-2048 estimates fell from $20\text{M}$ physical qubits (Gidney--Eker{\aa} 2021~\cite{gidney2021rsa2048}) to $897{,}864$ planar surface-code qubits (Gidney 2025~\cite{gidney2025million}), $94{,}000$--$102{,}000$ qLDPC/neutral-atom qubits (2026), and $22{,}593$ biased-noise cat qubits in $3.14$ expected days (Pappalardo et al.\ Oct 2026~\cite{pappalardo2026cat}), alongside sub-billion-Toffoli logical RNS compilations (Nov 2026).
+
+Reconstructing the exact bit-flip shot-survival accounting of Pappalardo et al.~\cite{pappalardo2026cat}---where the base LDPC-cat layout corrects phase flips only, yielding per-shot exposure $Q_{\mathrm{sec}}(t_{\mathrm{cyc}}) = 22{,}593 \cdot t_{\mathrm{shot}}(t_{\mathrm{cyc}}) = 6.377\times 10^8\,\text{qubit-s}$ at $t_{\mathrm{cyc}} = 1\,\mu\text{s}$ and survival $S \approx \exp(-Q_{\mathrm{sec}} / (2 T_{\mathrm{bf}}))$---reveals a razor-sharp operational cliff (Table~\ref{tab:cat_cliff}): at the current idle experimental record ($T_{\mathrm{bf}} = 44\,\text{min}$), $S \approx 10^{-52{,}450}$; achieving a $\le 7$-day expected run at $t_{\mathrm{cyc}}=1\,\mu\text{s}$ requires active-gate $T_{\mathrm{bf}} \ge 12.6\,\text{yr}$ ($95.9\,\text{yr}$ for the $10\%$ shot-loss budget), and doubling $t_{\mathrm{cyc}}$ to $2\,\mu\text{s}$ jumps the 1-week threshold by $\mathbf{14.6\times}$ to $184.0\,\text{yr}$. Adding a distance-3 outer bit-flip code doubles physical qubits to $\sim 44{,}850$ while relaxing $T_{\mathrm{bf}}$ to $\sim 1.3\,\text{h}$.
+
+\begin{table}[t]
+\centering
+\caption{Joint sensitivity of expected RSA-2048 runtime in Pappalardo et al.'s 22,593 cat-qubit base layout (\code{reports/rsa-2048-factoring-feasibility.md}) as a function of active-gate bit-flip lifetime $T_{\mathrm{bf}}$ and QEC cycle time $t_{\mathrm{cyc}}$.}
+\label{tab:cat_cliff}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+Active $T_{\mathrm{bf}}$ & Per-Shot $S$ ($1\,\mu\text{s}$) & $\E[T]$ ($1\,\mu\text{s}$) & $\E[T]$ ($2\,\mu\text{s}$) & $\E[T]$ ($5\,\mu\text{s}$) & Operational Context \\
+\midrule
+44 min & $10^{-52{,}450}$ & $\infty$ & $\infty$ & $\infty$ & Late-2025 idle cat-qubit milestone \\
+1 year & $10^{-4.39}$ & 76,584 d ($\sim 210$\,yr) & $3.7\times 10^9$\,d & $\infty$ & Beyond current art; infeasible \\
+10 years & 0.364 & 8.61 d & 47.4 d & 2,424 d & Steep exponential cliff onset \\
+12.6 years & 0.448 & \textbf{7.00 d} & 31.3 d & 847 d & 1-week boundary at $1\,\mu\text{s}$ \\
+95.9 years & 0.900 & 3.48 d & 7.74 d & 26.5 d & Authors' 10\% shot-loss budget \\
+184.0 years & 0.946 & 3.31 d & \textbf{7.00 d} & 20.6 d & $14.6\times$ $T_{\mathrm{bf}}$ jump if $t_{\mathrm{cyc}}=2\,\mu\text{s}$ \\
+1,000 years & 0.990 & 3.17 d & 6.40 d & 16.5 d & Asymptotic base runtime \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ==============================================================================
+\section{Autonomous Frontier Cryptanalysis of Cryptographic Standards (Waves 1--8 + 11 Sibling Packages)}
+\label{sec:cryptanalysis}
+% ==============================================================================
+
+\noindent\textit{Source threads: \code{Claude's Cryptanalysis Advance} (\code{research/cryptoanalysis-advance} at \code{502e3d5}, $245$ verified CPU tests across 9 consolidated packages) plus three newly completed unpushed sibling branches (\code{research/pqc-physical-sifa-qruov} \code{4f844738}, \code{research/pq-protocols-spqr-mls-composite} \code{b6983460}, \code{research/symmetric-accordions-rijndael256-q2} \code{b8e87ec9}) and three active Wave 9/10 threads.}
+
+All cryptanalytic code in this program is strictly defensive/theoretical (exact finite-field arithmetic, symbolic SymPy proofs, MILP/SAT bounds, and synthetic toy-dimension empirical demonstrations on CPU). Table~\ref{tab:crypto_atlas} summarizes the principal computer-verified weak-point discoveries across all 12 completed packages.
+
+\begin{table}[t]
+\centering
+\caption{Master atlas of verified cryptanalytic findings across Waves 1--8 and 11 completed sibling tracks in \code{domainus/ai} (\code{reports/UNIFIED\_CRYPTANALYSIS\_MONOGRAPH.md} and sibling reports).}
+\label{tab:crypto_atlas}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llp{5.5cm}p{5.5cm}@{}}
+\toprule
+Package / Branch & Target Ecosystem & Structural Weak Point / Mechanism & Verified Quantitative Finding \\
+\midrule
+\code{lattice\_cryptanalysis} & Low-memory SVP & 1D bipartite antipodal 4-merge ($\gamma_a=+1$) vs.\ monotone MNRS / unequal-cap barriers & Classical: $0.3131$ vs.\ $0.324$ at $M_3$, $0.3704$ vs.\ $0.3766$ at $M_4$. Quantum: $0.2902$ vs.\ $0.3098$ at $M_3$ ($-0.0196$). \\
+\code{standards\_cryptanalysis} (Waves 2--8, Thms 6--22) & FHE (\code{HEStd-128}, \code{OpenFHE}), VFHE MACs, FIPS 203--206, \code{BLS12-381} & Ring-MITM + zero-circularity \code{evk\_rot\_g}; unit-key BFV MAC forgery; real-noise fixed-ct CKKS midpoint oracle; \code{SLH-DSA-256} \code{0x200} WOTS+ carry collapse & \code{HEStd-128}: $106.0\text{b}$ cls / $93.5\text{b}$ Q-Unb; \code{evk\_rot\_g} $79.0\text{b}$; $100\%$ $r=128$ unit-key BFV forgery; $20/20$ CKKS $\alpha$ recovery ($\sigma=2^{-18}$); \code{SLH-DSA-256} $p_{10}=35.25\text{b}$. \\
+\code{code\_isd\_fmm} (13 tests) & Code-ISD \& Binary/Ternary LWE & Fast matrix-multiplication accelerated Hamming nearest-neighbor search (FMM-NNS) & Exact phase boundaries and rectangular FMM crossover curves verified across code-ISD and sparse LWE regimes. \\
+\code{algebraic\_lattice} (54 tests) & Beyond-HAWK cyclotomic lattices & Multi-involution cocycle \& subfield reductions & 54 exact algebraic reduction tests delineating where multi-involution structure lowers effective SVP dimension. \\
+\code{multivariate\_cryptanalysis} (41 tests) & UOV, MAYO, all 11 SNOVA sets & Wedge, divided-power, truncated-ring, and MinRank algebraic attacks & Complete concrete bit-security recalibration across all 11 NIST Round 2/3 SNOVA parameter sets, MAYO, and UOV. \\
+\code{zk\_algebraic\_cryptanalysis} (19 tests) & Poseidon2, Rescue-Prime, Anemoi, Tip5, Lattice-Folding NTT & Live finite-field $F_4$/FreeLunch Macaulay rank drops \& real-prime NTT soundness & Empirical $d_{\mathrm{reg}}$ drops verified on live fields alongside Pareto curves for real-prime lattice-folding NTT soundness. \\
+\code{isogeny\_sqisign} (14 tests) & NIST R2/R3 \code{SQIsign v3.0} & Post-Wesolowski (\code{2026/1486}) \& dim-2 precomputation; Cornacchia/KLPT recovery & Live quaternion/Cornacchia KLPT secret-ideal recovery and updated post-Wesolowski concrete cost margins. \\
+\code{mpcith\_voleith} (21 tests) & NIST R3 FAEST~v3.0, SDitH~R3, MQOM~v3.0 & Concrete forgery, \code{-cipherpow}, correlated-GGM, and single-bit $\F_{256}$ PIOP faults & Live $\F_{256}$ single-bit PIOP fault suite and concrete soundness margins across all three Round~3 MPCitH/VOLEitH schemes. \\
+\code{pcs\_proximity\_fiat\_shamir} (27 tests) & FRI, STIR, WHIR, 14 zkVM configs & Post-Crites--Stewart (\code{2025/2046}) beyond-Johnson RS counterexamples \& KRS grinding & Constructive beyond-Johnson counterexamples, 14-config zkVM soundness repricing, and live SHA-256 state-restoration forgeries. \\
+\code{nist\_mpts\_threshold} (22 tests) & NIST IR 8214C: FROST2/+, MuSig2, DKLs23, CGGMP21 & Live 256-bit ROS/Wagner, \code{FROST2} malleability, \code{DKLs23} (\code{2026/929}), BitForge, HNP & Live 256-bit ROS/Wagner, \code{FROST2} vs.\ \code{FROST2+} malleability, and 256-bit \code{BKZ-20+BDD} HNP key recovery. \\
+\code{pqc\_sifa\_qruov} (12 tests, unpushed) & FIPS 203/204/206 \& R3 QR-UOV & Keyber (\code{2026/2766}) 1-fault ML-KEM KeyGen SIFA; Asiacrypt 2026 BP-PCO; QR-UOV & $100\%$ exact \code{(s,e)} recovery on $\mathcal{R}_{32}/\mathcal{R}_{64}$ ($0\%$ secondary flips); proves pre-NTT fault requirement (NTT RMS $709.3$) and $2.3$--$5.2\times$ burst autocorrelation penalty; $\Theta((1/2-\epsilon)^{-2})$ BP-PCO scaling. \\
+\code{pq\_protocols} (unpushed) & Signal SPQR, PQ-MLS ETK, RFC 10073, PQ-HPKE & Cauchy-RS erasure-code healing dilation; ETK (\code{2025/229}); parallel composite stripping; MAL-BIND & SPQR cuts header bloat $23.75\times$ but dilates PCS healing $27.5\times$ ($55$ chunks / $108$ msgs; $82.27$ mid-epoch); live 256-bit \code{secp256k1} RFC~10073 SUF-CMA malleability vs.\ nested Silithium/Mothma. \\
+\code{symmetric\_accordions} (21 tests, unpushed) & NISTIR 8552 Accordions, Rijndael-256, RFC 10032 AEGIS, Q1/Q2 Simon & Bit-vs-block unit trap; \code{2026/2811} $O(1)$ multi-key EtE collapse vs.\ \code{CACH}; Distributed Simon & Catches $n^2 = 16{,}384\times$ \code{HCTR2} advantage miscalculation ($2^{-45.38}$ vs.\ $2^{-31.38}$); live $\F_{2^{128}}$ $O(1)$ BBBAcc key-commitment collisions vs.\ \code{CACH}; exact FWHT Q1/Q2 Simon simulation. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ==============================================================================
+\section{Unconditional $\mathrm{DSP}_\beta$ Dual-Sieve Floors and Exact FIPS 203/204 Tails}
+\label{sec:dual_lwe}
+% ==============================================================================
+
+\noindent\textit{Source thread: \code{Modern Cryptography Security Weaknesses} (turns 1--6 completed ePrint bundle preserved in \code{research/dual\_lwe\_dsp\_eprint/}; turn~7 actively targeting remaining open problems).}
+
+This standalone mathematical research track (full LLNCS manuscript in \code{research/dual\_lwe\_dsp\_eprint/paper/main.tex}, 10 numbered theorems, verified by standalone Python scripts) resolves two foundational open problems governing concrete LWE dual-attack security margins for NIST FIPS~203 (ML-KEM) and FIPS~204 (ML-DSA):
+
+\begin{theorem}[Exact Finite-$q$ Moment Identity, Moment Barrier, and Deterministic Localization]
+\label{thm:dual_moments}
+For any odd prime $q$ and dual-FFT score $S_{W,\alpha}(\tilde{s}_2)$:
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt]
+  \item Exact finite-$q$ wrong-key moments satisfy $\E_{A_2}[S_{W,\alpha}(\tilde{s}_2)^k] = 2^{-k} T_{k,\alpha}^{(q)}(W)$, with general-$r$ ball-convolution Haar variance limit $c_r(\beta) \to (r-1)^2/[r(r-2)]$ and optimal $\widehat{\chi}$-weighting adding $< 0.0005$ bits on ML-KEM ($\gamma = 1/4$ phase transition).
+  \item Zero-float $\Q[x]$ Sturm-certified Markov--Stieltjes quadrature closes finite-$q$ moment-floor gaps to $0.0$--$1.0$ bits, while a sharp \textbf{Two-Regime Hidden-Shoulder Moment Barrier} restricts fixed-$D$ moment ceilings to $-0.789456\beta$ and growing-$D$ ceilings to $-0.768037\beta$ (verified to 600 digits).
+  \item \textbf{Deterministic Cantelli--Fourier and Injective-Core $L^\infty$ Localization} bypasses the moment barrier completely (achieving $0.15$--$0.53$ bits of exact $\FP$ with zero moments), while an explicit skewed-lattice counterexample ($\FP(1/2)\cdot(R/\epsilon)\to u_0/\pi \approx 0.60335$) proves no covolume-only deterministic lower bound exists.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Unconditional $\mathrm{DSP}_\beta$ Gaussian-Dual Floor, Discrete-Gaussian ESS Collapse, and ML-DSA Platykurtic Gap]
+\label{thm:dsp_floor}
+To resolve the Kim~\cite{Kim22} / Jin--Kim~\cite{JinKim25} second-moment divergence ($\E[N_D^2] = +\infty$ for $2 \le \beta \le m-2$), let a semistable annular sublattice counter be bounded via HNF $q$-binomial M\"obius inversion and Rogers's Theorem~4~\cite{Rogers55}:
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt]
+  \item For all $m \ge 103$, $\tilde{\beta} = \min(\beta, m-\beta) \ge 51$ ($\beta \neq m/2$), and $1 \le K \le K_{\max}(m,\tilde{\beta})$ (e.g., $K_{\max} = 2^{751.8}$ at $m=801, \beta=400$), $\Prb[\det(\Lambda_{\mathrm{DSP}}) > D(K)] \le 1.05/K$ and $\Prb[\Lambda_{\mathrm{DSP}} \in \mathcal{E}] \le 2.05\sqrt{\mu_\beta(\mathcal{E})}$.
+  \item Combining this transfer with a 4-line Hardy--Littlewood $\chi_\beta^2$ universal floor (exact Cornish--Fisher prefactor $e^{-(z^2+2)/6}$, verified at $\beta=16{,}000$) proves \emph{unconditionally} that with probability $\ge 1 - 2^{-0.081775\beta + O(\sqrt{\beta})}$, \emph{every} dual distinguisher on $\Lambda_{\mathrm{DSP}}(L)$ with $\TP \ge 0.501$ under BDGL-RMS Gaussian noise satisfies
+  \begin{equation}
+    \FP \;\ge\; \frac{e^{-1/3} - o(1)}{\sqrt{\pi\beta}} \cdot 2^{-0.163550\beta},
+  \end{equation}
+  while the full-ball sieve hits $\Omega(\beta^{-5.17})\cdot 2^{-0.220719\beta}$ with probability $\ge 1 - 2.05/\beta$.
+  \item For discrete-Gaussian dual samplers $D_{\Lambda\setminus\{0\}, s_w}$~\cite{QuTWX26,Bashiri26} at BDGL-RMS-matched $s_w = \sqrt{4/(3e)} = 0.700361 < 1/\sqrt{2}$, the Gaussian Shannon-vs-R\'enyi-2 gap ($+0.013829$\,bits/dim) causes both Haar $L^2$-divergence and universal typical-lattice effective-sample-size collapse ($N_{\mathrm{eff}} \asymp 2^{+0.054364\beta} \ll 2^{+0.207519\beta}$, driving $\SNR \asymp 2^{-0.06977\beta} \to 0$).
+  \item Exact finite-$q$ rearrangement reveals a $\mathbf{-0.2252\text{ to }-0.2457\,\text{bits/coord}}$ platykurtic Shannon-entropy gap on full-rank $q$-ary active coordinates of FIPS~204 ML-DSA ($-115.3$ to $-125.8$ bits at $m_{\mathrm{act}}=512$, noting that non-coordinate-aligned rank-$\beta$ projections undergo CLT Gaussianization as $\beta/m \to 0$), vs.\ only $-0.0062$ to $-0.0165$\,bits/coord for ML-KEM $\CBD_\eta$. Companion FIPS~203 analysis further proves exact compression biases, worst-case $m=(1,\dots,1)$ asymmetry ($1.143\times$--$1.177\times$), D'Anvers Gaussian overestimation ($3.36\times$--$4.71\times$), and QROM Jensen tightening ($-2.453, -2.274, -1.866$ bits).
+\end{enumerate}
+\end{theorem}
+
+% ==============================================================================
+\section{Exhaustive Exact-SAT Discovery of Weight-6 Planar Open-Boundary qLDPC Codes}
+\label{sec:qldpc}
+% ==============================================================================
+
+\noindent\textit{Source thread: \code{Computer-Verifiable Physics Bottleneck} (code, certified JSON artifacts, standalone verifier \code{verify\_artifact.py}, and tests archived in \code{research/planar\_qldpc\_w6/}; $3/3$ pipeline tests passing on CPU).}
+
+Two-dimensional open-boundary planar quantum LDPC codes with stabilizer check weight $w \le 6$ avoid periodic wrap-around couplers on superconducting and neutral-atom hardware. Prior SOTA by Liang, Eberhardt, and Chen (\emph{PRX Quantum} 2025, \code{arXiv:2504.08887}~\cite{liang2025planar}) searched only the restricted 1-parameter ansatz $f \propto 1 + x + x^a y^b$, $g \propto 1 + y + x^c y^d$, explicitly leaving general weight-6 trinomials as \textbf{Open Problem V.3}, while Steffan et al.\ (\emph{PRL} 2025, \code{arXiv:2504.09171}~\cite{steffan2025tile}) searched weight-6 tiles only inside $3\times 3$ boxes (headline \code{[[288,8,12]]}, $kd^2/n = 4.00$).
+
+We conducted a \textbf{100\% exhaustive, exact-SAT-filtered census} over all \textbf{33,475 canonical weight-6 planar tile codes} (both $3+3$ general trinomials and $2+4$ asymmetric splits) across $3\times 3$ (879 tiles), $3\times 4$ (9,096 tiles), and $4\times 4$ (23,500 tiles) bounding boxes, certifying every surviving winner via a zero-dependency external verifier (\code{verify\_artifact.py}) spanning three independent exact paradigms: \textbf{CryptoMiniSat~5} ($\F_2$ XOR-SAT), \textbf{CaDiCaL~1.9.5} (pure CNF CDCL), and \textbf{HiGHS} (zero-gap MILP).
+
+\begin{theorem}[X-Symmetric Cross-Trinomial $k=12$ Planar Weight-6 Family]
+\label{thm:qldpc_fam1}
+The $3\times 4$ weight-6 cross-trinomial pair (\code{Fam1\_3x4\_k12})
+\begin{equation}
+  f(x,y) = 1 + xy + x^2 y^3, \qquad g(x,y) = x^2 + xy + y^3
+\end{equation}
+lies strictly outside the $(1+x)/(1+y)$ ansatz of Liang et al.~\cite{liang2025planar}, satisfies exact $x$-mirror duality $g(x,y) = x^2 f(x^{-1}, y)$ (enforcing $d_X = d_Z$) and the $\F_2[x,y]$ identity $f(x,y) + g(x,y) = (1+x^2)(1+y^3)$, and yields $k=12$ with distance law $d(L_x, L_y) = 2\min(\lfloor L_x/2\rfloor, \lfloor L_y/3\rfloor)$ and constant Bravyi--Poulin--Terhal efficiency $kd^2/n = 4.000$ along aspect ratio $L_x = 2m, L_y = 3m$.
+\end{theorem}
+
+\begin{table}[t]
+\centering
+\caption{Exact-SAT-certified weight-6 planar open-boundary qLDPC winners (\code{research/planar\_qldpc\_w6/results/stage3\_final\_winners.json}) compared against Liang et al.\ Table~1~\cite{liang2025planar} ungrafted $n$ at identical $(k,d)$.}
+\label{tab:qldpc_winners}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Family (Box) & Ungrafted $[[n,k,d]]$ & $kd^2/n$ & Grafted $[[n,k,d]]$ & Grafted $kd^2/n$ & Liang Table~1 $n$ & Qubit Savings \\
+\midrule
+\code{Fam1\_3x4\_k12} ($3\times 4$) & $[[120,12,6]]$ & 3.6000 & $\mathbf{[[117,12,6]]}$ & \textbf{3.6923} & 172 & $-55$ ($-32.0\%$) \\
+\code{Fam1\_3x4\_k12} ($3\times 4$) & $\mathbf{[[192,12,8]]}$ & \textbf{4.0000} & $[[192,12,8]]$ & 4.0000 & 264 & $-72$ ($-27.3\%$) \\
+\code{Fam1\_3x4\_k12} ($3\times 4$) & $\mathbf{[[300,12,10]]}$ & \textbf{4.0000} & $[[300,12,10]]$ & 4.0000 & 330 & $-30$ ($-9.1\%$) \\
+\midrule
+\code{Fam3\_3x4\_k10} ($3\times 4$) & $[[114,10,6]]$ & 3.1579 & $\mathbf{[[109,10,6]]}$ & 3.3028 & 133 & $-24$ ($-18.0\%$) \\
+\code{Fam3\_3x4\_k10} ($3\times 4$) & $[[147,10,7]]$ & 3.3333 & $\mathbf{[[140,10,7]]}$ & 3.5000 & 170 & $-30$ ($-17.6\%$) \\
+\code{Fam3\_3x4\_k10} ($3\times 4$) & $[[184,10,8]]$ & 3.4783 & $\mathbf{[[175,10,8]]}$ & 3.6571 & 211 & $-36$ ($-17.1\%$) \\
+\code{Fam2\_3x4\_k10} ($3\times 4$) & $[[225,10,9]]$ & 3.6000 & $\mathbf{[[217,10,9]]}$ & 3.7327 & 226 & $-9$ ($-4.0\%$) \\
+\code{Fam3\_3x4\_k10} ($3\times 4$) & $[[270,10,10]]$ & 3.7037 & $[[270,10,10]]$ & 3.7037 & 273 & $-3$ ($-1.1\%$) \\
+\midrule
+\code{Fam4\_4x4\_k15} ($4\times 4$) & $[[231,15,7]]$ & 3.1818 & $[[227,15,7]]$ & 3.2379 & --- & High-$k$ frontier \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Table~\ref{tab:qldpc_winners} shows that \code{Fam1\_3x4\_k12} matches the $kd^2/n = 4.000$ efficiency of Steffan et al.'s \code{[[288,8,12]]} at 96 fewer physical qubits (\code{[[192,12,8]]}), while \code{Fam2}/\code{Fam3} strictly dominate Liang et al.'s $3\times 5$ Table~1 codes at every $d \in \{6,7,8,9,10\}$ inside a strictly smaller $3\times 4$ box. Exhaustive negative results further confirm Steffan et al.\ Appendix~B in $3\times 3$ (asymmetric $2+4$ splits never beat $3+3$) and prove that all $23{,}500$ weight-6 tiles in $4\times 4$ boxes are too sparse at $w=6$ to surpass $3\times 4$ cross-trinomials for $n \le 300$, quantitatively establishing $3\times 4$ as the optimal bounding-box density for $w=6$ planar tile codes.
+
+% ==============================================================================
+\section{Companion Verified Baselines: SHA-256 Witnesses and Local LLM Roofline}
+\label{sec:companions}
+% ==============================================================================
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Reduced-Round SHA-256 Collision Witness Baseline (\code{Research SHA-256 Cryptanalysis}, \code{research/sha256\_cryptanalysis/}, $5/5$ tests passing):} Using two independent SHA-256 compression implementations, we verified published standard-IV collisions at 22 steps (Sanadhya--Sarkar~\cite{sanadhya2008sha256}, matching all 176 register differences in Table~3) and 23--24 steps (Indesteege et al.~\cite{indesteege2008sha256}, exact agreement across all 8 working registers at every step), plus published 20-step ($516{,}588$ clauses) and 38-step ($1{,}110{,}439$ clauses) semi-free-start SAT assignments. These establish a reproducible witness baseline only (no fresh pair generation or improvement over the $2^{128}$ generic collision bound).
+  \item \textbf{Single-Stream ($B=1$) Local LLM Decode Roofline Synthesis (\code{SOTA LLM Speed Optimization Research}, \code{reports/local\_llm\_speed\_sota.md}):} Anchoring consumer-hardware decode speed on $\text{tok/s}_{\max}(B=1) = \frac{\mathrm{BW}_{\mathrm{eff}}}{\mathrm{Bytes}_{\mathrm{active}} + \mathrm{Bytes}_{\mathrm{KV}}(L) + \mathrm{Bytes}_{\mathrm{overhead}}} \times \tau_{\mathrm{step}}$, this synthesis ranks lossless levers (speculative/MTP/EAGLE/n-gram drafting, FlashAttention, prefix caching), architectural levers (fine-grained sparse MoE, GQA/MLA, hybrid attention+SSM/DeltaNet), and near-lossless compression (imatrix mixed-precision, native FP4/INT4, Q8/Q4 KV) across discrete NVIDIA GPUs, Apple Silicon unified memory, and hybrid CPU+GPU offloading, highlighting two key composability traps: (i) the \emph{MoE Union-of-Experts speculative penalty} (drafting $k$ tokens activates the union of routed experts across $k$ positions, inflating active bytes moved per step) and (ii) \emph{Hybrid SSM/DeltaNet state-rollback constraints} during tree-speculative verification.
+\end{itemize}
+
+% ==============================================================================
+\section{Falsified Hypotheses, Active Open Tracks, and Scope Caveats}
+\label{sec:limits}
+% ==============================================================================
+
+To preserve scientific rigor, we summarize every falsified hypothesis, active work-in-progress boundary, and hardware/statistical caveat across the consolidated corpus:
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Falsified Hypotheses:} (a) Post-warmup polar switching to \code{SS3\_34} (\code{C3-02}) regressed \code{50m} test NLL by $+0.0104$--$0.0112$\,nats; (b) short-budget $100\,\text{s}$ \code{SS3\_54} vs.\ \code{PS3\_55} loss advantage did not replicate at common checkpoints across 5 seeds (\code{C4-03} Part~B, Holm $p=1.0$); (c) AdamW cooldown, identity RTN QAT, weight-only AWQ, and equal-token wide rotated W4A4 QAT (\code{C5-02}, \code{C6-01}) all failed to outperform plain Muon + wide PTQ; (d) native Blackwell FP8 W8A8 selective retention (\code{C6-04 v2}) fell short of the $95\%$ BF16-retention bar ($87.79$--$89.40\%$); (e) $4\times 4$ weight-6 planar qLDPC tiles fail to beat $3\times 4$ cross-trinomials for $n \le 300$; and (f) classical single-machine GNFS cannot approach RSA-2048 ($\ge 10^7$--$10^{13}$ GPU-years).
+  \item \textbf{Hardware \& Statistical Caveats:} (a) Several LM ablation tracks (\code{C4-01a}, \code{C5-03}, \code{C6-01}, \code{C6-03}, \code{C6-04 v2}) use $n=3$ seeds ($\mathrm{df}=2$, where exact two-sided sign-flip $p \ge 0.25$); (b) Proposition~\ref{prop:sm120} is empirically certified specifically for NVIDIA RTX~5080 (\code{sm\_120}) \code{m16n8k16} FP16/BF16 instructions; (c) Apple M5 Max \code{C3-04} runs occurred with a closed clamshell lid (open-lid $4096^2$ replication and FP32 Metal acceleration remain pending); (d) cryptanalytic empirical PoCs run on toy or synthetic rings/keys solely to validate mathematical proofs defensively; and (e) in Section~\ref{sec:dual_lwe}, evaluating the midpoint rank-0 term $\mathrm{Term}_0$ at $2\beta=m$ and extending Haar-measure transfer on $\Lambda_{\mathrm{DSP}}(L)$ to algorithmically BKZ-reduced Module-LWE sublattices remain explicitly open.
+  \item \textbf{Active In-Progress Threads (Excluded from Finalized Claims):} As of November 30, 2026, \code{C6-04 v3} pre-audit/regeneration (\code{origin/exp/c6-04-remediate-v3}), three Wave 9/10 cryptanalysis threads (Blind-RSA/PQ-OPRF/OPAQUE, Shamir/RaptorQ-AVID/VRF, ZK Lookups/LatticeFold+/Multi-OOD DEEP), turn~7 of \code{Modern Cryptography Security Weaknesses}, and turn~67 of \code{Polynomial-Time Integer Factorization} remain live and will be integrated in future snapshots.
+\end{enumerate}
+
+% ==============================================================================
+\section{Reproducibility, Artifact Provenance, and Repository Map}
+\label{sec:provenance}
+% ==============================================================================
+
+Table~\ref{tab:provenance} pins the primary Git branches, commit SHAs, and cryptographic SHA-256 prefixes (16 hex characters) for every canonical artifact cited in this monograph.
+
+\begin{table}[t]
+\centering
+\caption{Cryptographic provenance and Git repository map for all consolidated T3 Code research programs (\url{https://github.com/domainus/ai}).}
+\label{tab:provenance}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llll@{}}
+\toprule
+Program / Track & Branch / Path & Commit / SHA-256 Prefix & Verification Status \\
+\midrule
+Cycles 1--6 AI Systems (\code{main}) & \code{origin/main} & \code{81ae062} & 2,609 RTX~5080 + 109 M5 Max tests \\
+\quad \code{C3-03} CUDA-Graph Polar & \code{results/cycle3\_c3\_03\_cuda\_graph\_bench.json} & \code{ba20c418a2876a23} & Audited PASS \\
+\quad \code{C3-04} M5 Max Metal~4 & \code{results/m5\_max\_ab\_ss3\_cycle3.json} / \code{tall} & \code{040224cb88056adc} / \code{a260303cf9a22ba1} & Audited PASS\_WITH\_CAVEATS \\
+\quad \code{C4-01a} / \code{C4-02} / \code{C4-03} & \code{results/cycle4\_c4\_\{01a,02,03\}*.json} & \code{22bebb7e} / \code{5889cb67} / \code{ad7100c1} & Audited PASS \\
+\quad \code{C5-01} MMA + Chunked SYRK & \code{results/cycle5\_c5\_01\_syrk\_and\_mma.json} & \code{52821ce629c8dca0} & Audited PASS ($10^6$+ checks) \\
+\quad \code{C5-02} / \code{C5-03} PTQ & \code{results/cycle5\_c5\_\{02,03\}*.json} & \code{98ca25e6} / \code{e0e435ef} & Audited PASS \\
+\quad \code{C6-01} / \code{C6-02} / \code{C6-03} & \code{results/cycle6\_c6\_\{01,02,03\}*.json} & \code{c490a415} / \code{eefdda21} / \code{d40bd895} & Audited PASS \\
+\quad \code{C6-04 v2} / \code{v3} FP8 Tier & \code{origin/exp/c6-04-remediate-v3} & \code{ceb532a} (v2 data: \code{1c8ab9a}) & v2 neg. result; v3 audit active \\
+\midrule
+GNFS v12 Factoring (416b) & \code{research/polynomial-prime-factoring} & \code{81b4e094} (14 commits) & 168/168 tests passing \\
+RSA-2048 Feasibility Audit & \code{reports/rsa-2048-factoring-feasibility.md} & on \code{docs/t3-code-findings} & Primary-source + numerical audit \\
+Cryptanalysis Waves 1--8 (8 tracks) & \code{research/cryptoanalysis-advance} & \code{502e3d5} & 245/245 CPU tests passing \\
+\quad PQC SIFA \& QR-UOV & \code{research/pqc-physical-sifa-qruov} & \code{4f844738} & 12/12 CPU tests, audit PASS\_WC \\
+\quad PQ Protocols (SPQR/MLS/HPKE) & \code{research/pq-protocols-spqr-mls-composite} & \code{b6983460} & Live PoCs + 7/7 self-audits \\
+\quad Symmetric Accordions \& Q2 & \code{research/symmetric-accordions-rijndael256-q2} & \code{b8e87ec9} & 21/21 CPU tests, 5/5 SymPy proofs \\
+Dual-LWE $\mathrm{DSP}_\beta$ ePrint & \code{research/dual\_lwe\_dsp\_eprint/} & on \code{docs/t3-code-findings} & Full LLNCS paper + verifier scripts \\
+Planar Weight-6 qLDPC Codes & \code{research/planar\_qldpc\_w6/} & on \code{docs/t3-code-findings} & Tri-oracle SAT/MILP + 3/3 tests \\
+SHA-256 Witness Verification & \code{research/sha256\_cryptanalysis/} & on \code{docs/t3-code-findings} & 5/5 CPU tests passing \\
+Local LLM $B=1$ Roofline & \code{reports/local\_llm\_speed\_sota.md} & on \code{docs/t3-code-findings} & Roofline \& runtime synthesis \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ==============================================================================
+
+Across six independent research fronts spanning low-precision AI training and inference, hardware floating-point reverse-engineering, GPU number-field sieving, post-quantum and symmetric cryptanalysis, unconditional lattice dual-attack theory, and open-boundary quantum error-correcting codes, a single unifying methodology proved decisive: pairing aggressive algorithmic search with exact, independent machine verification and honest reporting of falsified paths. All source code, raw artifacts, formal verifiers, and this arXiv-ready LaTeX monograph are publicly archived in \code{domainus/ai} to support independent replication and follow-on research.
+
+\begin{thebibliography}{99}
+
+\bibitem{jordan2024muon}
+K.~Jordan, Y.~Jin, V.~Boza, J.~You, F.~Cesista, L.~Newhouse, and J.~Bernstein.
+\newblock Muon: An optimizer for hidden layers in neural networks, 2024.
+
+\bibitem{amsel2025polarexpress}
+N.~Amsel, D.~Persson, C.~Musco, and R.~M.~Gower.
+\newblock The Polar Express: Optimal matrix sign methods and their application to the Muon algorithm.
+\newblock \emph{arXiv:2505.16932}, 2025.
+
+\bibitem{penedo2024fineweb}
+G.~Penedo, H.~Kydl\'{\i}\v{c}ek, L.~B.~Allal, A.~Lozhkov, M.~Mitchell, C.~Raffel, L.~von~Werra, and T.~Wolf.
+\newblock The FineWeb datasets: Decanting the web for the finest text data at scale.
+\newblock \emph{arXiv:2406.17557}, 2024.
+
+\bibitem{frantar2023gptq}
+E.~Frantar, S.~Ashkboos, T.~Hoefler, and D.~Alistarh.
+\newblock GPTQ: Accurate post-training quantization for generative pre-trained transformers.
+\newblock In \emph{ICLR}, 2023.
+
+\bibitem{boudot2020rsa250}
+F.~Boudot, P.~Gaudry, A.~Guillevic, N.~Heninger, E.~Thom\'e, and P.~Zimmermann.
+\newblock Comparing the difficulty of factorization and discrete logarithm: A 240-digit experiment.
+\newblock In \emph{CRYPTO 2020}, \emph{arXiv:2006.06197}, 2020.
+
+\bibitem{gidney2021rsa2048}
+C.~Gidney and M.~Eker{\aa}.
+\newblock How to factor 2048 bit RSA integers in 8 hours using 20 million noisy qubits.
+\newblock \emph{Quantum}, 5:433, 2021.
+
+\bibitem{gidney2025million}
+C.~Gidney.
+\newblock How to factor 2048 bit RSA integers with less than a million noisy qubits.
+\newblock \emph{arXiv:2505.15917}, 2025.
+
+\bibitem{pappalardo2026cat}
+A.~Pappalardo et al.
+\newblock Factoring RSA-2048 with biased-noise cat qubits and LDPC phase-flip codes.
+\newblock \emph{arXiv:2610.37839v2}, 2026.
+
+\bibitem{Rogers55}
+C.~A.~Rogers.
+\newblock Mean values over the space of lattices.
+\newblock \emph{Acta Mathematica}, 94:249--287, 1955.
+
+\bibitem{Kim22}
+S.~Kim.
+\newblock Random lattice vectors in a set of size bounded by the mean.
+\newblock \emph{arXiv:2204.07932}, 2022.
+
+\bibitem{JinKim25}
+S.~Jin and S.~Kim.
+\newblock Second-moment bounds and sublattice distributions in random lattices.
+\newblock \emph{arXiv:2503.20010}, 2025.
+
+\bibitem{QuTWX26}
+Z.~Qu, S.~Tian, M.~Wang, and J.~Xu.
+\newblock Provable discrete-Gaussian dual attacks on Learning with Errors.
+\newblock \emph{IACR Cryptology ePrint Archive 2026/2117}, 2026.
+
+\bibitem{Bashiri26}
+M.~Bashiri.
+\newblock Refined analysis of discrete-Gaussian dual distinguishers.
+\newblock \emph{IACR Cryptology ePrint Archive 2026/2565}, 2026.
+
+\bibitem{liang2025planar}
+Z.~Liang, J.~N.~Eberhardt, and Y.-A.~Chen.
+\newblock Planar quantum low-density parity-check codes with open boundaries.
+\newblock \emph{PRX Quantum} (\emph{arXiv:2504.08887}), 2025.
+
+\bibitem{steffan2025tile}
+V.~Steffan, S.~Choe, N.~P.~Breuckmann, F.~Pereira, and J.~N.~Eberhardt.
+\newblock Tile codes: High-efficiency quantum codes on a lattice with boundary.
+\newblock \emph{Physical Review Letters} (\emph{arXiv:2504.09171}), 2025.
+
+\bibitem{sanadhya2008sha256}
+S.~K.~Sanadhya and P.~Sarkar.
+\newblock Attacking reduced round SHA-256.
+\newblock In \emph{ACNS 2008}, \emph{arXiv:0803.1220v1}, 2008.
+
+\bibitem{indesteege2008sha256}
+S.~Indesteege, F.~Mendel, B.~Preneel, and C.~Rechberger.
+\newblock Collisions and other non-random properties for step-reduced SHA-256.
+\newblock In \emph{SAC 2008}, 2008.
+
+\end{thebibliography}
+
+\end{document}

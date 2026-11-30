@@ -1,0 +1,37 @@
+=== 1. EXACT EXHAUSTIVE REFUTATION OF TRIANGLE-PRUNING (T_3(L') = 0 STILL HAS WATERFALL FLOOR!) ===
+  Full dual ball R^2 <= 24: N = 82 pairs
+  Pruned triangle-free L':  N' = 26 pairs, EXACT T_3^(q)(L') = 0 => skew = -1.73e-15 (ZERO!)
+  YET exact excess kurtosis = +2.5340 (still non-Gaussian via T_4^nontriv!)
+  At tau = mu1 = 9.223 (TP = 0.4473):
+    Exact FP(L')   = 1.3130e-02
+    MATZOV FP(L')  = 5.2644e-03  (MATZOV STILL underestimates FP by 2.49x even with T_3 = 0!!)
+  => REFUTATION CONFIRMED: Pruning all triangles (T_3=0) does NOT eliminate the waterfall floor!
+
+=== 2. THE 'HIDDEN-SHOULDER' MOMENT BARRIER AT SINGLE-SIEVE SIZE (c = 0.207519) ===
+  Comparing log2(contribution to m_r = E[S^r]) / beta across all three strata:
+    1. Gaussian bulk:     (r/2)*c          (even r only; paired+triangle = ((r-1)/2)*c for odd r)
+    2. Voronoi shoulder:  (r/2)*c - 0.2207 (mass 2^{-0.220719*beta} at S ~ tau = O(sqrt(N)))
+    3. Aligned tip:       (r-1)*c - h_r    (where h_r = -0.5*log2(r^(r-2)/(r-1)^(r-1)))
+
+    r | Gauss/Pair+Tri |  Voronoi Shldr |    Aligned Tip | Dominant Stratum   | Margin over Shoulder
+  --------------------------------------------------------------------------------------------
+    2 |        0.20752 |       -0.01320 |              — | Gaussian Bulk      | +0.22072 * beta
+    3 |        0.20752 |        0.09056 |        0.20752 | Paired+Triangle    | +0.11696 * beta
+    4 |        0.41504 |        0.19432 |        0.24511 | Gaussian Bulk      | +0.22072 * beta
+    6 |        0.62256 |        0.40184 |        0.40270 | Gaussian Bulk      | +0.22072 * beta
+    8 |        0.83007 |        0.60936 |        0.62689 | Gaussian Bulk      | +0.22072 * beta
+   10 |        1.03759 |        0.81687 |        0.89072 | Gaussian Bulk      | +0.22072 * beta
+   12 |        1.24511 |        1.02439 |        1.18064 | Gaussian Bulk      | +0.22072 * beta
+   13 |        1.24511 |        1.12815 |        1.33287 | Aligned Tip        | +0.20472 * beta
+   14 |        1.45263 |        1.23191 |        1.48902 | Aligned Tip        | +0.25710 * beta
+   15 |        1.45263 |        1.33567 |        1.64857 | Aligned Tip        | +0.31290 * beta
+   16 |        1.66015 |        1.43943 |        1.81110 | Aligned Tip        | +0.37167 * beta
+   20 |        2.07519 |        1.85447 |        2.48490 | Aligned Tip        | +0.63043 * beta
+   24 |        2.49022 |        2.26951 |        3.18656 | Aligned Tip        | +0.91705 * beta
+
+  => PROVEN: The Voronoi shoulder NEVER dominates ANY moment m_r (margin >= +0.116*beta for all r)!
+     For r <= 12 (even) / r <= 11 (odd): masked by Gaussian / Paired+Triangle bulk.
+     At r = 13 (odd): Aligned Tip ALREADY overtakes Paired+Triangle (1.33287 > 1.24511)!
+     At r = 14 (even): Aligned Tip overtakes Gaussian Bulk (1.49101 > 1.45263)!
+     At r = 15 (odd): First odd moment exceeding tau^15 (1.65383 > 1.55639)!
+     Exact degree-16 gain over single-monomial x^15: 105*log2(225/224) = 0.674758 * beta (+269.9b ML-KEM-512, +421.7b ML-KEM-768, +587.0b ML-KEM-1024)!

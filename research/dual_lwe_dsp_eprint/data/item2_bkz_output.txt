@@ -1,0 +1,13 @@
+=== 1. BRUTE-FORCE CROSS-CHECK AT beta=8 (q=3329) ===
+  SE enumerated |W|=60 vectors; brute-force [-2..2]^8 found 60 (100% subset match, A^T b = 0 mod 3329 & det = 3329^8 VERIFIED!)
+
+=== 2. REAL LLL+BKZ REDUCED q-ARY SUBLATTICES (q=3329, n/m=1/2, 5 seeds per beta) ===
+beta |   R/GH |  mean 2N |  lam1/R |  T3 / Cont |  Ann-Pred3 |  T4nt/Cont | max(4R)/q | BKZ-Cond Verdict
+------------------------------------------------------------------------------------------------------
+   8 |   2.10 |    381.6 |   0.553 |      0.977 |      0.942 |      0.921 |     0.136 | Matches/exceeds cont
+  10 |   1.80 |    358.0 |   0.638 |      0.937 |      0.928 |      0.855 |     0.130 | Matches/exceeds cont
+  12 |   1.62 |    329.6 |   0.726 |      0.880 |      0.879 |      0.774 |     0.131 | Annular-explained
+  14 |   1.50 |    295.6 |   0.742 |      0.894 |      0.890 |      0.775 |     0.132 | Annular-explained
+  16 |   1.42 |    262.8 |   0.742 |      0.872 |      0.933 |      0.757 |     0.137 | Annular-explained
+  18 |   1.35 |    203.6 |   0.799 |      0.801 |      0.881 |      0.679 |     0.142 | Annular-explained
+  20 |   1.28 |    124.4 |   0.811 |      0.802 |      0.883 |      0.713 |     0.145 | Annular-explained

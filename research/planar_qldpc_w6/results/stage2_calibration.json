@@ -1,0 +1,230 @@
+[
+  {
+    "label": "Bravyi2024_BB_72",
+    "published": [
+      72,
+      12,
+      6
+    ],
+    "reproduced": [
+      72,
+      12,
+      6
+    ],
+    "dx": 6,
+    "dz": 6,
+    "max_check_weight": 6,
+    "max_qubit_degree": 6,
+    "bounding_box": null,
+    "kd2_over_n": 6.0,
+    "cms5_sec": 0.215,
+    "cadical": "OK(0.14s)",
+    "highs": "OK(8.10s)",
+    "match": true
+  },
+  {
+    "label": "Tile_288fam_6x6",
+    "published": [
+      72,
+      8,
+      4
+    ],
+    "reproduced": [
+      72,
+      8,
+      4
+    ],
+    "dx": 4,
+    "dz": 4,
+    "max_check_weight": 6,
+    "max_qubit_degree": 6,
+    "bounding_box": [
+      3,
+      3
+    ],
+    "kd2_over_n": 1.7778,
+    "cms5_sec": 0.158,
+    "cadical": "OK(0.03s)",
+    "highs": "OK(0.45s)",
+    "match": true
+  },
+  {
+    "label": "Liang2025_88_6_6",
+    "published": [
+      88,
+      6,
+      6
+    ],
+    "reproduced": [
+      88,
+      6,
+      6
+    ],
+    "dx": 6,
+    "dz": 6,
+    "max_check_weight": 6,
+    "max_qubit_degree": 6,
+    "bounding_box": [
+      3,
+      3
+    ],
+    "kd2_over_n": 2.4545,
+    "cms5_sec": 0.207,
+    "cadical": "OK(0.10s)",
+    "highs": "OK(4.90s)",
+    "match": true
+  },
+  {
+    "label": "Tile_288fam_8x8",
+    "published": [
+      128,
+      8,
+      6
+    ],
+    "reproduced": [
+      128,
+      8,
+      6
+    ],
+    "dx": 6,
+    "dz": 6,
+    "max_check_weight": 6,
+    "max_qubit_degree": 6,
+    "bounding_box": [
+      3,
+      3
+    ],
+    "kd2_over_n": 2.25,
+    "cms5_sec": 0.514,
+    "cadical": "OK(0.35s)",
+    "highs": "OK(7.82s)",
+    "match": true
+  },
+  {
+    "label": "Liang2025_131_7_7",
+    "published": [
+      131,
+      7,
+      7
+    ],
+    "reproduced": [
+      131,
+      7,
+      7
+    ],
+    "dx": 7,
+    "dz": 7,
+    "max_check_weight": 6,
+    "max_qubit_degree": 6,
+    "bounding_box": [
+      3,
+      4
+    ],
+    "kd2_over_n": 2.6183,
+    "cms5_sec": 0.648,
+    "cadical": "OK(0.30s)",
+    "highs": "OK(8.78s)",
+    "match": true
+  },
+  {
+    "label": "Liang2025_188_8_9",
+    "published": [
+      188,
+      8,
+      9
+    ],
+    "reproduced": [
+      188,
+      8,
+      9
+    ],
+    "dx": 9,
+    "dz": 9,
+    "max_check_weight": 6,
+    "max_qubit_degree": 6,
+    "bounding_box": [
+      3,
+      4
+    ],
+    "kd2_over_n": 3.4468,
+    "cms5_sec": 3.582,
+    "cadical": "OK(3.11s)",
+    "highs": "\u2014",
+    "match": true
+  },
+  {
+    "label": "Tile_288fam_10x10",
+    "published": [
+      200,
+      8,
+      9
+    ],
+    "reproduced": [
+      200,
+      8,
+      9
+    ],
+    "dx": 9,
+    "dz": 9,
+    "max_check_weight": 6,
+    "max_qubit_degree": 6,
+    "bounding_box": [
+      3,
+      3
+    ],
+    "kd2_over_n": 3.24,
+    "cms5_sec": 4.038,
+    "cadical": "OK(3.96s)",
+    "highs": "\u2014",
+    "match": true
+  },
+  {
+    "label": "Tile_288fam_12x12",
+    "published": [
+      288,
+      8,
+      12
+    ],
+    "reproduced": [
+      288,
+      8,
+      12
+    ],
+    "dx": 12,
+    "dz": 12,
+    "max_check_weight": 6,
+    "max_qubit_degree": 6,
+    "bounding_box": [
+      3,
+      3
+    ],
+    "kd2_over_n": 4.0,
+    "cms5_sec": 70.445,
+    "cadical": "\u2014",
+    "highs": "\u2014",
+    "match": true
+  },
+  {
+    "label": "Bravyi2024_Gross_144",
+    "published": [
+      144,
+      12,
+      12
+    ],
+    "reproduced": [
+      144,
+      12,
+      12
+    ],
+    "dx": 12,
+    "dz": 12,
+    "max_check_weight": 6,
+    "max_qubit_degree": 6,
+    "bounding_box": null,
+    "kd2_over_n": 12.0,
+    "cms5_sec": 38.3,
+    "cadical": "\u2014",
+    "highs": "\u2014",
+    "match": true
+  }
+]
