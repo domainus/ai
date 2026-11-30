@@ -47,6 +47,7 @@ from typing import Iterable, Sequence, Tuple
 
 FP32_EMIN = -126
 FP8_EMIN = {"e4m3": -6, "e5m2": -14}
+FP6_EMIN = {"e3m2": -2, "e2m3": 0}
 FP8_GUARD = 2
 FP8_ALIGN_EMIN = -133
 FP8_GROUP = 32
@@ -344,3 +345,97 @@ def sm120_nvfp4_accumulate(
             acc,
         )
     return float(acc)
+
+
+# ======================================================================================
+# 3. Block-Scaled MXFP6 (e3m2 / e2m3, m16n8k32, scale_vec::1X, ue8m0) Exact Model
+# ======================================================================================
+def decode_fp6_e3m2(code: int) -> float:
+    c = code & 0x3F
+    s = -1.0 if (c & 0x20) else 1.0
+    exp = (c >> 2) & 0x7
+    mant = c & 0x3
+    if exp == 0:
+        return 0.0 if mant == 0 else s * (mant * 2.0**-4)
+    return s * ((4 + mant) * 2.0 ** (exp - 5))
+
+
+def decode_fp6_e2m3(code: int) -> float:
+    c = code & 0x3F
+    s = -1.0 if (c & 0x20) else 1.0
+    exp = (c >> 3) & 0x3
+    mant = c & 0x7
+    if exp == 0:
+        return 0.0 if mant == 0 else s * (mant * 2.0**-3)
+    return s * ((8 + mant) * 2.0 ** (exp - 4))
+
+
+_FP6_E3M2_VALS = tuple(decode_fp6_e3m2(c) for c in range(64))
+_FP6_E2M3_VALS = tuple(decode_fp6_e2m3(c) for c in range(64))
+
+
+def sm120_mxfp6_mma_group(
+    a_codes: Sequence[int],
+    b_codes: Sequence[int],
+    sa_byte: int,
+    sb_byte: int,
+    acc: float = 0.0,
+    *,
+    fmt_a: str = "e3m2",
+    fmt_b: str = "e3m2",
+) -> float:
+    """Exact model of one sm_120 MXFP6 instruction:
+    `mma.sync.aligned.m16n8k32.row.col.kind::mxf8f6f4.block_scale.scale_vec::1X.f32.{fmt_a}.{fmt_b}.f32.ue8m0`.
+
+    Hardware discovery (RTX 5080 sm_120): MXFP6 executes on the SAME 26-bit monolithic
+    adder datapath as FP8 (`GUARD = 2`, `ALIGN_EMIN = -133`, per-lane truncation to
+    `2^(E - 25)`), folding `sc_a + sc_b` directly into each active lane's field exponent!
+    """
+    if math.isnan(acc):
+        return _NAN_FLOAT
+    na, ea = decode_ue8m0_byte(int(sa_byte))
+    nb, eb = decode_ue8m0_byte(int(sb_byte))
+    if na or nb:
+        return _NAN_FLOAT
+    if math.isinf(acc):
+        return float(acc)
+
+    sc_exp = ea + eb
+    va_lut = _FP6_E3M2_VALS if fmt_a == "e3m2" else _FP6_E2M3_VALS
+    vb_lut = _FP6_E3M2_VALS if fmt_b == "e3m2" else _FP6_E2M3_VALS
+    emin_a, emin_b = FP6_EMIN[fmt_a], FP6_EMIN[fmt_b]
+    terms, exps = [], []
+    for ca, cb in zip(a_codes, b_codes):
+        x = va_lut[int(ca) & 0x3F]
+        y = vb_lut[int(cb) & 0x3F]
+        if x != 0.0 and y != 0.0:
+            prod_int = (_to_int(x) * _to_int(y)) >> _U
+            if sc_exp >= 0:
+                t = prod_int << sc_exp
+            else:
+                t = (abs(prod_int) >> (-sc_exp)) * (1 if prod_int >= 0 else -1)
+            terms.append(t)
+            exps.append(_field_exp(x, emin_a) + _field_exp(y, emin_b) + sc_exp)
+    if acc != 0.0:
+        terms.append(_to_int(acc))
+        exps.append(_field_exp(acc, FP32_EMIN))
+    if not terms:
+        return 0.0
+    E = max(*exps, FP8_ALIGN_EMIN)
+    shift = _U + E - 23 - FP8_GUARD
+    total = sum(_rz(t, shift) for t in terms)
+    return _finalize_fp32(total)
+
+
+def gather_sparse24_b(b_dense: Sequence[float], meta_words: Sequence[int]) -> list[float]:
+    """Gather the surviving 2:4 elements of dense B selected by PTX ordered metadata."""
+    out: list[float] = []
+    for w, m in enumerate(meta_words):
+        mw = int(m)
+        for g in range(8):
+            i0 = (mw >> (4 * g)) & 0x3
+            i1 = (mw >> (4 * g + 2)) & 0x3
+            base = (w * 8 + g) * 4
+            out.append(float(b_dense[base + i0]))
+            out.append(float(b_dense[base + i1]))
+    return out

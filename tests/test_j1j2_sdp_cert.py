@@ -75,6 +75,14 @@ def test_saved_certified_bounds_json():
             cert = data["clusters"][cname]["bounds"][j2_str]["certificate"]
             res = verify_certificate_record(cert, dps=50)
             assert res["verified"], f"Failed on {cname} J2={j2_str}: {res}"
-            # Sanity: certified lower bound must be <= 4x4 torus ED ceiling!
+            # Sanity: Z_4^2-embeddable cluster lower bound must be <= 4x4 torus ED ceiling!
             ed4 = data["reference_4x4_torus_ed"][j2_str]
             assert res["e_certified_float"] <= ed4 + 1e-9
+
+    # Verify flagship diameter-5 13site_diamond at J2=0.50: BREAKS the 4x4 torus ED ceiling (-0.52862021)!
+    if "13site_diamond" in data["clusters"]:
+        cert13 = data["clusters"]["13site_diamond"]["bounds"]["0.50"]["certificate"]
+        res13 = verify_certificate_record(cert13, dps=50)
+        assert res13["verified"], f"Failed on 13site_diamond J2=0.50: {res13}"
+        assert res13["e_certified_float"] > data["reference_4x4_torus_ed"]["0.50"] + 0.008
+        assert res13["e_certified_float"] < -0.4958  # strictly below N->inf VMC/DMRG energy!

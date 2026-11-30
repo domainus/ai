@@ -17,14 +17,14 @@
   linkcolor=blue!60!black,
   citecolor=blue!60!black,
   urlcolor=blue!60!black,
-  pdftitle={Bit-Exact Microarchitectural Specification of NVIDIA Blackwell (sm120) Tensor-Core MMA Arithmetic across FP16, BF16, FP8, MXFP4, and NVFP4},
+  pdftitle={Bit-Exact Microarchitectural Specification of NVIDIA Blackwell (sm120) Tensor-Core MMA Arithmetic across FP16, BF16, FP8, MXFP6, 2:4 Sparse, MXFP4, and NVFP4},
   pdfauthor={AI Research Autonomous Collective}
 }
 
 \newtheorem{finding}{Hardware Finding}
 \newtheorem{theorem}{Specification}
 
-\title{\textbf{Bit-Exact Microarchitectural Specification of NVIDIA Blackwell (\texttt{sm\_120}) Tensor-Core MMA Arithmetic across FP16, BF16, FP8, MXFP4, and NVFP4}}
+\title{\textbf{Bit-Exact Microarchitectural Specification of NVIDIA Blackwell (\texttt{sm\_120}) Tensor-Core MMA Arithmetic across FP16, BF16, FP8, MXFP6, 2:4 Sparse, MXFP4, and NVFP4}}
 
 \author{
   AI Research Autonomous Collective\\
@@ -37,13 +37,14 @@
 \maketitle
 
 \begin{abstract}
-Low-precision matrix multiply-accumulate (MMA) units on modern GPUs are intentionally underspecified by vendor ISA documentation: exact internal accumulator width, alignment-exponent rules, subgroup reduction topology, rounding modes, subnormal alignment floors, and special-value canonicalization are omitted from PTX specifications. Yet on NVIDIA Hopper (\texttt{sm\_90}), undocumented 13-bit FP22 FP8 accumulation forced frontier training stacks such as DeepSeek-V3 to insert periodic software FP32 promotions every four warp-group MMAs. We present the first unified, \textbf{bit-exact} microarchitectural specification of the complete low-precision Tensor-Core MMA family on NVIDIA Blackwell consumer/workstation silicon (\texttt{sm\_120}, GeForce RTX~5080), spanning six operand formats across three PTX instruction families: FP16/BF16 (\texttt{m16n8k16}), FP8 \texttt{e4m3}/\texttt{e5m2} (\texttt{m16n8k32}), and block-scaled FP4 (\texttt{m16n8k64}) in both MXFP4 (\texttt{scale\_vec::2X}, \texttt{ue8m0}) and NVFP4 (\texttt{scale\_vec::4X}, \texttt{ue4m3}).
+Low-precision matrix multiply-accumulate (MMA) units on modern GPUs are intentionally underspecified by vendor ISA documentation: exact internal accumulator width, alignment-exponent rules, subgroup reduction topology, rounding modes, subnormal alignment floors, and special-value canonicalization are omitted from PTX specifications. Yet on NVIDIA Hopper (\texttt{sm\_90}), undocumented 13-bit FP22 FP8 accumulation forced frontier training stacks such as DeepSeek-V3 to insert periodic software FP32 promotions every four warp-group MMAs. We present the first unified, \textbf{bit-exact} microarchitectural specification of the complete low-precision Tensor-Core MMA family on NVIDIA Blackwell consumer/workstation silicon (\texttt{sm\_120}, GeForce RTX~5080), spanning ten dense, block-scaled, and 2:4 structured sparse operand formats: FP16/BF16 (\texttt{m16n8k16}), FP8 \texttt{e4m3}/\texttt{e5m2} (\texttt{m16n8k32}), block-scaled MXFP6 \texttt{e3m2}/\texttt{e2m3} (\texttt{m16n8k32}, \texttt{ue8m0}), 2:4 structured sparse FP16/BF16/FP8 (\texttt{mma.sp::ordered\_metadata}), MXFP4 (\texttt{m16n8k64}, \texttt{scale\_vec::2X}, \texttt{ue8m0}), and NVFP4 (\texttt{m16n8k64}, \texttt{scale\_vec::4X}, \texttt{ue4m3}).
 
-Using targeted Triton~3.8 and cuBLASLt PTX probes directly on RTX~5080 silicon, we establish three major microarchitectural discoveries:
-(1)~\textbf{Blackwell \texttt{sm\_120} completely eliminates Hopper's 13-bit FP8 truncation:} all four FP8 operand combinations execute on a monolithic 33-term fixed-point adder with \textbf{26-bit aligned significand accumulation} ($24 + 2$ guard bits, cutoff $2^{E-25}$, field-exponent floor $E_{\min}=-133$), identical to \texttt{sm\_120} FP16/BF16 \texttt{m16n8k16}.
-(2)~\textbf{Block-scaled FP4 executes on a unified two-stage $4\times 16 + 36$-bit datapath:} both NVFP4 (\texttt{scale\_vec::4X}) \emph{and} MXFP4 (\texttt{scale\_vec::2X}) physically partition the 64 \texttt{e2m1} lanes into \textbf{four 16-element exact fixed-point sub-block dots}, with MXFP4 broadcasting its two \texttt{ue8m0} scales across sub-block pairs $[0,0,1,1]$ before feeding a monolithic 5-term \textbf{36-bit outer adder} ($24 + 12$ guard bits, cutoff $2^{E-35}$, alignment floor $E_{\min}=-139$, minimum retained bit $2^{-174}$).
-(3)~\textbf{Parallel active-sub-block exponent gating:} a sub-block's scale exponent enters the outer alignment maximum $E$ whenever its scale product is nonzero and \emph{any} element product $a_i b_i \neq 0$, even if the 16-element inner sum cancels identically to zero---enabling silent catastrophic wipeout of smaller blocks and the FP32 accumulator~$C$.
-An executable arbitrary-precision Python-integer reference model matches live RTX~5080 outputs with \textbf{0 bitwise mismatches across 140,000 adversarial FP8/MXFP4/NVFP4 dot products} (and \textbf{0 mismatches across 263,934 total outputs} when combined with the 123,934 verified FP16/BF16 \texttt{m16n8k16} cases).
+Using Triton~3.8, cuBLASLt, and raw \texttt{ptxas-blackwell} (\texttt{sm\_120a}) single-warp probes directly on RTX~5080 silicon, we establish four core microarchitectural discoveries:
+(1)~\textbf{Blackwell \texttt{sm\_120} routes FP16, BF16, FP8, MXFP6, and 2:4 sparse MMA through one unified 26-bit monolithic adder ($24 + 2$ guard bits, $E_{\min}=-133$, RTZ):} Hopper's 13-bit FP22 truncation is completely eliminated, MXFP6 folds \texttt{ue8m0} scales directly into per-lane field exponents rather than using the FP4 datapath, and 2:4 sparse MMA is bit-for-bit identical to dense MMA after metadata-gated gathering.
+(2)~\textbf{Block-scaled FP4 executes on a distinct two-stage $4\times 16 + 36$-bit datapath:} both NVFP4 (\texttt{4X}) \emph{and} MXFP4 (\texttt{2X}) physically partition the 64 \texttt{e2m1} lanes into \textbf{four 16-element exact fixed-point sub-block dots} (MXFP4 broadcasts scales $[0,0,1,1]$) feeding a monolithic 5-term \textbf{36-bit outer adder} ($24 + 12$ guard bits, $E_{\min}=-139$, minimum kept bit $2^{-174}$).
+(3)~\textbf{Parallel active-sub-block exponent gating:} any sub-block with nonzero scale and element products enters the outer alignment maximum $E$ even when its 16-element inner sum cancels identically to zero.
+(4)~\textbf{Direct systems payoffs:} removing DeepSeek-V3-style $K=128$ CUDA-core FP32 promotions from Triton FP8 GEMMs yields a \textbf{2.265$\times$ geomean speedup} (up to 162.8 vs.\ 68.7~TFLOPS) with $6.7\times 10^{-6}$ worst-case positive-sum error (bit-exact against our oracle across 256 chained MMAs), while auditing real 120M Transformer layers reveals 0.00\% breaches of $G_{\text{fp4}}=12$ headroom (worst $\Delta E = 9$ on \texttt{down}) and shows Walsh--Hadamard $H_{64}$ rotation cuts $\max\Delta E$ to~2 and boosts MXFP4 SQNR by $+2.0$ to $+2.5$\,dB.
+Across all ten formats, our Python-integer reference achieves \textbf{0 bitwise mismatches across 358,934 live RTX~5080 outputs} (140,000 FP8/MXFP4/NVFP4 + 95,000 MXFP6/2:4 sparse + 123,934 FP16/BF16).
 \end{abstract}
 
 % ==============================================================================
@@ -52,37 +53,38 @@ An executable arbitrary-precision Python-integer reference model matches live RT
 
 Exact numerical characterization of GPU matrix multiply-accumulate (MMA) units has become essential for both frontier deep learning and verifiable scientific computing. While IEEE-754 specifies scalar floating-point operations to the last bit, GPU Tensor-Core instructions perform fused multi-term dot products $D = C + \sum_{k=0}^{K-1} a_k b_k$ whose internal datapaths---extra alignment bits, fixed-point accumulator width, subgrouping trees, sticky-bit omission, and subnormal exponent clamps---differ substantially across GPU generations~\cite{hickmann2019experimental,fasi2021numerical,fasi2023matrix}.
 
-These architectural details have immediate practical consequences. On NVIDIA Hopper (\texttt{sm\_90}), FP8 \texttt{wgmma} instructions accumulate internally in a truncated $\approx 14$-bit significand format (often called FP22: 1 sign, 8 exponent, 13 mantissa bits), introducing systematic under-accumulation bias up to $2\%$ on long reductions and compelling DeepSeek-V3 to promote partial FP8 accumulations to CUDA-core FP32 registers every $K=128$ elements~\cite{deepseekv3_2024}. With the introduction of NVIDIA Blackwell (\texttt{sm\_100} datacenter and \texttt{sm\_120} GeForce/RTX~PRO), hardware Tensor Cores add native block-scaled 4-bit floating point (\texttt{e2m1}) with microscaling exponents in both OCP MXFP4 (group-32 \texttt{ue8m0}) and NVIDIA NVFP4 (group-16 \texttt{ue4m3})~\cite{ptx_isa_blackwell,nvidia_blackwell_wp}. Yet whether Blackwell \texttt{sm\_120} retains Hopper-style FP22 truncation for FP8, how many guard bits block-scaled FP4 retains, and how MXFP4 and NVFP4 share silicon have remained undocumented.
+These architectural details have immediate practical consequences. On NVIDIA Hopper (\texttt{sm\_90}), FP8 \texttt{wgmma} instructions accumulate internally in a truncated $\approx 14$-bit significand format (FP22: 1 sign, 8 exponent, 13 mantissa bits), introducing systematic under-accumulation bias up to $2\%$ on long reductions and compelling DeepSeek-V3 to promote partial FP8 accumulations to CUDA-core FP32 registers every $K=128$ elements~\cite{deepseekv3_2024}. NVIDIA Blackwell (\texttt{sm\_100} datacenter and \texttt{sm\_120} GeForce/RTX~PRO) expands Tensor-Core support to native block-scaled microscaling formats (OCP MXFP6 \texttt{e3m2}/\texttt{e2m3}, OCP MXFP4 \texttt{e2m1}+\texttt{ue8m0}, and NVIDIA NVFP4 \texttt{e2m1}+\texttt{ue4m3}) alongside 2:4 structured sparse MMA~\cite{ptx_isa_blackwell,nvidia_blackwell_wp}.
 
-In this work, we extend our earlier FP16/BF16 \texttt{m16n8k16} characterization (\texttt{C5-01}) to the entire low-precision Blackwell \texttt{sm\_120} Tensor-Core instruction family on live NVIDIA GeForce RTX~5080 hardware (PyTorch~2.14.1+cu130, Triton~3.8.0). Our contributions are:
-\begin{enumerate}[leftmargin=1.5em,itemsep=3pt]
-  \item \textbf{Complete Bit-Exact Specification (Section~\ref{sec:spec}):} Closed-form integer-arithmetic definitions for FP16/BF16 (\texttt{m16n8k16}), all four FP8 pairs (\texttt{m16n8k32}), MXFP4 (\texttt{2X m16n8k64}), and NVFP4 (\texttt{4X m16n8k64}).
-  \item \textbf{Direct Silicon Witnesses (Section~\ref{sec:witnesses}):} Minimal, self-contained RTX~5080 inputs proving every subtle datapath feature: 26-bit FP8 accumulation ($G=2$), unnormalized field-exponent alignment ($96 \times 96$ vs.\ $C=9216$), unified $4\times 16$ sub-block truncation inside MXFP4 (\texttt{scale\_vec::2X}), 36-bit FP4 outer accumulation ($G=12$, $E_{\min}=-139$), parallel cancel-to-zero active-sub-block gating, and \texttt{.ue4m3} sign-bit ignoring.
-  \item \textbf{Exhaustive Bitwise Verification (Section~\ref{sec:verify}):} An open-source Python-integer oracle (\texttt{sm120\_fp8\_fp4\_model.py}) and pytest suite (\texttt{test\_sm120\_fp8\_fp4\_mma.py}) achieving \textbf{0 / 140,000 bitwise mismatches} across nine live FP8/MXFP4/NVFP4 stress suites (0 / 263,934 combined with FP16/BF16).
-  \item \textbf{Implications for Kernel \& Algorithm Design (Section~\ref{sec:implications}):} Concrete consequences for FP8 GEMM accumulation scheduling, block-scaled FP4 quantization, and numerical stability under outlier cancellation.
+In this work, we establish the first complete, bit-exact numerical specification of the entire Blackwell \texttt{sm\_120} Tensor-Core MMA suite on live NVIDIA GeForce RTX~5080 hardware (PyTorch~2.14.1+cu130, Triton~3.8.0, \texttt{ptxas-blackwell} CUDA~13.3). Our contributions are:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+  \item \textbf{Complete Unified Specification (Section~\ref{sec:spec}):} Exact integer-arithmetic models covering all ten \texttt{sm\_120} low-precision formats (FP16, BF16, FP8, MXFP6, 2:4 sparse FP16/BF16/FP8, MXFP4, and NVFP4), collapsing them into exactly \emph{two} physical accumulator datapaths.
+  \item \textbf{Direct Silicon Witnesses (Section~\ref{sec:witnesses}):} Minimal RTX~5080 witnesses proving 26-bit FP8/MXFP6 accumulation ($G=2$, $E_{\min}=-133$), field-exponent alignment, unified $4\times 16$ inner sub-block truncation inside MXFP4 (\texttt{2X}), 36-bit FP4 outer accumulation ($G=12$, $E_{\min}=-139$), parallel zero-sum active-block gating, and \texttt{.ue4m3} bit-7 ignoring.
+  \item \textbf{Exhaustive Live Verification (Section~\ref{sec:verify}):} An open-source Python-integer oracle achieving \textbf{0 / 358,934 bitwise mismatches} across live RTX~5080 stress suites (140,000 FP8/MXFP4/NVFP4, 95,000 MXFP6/2:4 sparse, and 123,934 C5-01 FP16/BF16 outputs).
+  \item \textbf{Measured Kernel \& 120M LLM Payoffs (Section~\ref{sec:payoffs}):} Live RTX~5080 benchmarks quantifying the 2.265$\times$ FP8 GEMM speedup from dropping Hopper-era $K=128$ promotions and auditing real trained 120M Transformer layers for MXFP4/NVFP4 outlier sub-block cancellation and Walsh--Hadamard mitigation.
 \end{enumerate}
 
 % ==============================================================================
 \section{Probing Methodology and Verified PTX Instructions}
 \label{sec:method}
 
-To isolate single-instruction Tensor-Core semantics without compiler reassociation or epilogue contamination, we dispatch custom minimal Triton~3.8 kernels (\texttt{tl.dot} for FP8 and \texttt{tl.dot\_scaled} for MXFP4) and PyTorch/cuBLASLt \texttt{torch.nn.functional.scaled\_mm} (for NVFP4) directly on an NVIDIA GeForce RTX~5080 (\texttt{sm\_120}). For every Triton kernel we inspect the compiled PTX assembly (\texttt{compiled.asm["ptx"]}) and store full $16\times 16$ output tiles directly to global memory before reading the diagonal entries, avoiding any extra \texttt{tl.sum} reduction that could alter signed zeros or NaN payloads.
+To isolate single-instruction Tensor-Core semantics without compiler reassociation or epilogue contamination, we exercise three complementary dispatch paths directly on an NVIDIA GeForce RTX~5080 (\texttt{sm\_120}): (i)~minimal Triton~3.8 kernels (\texttt{tl.dot} for FP8 and \texttt{tl.dot\_scaled} for MXFP4) whose compiled PTX is inspected verbatim; (ii)~cuBLASLt \texttt{torch.nn.functional.scaled\_mm} for NVFP4 (\texttt{BlockWise1x16}); and (iii)~custom single-warp raw \texttt{sm\_120a} PTX kernels assembled with Triton's bundled \texttt{ptxas-blackwell} (CUDA~13.3) and launched via \texttt{libcuda.so.1} for MXFP6 (\texttt{e3m2}/\texttt{e2m3}) and 2:4 structured sparse MMA (\texttt{mma.sp::ordered\_metadata}). Every kernel verifies exact lane-by-lane unit-basis mapping before precision probing.
 
 \begin{table}[t]
 \centering
-\caption{Exact PTX MMA instructions exercised on RTX~5080 (\texttt{sm\_120}) and unified architectural parameters.}
+\caption{Complete Blackwell \texttt{sm\_120} (RTX~5080) MMA architectural taxonomy: all ten low-precision formats collapse into two hardware accumulator datapaths (26-bit monolithic vs.\ 4$\times$16 + 36-bit two-stage).}
 \label{tab:arch_summary}
 \footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{3.2pt}
 \begin{tabular}{@{}llccccc@{}}
 \toprule
-Format & PTX Shape / Kind & Inner Stage & Width & $G$ & $E_{\min}$ & Min Bit \\
+Format Family & PTX Shape / Kind & Inner Stage & Width & $G$ & $E_{\min}$ & Min Bit \\
 \midrule
 Hopper FP8~\cite{deepseekv3_2024} & \texttt{wgmma.m64nNk32} (\texttt{sm\_90}) & --- & 14b & $-10$ & --- & $2^{E-13}$ \\
 \midrule
-Blackwell FP16 & \texttt{m16n8k16.f32.f16} & Monolithic 17-term & 26b & 2 & $-133$ & $2^{-158}$ \\
-Blackwell BF16 & \texttt{m16n8k16.f32.bf16} & Monolithic 17-term & 26b & 2 & $-133$ & $2^{-158}$ \\
+Blackwell FP16/BF16 & \texttt{m16n8k16.f32.\{f16,bf16\}} & Monolithic 17-term & 26b & 2 & $-133$ & $2^{-158}$ \\
 Blackwell FP8 & \texttt{m16n8k32.\{e4m3,e5m2\}} & Monolithic 33-term & 26b & 2 & $-133$ & $2^{-158}$ \\
+Blackwell MXFP6 & \texttt{m16n8k32.1X.\{e3m2,e2m3\}.ue8m0} & Monolithic 33-term & 26b & 2 & $-133$ & $2^{-158}$ \\
+Blackwell 2:4 Sparse & \texttt{mma.sp.m16n8k\{32,64\}} & Gather $\to$ 17/33-term & 26b & 2 & $-133$ & $2^{-158}$ \\
 \midrule
 Blackwell MXFP4 & \texttt{m16n8k64.2X.e2m1.ue8m0} & \textbf{4$\times$16 exact fixed-pt.} & \textbf{36b} & \textbf{12} & \textbf{$-139$} & \textbf{$2^{-174}$} \\
 Blackwell NVFP4 & \texttt{m16n8k64.4X.e2m1.ue4m3} & \textbf{4$\times$16 exact fixed-pt.} & \textbf{36b} & \textbf{12} & \textbf{$-139$} & \textbf{$2^{-174}$} \\
@@ -90,84 +92,69 @@ Blackwell NVFP4 & \texttt{m16n8k64.4X.e2m1.ue4m3} & \textbf{4$\times$16 exact fi
 \end{tabular}
 \end{table}
 
-The exact PTX mnemonics captured from our compiled kernels on RTX~5080 are:
-\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{FP16/BF16 (\texttt{C5-01}):}\\
-    {\scriptsize\path{mma.sync.aligned.m16n8k16.row.col.f32.{f16,bf16}.{f16,bf16}.f32}}
-  \item \textbf{FP8 (all 4 operand pairs):}\\
-    {\scriptsize\path{mma.sync.aligned.m16n8k32.row.col.f32.{e4m3,e5m2}.{e4m3,e5m2}.f32}}
-  \item \textbf{MXFP4 (Triton \texttt{tl.dot\_scaled}):}\\
-    {\scriptsize\path{mma.sync.aligned.m16n8k64.row.col.kind::mxf4nvf4.block_scale.scale_vec::2X.f32.e2m1.e2m1.f32.ue8m0}}
-  \item \textbf{NVFP4 (cuBLASLt \texttt{F.scaled\_mm}, \texttt{BlockWise1x16}):}\\
-    {\scriptsize\path{mma.sync.aligned.m16n8k64.row.col.kind::mxf4nvf4.block_scale.scale_vec::4X.f32.e2m1.e2m1.f32.ue4m3}}
+The exact PTX mnemonics verified on RTX~5080 are:
+\begin{itemize}[leftmargin=1.5em,itemsep=1.5pt]
+  \item \textbf{FP16/BF16:} {\scriptsize\path{mma.sync.aligned.m16n8k16.row.col.f32.{f16,bf16}.{f16,bf16}.f32}}
+  \item \textbf{FP8:} {\scriptsize\path{mma.sync.aligned.m16n8k32.row.col.f32.{e4m3,e5m2}.{e4m3,e5m2}.f32}}
+  \item \textbf{MXFP6:} {\scriptsize\path{mma.sync.aligned.m16n8k32.row.col.kind::mxf8f6f4.block_scale.scale_vec::1X.f32.{e3m2,e2m3}...ue8m0}}
+  \item \textbf{2:4 Sparse:} {\scriptsize\path{mma.sp::ordered_metadata.sync.aligned.m16n8k{32,64}.row.col.f32.{f16,bf16,e4m3,e5m2}...f32}}
+  \item \textbf{MXFP4 / NVFP4:} {\scriptsize\path{mma.sync.aligned.m16n8k64.row.col.kind::mxf4nvf4.block_scale.scale_vec::{2X,4X}.f32.e2m1.e2m1.f32.{ue8m0,ue4m3}}}
 \end{itemize}
-Chained reductions ($K=64$ for FP8; $K=128$ for MXFP4 and NVFP4) issue two consecutive MMA instructions in ascending $K$-slice order, passing the rounded FP32 output $D$ of the first instruction as the accumulator input $C$ of the second.
 
 % ==============================================================================
 \section{Bit-Exact Arithmetic Specifications}
 \label{sec:spec}
 
-For any finite IEEE-754 or OCP floating-point number $x \neq 0$ in format $\tau$ with smallest normal exponent $e_{\min}(\tau)$, define its \emph{field exponent} as
-\begin{equation}
-  e_{\text{field}}(x; \tau) \;=\; \max\bigl(\lfloor \log_2 |x| \rfloor,\; e_{\min}(\tau)\bigr),
-\end{equation}
-where $e_{\min}(\texttt{fp32}) = e_{\min}(\texttt{bf16}) = -126$, $e_{\min}(\texttt{fp16}) = e_{\min}(\texttt{e5m2}) = -14$, and $e_{\min}(\texttt{e4m3}) = e_{\min}(\texttt{ue4m3}) = -6$. For MXFP4 \texttt{ue8m0} byte $u \in \{0,\dots,254\}$, the exact value is $2^{u-127}$ with field exponent $e_{\text{field}} = u - 127$ (and $u = 255$ denotes NaN). Let $\operatorname{rz}_g(v) = \operatorname{sgn}(v)\,\lfloor |v| / 2^g \rfloor \cdot 2^g$ denote truncation toward zero onto the dyadic grid $2^g \mathbb{Z}$, with no sticky bit.
+For any finite nonzero operand $x$ in format $\tau$ with smallest normal exponent $e_{\min}(\tau)$, define its \emph{field exponent} as $e_{\text{field}}(x; \tau) = \max(\lfloor \log_2 |x| \rfloor, e_{\min}(\tau))$, where $e_{\min}(\texttt{fp32}) = e_{\min}(\texttt{bf16}) = -126$, $e_{\min}(\texttt{fp16}) = e_{\min}(\texttt{e5m2}) = -14$, $e_{\min}(\texttt{e4m3}) = e_{\min}(\texttt{ue4m3}) = -6$, $e_{\min}(\texttt{e3m2}) = -2$, and $e_{\min}(\texttt{e2m3}) = 0$. For an OCP \texttt{ue8m0} scale byte $u \in \{0,\dots,254\}$, the exact value is $2^{u-127}$ with field exponent $u-127$ ($u=255$ signals NaN). Let $\operatorname{rz}_g(v) = \operatorname{sgn}(v)\,\lfloor |v| / 2^g \rfloor \cdot 2^g$ denote round-toward-zero truncation onto $2^g \mathbb{Z}$ with no sticky bit.
 
-\subsection{Unified FP16/BF16 (\texttt{m16n8k16}) and FP8 (\texttt{m16n8k32}) Specification}
+\subsection{Datapath~1: Unified 26-Bit Monolithic Accumulator (FP16, BF16, FP8, MXFP6, and 2:4 Sparse)}
 
-\begin{theorem}[Monolithic 26-Bit Aligned Accumulator for FP16, BF16, and FP8]
+\begin{theorem}[Monolithic 26-Bit Aligned Accumulator ($G=2$, $E_{\min}=-133$)]
 \label{spec:fp8}
-For one \texttt{sm\_120} FP16/BF16 ($K=16$) or FP8 ($K=32$, $\tau_a,\tau_b \in \{\texttt{e4m3}, \texttt{e5m2}\}$) MMA instruction computing $D = C + \sum_{k=0}^{K-1} a_k b_k$:
+For one \texttt{sm\_120} FP16/BF16 ($K=16$), FP8 ($K=32$), MXFP6 ($K=32$, single \texttt{ue8m0} scale pair $(s_a, s_b)$ with $e_s = e_{\text{field}}(s_a)+e_{\text{field}}(s_b)$), or 2:4 structured sparse MMA (after selecting the $K \in \{16, 32\}$ surviving elements of $B$ via ordered metadata):
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{Specials:} If $C$ or any $a_k, b_k$ is NaN, or any $a_k b_k$ is $\pm\infty \cdot 0$, or both $+\infty$ and $-\infty$ appear among $\{C, a_k b_k\}$, output the canonical quiet NaN \texttt{0x7fffffff}. Otherwise, if any term is $\pm\infty$, output that infinity.
-  \item \textbf{Exact Products \& Field-Exponent Alignment:} Let $\mathcal{A} = \{k \in \{0,\dots,K-1\} : a_k \neq 0 \text{ and } b_k \neq 0\}$. If $\mathcal{A} = \emptyset$ and $C = 0$, output $+0.0$ (\texttt{0x00000000}, even when $C = -0.0$). Otherwise compute the alignment exponent from \emph{unnormalized} operand field exponents:
+  \item \textbf{Specials:} If $C$, any operand, or (for MXFP6) either scale byte is NaN, or any product is $\pm\infty \cdot 0$, or both $+\infty$ and $-\infty$ appear among $\{C, a_k b_k\}$, output canonical quiet NaN \texttt{0x7fffffff}. Otherwise, if any term is $\pm\infty$, output that infinity.
+  \item \textbf{Exact Scaled Products \& Field-Exponent Alignment:} Set $e_s = 0$ for unscaled formats and $e_s = e_{\text{field}}(s_a)+e_{\text{field}}(s_b)$ for MXFP6. Let $\mathcal{A} = \{k : a_k \neq 0 \land b_k \neq 0\}$. If $\mathcal{A} = \emptyset$ and $C = 0$, output $+0.0$ (\texttt{0x00000000}, even when $C = -0.0$). Otherwise compute the alignment exponent from \emph{unnormalized} field exponents:
   \begin{equation}
-    E \;=\; \max\Bigl(\{-133\} \;\cup\; \{e_{\text{field}}(C; \texttt{fp32}) : C \neq 0\} \;\cup\; \{e_{\text{field}}(a_k; \tau_a) + e_{\text{field}}(b_k; \tau_b) : k \in \mathcal{A}\}\Bigr).
+    E \;=\; \max\Bigl(\{-133\} \;\cup\; \{e_{\text{field}}(C; \texttt{fp32}) : C \neq 0\} \;\cup\; \{e_{\text{field}}(a_k; \tau_a) + e_{\text{field}}(b_k; \tau_b) + e_s : k \in \mathcal{A}\}\Bigr).
   \end{equation}
-  \item \textbf{26-Bit Monolithic Addition ($G = 2$):} Truncate $C$ and every exact product $a_k b_k$ toward zero onto the grid $2^{E - 25}\mathbb{Z}$ ($24 + 2$ bits on scale $2^E$, hard cutoff at $2^{E-26}$, no sticky bit) and sum all $K+1$ terms exactly in a single lane-order-invariant adder:
+  \item \textbf{26-Bit Monolithic Addition ($G = 2$):} Truncate $C$ and every exact scaled product $2^{e_s} a_k b_k$ independently toward zero onto $2^{E - 25}\mathbb{Z}$ ($24 + 2$ bits, hard cutoff at $2^{E-26}$, no sticky bit) and sum all $K+1$ terms exactly in one lane-order-invariant adder:
   \begin{equation}
-    S \;=\; \operatorname{rz}_{E-25}(C) \;+\; \sum_{k \in \mathcal{A}} \operatorname{rz}_{E-25}(a_k b_k).
+    S \;=\; \operatorname{rz}_{E-25}(C) \;+\; \sum_{k \in \mathcal{A}} \operatorname{rz}_{E-25}(2^{e_s} a_k b_k).
   \end{equation}
-  \item \textbf{FP32 Finalization (RTZ):} If $S = 0$, output $+0.0$. Otherwise truncate $S$ toward zero to 24 significant bits (or to multiples of $2^{-149}$ in the FP32 subnormal range). If the truncated magnitude is $\ge 2^{128}$, output $\operatorname{sgn}(S)\cdot\infty$ (not \texttt{FLT\_MAX}).
+  \item \textbf{FP32 Finalization (RTZ):} If $S = 0$, output $+0.0$. Otherwise truncate $S$ toward zero to 24 significant bits (or multiples of $2^{-149}$ in the FP32 subnormal range); magnitudes $\ge 2^{128}$ yield $\operatorname{sgn}(S)\cdot\infty$.
 \end{enumerate}
 \end{theorem}
 
-Crucially, FP8 \texttt{m16n8k32} shares the \emph{exact same} guard count ($G=2$), alignment floor ($E_{\min}=-133$), unnormalized field-exponent rule, and monolithic lane-permutation-invariant reduction as FP16/BF16 \texttt{m16n8k16}---doubling the lane width from $K=16$ to $K=32$ without sacrificing a single bit of accumulator precision.
-
-\subsection{Unified Block-Scaled FP4 (MXFP4 and NVFP4 \texttt{m16n8k64}) Specification}
+\subsection{Datapath~2: Unified Two-Stage $4\times 16 + 36$-Bit Block-Scaled FP4 (MXFP4 and NVFP4)}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/sm120_mma_architecture.pdf}
-  \caption{\textbf{(a)}~Internal aligned significand width across NVIDIA Tensor-Core MMA formats: Blackwell \texttt{sm\_120} restores full 26-bit ($24+2$g) FP32+guard accumulation for FP8 (eliminating Hopper's 14-bit FP22 truncation) and widens block-scaled MXFP4/NVFP4 to 36 bits ($24+12$g). \textbf{(b)}~Live RTX~5080 positive guard-bit cliff measurements ($C=2^{12}$ plus 32 terms of $2^{12-s}$): FP8 drops sharply to 0 at $s=26$ ($G=2$), while MXFP4's exact 16-element inner fixed-point sum extends the 32-term sum to $s=28$ (and negative-borrow cancellation stays exact to $s=35$, $G=12$).}
+  \caption{\textbf{(a)}~Internal aligned significand width across all ten Blackwell \texttt{sm\_120} Tensor-Core MMA formats vs.\ Hopper \texttt{sm\_90} FP8: FP16/BF16, FP8, MXFP6, and 2:4 sparse all share the exact 26-bit ($24+2$g) monolithic adder, whereas MXFP4 and NVFP4 execute on the widened 36-bit ($24+12$g) outer adder. \textbf{(b)}~Live RTX~5080 positive guard-bit cliff ($C=2^{12}$ plus 32 terms of $2^{12-s}$): FP8 drops sharply to 0 at $s=26$ ($G=2$), while MXFP4's exact 16-element inner fixed-point sum extends the 32-term sum to $s=28$ (and negative-borrow cancellation stays exact to $s=35$, $G=12$).}
   \label{fig:arch}
 \end{figure}
 
-Each 4-bit \texttt{e2m1} nibble encodes an exact half-integer $v \in \{0, \pm 0.5, \pm 1, \pm 1.5, \pm 2, \pm 3, \pm 4, \pm 6\}$, so every product $a_i b_i$ is an exact multiple of $1/4$ in $[-36, +36]$. In NVFP4 (\texttt{scale\_vec::4X}), each \texttt{.ue4m3} scale byte $u$ ignores bit~7 for finite magnitudes ($u_{\text{mag}} = u \mathbin{\&} \texttt{0x7f}$, with $u_{\text{mag}} = \texttt{0x7f}$ signaling NaN).
+Each 4-bit \texttt{e2m1} nibble encodes an exact half-integer in $\{0, \pm 0.5, \pm 1, \pm 1.5, \pm 2, \pm 3, \pm 4, \pm 6\}$, so every product $a_i b_i \in \frac{1}{4}\mathbb{Z}$. In NVFP4 (\texttt{4X}), each \texttt{.ue4m3} scale byte $u$ ignores bit~7 for finite magnitudes ($u_{\text{mag}} = u \mathbin{\&} \texttt{0x7f}$, with $u_{\text{mag}} = \texttt{0x7f}$ signaling NaN).
 
-\begin{theorem}[Unified Two-Stage $4\times 16 + 36$-Bit Datapath for MXFP4 and NVFP4]
+\begin{theorem}[Unified Two-Stage $4\times 16 + 36$-Bit Datapath for MXFP4 and NVFP4 ($G=12$, $E_{\min}=-139$)]
 \label{spec:fp4}
-For one \texttt{sm\_120} block-scaled FP4 \texttt{m16n8k64} instruction with 64 \texttt{e2m1} pairs $(a_i, b_i)_{i=0}^{63}$ and either 2 \texttt{ue8m0} scale pairs (MXFP4) or 4 \texttt{ue4m3} scale pairs (NVFP4):
+For one \texttt{sm\_120} block-scaled FP4 \texttt{m16n8k64} instruction with 64 \texttt{e2m1} pairs $(a_i, b_i)_{i=0}^{63}$ and 2 \texttt{ue8m0} (MXFP4) or 4 \texttt{ue4m3} (NVFP4) scale pairs:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{Specials:} If $C$ is NaN or \emph{any} scale byte is NaN (\texttt{0xff} for \texttt{ue8m0}; \texttt{0x7f} or \texttt{0xff} for \texttt{ue4m3})---even when all 64 \texttt{e2m1} operands are zero---output \texttt{0x7fffffff}. Otherwise, if $C = \pm\infty$, output $C$.
-  \item \textbf{Stage 1 --- Unified $4\times 16$ Exact Inner Fixed-Point Sub-Blocks:} Partition the 64 lanes into four 16-element sub-blocks $B_b = \{16b, \dots, 16b+15\}$ for $b \in \{0,1,2,3\}$. Assign each sub-block its scale pair $(s_{a,g(b)}, s_{b,g(b)})$ via
-  \begin{equation}
-    g(b) \;=\; \begin{cases} \lfloor b / 2 \rfloor \in \{0,0,1,1\} & \text{(MXFP4, \texttt{scale\_vec::2X})}, \\ b \in \{0,1,2,3\} & \text{(NVFP4, \texttt{scale\_vec::4X})}. \end{cases}
-  \end{equation}
-  Within each sub-block $b$, compute the \emph{exact} unscaled fixed-point dot product $p_b = \sum_{i \in B_b} a_i b_i \in \frac{1}{4}\mathbb{Z}$ and the \emph{parallel active-sub-block flag}:
+  \item \textbf{Specials:} If $C$ or \emph{any} scale byte is NaN---even when all 64 \texttt{e2m1} operands are zero---output \texttt{0x7fffffff}. Otherwise, if $C = \pm\infty$, output $C$.
+  \item \textbf{Stage 1 --- Unified $4\times 16$ Exact Inner Fixed-Point Sub-Blocks:} Partition the 64 lanes into four 16-element sub-blocks $B_b = \{16b, \dots, 16b+15\}$ ($b \in \{0,1,2,3\}$) with scale index $g(b) = \lfloor b/2 \rfloor$ for MXFP4 (\texttt{2X}) and $g(b) = b$ for NVFP4 (\texttt{4X}). Compute the exact fixed-point inner dot $p_b = \sum_{i \in B_b} a_i b_i \in \frac{1}{4}\mathbb{Z}$, scaled sub-block product $T_b = (s_{a,g(b)} s_{b,g(b)})\, p_b$, and parallel active flag
   \begin{equation}
     \operatorname{active}(b) \;=\; \bigl(s_{a,g(b)} \neq 0\bigr) \;\land\; \bigl(s_{b,g(b)} \neq 0\bigr) \;\land\; \bigl(\exists\, i \in B_b : a_i \neq 0 \land b_i \neq 0\bigr).
   \end{equation}
-  For each active sub-block, form the exact scaled sub-block product $T_b = (s_{a,g(b)} \cdot s_{b,g(b)}) \cdot p_b$.
-  \item \textbf{Stage 2 --- Monolithic 36-Bit Outer Adder ($G = 12$, $E_{\min} = -139$):} If no sub-block is active and $C = 0$, output $+0.0$. Otherwise compute the alignment exponent from all active sub-block scale pairs and $C$ (note that $p_b$ itself does \emph{not} enter $E$, and an active sub-block with $p_b = 0$ still participates!):
+  \item \textbf{Stage 2 --- Monolithic 36-Bit Outer Adder ($G = 12$, $E_{\min} = -139$):} If no sub-block is active and $C = 0$, output $+0.0$. Otherwise compute the alignment exponent from active sub-block scale pairs and $C$ (note that an active sub-block with $p_b = 0$ still participates!):
   \begin{equation}
     E \;=\; \max\Bigl(\{-139\} \;\cup\; \{e_{\text{field}}(C; \texttt{fp32}) : C \neq 0\} \;\cup\; \{e_{\text{field}}(s_{a,g(b)}) + e_{\text{field}}(s_{b,g(b)}) : \operatorname{active}(b)\}\Bigr).
   \end{equation}
-  Truncate $C$ and each of the four scaled sub-block sums $T_b$ \emph{independently} toward zero onto the 36-bit grid $2^{E - 35}\mathbb{Z}$ ($24 + 12$ guard bits, hard cutoff at $2^{E-36}$, no sticky bit), and sum all 5 terms exactly with unbounded internal exponent range:
+  Truncate $C$ and each $T_b$ \emph{independently} toward zero onto $2^{E - 35}\mathbb{Z}$ (36 bits, hard cutoff at $2^{E-36}$, no sticky bit) and sum all 5 terms exactly with unbounded internal exponent range:
   \begin{equation}
-    S \;=\; \operatorname{rz}_{E-35}(C) \;+\; \sum_{b : \operatorname{active}(b)} \operatorname{rz}_{E-35}(T_b).
+    S \;=\; \operatorname{rz}_{E-35}(C) \;+\; \sum_{b : \operatorname{active}(b)} \operatorname{rz}_{E-35}(T_b),
   \end{equation}
-  \item \textbf{FP32 Finalization (RTZ):} Identical to Specification~\ref{spec:fp8} Step~4 (exact zero $\to +0.0$; RTZ to 24 bits or $2^{-149}$ subnormal grid; $|S_{\text{rtz}}| \ge 2^{128} \to \pm\infty$). Because internal exponents are unbounded before finalization, $+2^{128} - 2^{128}$ cancels cleanly to $+0.0$ rather than overflowing to NaN.
+  followed by identical RTZ FP32 finalization as Specification~\ref{spec:fp8} Step~4 (so $+2^{128} - 2^{128} = +0.0$).
 \end{enumerate}
 \end{theorem}
 
@@ -175,20 +162,21 @@ For one \texttt{sm\_120} block-scaled FP4 \texttt{m16n8k64} instruction with 64 
 \section{Direct RTX~5080 Silicon Witnesses}
 \label{sec:witnesses}
 
-Every architectural parameter in Specifications~\ref{spec:fp8} and~\ref{spec:fp4} is pinned by minimal smoking-gun witnesses executed live on RTX~5080 silicon (reproduced automatically by running \texttt{pytest} on \path{tests/test_sm120_fp8_fp4_mma.py}). Table~\ref{tab:witnesses} summarizes seven decisive witnesses.
+Every architectural constant in Specifications~\ref{spec:fp8} and~\ref{spec:fp4} is pinned by minimal smoking-gun witnesses executed live on RTX~5080 silicon (automated in \path{tests/test_sm120_fp8_fp4_mma.py}). Table~\ref{tab:witnesses} summarizes eight decisive witnesses.
 
 \begin{table}[t]
 \centering
-\caption{Decisive live RTX~5080 (\texttt{sm\_120}) hardware witnesses distinguishing our exact model from naive alternatives.}
+\caption{Decisive live RTX~5080 (\texttt{sm\_120}) hardware witnesses separating our exact model from naive alternatives.}
 \label{tab:witnesses}
 \footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{3.3pt}
 \begin{tabular}{@{} >{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{5.25cm} >{\raggedright\arraybackslash}p{3.45cm} >{\raggedright\arraybackslash}p{3.05cm} @{}}
 \toprule
 Feature & Live Witness Construction & Alternative Model & RTX~5080 Output \\
 \midrule
 FP8 26b ($G\!=\!2$) & $C\!=\!2^{12}$, $32\!\times\!2^{-13}$ ($s\!=\!25$) vs.\ $2^{-14}$ ($s\!=\!26$) & Hopper FP22: $0$ ($s\!\ge\!14$) & $+8$ ULP vs.\ $0$ ULP \\
 FP8 field-exp $E$ & $96\!\cdot\!96\!+\!8\!\cdot\!2^{-13}$ vs.\ $C\!=\!9216\!+\!8\!\cdot\!2^{-13}$ & Binade $\lfloor\log_2|ab|\rfloor$: both $0$ & $+1$ ULP vs.\ $0$ ULP \\
+\textbf{MXFP6 26b ($G\!=\!2$)} & $C\!=\!1$, $32\!\times\!2^{-26}$ (\texttt{e3m2}); $C\!=\!0$, $+2^{-149}\!-\!2^{-158}$ vs.\ $-2^{-159}$ & FP4-like $G\!=\!12$, $E_{\min}\!=\!-139$ & $0$ ULP; $0.0$ vs.\ $+2^{-149}$ \\
 \textbf{MXFP4 4$\times$16} & $B_0\!=\!+2,B_1\!=\!-2$ ($s_0\!=\!2^{46}$); $B_2\!=\!-5,B_3\!=\!+8.5$ ($s_1\!=\!2^8$) & Naive 2$\times$32: $+3.5\!\cdot\!2^8\!\to\!0$ & \textbf{$+2048.0$ (\texttt{0x45000000})} \\
 FP4 $G\!=\!12$ cliff & $C\!=\!1.0$, $-2^{-35}$ vs.\ $-2^{-36}$ & FP8-like $G\!=\!2$: both $1.0$ & $1\!-\!2^{-24}$ vs.\ $1.0$ \\
 FP4 $E_{\min}\!=\!-139$ & $C\!=\!0$, $B_0\!=\!+2^{-149}$, $B_1\!=\!-2^{-174}$ vs.\ $-2^{-175}$ & $E_{\min}\!=\!-133$: both $+2^{-149}$ & $0.0$ vs.\ $+2^{-149}$ \\
@@ -198,88 +186,120 @@ Cancel-to-zero $E$ & $C\!=\!1.0$, $B_0\!=\!(+1\!-\!1)\!\cdot\!2^{40}$ (MXFP4) & 
 \end{tabular}
 \end{table}
 
+\begin{finding}[MXFP6 Routes Through the Monolithic 26-Bit FP8 Adder, Not the FP4 Datapath]
+\label{find:mxfp6}
+Although MXFP6 (\texttt{kind::mxf8f6f4.block\_scale.scale\_vec::1X}) is a block-scaled microscaling format with \texttt{ue8m0} exponents, live RTX~5080 probes show it does \emph{not} use the 36-bit two-stage FP4 datapath: both \texttt{e3m2} and \texttt{e2m3} exhibit a sharp negative-borrow cutoff at $s=26$ ($G=2$), drop $32 \times 2^{-26}$ to zero (proving per-lane alignment truncation rather than an exact 16- or 32-element inner sum), and obey $E_{\min} = -133$ ($-2^{-158}$ lowers $+2^{-149}$ to $0$, whereas $-2^{-159}$ does not). Because MXFP6 has only one shared \texttt{ue8m0} scale across all 32 lanes, Blackwell simply adds $e_{\text{field}}(s_a) + e_{\text{field}}(s_b)$ to each lane's operand field exponent and reuses the monolithic 33-term FP8 adder!
+\end{finding}
+
 \begin{finding}[MXFP4 Shares NVFP4's $4\times 16$ Inner Datapath]
 \label{find:mxfp4_4x16}
-Our most surprising silicon discovery emerged during adversarial randomized stress testing of MXFP4 (\texttt{2X}), where a $2\times 32$ inner-block model matched 19,995 of 20,000 rows but failed on 5 rows. Inspecting Row~2611 revealed the smoking-gun mechanism crystallized in Table~\ref{tab:witnesses}: with Group~0 raising $E = 46$ (grid $2^{46-35} = 2048$) via exact cancellation ($+2 - 2 = 0$), Group~1 ($s_1 = 2^8 = 256$) has sub-block~$2$ (lanes $32..47$) equal to $-5.0$ ($-5.0 \times 256 = -1280$, which truncates to $0$ on the 2048 grid) and sub-block~$3$ (lanes $48..63$) equal to $+8.5$ ($+8.5 \times 256 = +2176$, which truncates to $+2048$). A physical 32-element inner accumulator would first sum $-5.0 + 8.5 = +3.5$, scale to $+896$, and truncate to $0.0$. Live RTX~5080 silicon outputs \textbf{$+2048.0$} (\texttt{0x45000000}), proving beyond doubt that MXFP4 executes on the exact same four 16-element inner dot units as NVFP4, simply duplicating each \texttt{ue8m0} scale across two adjacent 16-element sub-blocks before outer alignment truncation.
+Adversarial stress testing of MXFP4 (\texttt{2X}) uncovered a striking hardware sharing signature: a $2\times 32$ inner-block model matched 19,995 of 20,000 rows but failed on 5 rows. In the smoking-gun witness of Table~\ref{tab:witnesses}, Group~0 raises $E = 46$ (grid $2^{46-35} = 2048$) via exact cancellation ($+2 - 2 = 0$), while Group~1 ($s_1 = 2^8 = 256$) has sub-block~$2$ (lanes $32..47$) equal to $-5.0$ ($-1280 \to 0$ on the 2048 grid) and sub-block~$3$ (lanes $48..63$) equal to $+8.5$ ($+2176 \to +2048$). A physical 32-element inner sum would combine $-5.0 + 8.5 = +3.5$ ($+896 \to 0.0$), whereas RTX~5080 outputs \textbf{$+2048.0$} (\texttt{0x45000000})---proving MXFP4 executes on NVFP4's four 16-element inner fixed-point units by broadcasting scales $[0,0,1,1]$.
 \end{finding}
 
-\begin{finding}[Parallel Active-Sub-Block Gating Enables Zero-Sum Wipeout]
+\begin{finding}[Parallel Active-Sub-Block Gating and Why FP4 Uses $G = 12$ Guard Bits]
 \label{find:active_gate}
-To hide the latency of the 16-element inner fixed-point reduction from the outer barrel shifters, Blackwell computes the outer alignment exponent $E$ in parallel using a fast nonzero-product OR gate per sub-block rather than waiting for the sign/zero flag of $p_b = \sum_{i\in B_b} a_i b_i$. Consequently, if a sub-block with large scale $s_0 = 2^{40}$ contains nonzero elements that cancel to $p_0 = +1 - 1 = 0$, $E$ is still raised to $40$ (grid $2^5 = 32$), wiping out $C = 1.0$ to $0.0$! The same mechanism is confirmed on NVFP4: $B_0 = (+1 - 1)\cdot 256^2$ ($E = 16$, grid $2^{-19}$) wipes out $B_1 = +2^{-20}$ to $0.0$ while preserving $+2^{-19}$.
-\end{finding}
-
-\begin{finding}[Why FP4 Outer Accumulation Needs $G = 12$ Guard Bits]
-\label{find:guard12}
-Why does Blackwell \texttt{sm\_120} allocate 36 aligned bits ($G = 12$) to block-scaled FP4 vs.\ 26 bits ($G = 2$) for FP16/BF16/FP8? Because the outer alignment exponent $E$ uses only the \emph{scale} exponents $e_{\text{field}}(s_{a,g}) + e_{\text{field}}(s_{b,g})$, while the exact 16-element inner dot product $p_b \in [-576, +576]$ spans nearly 12 binary orders of magnitude---from the smallest nonzero product $0.5 \times 0.5 = 2^{-2}$ up to the maximum magnitude $16 \times 6 \times 6 = 576 < 2^{10}$ (an exact dynamic span of $12$ bits: $2^{-2}$ to $2^9$). Providing $G = 12$ guard bits ensures that even when $p_b$ reaches its minimum magnitude $2^{-2}$ while another sub-block has an equal scale exponent, the full FP32 significand plus 10 additional fractional bits survive outer alignment!
+To hide the latency of the 16-element inner fixed-point sum from the outer barrel shifters, Blackwell feeds each sub-block's scale exponent into $E$ via a parallel nonzero-product OR gate rather than waiting for $p_b = \sum_{i\in B_b} a_i b_i$. Hence a canceling sub-block ($+1 - 1 = 0$) at large scale still elevates $E$ and can wipe out $C$ or smaller blocks. Meanwhile, because $E$ tracks only scale exponents while $p_b \in [-576, +576]$ spans 12 binary orders of magnitude ($2^{-2}$ to $2^9$), Blackwell allocates $G = 12$ outer guard bits (36 aligned bits) so that even a minimum-magnitude product ($0.5\times 0.5 = 2^{-2}$) retains full FP32 precision plus 10 fractional bits.
 \end{finding}
 
 % ==============================================================================
-\section{Bitwise Verification on Live RTX~5080 Silicon}
+\section{Bitwise Verification Across All Ten Formats}
 \label{sec:verify}
 
-We validate our unified Python-integer oracle (\path{sm120_fp8_fp4_model.py}) against live RTX~5080 silicon across \textbf{nine adversarial stress suites totaling 140,000 dot products} (\path{verify_sm120_stress.py}), specifically engineered to hammer every corner case:
-\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{FP8 (80,000 rows):} Full random 8-bit bit patterns (normals, subnormals, $\pm 0$, NaN/\texttt{Inf} injections) across all four operand pairs (\texttt{e4m3}$\times$\texttt{e4m3}, \texttt{e5m2}$\times$\texttt{e5m2}, \texttt{e4m3}$\times$\texttt{e5m2}, \texttt{e5m2}$\times$\texttt{e4m3}), both single-MMA ($K=32$) and chained two-MMA ($K=64$), with one-third of rows crafted for deep near-exact cancellation ($C \approx -\sum a_k b_k \pm 2^{-28..-20}$) directly on the $G=2$ guard-bit boundary.
-  \item \textbf{MXFP4 (35,000 rows):} Both single-MMA ($K=64$) and chained two-MMA ($K=128$), mixing all-zero blocks, $+v-v=0$ canceling blocks across 16-element sub-blocks, extreme \texttt{ue8m0} scale separations ($0..254$), near-subnormal floor rows ($2^{-149}..2^{-178}$), and \texttt{0xff} NaN scales.
-  \item \textbf{NVFP4 (25,000 rows):} Both single-MMA ($K=64$) and chained two-MMA ($K=128$) via \texttt{F.scaled\_mm}, exercising all 256 \texttt{.ue4m3} byte patterns (including bit~7 set \texttt{0x80..0xfe}, subnormals \texttt{0x01..0x07}, zero scales, high-contrast block scales, canceling blocks, and \texttt{0x7f}/\texttt{0xff} NaN scales).
-\end{itemize}
+We validate our unified Python-integer oracle (\path{sm120_fp8_fp4_model.py}) against live RTX~5080 silicon across \textbf{17 adversarial stress suites totaling 235,000 dot products} (FP8, MXFP6, 2:4 sparse, MXFP4, and NVFP4), plus the 123,934 C5-01 FP16/BF16 stress and SYRK cases. Every suite exercises full random bit patterns, subnormals, near-exact cancellation on guard boundaries, extreme scale contrasts, random valid ordered 2:4 metadata, and NaN/Inf specials.
 
 \begin{table}[t]
 \centering
-\caption{Live NVIDIA GeForce RTX~5080 (\texttt{sm\_120}) bitwise verification results (exact 32-bit IEEE-754 word equality). Combined with C5-01 FP16/BF16, all 263,934 verified outputs match to the last bit.}
+\caption{Live RTX~5080 (\texttt{sm\_120}) exact 32-bit IEEE-754 bitwise verification across all ten MMA format families.}
 \label{tab:verify}
 \footnotesize
-\setlength{\tabcolsep}{5.0pt}
+\setlength{\tabcolsep}{4.8pt}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
 Verification Suite & Width $K$ & Rows Tested & Bitwise Mismatches & Wall Time \\
 \midrule
-\texttt{fp8\_e4m3\_e4m3\_k32} & 32 (1 MMA) & 20,000 & \textbf{0} & 1.59\,s \\
-\texttt{fp8\_e4m3\_e4m3\_k64} & 64 (2 MMAs) & 15,000 & \textbf{0} & 1.26\,s \\
-\texttt{fp8\_e5m2\_e5m2\_k32} & 32 (1 MMA) & 20,000 & \textbf{0} & 0.83\,s \\
-\texttt{fp8\_e4m3\_e5m2\_k32} & 32 (1 MMA) & 15,000 & \textbf{0} & 0.63\,s \\
-\texttt{fp8\_e5m2\_e4m3\_k32} & 32 (1 MMA) & 10,000 & \textbf{0} & 0.40\,s \\
-\texttt{mxfp4\_e2m1\_ue8m0\_k64} & 64 (1 MMA) & 20,000 & \textbf{0} & 0.51\,s \\
-\texttt{mxfp4\_e2m1\_ue8m0\_k128} & 128 (2 MMAs) & 15,000 & \textbf{0} & 0.60\,s \\
-\texttt{nvfp4\_e2m1\_ue4m3\_k64} & 64 (1 MMA) & 15,000 & \textbf{0} & 0.31\,s \\
-\texttt{nvfp4\_e2m1\_ue4m3\_k128} & 128 (2 MMAs) & 10,000 & \textbf{0} & 0.39\,s \\
+FP8 \texttt{e4m3}$\times$\texttt{e4m3} (\texttt{k32} + chained \texttt{k64}) & 32, 64 & 35,000 & \textbf{0} & 2.85\,s \\
+FP8 \texttt{e5m2}$\times$\texttt{e5m2}, \texttt{e4m3}$\times$\texttt{e5m2}, \texttt{e5m2}$\times$\texttt{e4m3} & 32 & 45,000 & \textbf{0} & 1.86\,s \\
+MXFP6 \texttt{e3m2}$\times$\texttt{e3m2}, \texttt{e2m3}$\times$\texttt{e2m3}, \texttt{e3m2}$\times$\texttt{e2m3} & 32 & 45,000 & \textbf{0} & 1.88\,s \\
+2:4 Sparse FP16 \& BF16 (\texttt{mma.sp.m16n8k32}) & 32 (16 nz) & 20,000 & \textbf{0} & 0.35\,s \\
+2:4 Sparse FP8 \texttt{e4m3}/\texttt{e5m2} (\texttt{mma.sp.m16n8k64}) & 64 (32 nz) & 30,000 & \textbf{0} & 0.51\,s \\
+MXFP4 \texttt{e2m1}+\texttt{ue8m0} (\texttt{k64} + chained \texttt{k128}) & 64, 128 & 35,000 & \textbf{0} & 1.11\,s \\
+NVFP4 \texttt{e2m1}+\texttt{ue4m3} (\texttt{k64} + chained \texttt{k128}) & 64, 128 & 25,000 & \textbf{0} & 0.70\,s \\
 \midrule
-\textbf{FP8 + MXFP4 + NVFP4 Subtotal} & --- & \textbf{140,000} & \textbf{0} & \textbf{6.73\,s} \\
-\texttt{C5-01} FP16/BF16 stress + SYRK & 16--128 & 123,934 & \textbf{0} & --- \\
+\textbf{New Low-Precision + Sparse Subtotal} & --- & \textbf{235,000} & \textbf{0} & \textbf{9.48\,s} \\
+\texttt{C5-01} Dense FP16/BF16 stress + SYRK & 16--128 & 123,934 & \textbf{0} & --- \\
 \midrule
-\textbf{Unified Blackwell \texttt{sm\_120} Total} & --- & \textbf{263,934} & \textbf{0} & --- \\
+\textbf{Unified Blackwell \texttt{sm\_120} Total} & --- & \textbf{358,934} & \textbf{0} & --- \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-As shown in Table~\ref{tab:verify}, the unified specification achieves \textbf{0 / 140,000 bitwise mismatches} across every FP8, MXFP4, and NVFP4 suite in 6.73 seconds (and \textbf{0 / 263,934} combined with the C5-01 FP16/BF16 suite). The accompanying unit and hardware regression suite (\path{tests/test_sm120_fp8_fp4_mma.py}) passes 7/7 tests in 2.22 seconds on RTX~5080.
+As shown in Table~\ref{tab:verify}, the unified specification achieves \textbf{0 / 358,934 bitwise mismatches} across every dense, block-scaled, and 2:4 structured sparse MMA format on RTX~5080.
 
 % ==============================================================================
-\section{Implications for Low-Precision Kernels and Quantized Training}
-\label{sec:implications}
+\section{Measured Kernel and 120M LLM Systems Payoffs}
+\label{sec:payoffs}
 
-\begin{enumerate}[leftmargin=1.5em,itemsep=4pt]
-  \item \textbf{No DeepSeek-V3 FP8 Promotion Tax on Blackwell \texttt{sm\_120}:} Because \texttt{sm\_120} FP8 \texttt{m16n8k32} accumulates in a full 26-bit aligned register ($24+2$ guard bits, RTZ) identical to FP16/BF16, Hopper-style periodic CUDA-core FP32 promotions every $K=128$ are \emph{unnecessary for mantissa precision} on RTX~50-series GPUs. The only residual systematic bias over long positive reductions is standard FP32 round-toward-zero truncation ($\le 1$~ULP per \texttt{k32} MMA step, $2^{12}\times$ smaller than Hopper's FP22 truncation error).
-  \item \textbf{Beware Zero-Sum Outlier Sub-Blocks in MXFP4 and NVFP4:} Finding~\ref{find:active_gate} exposes a subtle numerical trap in block-scaled FP4 kernels: a single 16-element sub-block with an outlier scale whose values happen to cancel ($p_b \approx 0$) still elevates $E$ for the entire 64-element MMA, truncating the remaining three sub-blocks and $C$ onto $2^{E-35}\mathbb{Z}$. While $G=12$ provides 12 bits of headroom (sufficient for scale ratios up to $2^{12}=4096\times$ before touching FP32's 24th bit), extreme outlier channels exceeding $4096\times$ dynamic range across adjacent 16-element blocks can silently zero out valid partial sums even when the outlier block contributes zero net value.
-  \item \textbf{Bit-Reproducible Emulation \& Compiler Verification:} Because the entire specification is integer-exact and free of undefined rounding ambiguity, our Python-integer oracle enables deterministic bit-exact CPU verification of Blackwell Triton, CUTLASS, and cuBLASLt FP8/FP4 kernels---including mixed-precision gradient accumulation, polar-decomposition orthogonalization, and formal numerical error bounds.
-\end{enumerate}
+To test whether these microarchitectural findings translate into concrete performance and accuracy consequences, we execute two live RTX~5080 systems studies (\path{benchmark_sm120_payoffs.py}).
+
+\subsection{Removing DeepSeek-V3 $K=128$ FP32 Promotion in Triton FP8 GEMMs}
+
+We benchmark identical spill-free Triton~3.8 FP8 GEMM kernels ($B_M\!=\!128, B_N\!=\!128, B_K\!=\!64$, 8~warps, 3~stages) comparing native \texttt{sm\_120} accumulation (\texttt{acc = tl.dot(a, b, acc)}) against DeepSeek-V3-style periodic CUDA-core FP32 promotion every $K=128$ (\texttt{acc\_outer += acc\_inner}). Table~\ref{tab:payoff_fp8} shows that eliminating Hopper-era promotions delivers a \textbf{2.265$\times$ geomean speedup} (up to 162.8 vs.\ 68.7~TFLOPS at $4096\times 4096\times 8192$). On worst-case positive log-uniform FP8 matrices ($2^{[-4,4]}$) where Hopper FP22 exhibits $\sim 1\text{--}2\%$ bias, native \texttt{sm\_120} FP8 accumulation maintains $1.06\times 10^{-6}$ to $6.70\times 10^{-6}$ mean relative error against FP64---and matches our Python-integer oracle \textbf{bit-for-bit across all 256 chained \texttt{k32} MMAs} at $K=8192$.
+
+\begin{table}[t]
+\centering
+\caption{Live RTX~5080 Triton FP8 GEMM comparison: native 26-bit \texttt{sm\_120} accumulation vs.\ Hopper-style $K=128$ CUDA-core FP32 promotion ($B_M\!=\!B_N\!=\!128, B_K\!=\!64$, 8~warps; median of 50 CUDA-event runs).}
+\label{tab:payoff_fp8}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Shape $(M,N,K)$ & Native TFLOPS & $K\!=\!128$ Pro. & Speedup & Pos.\ Rel.\ Err.\ (Nat.) & Pos.\ Rel.\ Err.\ (Pro.) & Oracle \\
+\midrule
+$(2048, 2048, 2048)$ & 111.1 & 54.4 & \textbf{2.042$\times$} & $1.06\times 10^{-6}$ & $4.92\times 10^{-8}$ & \textbf{0 ULP} \\
+$(4096, 4096, 4096)$ & 158.8 & 68.1 & \textbf{2.332$\times$} & $2.65\times 10^{-6}$ & $6.59\times 10^{-8}$ & \textbf{0 ULP} \\
+$(4096, 4096, 8192)$ & 162.8 & 68.7 & \textbf{2.369$\times$} & $6.70\times 10^{-6}$ & $9.06\times 10^{-8}$ & \textbf{0 ULP} \\
+$(2048, 8192, 4096)$ & 158.2 & 67.8 & \textbf{2.332$\times$} & $2.65\times 10^{-6}$ & $6.59\times 10^{-8}$ & \textbf{0 ULP} \\
+\midrule
+\textbf{Geomean} & --- & --- & \textbf{2.265$\times$} & --- & --- & \textbf{4/4 Exact} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Real 120M Transformer Audit for MXFP4/NVFP4 Zero-Sum Outlier Sub-Blocks}
+
+To test whether Finding~\ref{find:active_gate}'s zero-sum outlier wipeout occurs in real neural networks, we capture live forward activations from a trained 12-layer 120M Transformer checkpoint (\path{c_seed1_bf16_continue.pt}) on held-out text (\path{val.bin}) across \texttt{qkv} and SwiGLU \texttt{down} projections (2,000 sampled 64-element MMA groups per layer) and run both NVFP4 and MXFP4 through our exact hardware oracle before and after block-wise Walsh--Hadamard $H_{64}$ orthogonal rotation (Table~\ref{tab:payoff_llm}).
+
+\begin{table}[t]
+\centering
+\caption{Live audit of trained 120M Transformer layers (\texttt{c\_seed1\_bf16\_continue.pt} on \texttt{val.bin}): inter-sub-block scale contrast $\Delta E$, $G_{\text{fp4}}=12$ breach rate, high-scale near-canceling rate ($|p_b| \le 0.1\sum|a_i b_i|$), and Walsh--Hadamard $H_{64}$ mitigation.}
+\label{tab:payoff_llm}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Layer & NVFP4 $\max\Delta E$ & $\Delta E\!>\!12$ & Zero-Hi & NVFP4 SQNR & $H_{64}$ $\max\Delta E$ & MXFP4 Base & MXFP4+$H_{64}$ \\
+\midrule
+\texttt{blocks.0.qkv} & 3 & 0.00\% & 44.9\% & 17.31\,dB & 3 & 16.12\,dB & 15.75\,dB \\
+\texttt{blocks.0.down} & 8 & 0.00\% & 11.3\% & 18.71\,dB & \textbf{2} & 14.56\,dB & \textbf{17.07\,dB (+2.51)} \\
+\texttt{blocks.6.qkv} & 3 & 0.00\% & 41.0\% & 17.47\,dB & 3 & 16.03\,dB & 15.81\,dB \\
+\texttt{blocks.6.down} & 7 & 0.00\% & 12.2\% & 19.05\,dB & \textbf{2} & 14.69\,dB & \textbf{16.71\,dB (+2.02)} \\
+\texttt{blocks.11.qkv} & 3 & 0.00\% & 40.2\% & 17.50\,dB & 3 & 15.62\,dB & 15.46\,dB \\
+\texttt{blocks.11.down} & 9 & 0.00\% & 9.1\% & 20.03\,dB & \textbf{2} & 15.58\,dB & \textbf{17.86\,dB (+2.28)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two sharp engineering conclusions emerge: (i)~Although high-scale near-canceling sub-blocks occur frequently (40--45\% on \texttt{qkv}, 9--12\% on \texttt{down}), Blackwell's $G_{\text{fp4}}=12$ guard-bit headroom completely shields real 120M Transformer layers from silent wipeout (\textbf{0.00\% breaches}, worst $\max\Delta E = 9$ on \texttt{blocks.11.down}); (ii)~on outlier-heavy SwiGLU \texttt{down} layers, Walsh--Hadamard $H_{64}$ rotation crushes $\max\Delta E$ from $7\text{--}9$ down to $2$ (providing 10 bits of safety margin even for larger frontier models with steeper outlier channels) and lifts MXFP4 group-32 SQNR by \textbf{$+2.02$ to $+2.51$\,dB}.
 
 % ==============================================================================
-\section{Limitations and Scope}
-\label{sec:limits}
-
-All live probes in this study were executed on consumer/workstation Blackwell silicon (\texttt{sm\_120}, GeForce RTX~5080). Datacenter Blackwell (\texttt{sm\_100}, B200/GB200) exposes fifth-generation UMMA (\texttt{tcgen05.mma}) backed by Tensor Memory (TMEM); while the alignment and $4\times 16$ microscaling design is likely closely related, checking whether \texttt{sm\_100} \texttt{tcgen05.mma} uses identical constants ($G_{\text{fp8}}=2$, $G_{\text{fp4}}=12$, floors $E_{\min}=-133,-139$) requires direct \texttt{sm\_100} probing and is left to future work. Similarly, FP6 (\texttt{e3m2}/\texttt{e2m3}) and sparse 2:4 MMA variants are natural extensions of the same probe framework.
-
-% ==============================================================================
-\section{Reproducibility}
+\section{Limitations and Reproducibility}
 \label{sec:repro}
 
-All code, raw silicon probe logs, stress-verification records, and automated tests are version-controlled in \texttt{domainus/ai}:
-\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{Oracle model:} {\small\path{research/blackwell_mma_spec/sm120_fp8_fp4_model.py}}, extending {\small\path{research/polar_opt/blackwell_mma_model.py}}.
-  \item \textbf{Live probe \& stress harnesses:} {\small\path{probe_sm120_fp8_fp4.py}} and {\small\path{verify_sm120_stress.py}} in {\small\path{research/blackwell_mma_spec/}}.
-  \item \textbf{Hardware JSON artifacts:} {\small\path{sm120_fp8_fp4_raw_probes.json}} and {\small\path{sm120_fp8_fp4_stress_verification.json}} in {\small\path{research/blackwell_mma_spec/results/}}.
-  \item \textbf{Automated regression suite:} \texttt{pytest -q} on {\small\path{tests/test_sm120_fp8_fp4_mma.py}} (7/7 passed on RTX~5080).
+All probes ran on consumer/workstation Blackwell silicon (\texttt{sm\_120}, RTX~5080); verifying whether datacenter Blackwell (\texttt{sm\_100}) \texttt{tcgen05.mma} uses identical constants ($G_{\text{fp8/fp6}}=2$, $G_{\text{fp4}}=12$, floors $-133$ and $-139$) requires direct \texttt{sm\_100} probing and is left to future work. All code, hardware logs, benchmarks, and tests are in \texttt{domainus/ai}:
+\begin{itemize}[leftmargin=1.5em,itemsep=1.5pt]
+  \item \textbf{Unified Oracle:} {\scriptsize\path{research/blackwell_mma_spec/sm120_fp8_fp4_model.py}} (extending {\scriptsize\path{research/polar_opt/blackwell_mma_model.py}}).
+  \item \textbf{Probes \& Benchmarks:} {\scriptsize\path{probe_sm120_fp8_fp4.py}}, {\scriptsize\path{probe_sm120_fp6_sparse.py}}, {\scriptsize\path{verify_sm120_stress.py}}, {\scriptsize\path{verify_sm120_fp6_sparse.py}}, and {\scriptsize\path{benchmark_sm120_payoffs.py}} under {\scriptsize\path{research/blackwell_mma_spec/}}.
+  \item \textbf{Regression Suite:} \texttt{pytest -q} on {\scriptsize\path{tests/test_sm120_fp8_fp4_mma.py}} (8/8 tests passing on RTX~5080).
 \end{itemize}
 
 \begin{thebibliography}{9}
@@ -296,7 +316,7 @@ M.~Fasi, N.~J.~Higham, F.~Lopez, T.~Mary, and M.~Mikaiti, ``Matrix Multiplicatio
 DeepSeek-AI, ``DeepSeek-V3 Technical Report,'' \emph{arXiv:2412.19437}, 2024.
 
 \bibitem{ptx_isa_blackwell}
-NVIDIA Corporation, \emph{Parallel Thread Execution ISA Version 8.7+ (Blackwell \texttt{sm\_100}/\texttt{sm\_120} Block-Scaled MMA Instructions)}, 2025.
+NVIDIA Corporation, \emph{Parallel Thread Execution ISA Version 8.7+ (Blackwell \texttt{sm\_100}/\texttt{sm\_120} Block-Scaled \& Sparse MMA Instructions)}, 2025.
 
 \bibitem{nvidia_blackwell_wp}
 NVIDIA Corporation, \emph{NVIDIA Blackwell Architecture Technical Brief}, 2024.

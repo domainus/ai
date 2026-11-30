@@ -1,0 +1,65 @@
+{
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 5080",
+    "cc": "sm_120",
+    "torch": "2.14.1+cu130"
+  },
+  "total_rows": 95000,
+  "total_mismatches": 0,
+  "suites": [
+    {
+      "suite": "mxfp6_e3m2_e3m2_k32",
+      "rows": 15000,
+      "mismatches": 0,
+      "elapsed_sec": 0.69
+    },
+    {
+      "suite": "mxfp6_e2m3_e2m3_k32",
+      "rows": 15000,
+      "mismatches": 0,
+      "elapsed_sec": 0.6
+    },
+    {
+      "suite": "mxfp6_e3m2_e2m3_k32",
+      "rows": 15000,
+      "mismatches": 0,
+      "elapsed_sec": 0.59
+    },
+    {
+      "suite": "sparse24_f16_k32",
+      "rows": 10000,
+      "mismatches": 0,
+      "elapsed_sec": 0.12
+    },
+    {
+      "suite": "sparse24_bf16_k32",
+      "rows": 10000,
+      "mismatches": 0,
+      "elapsed_sec": 0.23
+    },
+    {
+      "suite": "sparse24_fp8_e4m3_e4m3_k64",
+      "rows": 10000,
+      "mismatches": 0,
+      "elapsed_sec": 0.26
+    },
+    {
+      "suite": "sparse24_fp8_e5m2_e5m2_k64",
+      "rows": 10000,
+      "mismatches": 0,
+      "elapsed_sec": 0.1
+    },
+    {
+      "suite": "sparse24_fp8_e4m3_e5m2_k64",
+      "rows": 10000,
+      "mismatches": 0,
+      "elapsed_sec": 0.15
+    }
+  ],
+  "mxfp6_align_emin_witness": {
+    "minus_2p_158_hex": "0x00000000",
+    "minus_2p_159_hex": "0x00000001",
+    "proves_align_emin": -133
+  },
+  "elapsed_sec": 2.75
+}

@@ -129,7 +129,7 @@ def build_su2_d4_basis(coords: List[Tuple[int, int]]):
                 Q_hw = Q_d4
             else:
                 M_sm = S_minus @ Q_d4
-                _, sv, Vt = np.linalg.svd(M_sm, full_matrices=True)
+                _, sv, Vt = np.linalg.svd(M_sm, full_matrices=(M_sm.shape[0] < M_sm.shape[1]))
                 tol = 1e-9 * (sv[0] if len(sv) > 0 else 1.0)
                 rank = int(np.sum(sv > tol))
                 null_basis = Vt[rank:].T
@@ -149,6 +149,7 @@ def solve_and_certify_d4_cluster(
     sub_shifts: List[Tuple[List[Tuple[int, int]], Tuple[int, int]]],
     j2_sweep: List[Tuple[str, Fraction]],
     certify_j2s: set,
+    on_point_done=None,
 ) -> dict:
     """Solve SU(2)xD4 Schur-Weyl TI-RDM SDP with pivoted-QR direct dual extraction
     and independently certify every bound in `certify_j2s` with ZERO solver trust!
@@ -341,14 +342,18 @@ def solve_and_certify_d4_cluster(
         chosen_specs = []
     print(f"  Pivoted-QR raw Schur-Weyl TI ops: {len(raw_rows)} -> {rank} direct duals [{time.perf_counter()-t1:.2f}s]", flush=True)
 
-    A_eq = sparse.csc_matrix(np.vstack([tr_vec.reshape(1, -1), C_chosen])) if rank > 0 else sparse.csc_matrix(tr_vec.reshape(1, -1))
-    m_eq = A_eq.shape[0]
-    A_psd = -sparse.eye(n_vars, format="csc")
-    A = sparse.vstack([A_eq, A_psd], format="csc")
-    b_vec = np.zeros(m_eq + n_vars)
-    b_vec[0] = 1.0
-    P = sparse.csc_matrix((n_vars, n_vars))
-    cones = [clarabel.ZeroConeT(m_eq)] + [clarabel.PSDTriangleConeT(bd) for _, bd, _ in block_offsets]
+    # Solve the EXACT DUAL LMI directly in (e, y_1..y_rank) — only (1 + rank) scalar variables!
+    # Standard Clarabel form: min q_obj^T x  s.t.  A_dual x + s = b_dual, s in K_PSD
+    # Here x = [e, y_1, ..., y_rank], s = q - e * tr_vec + sum_k y_k C_chosen[k] >= 0
+    #   ==> A_dual = [tr_vec^T, -C_chosen^T], b_dual = q, q_obj = [-1, 0, ..., 0].
+    # Reduces Clarabel's KKT Schur complement from n_vars x n_vars (47k^2) to 86 x 86 (~100x faster)!
+    A_dual_dense = np.vstack([tr_vec.reshape(1, -1), -C_chosen]).T if rank > 0 else tr_vec.reshape(-1, 1)
+    A_dual = sparse.csc_matrix(A_dual_dense)
+    n_dual = 1 + rank
+    P_dual = sparse.csc_matrix((n_dual, n_dual))
+    q_obj = np.zeros(n_dual, dtype=np.float64)
+    q_obj[0] = -1.0
+    cones = [clarabel.PSDTriangleConeT(bd) for _, bd, _ in block_offsets]
 
     settings = clarabel.DefaultSettings()
     settings.verbose = False
@@ -369,15 +374,11 @@ def solve_and_certify_d4_cluster(
 
     for j2_str, j2_frac in j2_sweep:
         ts = time.perf_counter()
-        q = q_j1 + float(j2_frac) * q_j2
-        sol = clarabel.DefaultSolver(P, q, A, b_vec, cones, settings).solve()
-        e_primal = float(sol.obj_val)
-        e_dual = float(sol.obj_val_dual)
-        # Clarabel dual: q + A_eq^T z_eq >= 0, objective = -b^T z = -z_eq[0]!
-        # Wait: A_eq[0] = tr_vec (multiplied by z_0), A_eq[1:] = C_chosen (multiplied by z_k),
-        # so H0 + sum_k z_k D_k + z_0 I >= 0  ==>  H0 + sum_k z_k D_k >= (-z_0) I!
-        z_eq = np.array(sol.z[:m_eq], dtype=np.float64)
-        y_dual = z_eq[1:] if rank > 0 else np.zeros(0)
+        b_dual = q_j1 + float(j2_frac) * q_j2
+        sol = clarabel.DefaultSolver(P_dual, q_obj, A_dual, b_dual, cones, settings).solve()
+        e_dual = float(sol.x[0])
+        e_primal = float(-sol.obj_val_dual)
+        y_dual = np.array(sol.x[1:], dtype=np.float64) if rank > 0 else np.zeros(0)
 
         # Rationalize y_dual to 10^-8 exact fractions!
         y_rat = [Fraction(round(float(v) * 10**8), 10**8) for v in y_dual]
@@ -444,6 +445,8 @@ def solve_and_certify_d4_cluster(
             else "uncertified"
         )
         print(f"  J2={j2_str}: sdp={e_dual:.8f} | {cert_tag} [total {solve_sec}s]", flush=True)
+        if on_point_done is not None:
+            on_point_done(rec)
 
     rec["cluster_elapsed_sec"] = round(time.perf_counter() - t0, 2)
     return rec
@@ -511,7 +514,7 @@ def main() -> None:
         "meta": {
             "solver": "Clarabel 0.11.1",
             "certifier_n_le_9": "mpmath.iv 50-digit interval LDL^T Cholesky on raw S_z sectors",
-            "certifier_n_12": "100% bit-exact arbitrary-precision integer SOS + Gershgorin (Rump 2006) on raw S_z sectors (up to 924x924)",
+            "certifier_n_12": "100% bit-exact 3-limb arbitrary-precision integer SOS + Gershgorin (Rump 2006) on raw S_z sectors (up to 1,716x1,716)",
             "model": "2D square-lattice spin-1/2 J1-J2 Heisenberg antiferromagnet (H/N = 2 J1 <S.S>_nn + 2 J2 <S.S>_nnn)",
         },
         "reference_4x4_torus_ed": compute_4x4_torus_ed(j2_sweep),
@@ -558,6 +561,23 @@ def main() -> None:
             ([(0, 1), (1, 1), (2, 1), (0, 2), (1, 2), (2, 2)], (1, 0)),
             ([(1, 0), (0, 1), (1, 1), (2, 1), (1, 2), (2, 2)], (1, 0)),
             (c12_ov, (1, 0)),
+        ],
+        j2_sweep,
+        all_j2s,
+    )
+
+    # 5. 13-site D4 diamond (N=13, L1 <= 2, diameter 5!) — SMALLEST D4-symmetric cluster
+    #    that does NOT embed in the 4x4 torus Z_4^2 (breaks the -0.52862021 torus ceiling at J2=0.50!)
+    c13 = [(x, y) for x in range(-2, 3) for y in range(-2, 3) if abs(x) + abs(y) <= 2]
+    c13_set = set(c13)
+    c13_ov_x = [c for c in c13 if (c[0] + 1, c[1]) in c13_set]        # 8-site axial shift (1, 0)
+    c13_ov_d = [c for c in c13 if (c[0] + 1, c[1] + 1) in c13_set]    # 7-site diagonal shift (1, 1)
+    results["clusters"]["13site_diamond"] = solve_and_certify_d4_cluster(
+        "13site_diamond",
+        c13,
+        [
+            (c13_ov_x, (1, 0)),
+            (c13_ov_d, (1, 1)),
         ],
         j2_sweep,
         all_j2s,

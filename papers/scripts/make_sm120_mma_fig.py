@@ -41,19 +41,21 @@ def main() -> None:
     # ------------------------------------------------------------------
     labels = [
         "Hopper sm_90 FP8\n(WGMMA, lit. ref.)",
-        "Blackwell FP16\n(m16n8k16, C5-01)",
-        "Blackwell BF16\n(m16n8k16, C5-01)",
+        "Blackwell FP16/BF16\n(m16n8k16, C5-01)",
         "Blackwell FP8\n(e4m3/e5m2, m16n8k32)",
+        "Blackwell MXFP6\n(e3m2/e2m3, m16n8k32)",
+        "Blackwell 2:4 Sparse\n(f16/bf16/fp8, mma.sp)",
         "Blackwell MXFP4\n(ue8m0, 4x16+outer)",
         "Blackwell NVFP4\n(ue4m3, 4x16+outer)",
     ]
-    bits = [14, 26, 26, 26, 36, 36]
-    colors = ["#b0b7c3", "#3b82f6", "#2563eb", "#0d9488", "#d97706", "#c2410c"]
+    bits = [14, 26, 26, 26, 26, 36, 36]
+    colors = ["#b0b7c3", "#2563eb", "#0d9488", "#0284c7", "#7c3aed", "#d97706", "#c2410c"]
     annotations = [
         "14b (FP22)",
-        "26b (24+2g, E_min=-133)",
-        "26b (24+2g, E_min=-133)",
+        "26b (24+2g, 0/124k err)",
         "26b (24+2g, 0/80k err)",
+        "26b (24+2g, 0/45k err)",
+        "26b (24+2g, 0/50k err)",
         "36b (24+12g, 0/35k err)",
         "36b (24+12g, 0/25k err)",
     ]
