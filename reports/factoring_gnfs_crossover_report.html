@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>GNFS v9: L2-Streaming GPU Sieve, 4x4 Concurrent Sqrt, Cavallar Filtering &amp; 111-Digit Frontier</title>
+<title>GNFS v10: Wide-T1 GPU Sieve, Kronecker Sqrt, Flat LP Peel &amp; 116-Digit Frontier</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -48,28 +48,28 @@
   <div class="kpis">
     <div class="kpi">
       <div class="kpi-lbl">160b Sqrt Fix Speedup</div>
-      <div class="kpi-val" style="color:var(--success)">506x Faster</div>
-      <div class="kpi-sub">14.53 s &rarr; 28.7 ms real dep</div>
+      <div class="kpi-val" style="color:var(--success)">423x Faster</div>
+      <div class="kpi-sub">14.53 s &rarr; 34.3 ms real dep</div>
     </div>
     <div class="kpi">
-      <div class="kpi-lbl">Peak GNFS v9 Solved</div>
-      <div class="kpi-val" style="color:var(--chart-2)">368b (111d) GPU</div>
-      <div class="kpi-sub">RTX 5080 333.71 s &middot; 300b CPU 128.04 s</div>
+      <div class="kpi-lbl">Peak GNFS v10 Solved</div>
+      <div class="kpi-val" style="color:var(--chart-2)">384b (116d) GPU</div>
+      <div class="kpi-sub">RTX 5080 436.05 s &middot; 300b CPU 133.35 s</div>
     </div>
     <div class="kpi">
       <div class="kpi-lbl">GNFS / SIQS Convergence</div>
-      <div class="kpi-val" style="color:var(--success)">1.5x &rarr; 0.26x</div>
-      <div class="kpi-sub">Live 224b &middot; GPU 0.03x</div>
+      <div class="kpi-val" style="color:var(--success)">1.5x &rarr; 0.28x</div>
+      <div class="kpi-sub">Live 224b &middot; GPU 0.04x</div>
     </div>
     <div class="kpi">
       <div class="kpi-lbl">384b Poly Norm Sum</div>
-      <div class="kpi-val" style="color:var(--chart-3)">121.5b d5 vs 146.9b</div>
+      <div class="kpi-val" style="color:var(--chart-3)">118.6b d5 vs 146.6b</div>
       <div class="kpi-sub">auto d5 vs d4 (204.9b base-m)</div>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-title">SIQS Turbo v2 vs GNFS v9 CPU &amp; RTX 5080 Scaling (160b&ndash;368b)</div>
+    <div class="card-title">SIQS Turbo v2 vs GNFS v10 CPU &amp; RTX 5080 Scaling (160b&ndash;384b)</div>
     <div class="card-sub">Left: Verified wall-clock times (log10 ms) on identical balanced semiprimes. Right: GNFS CPU &amp; RTX 5080 / SIQS Turbo v2 runtime ratios below 1.0x parity from 224b onward.</div>
     <div class="grid-2">
       <div><svg viewBox="0 0 336 250" width="100%" height="250" style="display:block;overflow:visible">
@@ -78,90 +78,90 @@
 <line x1="44" y1="135.9" x2="322" y2="135.9" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="138.9" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">10s</text>
 <line x1="44" y1="96.9" x2="322" y2="96.9" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="99.9" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">100s</text>
 <line x1="44" y1="57.8" x2="322" y2="57.8" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="60.8" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">1000s</text>
-<line x1="51.3" y1="48" x2="51.3" y2="218" stroke="var(--border)" opacity="0.25"/>
-<text x="51.3" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">160</text>
-<line x1="90.3" y1="48" x2="90.3" y2="218" stroke="var(--border)" opacity="0.25"/>
-<text x="90.3" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">192</text>
-<line x1="129.4" y1="48" x2="129.4" y2="218" stroke="var(--border)" opacity="0.25"/>
-<text x="129.4" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">224</text>
-<line x1="148.9" y1="48" x2="148.9" y2="218" stroke="var(--border)" opacity="0.25"/>
-<text x="148.9" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">240</text>
-<line x1="168.4" y1="48" x2="168.4" y2="218" stroke="var(--border)" opacity="0.25"/>
-<text x="168.4" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">256</text>
-<line x1="178.1" y1="48" x2="178.1" y2="218" stroke="var(--border)" opacity="0.25"/>
-<line x1="187.9" y1="48" x2="187.9" y2="218" stroke="var(--border)" opacity="0.25"/>
-<text x="187.9" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">272</text>
-<line x1="197.6" y1="48" x2="197.6" y2="218" stroke="var(--border)" opacity="0.25"/>
-<line x1="207.4" y1="48" x2="207.4" y2="218" stroke="var(--border)" opacity="0.25"/>
-<text x="207.4" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">288</text>
-<line x1="222.0" y1="48" x2="222.0" y2="218" stroke="var(--border)" opacity="0.25"/>
-<line x1="236.6" y1="48" x2="236.6" y2="218" stroke="var(--border)" opacity="0.25"/>
-<text x="236.6" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">312</text>
-<line x1="246.4" y1="48" x2="246.4" y2="218" stroke="var(--border)" opacity="0.25"/>
-<line x1="261.0" y1="48" x2="261.0" y2="218" stroke="var(--border)" opacity="0.25"/>
-<text x="261.0" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">332</text>
-<line x1="275.7" y1="48" x2="275.7" y2="218" stroke="var(--border)" opacity="0.25"/>
-<line x1="285.4" y1="48" x2="285.4" y2="218" stroke="var(--border)" opacity="0.25"/>
-<text x="285.4" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">352</text>
-<line x1="304.9" y1="48" x2="304.9" y2="218" stroke="var(--border)" opacity="0.25"/>
-<text x="304.9" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">368</text>
+<line x1="50.8" y1="48" x2="50.8" y2="218" stroke="var(--border)" opacity="0.25"/>
+<text x="50.8" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">160</text>
+<line x1="87.3" y1="48" x2="87.3" y2="218" stroke="var(--border)" opacity="0.25"/>
+<text x="87.3" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">192</text>
+<line x1="123.8" y1="48" x2="123.8" y2="218" stroke="var(--border)" opacity="0.25"/>
+<text x="123.8" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">224</text>
+<line x1="142.0" y1="48" x2="142.0" y2="218" stroke="var(--border)" opacity="0.25"/>
+<line x1="160.2" y1="48" x2="160.2" y2="218" stroke="var(--border)" opacity="0.25"/>
+<text x="160.2" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">256</text>
+<line x1="169.3" y1="48" x2="169.3" y2="218" stroke="var(--border)" opacity="0.25"/>
+<line x1="178.4" y1="48" x2="178.4" y2="218" stroke="var(--border)" opacity="0.25"/>
+<line x1="187.6" y1="48" x2="187.6" y2="218" stroke="var(--border)" opacity="0.25"/>
+<text x="187.6" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">280</text>
+<line x1="196.7" y1="48" x2="196.7" y2="218" stroke="var(--border)" opacity="0.25"/>
+<line x1="210.3" y1="48" x2="210.3" y2="218" stroke="var(--border)" opacity="0.25"/>
+<text x="210.3" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">300</text>
+<line x1="224.0" y1="48" x2="224.0" y2="218" stroke="var(--border)" opacity="0.25"/>
+<line x1="233.1" y1="48" x2="233.1" y2="218" stroke="var(--border)" opacity="0.25"/>
+<text x="233.1" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">320</text>
+<line x1="246.8" y1="48" x2="246.8" y2="218" stroke="var(--border)" opacity="0.25"/>
+<line x1="260.5" y1="48" x2="260.5" y2="218" stroke="var(--border)" opacity="0.25"/>
+<text x="260.5" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">344</text>
+<line x1="269.6" y1="48" x2="269.6" y2="218" stroke="var(--border)" opacity="0.25"/>
+<line x1="287.8" y1="48" x2="287.8" y2="218" stroke="var(--border)" opacity="0.25"/>
+<line x1="306.0" y1="48" x2="306.0" y2="218" stroke="var(--border)" opacity="0.25"/>
+<text x="306.0" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">384</text>
 <line x1="44" y1="10" x2="58" y2="10" stroke="var(--chart-1)" stroke-width="2.1"/><text x="62" y="13" fill="var(--muted-foreground)" font-size="7.6">SIQS Turbo v2</text>
 <line x1="180" y1="10" x2="194" y2="10" stroke="var(--chart-2)" stroke-width="2.1"/><text x="198" y="13" fill="var(--muted-foreground)" font-size="7.6">GNFS CPU (1,4)</text>
 <line x1="44" y1="22" x2="58" y2="22" stroke="var(--chart-4)" stroke-width="2.1"/><text x="62" y="25" fill="var(--muted-foreground)" font-size="7.6">GNFS RTX 5080</text>
 <line x1="180" y1="22" x2="194" y2="22" stroke="var(--chart-3)" stroke-width="2.1" stroke-dasharray="4,2"/><text x="198" y="25" fill="var(--muted-foreground)" font-size="7.6">GNFS (2,2)</text>
 <text x="44" y="35" fill="var(--muted-foreground)" font-size="7.0">Solid = verified solve · Hollow = timeout bound</text>
-<polyline fill="none" stroke="var(--chart-1)" stroke-width="2.1" points="51.3,181.1 90.3,176.3 129.4,141.6 148.9,131.2 168.4,119.2 178.1,104.9 187.9,93.8 197.6,86.5"/>
-<line x1="197.6" y1="86.5" x2="207.4" y2="75.1" stroke="var(--chart-1)" stroke-width="1.3" stroke-dasharray="2,3" opacity="0.7"/>
-<circle cx="51.3" cy="181.1" r="2.8" fill="var(--chart-1)"/>
-<circle cx="90.3" cy="176.3" r="2.8" fill="var(--chart-1)"/>
-<circle cx="129.4" cy="141.6" r="2.8" fill="var(--chart-1)"/>
-<circle cx="148.9" cy="131.2" r="2.8" fill="var(--chart-1)"/>
-<circle cx="168.4" cy="119.2" r="2.8" fill="var(--chart-1)"/>
-<circle cx="178.1" cy="104.9" r="2.8" fill="var(--chart-1)"/>
-<circle cx="187.9" cy="93.8" r="2.8" fill="var(--chart-1)"/>
-<circle cx="197.6" cy="86.5" r="2.8" fill="var(--chart-1)"/>
-<circle cx="207.4" cy="75.1" r="3.0" fill="var(--card)" stroke="var(--chart-1)" stroke-width="1.5"/>
-<polyline fill="none" stroke="var(--chart-2)" stroke-width="2.1" points="51.3,184.6 90.3,169.2 129.4,152.5 148.9,139.8 168.4,129.2 178.1,122.5 187.9,116.6 197.6,109.7 207.4,100.7 222.0,92.7"/>
-<circle cx="51.3" cy="184.6" r="2.8" fill="var(--chart-2)"/>
-<circle cx="90.3" cy="169.2" r="2.8" fill="var(--chart-2)"/>
-<circle cx="129.4" cy="152.5" r="2.8" fill="var(--chart-2)"/>
-<circle cx="148.9" cy="139.8" r="2.8" fill="var(--chart-2)"/>
-<circle cx="168.4" cy="129.2" r="2.8" fill="var(--chart-2)"/>
-<circle cx="178.1" cy="122.5" r="2.8" fill="var(--chart-2)"/>
-<circle cx="187.9" cy="116.6" r="2.8" fill="var(--chart-2)"/>
-<circle cx="197.6" cy="109.7" r="2.8" fill="var(--chart-2)"/>
-<circle cx="207.4" cy="100.7" r="2.8" fill="var(--chart-2)"/>
-<circle cx="222.0" cy="92.7" r="2.8" fill="var(--chart-2)"/>
-<polyline fill="none" stroke="var(--chart-4)" stroke-width="2.1" points="129.4,177.4 148.9,172.5 168.4,164.2 178.1,155.5 187.9,156.0 197.6,148.8 207.4,144.4 222.0,138.2 236.6,124.8 246.4,120.6 261.0,109.4 275.7,101.0 285.4,90.4 304.9,76.4"/>
-<circle cx="129.4" cy="177.4" r="2.8" fill="var(--chart-4)"/>
-<circle cx="148.9" cy="172.5" r="2.8" fill="var(--chart-4)"/>
-<circle cx="168.4" cy="164.2" r="2.8" fill="var(--chart-4)"/>
-<circle cx="178.1" cy="155.5" r="2.8" fill="var(--chart-4)"/>
-<circle cx="187.9" cy="156.0" r="2.8" fill="var(--chart-4)"/>
-<circle cx="197.6" cy="148.8" r="2.8" fill="var(--chart-4)"/>
-<circle cx="207.4" cy="144.4" r="2.8" fill="var(--chart-4)"/>
-<circle cx="222.0" cy="138.2" r="2.8" fill="var(--chart-4)"/>
-<circle cx="236.6" cy="124.8" r="2.8" fill="var(--chart-4)"/>
-<circle cx="246.4" cy="120.6" r="2.8" fill="var(--chart-4)"/>
-<circle cx="261.0" cy="109.4" r="2.8" fill="var(--chart-4)"/>
-<circle cx="275.7" cy="101.0" r="2.8" fill="var(--chart-4)"/>
-<circle cx="285.4" cy="90.4" r="2.8" fill="var(--chart-4)"/>
-<circle cx="304.9" cy="76.4" r="2.8" fill="var(--chart-4)"/>
-<polyline fill="none" stroke="var(--chart-3)" stroke-width="2.1" stroke-dasharray="4,2" points="51.3,174.7 90.3,138.9"/>
-<line x1="90.3" y1="138.9" x2="129.4" y2="98.6" stroke="var(--chart-3)" stroke-width="1.3" stroke-dasharray="2,3" opacity="0.7"/>
-<circle cx="51.3" cy="174.7" r="2.8" fill="var(--chart-3)"/>
-<circle cx="90.3" cy="138.9" r="2.8" fill="var(--chart-3)"/>
-<circle cx="129.4" cy="98.6" r="3.0" fill="var(--card)" stroke="var(--chart-3)" stroke-width="1.5"/>
-<line x1="129.4" y1="48" x2="129.4" y2="218" stroke="var(--success)" stroke-width="1.2" stroke-dasharray="3,2"/><text x="125.4" y="59" text-anchor="end" fill="var(--success)" font-size="7.6" font-family="var(--font-mono)" font-weight="600">Live Crossover 224b</text>
+<polyline fill="none" stroke="var(--chart-1)" stroke-width="2.1" points="50.8,181.1 87.3,176.3 123.8,141.6 142.0,131.2 160.2,119.2 169.3,104.9 178.4,93.8 187.6,86.5"/>
+<line x1="187.6" y1="86.5" x2="196.7" y2="75.1" stroke="var(--chart-1)" stroke-width="1.3" stroke-dasharray="2,3" opacity="0.7"/>
+<circle cx="50.8" cy="181.1" r="2.8" fill="var(--chart-1)"/>
+<circle cx="87.3" cy="176.3" r="2.8" fill="var(--chart-1)"/>
+<circle cx="123.8" cy="141.6" r="2.8" fill="var(--chart-1)"/>
+<circle cx="142.0" cy="131.2" r="2.8" fill="var(--chart-1)"/>
+<circle cx="160.2" cy="119.2" r="2.8" fill="var(--chart-1)"/>
+<circle cx="169.3" cy="104.9" r="2.8" fill="var(--chart-1)"/>
+<circle cx="178.4" cy="93.8" r="2.8" fill="var(--chart-1)"/>
+<circle cx="187.6" cy="86.5" r="2.8" fill="var(--chart-1)"/>
+<circle cx="196.7" cy="75.1" r="3.0" fill="var(--card)" stroke="var(--chart-1)" stroke-width="1.5"/>
+<polyline fill="none" stroke="var(--chart-2)" stroke-width="2.1" points="50.8,184.7 87.3,169.1 123.8,153.2 142.0,141.3 160.2,124.7 169.3,116.0 178.4,112.9 187.6,108.3 196.7,99.1 210.3,92.0"/>
+<circle cx="50.8" cy="184.7" r="2.8" fill="var(--chart-2)"/>
+<circle cx="87.3" cy="169.1" r="2.8" fill="var(--chart-2)"/>
+<circle cx="123.8" cy="153.2" r="2.8" fill="var(--chart-2)"/>
+<circle cx="142.0" cy="141.3" r="2.8" fill="var(--chart-2)"/>
+<circle cx="160.2" cy="124.7" r="2.8" fill="var(--chart-2)"/>
+<circle cx="169.3" cy="116.0" r="2.8" fill="var(--chart-2)"/>
+<circle cx="178.4" cy="112.9" r="2.8" fill="var(--chart-2)"/>
+<circle cx="187.6" cy="108.3" r="2.8" fill="var(--chart-2)"/>
+<circle cx="196.7" cy="99.1" r="2.8" fill="var(--chart-2)"/>
+<circle cx="210.3" cy="92.0" r="2.8" fill="var(--chart-2)"/>
+<polyline fill="none" stroke="var(--chart-4)" stroke-width="2.1" points="123.8,178.1 142.0,167.5 160.2,157.9 169.3,151.5 178.4,149.3 187.6,142.6 196.7,143.3 210.3,136.0 224.0,122.1 233.1,119.9 246.8,106.3 260.5,104.0 269.6,91.6 287.8,85.9 306.0,71.9"/>
+<circle cx="123.8" cy="178.1" r="2.8" fill="var(--chart-4)"/>
+<circle cx="142.0" cy="167.5" r="2.8" fill="var(--chart-4)"/>
+<circle cx="160.2" cy="157.9" r="2.8" fill="var(--chart-4)"/>
+<circle cx="169.3" cy="151.5" r="2.8" fill="var(--chart-4)"/>
+<circle cx="178.4" cy="149.3" r="2.8" fill="var(--chart-4)"/>
+<circle cx="187.6" cy="142.6" r="2.8" fill="var(--chart-4)"/>
+<circle cx="196.7" cy="143.3" r="2.8" fill="var(--chart-4)"/>
+<circle cx="210.3" cy="136.0" r="2.8" fill="var(--chart-4)"/>
+<circle cx="224.0" cy="122.1" r="2.8" fill="var(--chart-4)"/>
+<circle cx="233.1" cy="119.9" r="2.8" fill="var(--chart-4)"/>
+<circle cx="246.8" cy="106.3" r="2.8" fill="var(--chart-4)"/>
+<circle cx="260.5" cy="104.0" r="2.8" fill="var(--chart-4)"/>
+<circle cx="269.6" cy="91.6" r="2.8" fill="var(--chart-4)"/>
+<circle cx="287.8" cy="85.9" r="2.8" fill="var(--chart-4)"/>
+<circle cx="306.0" cy="71.9" r="2.8" fill="var(--chart-4)"/>
+<polyline fill="none" stroke="var(--chart-3)" stroke-width="2.1" stroke-dasharray="4,2" points="50.8,174.1 87.3,138.7"/>
+<line x1="87.3" y1="138.7" x2="123.8" y2="98.6" stroke="var(--chart-3)" stroke-width="1.3" stroke-dasharray="2,3" opacity="0.7"/>
+<circle cx="50.8" cy="174.1" r="2.8" fill="var(--chart-3)"/>
+<circle cx="87.3" cy="138.7" r="2.8" fill="var(--chart-3)"/>
+<circle cx="123.8" cy="98.6" r="3.0" fill="var(--card)" stroke="var(--chart-3)" stroke-width="1.5"/>
+<line x1="123.8" y1="48" x2="123.8" y2="218" stroke="var(--success)" stroke-width="1.2" stroke-dasharray="3,2"/><text x="127.8" y="59" text-anchor="start" fill="var(--success)" font-size="7.6" font-family="var(--font-mono)" font-weight="600">Live Crossover 224b</text>
 <text x="183.0" y="246" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.0">Modulus Bits (log10 Wall-Clock ms)</text>
 </svg></div>
       <div><svg viewBox="0 0 336 250" width="100%" height="250" style="display:block;overflow:visible">
-<line x1="44" y1="156.6" x2="322" y2="156.6" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="159.6" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">0.2x</text>
-<line x1="44" y1="132.8" x2="322" y2="132.8" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="135.8" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">0.5x</text>
-<line x1="44" y1="114.8" x2="322" y2="114.8" stroke="var(--success)" stroke-dasharray="4,3" opacity="0.9"/><text x="39" y="117.8" text-anchor="end" fill="var(--success)" font-size="8.0" font-family="var(--font-mono)">1x</text>
-<line x1="44" y1="96.8" x2="322" y2="96.8" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="99.8" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">2x</text>
-<line x1="44" y1="73.1" x2="322" y2="73.1" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="76.1" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">5x</text>
-<line x1="44" y1="55.1" x2="322" y2="55.1" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="58.1" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">10x</text>
+<line x1="44" y1="162.8" x2="322" y2="162.8" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="165.8" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">0.2x</text>
+<line x1="44" y1="137.8" x2="322" y2="137.8" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="140.8" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">0.5x</text>
+<line x1="44" y1="118.8" x2="322" y2="118.8" stroke="var(--success)" stroke-dasharray="4,3" opacity="0.9"/><text x="39" y="121.8" text-anchor="end" fill="var(--success)" font-size="8.0" font-family="var(--font-mono)">1x</text>
+<line x1="44" y1="99.8" x2="322" y2="99.8" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="102.8" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">2x</text>
+<line x1="44" y1="74.8" x2="322" y2="74.8" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="77.8" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">5x</text>
+<line x1="44" y1="55.8" x2="322" y2="55.8" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="39" y="58.8" text-anchor="end" fill="var(--muted-foreground)" font-size="8.0" font-family="var(--font-mono)">10x</text>
 <line x1="55.3" y1="48" x2="55.3" y2="218" stroke="var(--border)" opacity="0.25"/>
 <text x="55.3" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">160</text>
 <line x1="115.4" y1="48" x2="115.4" y2="218" stroke="var(--border)" opacity="0.25"/>
@@ -178,43 +178,43 @@
 <text x="280.7" y="231" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">280</text>
 <line x1="44" y1="10" x2="58" y2="10" stroke="var(--chart-2)" stroke-width="2.1"/><text x="62" y="13" fill="var(--muted-foreground)" font-size="7.6">GNFS CPU / SIQS</text><line x1="180" y1="10" x2="194" y2="10" stroke="var(--chart-3)" stroke-width="2.1" stroke-dasharray="4,2"/><text x="198" y="13" fill="var(--muted-foreground)" font-size="7.6">GNFS (2,2) / SIQS</text>
 <line x1="44" y1="22" x2="58" y2="22" stroke="var(--chart-4)" stroke-width="2.1"/><text x="62" y="25" fill="var(--muted-foreground)" font-size="7.6">GNFS RTX 5080 / SIQS</text>
-<text x="320.0" y="109.8" text-anchor="end" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)">1.0x Parity Line</text>
-<polyline fill="none" stroke="var(--chart-3)" stroke-width="2.0" stroke-dasharray="4,2" points="55.3,104.9 115.4,57.6"/>
-<polyline fill="none" stroke="var(--chart-2)" stroke-width="2.2" points="55.3,120.1 115.4,104.0 175.5,131.4 205.5,128.0 235.6,130.1 250.6,141.8 265.6,149.8 280.7,150.3"/>
-<polyline fill="none" stroke="var(--chart-4)" stroke-width="2.2" points="175.5,169.6 205.5,177.9 235.6,183.4 250.6,192.0 265.6,192.5 280.7,192.5"/>
-<circle cx="55.3" cy="104.9" r="2.7" fill="var(--chart-3)"/>
-<circle cx="115.4" cy="57.6" r="2.7" fill="var(--chart-3)"/>
-<circle cx="55.3" cy="120.1" r="3.1" fill="var(--success)"/>
-<text x="58.3" y="132.1" text-anchor="start" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.81x</text>
-<circle cx="115.4" cy="104.0" r="3.1" fill="var(--chart-2)"/>
-<text x="115.4" y="97.0" text-anchor="middle" fill="var(--chart-2)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">1.52x</text>
-<circle cx="175.5" cy="131.4" r="3.1" fill="var(--success)"/>
-<text x="171.5" y="124.4" text-anchor="end" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.53x</text>
-<circle cx="205.5" cy="128.0" r="3.1" fill="var(--success)"/>
-<text x="205.5" y="121.0" text-anchor="middle" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.60x</text>
-<circle cx="235.6" cy="130.1" r="3.1" fill="var(--success)"/>
-<text x="238.6" y="121.1" text-anchor="start" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.55x</text>
-<circle cx="250.6" cy="141.8" r="3.1" fill="var(--success)"/>
-<text x="255.6" y="136.8" text-anchor="start" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.35x</text>
-<circle cx="265.6" cy="149.8" r="3.1" fill="var(--success)"/>
-<text x="271.6" y="145.8" text-anchor="start" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.26x</text>
-<circle cx="280.7" cy="150.3" r="3.1" fill="var(--success)"/>
-<text x="285.7" y="153.3" text-anchor="start" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.26x</text>
-<circle cx="175.5" cy="169.6" r="3.1" fill="var(--chart-4)"/>
-<text x="175.5" y="180.6" text-anchor="middle" fill="var(--chart-4)" font-size="7.2" font-family="var(--font-mono)" font-weight="600">0.12x</text>
-<circle cx="205.5" cy="177.9" r="3.1" fill="var(--chart-4)"/>
-<circle cx="235.6" cy="183.4" r="3.1" fill="var(--chart-4)"/>
-<circle cx="250.6" cy="192.0" r="3.1" fill="var(--chart-4)"/>
-<circle cx="265.6" cy="192.5" r="3.1" fill="var(--chart-4)"/>
-<circle cx="280.7" cy="192.5" r="3.1" fill="var(--chart-4)"/>
-<text x="285.7" y="195.5" text-anchor="start" fill="var(--chart-4)" font-size="7.2" font-family="var(--font-mono)" font-weight="600">0.03x</text>
+<text x="320.0" y="113.8" text-anchor="end" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)">1.0x Parity Line</text>
+<polyline fill="none" stroke="var(--chart-3)" stroke-width="2.0" stroke-dasharray="4,2" points="55.3,107.6 115.4,58.2"/>
+<polyline fill="none" stroke="var(--chart-2)" stroke-width="2.2" points="55.3,124.6 115.4,107.1 175.5,137.4 205.5,135.1 235.6,127.6 250.6,136.7 265.6,149.6 280.7,154.0"/>
+<polyline fill="none" stroke="var(--chart-4)" stroke-width="2.2" points="175.5,177.7 205.5,177.3 235.6,181.3 250.6,194.0 265.6,200.8 280.7,200.8"/>
+<circle cx="55.3" cy="107.6" r="2.7" fill="var(--chart-3)"/>
+<circle cx="115.4" cy="58.2" r="2.7" fill="var(--chart-3)"/>
+<circle cx="55.3" cy="124.6" r="3.1" fill="var(--success)"/>
+<text x="58.3" y="136.6" text-anchor="start" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.81x</text>
+<circle cx="115.4" cy="107.1" r="3.1" fill="var(--chart-2)"/>
+<text x="115.4" y="100.1" text-anchor="middle" fill="var(--chart-2)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">1.53x</text>
+<circle cx="175.5" cy="137.4" r="3.1" fill="var(--success)"/>
+<text x="171.5" y="130.4" text-anchor="end" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.51x</text>
+<circle cx="205.5" cy="135.1" r="3.1" fill="var(--success)"/>
+<text x="205.5" y="128.1" text-anchor="middle" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.55x</text>
+<circle cx="235.6" cy="127.6" r="3.1" fill="var(--success)"/>
+<text x="231.6" y="121.6" text-anchor="end" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.72x</text>
+<circle cx="250.6" cy="136.7" r="3.1" fill="var(--success)"/>
+<text x="250.6" y="148.7" text-anchor="middle" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.52x</text>
+<circle cx="265.6" cy="149.6" r="3.1" fill="var(--success)"/>
+<text x="271.6" y="145.6" text-anchor="start" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.32x</text>
+<circle cx="280.7" cy="154.0" r="3.1" fill="var(--success)"/>
+<text x="285.7" y="157.0" text-anchor="start" fill="var(--success)" font-size="7.3" font-family="var(--font-mono)" font-weight="600">0.28x</text>
+<circle cx="175.5" cy="177.7" r="3.1" fill="var(--chart-4)"/>
+<text x="175.5" y="188.7" text-anchor="middle" fill="var(--chart-4)" font-size="7.2" font-family="var(--font-mono)" font-weight="600">0.12x</text>
+<circle cx="205.5" cy="177.3" r="3.1" fill="var(--chart-4)"/>
+<circle cx="235.6" cy="181.3" r="3.1" fill="var(--chart-4)"/>
+<circle cx="250.6" cy="194.0" r="3.1" fill="var(--chart-4)"/>
+<circle cx="265.6" cy="200.8" r="3.1" fill="var(--chart-4)"/>
+<circle cx="280.7" cy="200.8" r="3.1" fill="var(--chart-4)"/>
+<text x="285.7" y="203.8" text-anchor="start" fill="var(--chart-4)" font-size="7.2" font-family="var(--font-mono)" font-weight="600">0.04x</text>
 <text x="183.0" y="246" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.0">Modulus Bits (GNFS / SIQS Runtime Ratio)</text>
 </svg></div>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-title">GNFS v9 CPU Stage Breakdown &amp; Parallel Algebraic Square-Root Ablation</div>
+    <div class="card-title">GNFS v10 CPU Stage Breakdown &amp; Parallel Algebraic Square-Root Ablation</div>
     <div class="card-sub">Left: Sieve, Block Lanczos, Rational+Hensel Sqrt, and Setup+Poly time share. Right: Signed binary product tree fix vs buggy 580caf6 leaf-mod and Montgomery ideal-LLL.</div>
     <div class="grid-2">
       <div><svg viewBox="0 0 336 232" width="100%" height="232" style="display:block;overflow:visible">
@@ -227,56 +227,56 @@
 <rect x="106" y="6" width="8" height="8" rx="1.5" fill="var(--chart-3)"/><text x="117" y="13" fill="var(--muted-foreground)" font-size="7.4">Lanczos</text>
 <rect x="178" y="6" width="8" height="8" rx="1.5" fill="var(--chart-2)"/><text x="189" y="13" fill="var(--muted-foreground)" font-size="7.4">Sqrt</text>
 <rect x="250" y="6" width="8" height="8" rx="1.5" fill="var(--chart-4)"/><text x="261" y="13" fill="var(--muted-foreground)" font-size="7.4">Poly+Setup</text>
-<rect x="39.5" y="67.5" width="18.0" height="134.5" fill="var(--chart-1)"><title>160b Sieve: 82.0% (467ms)</title></rect>
-<rect x="39.5" y="62.3" width="18.0" height="5.1" fill="var(--chart-3)"><title>160b Lanczos: 3.1% (18ms)</title></rect>
-<rect x="39.5" y="49.5" width="18.0" height="12.8" fill="var(--chart-2)"><title>160b Sqrt: 7.8% (44ms)</title></rect>
-<rect x="39.5" y="38.0" width="18.0" height="11.5" fill="var(--chart-4)"><title>160b Poly+Setup: 7.0% (40ms)</title></rect>
-<text x="48.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">569ms</text><text x="48.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">160b</text>
-<rect x="68.5" y="66.9" width="18.0" height="135.1" fill="var(--chart-1)"><title>192b Sieve: 82.4% (1158ms)</title></rect>
-<rect x="68.5" y="61.1" width="18.0" height="5.8" fill="var(--chart-3)"><title>192b Lanczos: 3.5% (50ms)</title></rect>
-<rect x="68.5" y="45.7" width="18.0" height="15.4" fill="var(--chart-2)"><title>192b Sqrt: 9.4% (132ms)</title></rect>
-<rect x="68.5" y="38.0" width="18.0" height="7.7" fill="var(--chart-4)"><title>192b Poly+Setup: 4.7% (66ms)</title></rect>
+<rect x="39.5" y="65.6" width="18.0" height="136.4" fill="var(--chart-1)"><title>160b Sieve: 83.2% (470ms)</title></rect>
+<rect x="39.5" y="60.5" width="18.0" height="5.1" fill="var(--chart-3)"><title>160b Lanczos: 3.1% (17ms)</title></rect>
+<rect x="39.5" y="49.1" width="18.0" height="11.4" fill="var(--chart-2)"><title>160b Sqrt: 7.0% (39ms)</title></rect>
+<rect x="39.5" y="38.0" width="18.0" height="11.1" fill="var(--chart-4)"><title>160b Poly+Setup: 6.7% (38ms)</title></rect>
+<text x="48.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">564ms</text><text x="48.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">160b</text>
+<rect x="68.5" y="66.6" width="18.0" height="135.4" fill="var(--chart-1)"><title>192b Sieve: 82.5% (1172ms)</title></rect>
+<rect x="68.5" y="61.3" width="18.0" height="5.3" fill="var(--chart-3)"><title>192b Lanczos: 3.2% (46ms)</title></rect>
+<rect x="68.5" y="45.8" width="18.0" height="15.5" fill="var(--chart-2)"><title>192b Sqrt: 9.5% (134ms)</title></rect>
+<rect x="68.5" y="38.0" width="18.0" height="7.8" fill="var(--chart-4)"><title>192b Poly+Setup: 4.8% (67ms)</title></rect>
 <text x="77.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">1.4s</text><text x="77.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">192b</text>
-<rect x="97.5" y="67.8" width="18.0" height="134.2" fill="var(--chart-1)"><title>224b Sieve: 81.9% (3088ms)</title></rect>
-<rect x="97.5" y="54.0" width="18.0" height="13.8" fill="var(--chart-3)"><title>224b Lanczos: 8.4% (317ms)</title></rect>
-<rect x="97.5" y="44.0" width="18.0" height="10.0" fill="var(--chart-2)"><title>224b Sqrt: 6.1% (230ms)</title></rect>
-<rect x="97.5" y="38.0" width="18.0" height="6.0" fill="var(--chart-4)"><title>224b Poly+Setup: 3.6% (138ms)</title></rect>
-<text x="106.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">3.8s</text><text x="106.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">224b</text>
-<rect x="126.5" y="65.5" width="18.0" height="136.5" fill="var(--chart-1)"><title>240b Sieve: 83.3% (6625ms)</title></rect>
-<rect x="126.5" y="50.3" width="18.0" height="15.2" fill="var(--chart-3)"><title>240b Lanczos: 9.3% (737ms)</title></rect>
-<rect x="126.5" y="42.3" width="18.0" height="7.9" fill="var(--chart-2)"><title>240b Sqrt: 4.8% (385ms)</title></rect>
-<rect x="126.5" y="38.0" width="18.0" height="4.3" fill="var(--chart-4)"><title>240b Poly+Setup: 2.6% (210ms)</title></rect>
-<text x="135.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">8.0s</text><text x="135.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">240b</text>
-<rect x="155.5" y="66.2" width="18.0" height="135.8" fill="var(--chart-1)"><title>256b Sieve: 82.8% (12294ms)</title></rect>
-<rect x="155.5" y="48.3" width="18.0" height="17.9" fill="var(--chart-3)"><title>256b Lanczos: 10.9% (1621ms)</title></rect>
-<rect x="155.5" y="40.7" width="18.0" height="7.6" fill="var(--chart-2)"><title>256b Sqrt: 4.7% (692ms)</title></rect>
-<rect x="155.5" y="38.0" width="18.0" height="2.7" fill="var(--chart-4)"><title>256b Poly+Setup: 1.6% (243ms)</title></rect>
-<text x="164.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">14.9s</text><text x="164.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">256b</text>
-<rect x="184.5" y="65.9" width="18.0" height="136.1" fill="var(--chart-1)"><title>264b Sieve: 83.0% (18344ms)</title></rect>
-<rect x="184.5" y="46.9" width="18.0" height="19.0" fill="var(--chart-3)"><title>264b Lanczos: 11.6% (2560ms)</title></rect>
-<rect x="184.5" y="40.4" width="18.0" height="6.5" fill="var(--chart-2)"><title>264b Sqrt: 4.0% (874ms)</title></rect>
-<rect x="184.5" y="38.0" width="18.0" height="2.4" fill="var(--chart-4)"><title>264b Poly+Setup: 1.5% (321ms)</title></rect>
-<text x="193.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">22.1s</text><text x="193.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">264b</text>
-<rect x="213.5" y="66.4" width="18.0" height="135.6" fill="var(--chart-1)"><title>272b Sieve: 82.7% (25775ms)</title></rect>
-<rect x="213.5" y="45.7" width="18.0" height="20.7" fill="var(--chart-3)"><title>272b Lanczos: 12.6% (3941ms)</title></rect>
-<rect x="213.5" y="39.9" width="18.0" height="5.8" fill="var(--chart-2)"><title>272b Sqrt: 3.5% (1101ms)</title></rect>
-<rect x="213.5" y="38.0" width="18.0" height="1.9" fill="var(--chart-4)"><title>272b Poly+Setup: 1.1% (357ms)</title></rect>
-<text x="222.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">31.2s</text><text x="222.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">272b</text>
-<rect x="242.5" y="66.6" width="18.0" height="135.4" fill="var(--chart-1)"><title>280b Sieve: 82.6% (38780ms)</title></rect>
-<rect x="242.5" y="44.6" width="18.0" height="22.0" fill="var(--chart-3)"><title>280b Lanczos: 13.4% (6299ms)</title></rect>
-<rect x="242.5" y="39.4" width="18.0" height="5.2" fill="var(--chart-2)"><title>280b Sqrt: 3.2% (1481ms)</title></rect>
-<rect x="242.5" y="38.0" width="18.0" height="1.4" fill="var(--chart-4)"><title>280b Poly+Setup: 0.8% (397ms)</title></rect>
-<text x="251.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">47.0s</text><text x="251.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">280b</text>
-<rect x="271.5" y="58.5" width="18.0" height="143.5" fill="var(--chart-1)"><title>288b Sieve: 87.5% (69817ms)</title></rect>
-<rect x="271.5" y="42.3" width="18.0" height="16.2" fill="var(--chart-3)"><title>288b Lanczos: 9.9% (7899ms)</title></rect>
-<rect x="271.5" y="38.8" width="18.0" height="3.5" fill="var(--chart-2)"><title>288b Sqrt: 2.1% (1704ms)</title></rect>
-<rect x="271.5" y="38.0" width="18.0" height="0.8" fill="var(--chart-4)"><title>288b Poly+Setup: 0.5% (381ms)</title></rect>
-<text x="280.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">79.8s</text><text x="280.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">288b</text>
-<rect x="300.5" y="59.3" width="18.0" height="142.7" fill="var(--chart-1)"><title>300b Sieve: 87.0% (111395ms)</title></rect>
-<rect x="300.5" y="41.5" width="18.0" height="17.8" fill="var(--chart-3)"><title>300b Lanczos: 10.9% (13893ms)</title></rect>
-<rect x="300.5" y="38.5" width="18.0" height="3.0" fill="var(--chart-2)"><title>300b Sqrt: 1.8% (2341ms)</title></rect>
-<text x="309.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">128s</text><text x="309.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">300b</text>
-<text x="179.0" y="228" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.0">GNFS v9 (1,4) Stage Time Share Across Modulus Bits</text>
+<rect x="97.5" y="71.2" width="18.0" height="130.8" fill="var(--chart-1)"><title>224b Sieve: 79.8% (2890ms)</title></rect>
+<rect x="97.5" y="58.7" width="18.0" height="12.4" fill="var(--chart-3)"><title>224b Lanczos: 7.6% (275ms)</title></rect>
+<rect x="97.5" y="50.2" width="18.0" height="8.5" fill="var(--chart-2)"><title>224b Sqrt: 5.2% (189ms)</title></rect>
+<rect x="97.5" y="38.0" width="18.0" height="12.2" fill="var(--chart-4)"><title>224b Poly+Setup: 7.4% (269ms)</title></rect>
+<text x="106.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">3.6s</text><text x="106.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">224b</text>
+<rect x="126.5" y="65.6" width="18.0" height="136.4" fill="var(--chart-1)"><title>240b Sieve: 83.2% (6057ms)</title></rect>
+<rect x="126.5" y="50.1" width="18.0" height="15.5" fill="var(--chart-3)"><title>240b Lanczos: 9.5% (689ms)</title></rect>
+<rect x="126.5" y="42.2" width="18.0" height="7.9" fill="var(--chart-2)"><title>240b Sqrt: 4.8% (352ms)</title></rect>
+<rect x="126.5" y="38.0" width="18.0" height="4.2" fill="var(--chart-4)"><title>240b Poly+Setup: 2.6% (186ms)</title></rect>
+<text x="135.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">7.3s</text><text x="135.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">240b</text>
+<rect x="155.5" y="60.6" width="18.0" height="141.4" fill="var(--chart-1)"><title>256b Sieve: 86.2% (16710ms)</title></rect>
+<rect x="155.5" y="44.7" width="18.0" height="15.9" fill="var(--chart-3)"><title>256b Lanczos: 9.7% (1874ms)</title></rect>
+<rect x="155.5" y="39.9" width="18.0" height="4.9" fill="var(--chart-2)"><title>256b Sqrt: 3.0% (578ms)</title></rect>
+<rect x="155.5" y="38.0" width="18.0" height="1.9" fill="var(--chart-4)"><title>256b Poly+Setup: 1.1% (219ms)</title></rect>
+<text x="164.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">19.4s</text><text x="164.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">256b</text>
+<rect x="184.5" y="57.2" width="18.0" height="144.8" fill="var(--chart-1)"><title>264b Sieve: 88.3% (28626ms)</title></rect>
+<rect x="184.5" y="43.1" width="18.0" height="14.1" fill="var(--chart-3)"><title>264b Lanczos: 8.6% (2779ms)</title></rect>
+<rect x="184.5" y="39.7" width="18.0" height="3.4" fill="var(--chart-2)"><title>264b Sqrt: 2.1% (671ms)</title></rect>
+<rect x="184.5" y="38.0" width="18.0" height="1.7" fill="var(--chart-4)"><title>264b Poly+Setup: 1.1% (344ms)</title></rect>
+<text x="193.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">32.4s</text><text x="193.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">264b</text>
+<rect x="213.5" y="55.1" width="18.0" height="146.9" fill="var(--chart-1)"><title>272b Sieve: 89.5% (34794ms)</title></rect>
+<rect x="213.5" y="42.8" width="18.0" height="12.3" fill="var(--chart-3)"><title>272b Lanczos: 7.5% (2916ms)</title></rect>
+<rect x="213.5" y="39.4" width="18.0" height="3.4" fill="var(--chart-2)"><title>272b Sqrt: 2.1% (809ms)</title></rect>
+<rect x="213.5" y="38.0" width="18.0" height="1.4" fill="var(--chart-4)"><title>272b Poly+Setup: 0.9% (336ms)</title></rect>
+<text x="222.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">38.9s</text><text x="222.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">272b</text>
+<rect x="242.5" y="63.0" width="18.0" height="139.0" fill="var(--chart-1)"><title>280b Sieve: 84.8% (43162ms)</title></rect>
+<rect x="242.5" y="47.4" width="18.0" height="15.6" fill="var(--chart-3)"><title>280b Lanczos: 9.5% (4849ms)</title></rect>
+<rect x="242.5" y="39.3" width="18.0" height="8.1" fill="var(--chart-2)"><title>280b Sqrt: 4.9% (2515ms)</title></rect>
+<rect x="242.5" y="38.0" width="18.0" height="1.3" fill="var(--chart-4)"><title>280b Poly+Setup: 0.8% (392ms)</title></rect>
+<text x="251.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">50.9s</text><text x="251.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">280b</text>
+<rect x="271.5" y="56.9" width="18.0" height="145.1" fill="var(--chart-1)"><title>288b Sieve: 88.5% (77691ms)</title></rect>
+<rect x="271.5" y="44.0" width="18.0" height="12.9" fill="var(--chart-3)"><title>288b Lanczos: 7.9% (6911ms)</title></rect>
+<rect x="271.5" y="38.7" width="18.0" height="5.2" fill="var(--chart-2)"><title>288b Sqrt: 3.2% (2803ms)</title></rect>
+<rect x="271.5" y="38.0" width="18.0" height="0.7" fill="var(--chart-4)"><title>288b Poly+Setup: 0.5% (400ms)</title></rect>
+<text x="280.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">87.8s</text><text x="280.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">288b</text>
+<rect x="300.5" y="58.8" width="18.0" height="143.2" fill="var(--chart-1)"><title>300b Sieve: 87.3% (116455ms)</title></rect>
+<rect x="300.5" y="43.3" width="18.0" height="15.5" fill="var(--chart-3)"><title>300b Lanczos: 9.4% (12595ms)</title></rect>
+<rect x="300.5" y="38.5" width="18.0" height="4.8" fill="var(--chart-2)"><title>300b Sqrt: 2.9% (3898ms)</title></rect>
+<text x="309.5" y="33" text-anchor="middle" fill="var(--foreground)" font-size="6.2" font-family="var(--font-mono)">133s</text><text x="309.5" y="215" text-anchor="middle" fill="var(--muted-foreground)" font-size="6.8" font-family="var(--font-mono)">300b</text>
+<text x="179.0" y="228" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.0">GNFS v10 (1,4) Stage Time Share Across Modulus Bits</text>
 </svg></div>
       <div><svg viewBox="0 0 336 232" width="100%" height="232" style="display:block;overflow:visible">
 <line x1="128.0" y1="28" x2="128.0" y2="204" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="128.0" y="216" text-anchor="middle" fill="var(--muted-foreground)" font-size="7.4" font-family="var(--font-mono)">1ms</text>
@@ -286,10 +286,10 @@
 <line x1="278.4" y1="28" x2="278.4" y2="204" stroke="var(--border)" stroke-dasharray="2,3" opacity="0.55"/><text x="278.4" y="216" text-anchor="middle" fill="var(--muted-foreground)" font-size="7.4" font-family="var(--font-mono)">10s</text>
 <text x="128" y="15" fill="var(--foreground)" font-size="8.2" font-weight="600">Algebraic Sqrt Latency (log10 ms, lower is better)</text>
 <text x="122" y="48.6" text-anchor="end" fill="var(--muted-foreground)" font-size="7.3">580caf6 Bug (160b real)</text><rect x="128.0" y="35.6" width="156.5" height="20.0" rx="2.5" fill="var(--destructive)"/><text x="288.5" y="48.6" text-anchor="start" fill="var(--destructive)" font-size="7.6" font-family="var(--font-mono)" font-weight="600">14.53 s</text>
-<text x="122" y="83.8" text-anchor="end" fill="var(--muted-foreground)" font-size="7.3">Mont Ideal-LLL (160b real)</text><rect x="128.0" y="70.8" width="115.4" height="20.0" rx="2.5" fill="var(--warning)"/><text x="247.4" y="83.8" text-anchor="start" fill="var(--warning)" font-size="7.6" font-family="var(--font-mono)" font-weight="600">1.17 s</text>
-<text x="122" y="119.0" text-anchor="end" fill="var(--muted-foreground)" font-size="7.3">Fixed Tree-Hensel (160b real)</text><rect x="128.0" y="106.0" width="54.8" height="20.0" rx="2.5" fill="var(--chart-1)"/><text x="186.8" y="119.0" text-anchor="start" fill="var(--chart-1)" font-size="7.6" font-family="var(--font-mono)" font-weight="600">28.7 ms</text>
+<text x="122" y="83.8" text-anchor="end" fill="var(--muted-foreground)" font-size="7.3">Mont Ideal-LLL (160b real)</text><rect x="128.0" y="70.8" width="112.8" height="20.0" rx="2.5" fill="var(--warning)"/><text x="244.8" y="83.8" text-anchor="start" fill="var(--warning)" font-size="7.6" font-family="var(--font-mono)" font-weight="600">1.00 s</text>
+<text x="122" y="119.0" text-anchor="end" fill="var(--muted-foreground)" font-size="7.3">Fixed Tree-Hensel (160b real)</text><rect x="128.0" y="106.0" width="57.7" height="20.0" rx="2.5" fill="var(--chart-1)"/><text x="189.7" y="119.0" text-anchor="start" fill="var(--chart-1)" font-size="7.6" font-family="var(--font-mono)" font-weight="600">34.3 ms</text>
 <text x="122" y="154.2" text-anchor="end" fill="var(--muted-foreground)" font-size="7.3">Fixed Tree-Hensel (160b 4k syn)</text><rect x="128.0" y="141.2" width="54.2" height="20.0" rx="2.5" fill="var(--chart-2)"/><text x="186.2" y="154.2" text-anchor="start" fill="var(--chart-2)" font-size="7.6" font-family="var(--font-mono)" font-weight="600">27.6 ms</text>
-<text x="122" y="189.4" text-anchor="end" fill="var(--muted-foreground)" font-size="7.3">Deg-4 Tree-Hensel (256b 4k syn)</text><rect x="128.0" y="176.4" width="86.6" height="20.0" rx="2.5" fill="var(--success)"/><text x="218.6" y="189.4" text-anchor="start" fill="var(--success)" font-size="7.6" font-family="var(--font-mono)" font-weight="600">201.3 ms</text>
+<text x="122" y="189.4" text-anchor="end" fill="var(--muted-foreground)" font-size="7.3">Deg-4 Tree-Hensel (256b 4k syn)</text><rect x="128.0" y="176.4" width="86.0" height="20.0" rx="2.5" fill="var(--success)"/><text x="218.0" y="189.4" text-anchor="start" fill="var(--success)" font-size="7.6" font-family="var(--font-mono)" font-weight="600">193.4 ms</text>
 <text x="209.0" y="229" text-anchor="middle" fill="var(--muted-foreground)" font-size="7.6">Signed Binary Product Tree Eliminates 330k-Bit Leaf Reductions</text>
 </svg></div>
     </div>
@@ -397,7 +397,7 @@
 <circle cx="521.1" cy="68.7" r="2.6" fill="var(--chart-3)"/>
 <circle cx="559.7" cy="61.5" r="2.6" fill="var(--chart-3)"/>
 <circle cx="598.3" cy="53.4" r="2.6" fill="var(--chart-3)"/>
-<polyline fill="none" stroke="var(--chart-2)" stroke-width="2.1" points="57.7,174.0 134.9,162.5 212.1,153.2 250.8,147.7 289.4,142.7 308.7,140.0 328.0,137.1 347.3,133.8 366.6,131.0 395.6,126.6 424.6,122.5 443.9,120.0 472.8,114.4 501.8,111.0 521.1,105.3 559.7,99.4 598.3,92.3"/>
+<polyline fill="none" stroke="var(--chart-2)" stroke-width="2.1" points="57.7,174.0 134.9,162.5 212.1,153.2 250.8,147.7 289.4,142.7 308.7,140.0 328.0,137.1 347.3,133.8 366.6,131.0 395.6,126.6 424.6,122.5 443.9,120.0 472.8,114.4 501.8,111.0 521.1,105.3 559.7,102.0 598.3,92.7"/>
 <circle cx="57.7" cy="174.0" r="2.6" fill="var(--chart-2)"/>
 <circle cx="134.9" cy="162.5" r="2.6" fill="var(--chart-2)"/>
 <circle cx="212.1" cy="153.2" r="2.6" fill="var(--chart-2)"/>
@@ -413,9 +413,9 @@
 <circle cx="472.8" cy="114.4" r="2.6" fill="var(--chart-2)"/>
 <circle cx="501.8" cy="111.0" r="2.6" fill="var(--chart-2)"/>
 <circle cx="521.1" cy="105.3" r="2.6" fill="var(--chart-2)"/>
-<circle cx="559.7" cy="99.4" r="2.6" fill="var(--chart-2)"/>
-<circle cx="598.3" cy="92.3" r="2.6" fill="var(--chart-2)"/>
-<polyline fill="none" stroke="var(--chart-5)" stroke-width="2.1" stroke-dasharray="2,2" points="212.1,165.2 250.8,160.4 289.4,156.3 308.7,153.8 328.0,152.0 347.3,149.1 366.6,147.3 395.6,143.1 424.6,139.6 443.9,136.7 472.8,134.1 501.8,129.0 521.1,128.0 559.7,121.7 598.3,115.8"/>
+<circle cx="559.7" cy="102.0" r="2.6" fill="var(--chart-2)"/>
+<circle cx="598.3" cy="92.7" r="2.6" fill="var(--chart-2)"/>
+<polyline fill="none" stroke="var(--chart-5)" stroke-width="2.1" stroke-dasharray="2,2" points="212.1,165.2 250.8,160.4 289.4,156.3 308.7,153.8 328.0,152.0 347.3,149.1 366.6,147.3 395.6,143.1 424.6,139.6 443.9,136.7 472.8,134.1 501.8,129.0 521.1,128.0 559.7,121.7 598.3,118.6"/>
 <circle cx="212.1" cy="165.2" r="2.6" fill="var(--chart-5)"/>
 <circle cx="250.8" cy="160.4" r="2.6" fill="var(--chart-5)"/>
 <circle cx="289.4" cy="156.3" r="2.6" fill="var(--chart-5)"/>
@@ -430,12 +430,12 @@
 <circle cx="501.8" cy="129.0" r="2.6" fill="var(--chart-5)"/>
 <circle cx="521.1" cy="128.0" r="2.6" fill="var(--chart-5)"/>
 <circle cx="559.7" cy="121.7" r="2.6" fill="var(--chart-5)"/>
-<circle cx="598.3" cy="115.8" r="2.6" fill="var(--chart-5)"/>
+<circle cx="598.3" cy="118.6" r="2.6" fill="var(--chart-5)"/>
 <text x="614.0" y="41.7" text-anchor="start" fill="var(--muted-foreground)" font-size="8.2" font-family="var(--font-mono)" font-weight="600">204.9b</text>
 <text x="614.0" y="52.7" text-anchor="start" fill="var(--chart-4)" font-size="8.2" font-family="var(--font-mono)" font-weight="600">201.0b</text>
 <text x="614.0" y="63.7" text-anchor="start" fill="var(--chart-3)" font-size="8.2" font-family="var(--font-mono)" font-weight="600">189.0b</text>
-<text x="614.0" y="95.3" text-anchor="start" fill="var(--chart-2)" font-size="8.2" font-family="var(--font-mono)" font-weight="600">146.9b</text>
-<text x="614.0" y="118.8" text-anchor="start" fill="var(--chart-5)" font-size="8.2" font-family="var(--font-mono)" font-weight="600">121.5b</text>
+<text x="614.0" y="95.7" text-anchor="start" fill="var(--chart-2)" font-size="8.2" font-family="var(--font-mono)" font-weight="600">146.6b</text>
+<text x="614.0" y="121.6" text-anchor="start" fill="var(--chart-5)" font-size="8.2" font-family="var(--font-mono)" font-weight="600">118.6b</text>
 <text x="328.0" y="208" text-anchor="middle" fill="var(--muted-foreground)" font-size="8.2">Modulus Bits · Joint Skewed Log2 Norm Sum log2(|F0|·|F1|)</text>
 </svg></div>
   </div>
@@ -444,14 +444,14 @@
     <div class="card-title">Apples-to-Apples Verified Benchmark Summary (All CPU Cores &amp; RTX 5080)</div>
     <table>
       <thead><tr><th>Bits</th><th>SIQS v2</th><th>CPU (1,4)</th><th>CPU/SIQS</th><th>RTX 5080</th><th>GPU Gain</th><th>Rels</th><th>Sieve/LA/Sqrt (ms)</th><th>Active Mat</th></tr></thead>
-      <tbody><tr><td class='mono'><strong>160b</strong></td><td class='mono'>698.4 ms</td><td class='mono'>569.5 ms</td><td class='mono' style='color:var(--success);font-weight:700'>0.81x</td><td class='mono' style='color:var(--chart-4)'>—</td><td class='mono'>—</td><td class='mono'>15,818</td><td class='mono'>467/18/44</td><td class='mono'>3k×3k</td></tr><tr><td class='mono'><strong>192b</strong></td><td class='mono'>926.1 ms</td><td class='mono'>1.41 s</td><td class='mono'>1.52x</td><td class='mono' style='color:var(--chart-4)'>—</td><td class='mono'>—</td><td class='mono'>32,384</td><td class='mono'>1158/50/132</td><td class='mono'>6k×6k</td></tr><tr><td class='mono'><strong>224b</strong></td><td class='mono'>7.16 s</td><td class='mono'>3.77 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.53x</td><td class='mono' style='color:var(--chart-4)'>866.9 ms</td><td class='mono'>4.35x</td><td class='mono'>107,895</td><td class='mono'>3088/317/230</td><td class='mono'>20k×20k</td></tr><tr><td class='mono'><strong>240b</strong></td><td class='mono'>13.21 s</td><td class='mono'>7.96 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.60x</td><td class='mono' style='color:var(--chart-4)'>1.16 s</td><td class='mono'>6.87x</td><td class='mono'>141,938</td><td class='mono'>6625/737/385</td><td class='mono'>32k×32k</td></tr><tr><td class='mono'><strong>256b</strong></td><td class='mono'>26.79 s</td><td class='mono'>14.85 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.55x</td><td class='mono' style='color:var(--chart-4)'>1.89 s</td><td class='mono'>7.86x</td><td class='mono'>217,573</td><td class='mono'>12294/1621/692</td><td class='mono'>48k×49k</td></tr><tr><td class='mono'><strong>264b</strong></td><td class='mono'>62.38 s</td><td class='mono'>22.10 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.35x</td><td class='mono' style='color:var(--chart-4)'>3.16 s</td><td class='mono'>7.00x</td><td class='mono'>244,604</td><td class='mono'>18344/2560/874</td><td class='mono'>60k×60k</td></tr><tr><td class='mono'><strong>272b</strong></td><td class='mono'>119.83 s</td><td class='mono'>31.17 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.26x</td><td class='mono' style='color:var(--chart-4)'>3.06 s</td><td class='mono'>10.20x</td><td class='mono'>287,864</td><td class='mono'>25775/3941/1101</td><td class='mono'>74k×74k</td></tr><tr><td class='mono'><strong>280b</strong></td><td class='mono'>184.16 s</td><td class='mono'>46.96 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.26x</td><td class='mono' style='color:var(--chart-4)'>4.70 s</td><td class='mono'>10.00x</td><td class='mono'>350,562</td><td class='mono'>38780/6299/1481</td><td class='mono'>88k×88k</td></tr><tr><td class='mono'><strong>288b</strong></td><td class='mono'>TO (360s)</td><td class='mono'>79.80 s</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>6.06 s</td><td class='mono'>13.18x</td><td class='mono'>371,967</td><td class='mono'>69817/7899/1704</td><td class='mono'>106k×106k</td></tr><tr><td class='mono'><strong>300b</strong></td><td class='mono'>—</td><td class='mono'>128.04 s</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>8.73 s</td><td class='mono'>14.66x</td><td class='mono'>463,232</td><td class='mono'>111395/13893/2341</td><td class='mono'>135k×136k</td></tr><tr><td class='mono'><strong>312b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>19.27 s</td><td class='mono'>—</td><td class='mono'>599,313</td><td class='mono'>11058/3090/4407 (G)</td><td class='mono'>199k×199k</td></tr><tr><td class='mono'><strong>320b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>24.71 s</td><td class='mono'>—</td><td class='mono'>665,390</td><td class='mono'>15201/3661/4947 (G)</td><td class='mono'>222k×222k</td></tr><tr><td class='mono'><strong>332b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>47.65 s</td><td class='mono'>—</td><td class='mono'>983,723</td><td class='mono'>31429/7061/7719 (G)</td><td class='mono'>314k×314k</td></tr><tr><td class='mono'><strong>344b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>78.49 s</td><td class='mono'>—</td><td class='mono'>1,272,865</td><td class='mono'>54145/10408/12015 (G)</td><td class='mono'>398k×398k</td></tr><tr><td class='mono'><strong>352b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>145.84 s</td><td class='mono'>—</td><td class='mono'>1,900,032</td><td class='mono'>109478/16303/17474 (G)</td><td class='mono'>524k×525k</td></tr><tr><td class='mono'><strong>368b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>333.71 s</td><td class='mono'>—</td><td class='mono'>3,073,648</td><td class='mono'>274645/26415/29683 (G)</td><td class='mono'>684k×684k</td></tr></tbody>
+      <tbody><tr><td class='mono'><strong>160b</strong></td><td class='mono'>698.4 ms</td><td class='mono'>564.5 ms</td><td class='mono' style='color:var(--success);font-weight:700'>0.81x</td><td class='mono' style='color:var(--chart-4)'>—</td><td class='mono'>—</td><td class='mono'>15,845</td><td class='mono'>470/17/39</td><td class='mono'>3k×3k</td></tr><tr><td class='mono'><strong>192b</strong></td><td class='mono'>926.1 ms</td><td class='mono'>1.42 s</td><td class='mono'>1.53x</td><td class='mono' style='color:var(--chart-4)'>—</td><td class='mono'>—</td><td class='mono'>32,349</td><td class='mono'>1172/46/134</td><td class='mono'>6k×6k</td></tr><tr><td class='mono'><strong>224b</strong></td><td class='mono'>7.16 s</td><td class='mono'>3.62 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.51x</td><td class='mono' style='color:var(--chart-4)'>831.6 ms</td><td class='mono'>4.36x</td><td class='mono'>108,480</td><td class='mono'>2890/275/189</td><td class='mono'>20k×20k</td></tr><tr><td class='mono'><strong>240b</strong></td><td class='mono'>13.21 s</td><td class='mono'>7.28 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.55x</td><td class='mono' style='color:var(--chart-4)'>1.56 s</td><td class='mono'>4.68x</td><td class='mono'>141,794</td><td class='mono'>6057/689/352</td><td class='mono'>32k×32k</td></tr><tr><td class='mono'><strong>256b</strong></td><td class='mono'>26.79 s</td><td class='mono'>19.38 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.72x</td><td class='mono' style='color:var(--chart-4)'>2.74 s</td><td class='mono'>7.08x</td><td class='mono'>322,831</td><td class='mono'>16710/1874/578</td><td class='mono'>51k×51k</td></tr><tr><td class='mono'><strong>264b</strong></td><td class='mono'>62.38 s</td><td class='mono'>32.42 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.52x</td><td class='mono' style='color:var(--chart-4)'>4.00 s</td><td class='mono'>8.11x</td><td class='mono'>376,265</td><td class='mono'>28626/2779/671</td><td class='mono'>63k×63k</td></tr><tr><td class='mono'><strong>272b</strong></td><td class='mono'>119.83 s</td><td class='mono'>38.86 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.32x</td><td class='mono' style='color:var(--chart-4)'>4.56 s</td><td class='mono'>8.52x</td><td class='mono'>390,946</td><td class='mono'>34794/2916/809</td><td class='mono'>73k×73k</td></tr><tr><td class='mono'><strong>280b</strong></td><td class='mono'>184.16 s</td><td class='mono'>50.92 s</td><td class='mono' style='color:var(--success);font-weight:700'>0.28x</td><td class='mono' style='color:var(--chart-4)'>6.74 s</td><td class='mono'>7.55x</td><td class='mono'>399,274</td><td class='mono'>43162/4849/2515</td><td class='mono'>85k×85k</td></tr><tr><td class='mono'><strong>288b</strong></td><td class='mono'>TO (360s)</td><td class='mono'>87.80 s</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>6.47 s</td><td class='mono'>13.57x</td><td class='mono'>397,892</td><td class='mono'>77691/6911/2803</td><td class='mono'>100k×100k</td></tr><tr><td class='mono'><strong>300b</strong></td><td class='mono'>—</td><td class='mono'>133.35 s</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>9.95 s</td><td class='mono'>13.41x</td><td class='mono'>490,062</td><td class='mono'>116455/12595/3898</td><td class='mono'>131k×131k</td></tr><tr><td class='mono'><strong>312b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>22.65 s</td><td class='mono'>—</td><td class='mono'>684,004</td><td class='mono'>15013/3107/3768 (G)</td><td class='mono'>186k×186k</td></tr><tr><td class='mono'><strong>320b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>25.70 s</td><td class='mono'>—</td><td class='mono'>689,191</td><td class='mono'>17138/3559/4121 (G)</td><td class='mono'>212k×212k</td></tr><tr><td class='mono'><strong>332b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>57.47 s</td><td class='mono'>—</td><td class='mono'>983,922</td><td class='mono'>37056/7458/11451 (G)</td><td class='mono'>313k×313k</td></tr><tr><td class='mono'><strong>344b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>65.51 s</td><td class='mono'>—</td><td class='mono'>1,289,555</td><td class='mono'>45563/10195/7646 (G)</td><td class='mono'>386k×386k</td></tr><tr><td class='mono'><strong>352b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>136.29 s</td><td class='mono'>—</td><td class='mono'>1,900,164</td><td class='mono'>93984/16607/23023 (G)</td><td class='mono'>522k×522k</td></tr><tr><td class='mono'><strong>368b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>190.36 s</td><td class='mono'>—</td><td class='mono'>2,414,650</td><td class='mono'>141846/24658/18662 (G)</td><td class='mono'>656k×656k</td></tr><tr><td class='mono'><strong>384b</strong></td><td class='mono'>—</td><td class='mono'>—</td><td class='mono'>—</td><td class='mono' style='color:var(--chart-4)'>436.05 s</td><td class='mono'>—</td><td class='mono'>4,527,263</td><td class='mono'>327775/62752/39260 (G)</td><td class='mono'>1130k×1131k</td></tr></tbody>
     </table>
     <ul class="findings">
-      <li><strong>Concurrent 4&times;4 <code>abort_flag</code> sqrt + 500k&ndash;800k Cavallar filtering:</strong> Cancellable 4-dep concurrent sqrt (<code>4&times;4</code> nested OpenMP cores via <code>omp_set_max_active_levels(2)</code>), parallel <code>zpoly_product_tree</code>, and tighter large-matrix merges cut 160b sqrt from 14,526 ms to 28.7 ms and drove 352b sqrt from 26.79 s &rarr; 17.47 s while solving 368b cleanly.</li>
-      <li><strong>Non-monic Kleinjung polyselect (Pool A2/A3 <code>l1&gt;1</code>, K=128) + AVX2 sieve:</strong> 272b 152.58 s (<code>39dccd0</code>) &rarr; 88.09 s (<code>2f20bef</code>) &rarr; 31.17 s (4.89x); 280b 111.78 s &rarr; 46.96 s; 288b 182.93 s (<code>b91ceab</code>) &rarr; 79.80 s; 300b CPU 128.04 s.</li>
-      <li><strong>GNFS v9 RTX 5080 L2-streaming setup + <code>__noinline__</code> 16K sieve + 368b calibration:</strong> Swapped <code>kernel_sq_setup_side</code> grid (<code>p=blockIdx.x, sq=blockIdx.y, bdim=256</code>), marked <code>accumulate_side_region</code> <code>__noinline__</code> with hoisted <code>lp_cut[0..7]</code>, raised VRAM cap to preserve <code>B_sq=128</code>, and tuned 368b (<code>620k/980k, lp1_cap=22M</code>): 320b 31.25 s &rarr; 24.71 s (1.26x); 332b 61.92 s &rarr; 47.65 s (1.30x); <strong>344b (104d)</strong> 78.49 s (1.32x vs <code>3b72e45</code> 103.73 s); <strong>352b (106d)</strong> 145.84 s (1.48x vs 215.15 s, sieve 170.00 s &rarr; 109.48 s, mat 543k &rarr; 524k); <strong>368b (111d)</strong> 333.71 s (3,073,648 rels, 684k&times;684k mat, deg-5).</li>
-      <li><strong>Bin-smoothed Murphy-&Epsilon; + strengthened Pool A3 &amp; deg-5 rotation (160b&ndash;384b):</strong> Tangent-regularized <code>hypot(V, c_bin&middot;dV/d&theta;)</code> quadrature eliminates root-node spikes, paired with wider 332b&ndash;384b skew/Stage-2 budgets and deg-5 <code>w&isin;[-20..20]</code> top-5 rotation. At 384b, non-monic deg-4 (<code>l1=5,285,597</code>: 146.9b norm, Murphy-&Epsilon; 9.90e-10) crosses over to deg-5 (1.45x E) (<code>kleinjung_15</code>: 121.5b norm, Murphy-&Epsilon; 1.44e-09; <code>kleinjung_auto</code> selects deg-5).</li>
-      <li><strong>Empirical crossover achieved:</strong> <code>apex_siqs_turbo</code> (FALSIFIED (exp)) vs <code>gnfs_kleinjung_14_sq</code> (FALSIFIED (exp)); Live 224b, L-notation cross ~204b (log-linear &ge;192b ~205b).</li>
+      <li><strong>Kronecker <code>2&times;8</code> <code>abort_flag</code> sqrt + fill-in-ordered Cavallar filtering:</strong> Exact signed Kronecker polynomial multiplication in deep saturated product-tree leaves, cancellable <code>2&times;8</code> deg-5 concurrent sqrt (via <code>omp_set_max_active_levels(2)</code>), and <code>w_piv_wt</code> counting-sorted Cavallar merges cut 160b sqrt from 14,526 ms to 34.3 ms and drove 352b sqrt from 26.79 s &rarr; 23.02 s while solving 384b cleanly.</li>
+      <li><strong>Non-monic Kleinjung polyselect (Pool A2/A3 <code>l1&gt;1</code>, K=128) + AVX2 sieve:</strong> 272b 152.58 s (<code>39dccd0</code>) &rarr; 88.09 s (<code>2f20bef</code>) &rarr; 38.86 s (3.93x); 280b 111.78 s &rarr; 50.92 s; 288b 182.93 s (<code>b91ceab</code>) &rarr; 87.80 s; 300b CPU 133.35 s.</li>
+      <li><strong>GNFS v10 RTX 5080 Wide-T1 (<code>sp=16384</code>) + Subwarp Filter + Cliff-Free 384b Calibration:</strong> Expanded GPU Tier-1 sieve split to <code>16384</code> with a <code>p &ge; W</code> fast path, 4-lane subwarp <code>kernel_filter_side0</code> + 32-lane warp <code>kernel_filter_side1</code>, 2-slot pre-queued async pipeline, slope-aware flat <code>LPPeelScratch</code> LP peeling, and <code>1150k/1800k</code> Special-Q cliff-free 384b calibration: 320b 31.25 s &rarr; 25.70 s (1.22x); 332b 61.92 s &rarr; 57.47 s (1.08x); <strong>344b (104d)</strong> 65.51 s (1.58x vs <code>3b72e45</code> 103.73 s); <strong>352b (106d)</strong> 136.29 s (1.07x vs <code>abb7bea</code> 145.84 s); <strong>368b (111d)</strong> 190.36 s (1.75x vs <code>abb7bea</code> 333.71 s, sieve 274.65 s &rarr; 141.85 s); <strong>384b (116d)</strong> 436.05 s (4,527,263 rels, 1130k&times;1131k mat, deg-5).</li>
+      <li><strong>Bin-smoothed Murphy-&Epsilon; + deeper 368b&ndash;384b Pool A3 &amp; deg-5 rotation (160b&ndash;384b):</strong> Tangent-regularized <code>hypot(V, c_bin&middot;dV/d&theta;)</code> quadrature eliminates root-node spikes, paired with <code>ad_max=2^25</code>, <code>B_DELTA=2M</code>, and deg-5 <code>w&isin;[-32..32]</code> top-5 rotation for &ge;368b. At 384b, non-monic deg-4 (<code>l1=305,213</code>: 146.6b norm, Murphy-&Epsilon; 3.57e-09) crosses over to deg-5 (1.51x E) (<code>kleinjung_15</code>: 118.6b norm, Murphy-&Epsilon; 5.42e-09; <code>kleinjung_auto</code> selects deg-5).</li>
+      <li><strong>Empirical crossover achieved:</strong> <code>apex_siqs_turbo</code> (FALSIFIED (exp)) vs <code>gnfs_kleinjung_14_sq</code> (FALSIFIED (exp)); Live 224b, L-notation cross ~206b (log-linear &ge;192b ~207b).</li>
     </ul>
   </div>
 </div>

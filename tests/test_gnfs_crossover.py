@@ -360,17 +360,18 @@ def test_gnfs_crossover_json_and_report_integrity():
     k14_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq"] if r["solve_rate"] > 0.0]
     gpu_solved = [r for r in xover["solvers"]["gnfs_kleinjung_14_sq_gpu"] if r["solve_rate"] > 0.0]
     assert max(r["bits"] for r in k14_solved) >= 300
-    assert max(r["bits"] for r in gpu_solved) >= 368
+    assert max(r["bits"] for r in gpu_solved) >= 384
     assert ca["live_crossover_observed"] is True
     assert float(ca["min_gnfs_to_siqs_ratio"]) < 0.55
     assert int(ca["highest_k14_solved_bits"]) >= 300
-    assert int(ca["highest_k14_gpu_solved_bits"]) >= 368
+    assert int(ca["highest_k14_gpu_solved_bits"]) >= 384
     assert "baseline_2f20bef_ref" in ca
     assert "baseline_b91ceab_ref" in ca
     assert "baseline_080bd9c_ref" in ca
     assert "baseline_a26717f_ref" in ca
     assert "baseline_4c0abf2_ref" in ca
     assert "baseline_3b72e45_ref" in ca
+    assert "baseline_abb7bea_ref" in ca
 
     html = rpath.read_text()
     assert "<svg" in html
@@ -630,3 +631,67 @@ def test_v9_368b_deg5_auto_and_wide_jq_setup_parity():
         assert parity["invalid_gpu_hits"] == 0, f"Wide J_q={b_lim} GPU parity hit invalid: {parity}"
         assert parity["cpu_surv"] > 0
         assert parity["overlap"] / parity["cpu_surv"] >= 0.99
+
+
+def test_v10_kronecker_sqrt_and_384b_deg5_and_wide_t1_gpu_parity():
+    assert _select_gnfs_params(368, "kleinjung_auto_sq") == (620000, 980000, 2048, 1024)
+    assert _select_gnfs_params(384, "kleinjung_auto_sq") == (1150000, 1800000, 2048, 1024)
+
+    n384, _, _ = generate_balanced_semiprime(384, random.Random(9600 + 384 * 10))
+    auto_384 = kleinjung_auto_evolved(n384)
+    assert auto_384["chosen_degree"] == 5
+    f5 = _make_primitive(auto_384["f"])
+    g5 = _make_primitive(auto_384["g"])
+    assert len(f5) == 6 and f5[5] != 0 and len(g5) == 2
+    assert _is_irreducible_over_q_small(f5)
+    assert abs(exact_poly_resultant(g5, f5)) == n384
+    assert math.isfinite(float(auto_384["murphy_e"])) and float(auto_384["murphy_e"]) > 0.0
+
+    # Verify Kronecker-accelerated leaf path inside deg-5 256b Hensel sqrt with >=1200 pairs
+    n256, _, _ = generate_balanced_semiprime(256, random.Random(9514))
+    poly256 = kleinjung_deg5_evolved(n256)
+    f256 = _make_primitive(poly256["f"])
+    m_root = int(poly256["m"])
+    deg = 5
+    c_d = abs(f256[deg])
+    f_sign = -1 if f256[deg] < 0 else 1
+    f_hat = [0] * (deg + 1)
+    f_hat[deg] = 1
+    cd_pow = 1
+    for j in range(deg - 1, -1, -1):
+        f_hat[j] = (f_sign * f256[j]) * cd_pow
+        cd_pow *= c_d
+    m_hat = (c_d * m_root) % n256
+    df_m = 0
+    m_pow = 1
+    for j in range(1, deg + 1):
+        df_m = (df_m + j * f_hat[j] * m_pow) % n256
+        m_pow = (m_pow * m_hat) % n256
+
+    pairs: list[tuple[int, int]] = []
+    uniq_pairs: list[tuple[int, int]] = []
+    for k in range(1, 621):
+        b = (k % 97) + 1
+        a = ((k * 191 + 17) % 30000) - 15000
+        while a == 0 or math.gcd(abs(a), b) != 1:
+            a += 1
+        uniq_pairs.append((a, b))
+        pairs.extend([(a, b), (a, b)])
+    assert len(pairs) >= 1200
+
+    x_rhs = df_m
+    for a_i, b_i in uniq_pairs:
+        x_rhs = (x_rhs * (c_d * a_i - b_i * m_hat)) % n256
+
+    y = run_alg_sqrt_standalone_c(n256, f256, m_root, pairs, b_alg_hint=4000)
+    assert y is not None, "Deg-5 256b Kronecker Hensel sqrt failed"
+    assert (y * y) % n256 == (x_rhs * x_rhs) % n256
+
+    # Verify wide-T1 (gpu_split_p=16384 when B1>=200000, W<=8192) + 4-lane/32-lane filter parity on 256b
+    assert gnfs_gpu_available(), "CUDA/NVRTC GPU unavailable"
+    b0_256, b1_256, al_256, bl_256 = _select_gnfs_params(256, "kleinjung_auto_sq")
+    assert b1_256 >= 200000 and 2 * al_256 <= 8192
+    parity = run_gpu_sieve_parity_c(n256, poly256, b0_256, b1_256, al_256, bl_256, n_sq_test=4)
+    assert parity["invalid_gpu_hits"] == 0, f"Wide-T1 256b GPU parity invalid hit: {parity}"
+    assert parity["cpu_surv"] > 0
+    assert parity["overlap"] / parity["cpu_surv"] >= 0.99

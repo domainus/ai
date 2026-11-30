@@ -867,6 +867,59 @@ static inline int gnfs_abort_read(volatile int *abort_flag) {
     return v;
 }
 
+static void zpolymod_accum_kronecker(
+    const ZPolyMod *a,
+    const ZPolyMod *b,
+    int d,
+    mpz_t *acc
+) {
+    size_t ma = 0, mb = 0;
+    for (int i = 0; i < d; ++i) {
+        if (mpz_sgn(a->c[i]) != 0) {
+            size_t ba = mpz_sizeinbase(a->c[i], 2);
+            if (ba > ma) ma = ba;
+        }
+        if (mpz_sgn(b->c[i]) != 0) {
+            size_t bb = mpz_sizeinbase(b->c[i], 2);
+            if (bb > mb) mb = bb;
+        }
+    }
+    if (ma == 0 || mb == 0) return;
+
+    size_t K = ma + mb + 8;
+    mpz_t PA, PB, PC, twoK, ck;
+    mpz_init_set_ui(PA, 0UL);
+    mpz_init_set_ui(PB, 0UL);
+    mpz_init(PC);
+    mpz_init_set_ui(twoK, 1UL);
+    mpz_mul_2exp(twoK, twoK, (mp_bitcnt_t)K);
+    mpz_init(ck);
+
+    for (int i = d - 1; i >= 0; --i) {
+        if (i < d - 1) mpz_mul_2exp(PA, PA, (mp_bitcnt_t)K);
+        if (mpz_sgn(a->c[i]) != 0) mpz_add(PA, PA, a->c[i]);
+    }
+    for (int j = d - 1; j >= 0; --j) {
+        if (j < d - 1) mpz_mul_2exp(PB, PB, (mp_bitcnt_t)K);
+        if (mpz_sgn(b->c[j]) != 0) mpz_add(PB, PB, b->c[j]);
+    }
+    mpz_mul(PC, PA, PB);
+
+    int out_terms = 2 * d - 1;
+    for (int k = 0; k < out_terms; ++k) {
+        mpz_fdiv_r_2exp(ck, PC, (mp_bitcnt_t)K);
+        mpz_fdiv_q_2exp(PC, PC, (mp_bitcnt_t)K);
+        if (mpz_tstbit(ck, (mp_bitcnt_t)(K - 1))) {
+            mpz_sub(ck, ck, twoK);
+            mpz_add_ui(PC, PC, 1UL);
+        }
+        if (mpz_sgn(ck) != 0) mpz_add(acc[k], acc[k], ck);
+    }
+
+    mpz_clear(PA); mpz_clear(PB); mpz_clear(PC);
+    mpz_clear(twoK); mpz_clear(ck);
+}
+
 static void zpolymod_accum_products(
     const ZPolyMod *a,
     const ZPolyMod *b,
@@ -909,6 +962,23 @@ static void zpolymod_accum_products(
         }
         for (int idx = 0; idx < nd2; ++idx) mpz_clear(prods[idx]);
     } else {
+        if (d >= 3) {
+            size_t ma = 0, mb = 0;
+            for (int i = 0; i < d; ++i) {
+                if (mpz_sgn(a->c[i]) != 0) {
+                    size_t ba = mpz_sizeinbase(a->c[i], 2);
+                    if (ba > ma) ma = ba;
+                }
+                if (mpz_sgn(b->c[i]) != 0) {
+                    size_t bb = mpz_sizeinbase(b->c[i], 2);
+                    if (bb > mb) mb = bb;
+                }
+            }
+            if (ma >= 2048 && mb >= 2048) {
+                zpolymod_accum_kronecker(a, b, d, acc);
+                return;
+            }
+        }
         mpz_t prod;
         mpz_init(prod);
         for (int i = 0; i < d; ++i) {
@@ -1012,6 +1082,7 @@ static void zpolymod_mul_exact_red(
     const mpz_t mod_M,
     size_t mod_bits,
     int n_thr,
+    int allow_par_mul,
     ZPolyMod *out
 ) {
     mpz_t acc[12];
@@ -1021,7 +1092,7 @@ static void zpolymod_mul_exact_red(
 
     int eff_thr = (n_thr > 0) ? n_thr : omp_get_max_threads();
     int in_pool = (eff_thr > 1 && omp_in_parallel());
-    int do_par = (d >= 3 && eff_thr > 1 && zpolymod_max_bits(a, b, d) >= 16384);
+    int do_par = (allow_par_mul && d >= 3 && eff_thr > 1 && zpolymod_max_bits(a, b, d) >= 16384);
     zpolymod_accum_products(a, b, d, do_par, in_pool, eff_thr, acc);
 
     for (int k = 2 * d - 2; k >= d; --k) {
@@ -1077,7 +1148,7 @@ static void zpoly_product_tree_fast_rec(
             if (gnfs_abort_read(abort_flag)) break;
             mpz_mul_si(elem.c[0], c_d, a_arr[idx]);
             mpz_set_si(elem.c[1], -b_arr[idx]);
-            zpolymod_mul_exact_red(out, &elem, f_hat, d, mod_M, mod_bits, n_thr, &tmp);
+            zpolymod_mul_exact_red(out, &elem, f_hat, d, mod_M, mod_bits, n_thr, 0, &tmp);
             for (int j = 0; j < d; ++j) mpz_swap(out->c[j], tmp.c[j]);
         }
         zpolymod_clear(&elem);
@@ -1100,7 +1171,9 @@ static void zpoly_product_tree_fast_rec(
         }
     }
     if (!gnfs_abort_read(abort_flag)) {
-        zpolymod_mul_exact_red(&left_p, &right_p, f_hat, d, mod_M, mod_bits, n_thr, out);
+        int deep_par_cutoff = (n_thr >= 16) ? 4 : 3;
+        int allow_par = (!omp_in_parallel() || n_thr <= 1 || depth < deep_par_cutoff) ? 1 : 0;
+        zpolymod_mul_exact_red(&left_p, &right_p, f_hat, d, mod_M, mod_bits, n_thr, allow_par, out);
     }
     zpolymod_clear(&left_p);
     zpolymod_clear(&right_p);
@@ -2690,7 +2763,11 @@ static int side_init(
         uint64_t mult;
         uint64_t lp1_cap;
         int lp2_bits;
-        if (B_eff >= 840000ULL) {
+        if (B_eff >= 1050000ULL) {
+            mult = 25ULL;
+            lp1_cap = 28000000ULL;
+            lp2_bits = 50;
+        } else if (B_eff >= 840000ULL) {
             mult = 24ULL;
             lp1_cap = 22000000ULL;
             lp2_bits = 49;
@@ -3380,33 +3457,86 @@ static int trial_divide_side_bucket_phase_a(
     return 1;
 }
 
-/* Estimate surviving excess after LP singleton peeling to decide when sieving can stop. */
-static int compute_lp_peel_excess(
+typedef struct {
+    int32_t *lp_deg;
+    int32_t *lp_xor;
+    int32_t *q;
+    uint8_t *active;
+    int cap_lp;
+    int cap_rels;
+} LPPeelScratch;
+
+static void lp_peel_scratch_free(LPPeelScratch *sc) {
+    if (!sc) return;
+    free(sc->lp_deg);
+    free(sc->lp_xor);
+    free(sc->q);
+    free(sc->active);
+    memset(sc, 0, sizeof(*sc));
+}
+
+/* Estimate surviving excess after LP singleton peeling using reusable flat buffers. */
+static int compute_lp_peel_excess_fast(
     const GNFSRel *rels,
+    const int32_t (*rel_lps)[4],
+    const uint8_t *rel_nlp,
     int n_rels,
     int n_fixed_rows,
-    int n_lp_rows
+    int n_lp_rows,
+    LPPeelScratch *sc
 ) {
     if (n_rels <= n_fixed_rows) return -1000;
-    int32_t *lp_deg = (int32_t *)calloc((size_t)(n_lp_rows > 0 ? n_lp_rows : 1), sizeof(int32_t));
-    int32_t *lp_xor = (int32_t *)calloc((size_t)(n_lp_rows > 0 ? n_lp_rows : 1), sizeof(int32_t));
-    uint8_t *active = (uint8_t *)malloc((size_t)n_rels);
-    int32_t *q = (int32_t *)malloc((size_t)(n_lp_rows > 0 ? n_lp_rows : 1) * sizeof(int32_t));
-    if (!lp_deg || !lp_xor || !active || !q) {
-        free(lp_deg); free(lp_xor); free(active); free(q);
-        return -1000;
+    int need_lp = (n_lp_rows > 0) ? n_lp_rows : 1;
+    if (need_lp > sc->cap_lp) {
+        int new_cap = (sc->cap_lp > 0) ? (sc->cap_lp * 2) : 65536;
+        if (new_cap < need_lp) new_cap = need_lp;
+        int32_t *nd = (int32_t *)realloc(sc->lp_deg, (size_t)new_cap * sizeof(int32_t));
+        if (!nd) return -1000;
+        sc->lp_deg = nd;
+        int32_t *nx = (int32_t *)realloc(sc->lp_xor, (size_t)new_cap * sizeof(int32_t));
+        if (!nx) return -1000;
+        sc->lp_xor = nx;
+        int32_t *nq = (int32_t *)realloc(sc->q, (size_t)new_cap * sizeof(int32_t));
+        if (!nq) return -1000;
+        sc->q = nq;
+        sc->cap_lp = new_cap;
+    }
+    if (n_rels > sc->cap_rels) {
+        int new_rcap = (sc->cap_rels > 0) ? (sc->cap_rels * 2) : 65536;
+        if (new_rcap < n_rels) new_rcap = n_rels;
+        uint8_t *na = (uint8_t *)realloc(sc->active, (size_t)new_rcap);
+        if (!na) return -1000;
+        sc->active = na;
+        sc->cap_rels = new_rcap;
+    }
+    int32_t *lp_deg = sc->lp_deg;
+    int32_t *lp_xor = sc->lp_xor;
+    int32_t *q = sc->q;
+    uint8_t *active = sc->active;
+    if (n_lp_rows > 0) {
+        memset(lp_deg, 0, (size_t)n_lp_rows * sizeof(int32_t));
+        memset(lp_xor, 0, (size_t)n_lp_rows * sizeof(int32_t));
     }
     memset(active, 1, (size_t)n_rels);
     for (int r = 0; r < n_rels; ++r) {
-        if (rels[r].n_lp == 0U) continue;
-        int k0 = rels[r].n_cols - (int)rels[r].n_lp;
-        if (k0 < 0) k0 = 0;
-        for (int k = k0; k < rels[r].n_cols; ++k) {
-            int32_t c = rels[r].cols[k];
-            if (c >= n_fixed_rows) {
-                int lp = c - n_fixed_rows;
+        uint8_t nl = rel_nlp[r];
+        if (nl == 0U) continue;
+        if (nl <= 4U) {
+            for (uint8_t k = 0U; k < nl; ++k) {
+                int32_t lp = rel_lps[r][k];
                 lp_deg[lp]++;
                 lp_xor[lp] ^= r;
+            }
+        } else {
+            int k0 = rels[r].n_cols - (int)nl;
+            if (k0 < 0) k0 = 0;
+            for (int k = k0; k < rels[r].n_cols; ++k) {
+                int32_t c = rels[r].cols[k];
+                if (c >= n_fixed_rows) {
+                    int32_t lp = c - n_fixed_rows;
+                    lp_deg[lp]++;
+                    lp_xor[lp] ^= r;
+                }
             }
         }
     }
@@ -3422,22 +3552,31 @@ static int compute_lp_peel_excess(
         if (r < 0 || r >= n_rels || !active[r]) continue;
         active[r] = 0;
         --act_rels;
-        if (rels[r].n_lp == 0U) continue;
-        int k0 = rels[r].n_cols - (int)rels[r].n_lp;
-        if (k0 < 0) k0 = 0;
-        for (int k = k0; k < rels[r].n_cols; ++k) {
-            int32_t c = rels[r].cols[k];
-            if (c >= n_fixed_rows) {
-                int l2 = c - n_fixed_rows;
+        uint8_t nl = rel_nlp[r];
+        if (nl == 0U) continue;
+        if (nl <= 4U) {
+            for (uint8_t k = 0U; k < nl; ++k) {
+                int32_t l2 = rel_lps[r][k];
                 lp_deg[l2]--;
                 lp_xor[l2] ^= r;
                 if (lp_deg[l2] == 1) q[qt++] = l2;
+            }
+        } else {
+            int k0 = rels[r].n_cols - (int)nl;
+            if (k0 < 0) k0 = 0;
+            for (int k = k0; k < rels[r].n_cols; ++k) {
+                int32_t c = rels[r].cols[k];
+                if (c >= n_fixed_rows) {
+                    int32_t l2 = c - n_fixed_rows;
+                    lp_deg[l2]--;
+                    lp_xor[l2] ^= r;
+                    if (lp_deg[l2] == 1) q[qt++] = l2;
+                }
             }
         }
     }
     int act_lps = 0;
     for (int i = 0; i < n_lp_rows; ++i) if (lp_deg[i] > 0) ++act_lps;
-    free(lp_deg); free(lp_xor); free(active); free(q);
     return act_rels - (n_fixed_rows + act_lps);
 }
 
@@ -5377,6 +5516,8 @@ static int gnfs_filter_and_solve(
     int32_t *w_cols = (int32_t *)malloc((size_t)n_rows * 7ULL * sizeof(int32_t));
     uint8_t *w_cnt = (uint8_t *)malloc((size_t)n_rows);
     int32_t *w_rows = (int32_t *)malloc((size_t)n_rows * sizeof(int32_t));
+    int32_t *w_rows_ord = (int32_t *)malloc((size_t)n_rows * sizeof(int32_t));
+    uint8_t *w_piv_wt = (uint8_t *)malloc((size_t)n_rows);
     FiltColWt *cw_buf = (FiltColWt *)malloc((size_t)n_cols * sizeof(FiltColWt));
     int cap_merges = n_cols * 2 + 1024;
     FiltMerge *merges = (FiltMerge *)malloc((size_t)cap_merges * sizeof(FiltMerge));
@@ -5387,9 +5528,9 @@ static int gnfs_filter_and_solve(
     int n_merges = 0;
 
     if (!cols || !c_act || !col_touched || !rdeg || !rxor || !s_queue ||
-        !w_cols || !w_cnt || !w_rows || !cw_buf || !merges || !sym_tmp) {
+        !w_cols || !w_cnt || !w_rows || !w_rows_ord || !w_piv_wt || !cw_buf || !merges || !sym_tmp) {
         free(cols); free(c_act); free(col_touched); free(rdeg); free(rxor); free(s_queue);
-        free(w_cols); free(w_cnt); free(w_rows); free(cw_buf); free(merges); free(sym_tmp);
+        free(w_cols); free(w_cnt); free(w_rows); free(w_rows_ord); free(w_piv_wt); free(cw_buf); free(merges); free(sym_tmp);
         return -1;
     }
 
@@ -5442,8 +5583,8 @@ static int gnfs_filter_and_solve(
         }
         filt_drain_singletons(n_cols, cols, c_act, rdeg, rxor, s_queue, &sq_head, &sq_tail);
 
-        int max_wt_cap = (n_rows > 350000) ? 340 : ((n_rows > 120000) ? 300 : ((n_rows > 60000) ? 260 : ((n_rows > 12000) ? 220 : 120)));
-        int max_outer = (n_rows > 350000) ? 18 : 14;
+        int max_wt_cap = (n_rows > 650000) ? 360 : ((n_rows > 350000) ? 340 : ((n_rows > 120000) ? 300 : ((n_rows > 60000) ? 260 : ((n_rows > 12000) ? 220 : 120))));
+        int max_outer = (n_rows > 650000) ? 20 : ((n_rows > 350000) ? 18 : 14);
         for (int outer = 0; outer < max_outer && !alloc_err; ++outer) {
             int progress = 0;
 
@@ -5551,11 +5692,11 @@ static int gnfs_filter_and_solve(
 
             if (m_act <= 2500) break;
             double avg_wt = (n_act > 0) ? ((double)tot_nnz / (double)n_act) : 999.0;
-            double avg_wt_cap = (m_act > 350000) ? 140.0 : 125.0;
+            double avg_wt_cap = (m_act > 650000) ? 148.0 : ((m_act > 350000) ? 140.0 : 125.0);
             if (avg_wt >= avg_wt_cap) break;
 
-            /* Pass C: Bounded weight-3..7 Cavallar merges */
-            int max_target_w = (m_act > 350000 && avg_wt < 135.0 && outer >= 3) ? 7
+            /* Pass C: Fill-in-ordered bounded weight-3..7 Cavallar merges */
+            int max_target_w = (m_act > 350000 && avg_wt < 142.0 && outer >= 3) ? 7
                              : ((m_act > 140000 && avg_wt < 120.0 && outer >= 4) ? 7
                              : ((m_act > 80000 && avg_wt < 115.0 && outer >= 3) ? 6
                              : ((m_act > 40000 && avg_wt < 105.0 && outer >= 2) ? 5
@@ -5581,11 +5722,38 @@ static int gnfs_filter_and_solve(
                 int max_piv_wt = (m_act > 350000)
                     ? ((target_w == 3) ? 70 : ((target_w == 4) ? 46 : ((target_w == 5) ? 30 : ((target_w == 6) ? 22 : 16))))
                     : ((target_w == 3) ? 65 : ((target_w == 4) ? 42 : ((target_w == 5) ? 26 : ((target_w == 6) ? 18 : 14))));
+                int32_t wt_cnt[128];
+                int32_t wt_lim = (max_piv_wt < 127) ? max_piv_wt : 127;
+                memset(wt_cnt, 0, (size_t)(wt_lim + 1) * sizeof(int32_t));
+                for (int wi = 0; wi < n_w; ++wi) {
+                    int32_t r = w_rows[wi];
+                    int32_t mn = 0x7FFFFFFF;
+                    for (int u = 0; u < target_w; ++u) {
+                        int32_t c = w_cols[(size_t)r * 7ULL + (size_t)u];
+                        int32_t cl = cols[c].len;
+                        if (cl < mn) mn = cl;
+                    }
+                    if (mn >= 0 && mn <= wt_lim) {
+                        w_piv_wt[wi] = (uint8_t)mn;
+                        wt_cnt[mn]++;
+                    } else {
+                        w_piv_wt[wi] = 255U;
+                    }
+                }
+                int32_t wt_off[128], n_ord = 0;
+                for (int w = 0; w <= wt_lim; ++w) {
+                    wt_off[w] = n_ord;
+                    n_ord += wt_cnt[w];
+                }
+                for (int wi = 0; wi < n_w; ++wi) {
+                    uint8_t pw = w_piv_wt[wi];
+                    if (pw != 255U) w_rows_ord[wt_off[pw]++] = w_rows[wi];
+                }
                 int budget_cols = (n_cols > 10000) ? (n_cols / 3) : n_cols;
                 int merged_k = 0;
                 memset(col_touched, 0, (size_t)n_cols);
-                for (int wi = 0; wi < n_w && merged_k < budget_cols; ++wi) {
-                    int32_t r = w_rows[wi];
+                for (int wi = 0; wi < n_ord && merged_k < budget_cols; ++wi) {
+                    int32_t r = w_rows_ord[wi];
                     if (rdeg[r] != target_w || (int)w_cnt[r] != target_w) continue;
                     int32_t g[7];
                     int ok = 1;
@@ -5634,7 +5802,7 @@ static int gnfs_filter_and_solve(
         }
     }
 
-    free(col_touched); free(s_queue); free(w_cols); free(w_cnt); free(w_rows); free(cw_buf); free(rxor); free(sym_tmp);
+    free(col_touched); free(s_queue); free(w_cols); free(w_cnt); free(w_rows); free(w_rows_ord); free(w_piv_wt); free(cw_buf); free(rxor); free(sym_tmp);
 
     if (alloc_err) {
         for (int j = 0; j < n_cols; ++j) free(cols[j].rows);
@@ -5849,6 +6017,8 @@ typedef struct {
 
 typedef struct {
     GNFSRel **rels_p;
+    int32_t (**rel_lps_p)[4];
+    uint8_t **rel_nlp_p;
     int *n_rels_p;
     int *cap_rels_p;
     GHashMap64 *seen_ab;
@@ -5859,10 +6029,17 @@ typedef struct {
     int64_t *cnt_1lp_p;
     int64_t *cnt_2lp_p;
     int *next_check_rels_p;
+    int *prev_check_rels_p;
+    int *prev_check_ce_p;
     int *cur_excess_p;
     int target_excess;
     volatile int *stop_flag_p;
     int *alloc_fail_p;
+    LPPeelScratch *peel_scratch;
+    int do_profile;
+    double *prof_commit_ms_p;
+    double *prof_peel_ms_p;
+    int *prof_peel_cnt_p;
 } GNFSRelCommitCtx;
 
 static void gnfs_commit_local_rels(
@@ -5874,65 +6051,118 @@ static void gnfs_commit_local_rels(
     if (n_loc <= 0) return;
     #pragma omp critical(gnfs_rel_commit)
     {
+        double t_cm0 = ctx->do_profile ? omp_get_wtime() : 0.0;
         for (int li = 0; li < n_loc; ++li) {
             GNFSLocalRel *lr = &loc[li];
             int ins = 0;
             uint64_t hk = ab_key(lr->a, lr->b, lr->field_id);
             ghashmap_get_or_add(ctx->seen_ab, hk, 1, &ins);
+            if (ins < 0) { *(ctx->alloc_fail_p) = 1; free(lr->cols); continue; }
             if (ins != 1) {
                 free(lr->cols);
                 continue;
             }
             int32_t tot_c = lr->n_cols + lr->n_lp;
-            int32_t *final_cols = (int32_t *)realloc(lr->cols, (size_t)tot_c * sizeof(int32_t));
-            if (!final_cols) { *(ctx->alloc_fail_p) = 1; free(lr->cols); continue; }
+            int32_t *final_cols = lr->cols;
+            if (!final_cols) { *(ctx->alloc_fail_p) = 1; continue; }
+            int32_t lps_tmp[4] = {0, 0, 0, 0};
+            int lp_err = 0;
             for (int u = 0; u < lr->n_lp; ++u) {
                 uint64_t lk = (((uint64_t)lr->lps[u].side_idx) << 60) ^ gnfs_mix64(lr->lps[u].p) ^ (lr->lps[u].r * 0x9e3779b97f4a7c15ULL);
                 int lins = 0;
                 int32_t lpid = ghashmap_get_or_add(ctx->lp_map, lk, *(ctx->next_lp_id_p), &lins);
+                if (lins < 0) { lp_err = 1; break; }
                 if (lins == 1) ++(*(ctx->next_lp_id_p));
                 final_cols[lr->n_cols + u] = ctx->n_fixed_rows + lpid;
+                if (u < 4) lps_tmp[u] = lpid;
             }
+            if (lp_err) { *(ctx->alloc_fail_p) = 1; free(final_cols); continue; }
             if (*(ctx->n_rels_p) >= *(ctx->cap_rels_p)) {
                 int nc = (*(ctx->cap_rels_p)) * 2;
                 GNFSRel *nr = (GNFSRel *)realloc(*(ctx->rels_p), (size_t)nc * sizeof(GNFSRel));
                 if (!nr) { *(ctx->alloc_fail_p) = 1; free(final_cols); continue; }
                 *(ctx->rels_p) = nr;
+                int32_t (*nl)[4] = (int32_t (*)[4])realloc(*(ctx->rel_lps_p), (size_t)nc * sizeof(*nl));
+                if (!nl) { *(ctx->alloc_fail_p) = 1; free(final_cols); continue; }
+                *(ctx->rel_lps_p) = nl;
+                uint8_t *nnp = (uint8_t *)realloc(*(ctx->rel_nlp_p), (size_t)nc);
+                if (!nnp) { *(ctx->alloc_fail_p) = 1; free(final_cols); continue; }
+                *(ctx->rel_nlp_p) = nnp;
                 *(ctx->cap_rels_p) = nc;
             }
-            GNFSRel *dst = &(*(ctx->rels_p))[(*(ctx->n_rels_p))++];
+            int r_idx = *(ctx->n_rels_p);
+            GNFSRel *dst = &(*(ctx->rels_p))[r_idx];
             dst->a = lr->a;
             dst->b = lr->b;
             dst->field_id = lr->field_id;
             dst->n_lp = (uint8_t)lr->n_lp;
             dst->n_cols = tot_c;
             dst->cols = final_cols;
+            int n_flat = (lr->n_lp <= 4) ? lr->n_lp : 4;
+            for (int u = 0; u < n_flat; ++u) (*(ctx->rel_lps_p))[r_idx][u] = lps_tmp[u];
+            (*(ctx->rel_nlp_p))[r_idx] = (uint8_t)lr->n_lp;
+            ++(*(ctx->n_rels_p));
             if (lr->is_full) (*(ctx->cnt_full_p))++;
             else if (lr->n_lp == 1) (*(ctx->cnt_1lp_p))++;
             else (*(ctx->cnt_2lp_p))++;
         }
+        if (ctx->do_profile) {
+            *(ctx->prof_commit_ms_p) += (omp_get_wtime() - t_cm0) * 1000.0;
+        }
         int nr_now = *(ctx->n_rels_p);
         if (nr_now >= *(ctx->next_check_rels_p)) {
-            int ce = compute_lp_peel_excess(*(ctx->rels_p), nr_now, ctx->n_fixed_rows, *(ctx->next_lp_id_p));
+            double t_pl0 = ctx->do_profile ? omp_get_wtime() : 0.0;
+            int ce = compute_lp_peel_excess_fast(
+                *(ctx->rels_p), *(ctx->rel_lps_p), *(ctx->rel_nlp_p),
+                nr_now, ctx->n_fixed_rows, *(ctx->next_lp_id_p), ctx->peel_scratch
+            );
+            if (ctx->do_profile) {
+                *(ctx->prof_peel_ms_p) += (omp_get_wtime() - t_pl0) * 1000.0;
+                ++(*(ctx->prof_peel_cnt_p));
+            }
             *(ctx->cur_excess_p) = ce;
             if (ce >= ctx->target_excess) {
                 *(ctx->stop_flag_p) = 1;
             } else {
                 int gap = ctx->target_excess - ce;
                 int step;
-                if (gap >= 10000) {
-                    step = nr_now / 8;
-                    if (step > 32768) step = 32768;
-                    if (step < 4096) step = 4096;
-                } else if (gap >= 3000) {
-                    step = gap / 2;
-                    if (step > 8192) step = 8192;
-                    if (step < 2048) step = 2048;
+                if (ctx->n_fixed_rows < 12000) {
+                    if (gap >= 10000) {
+                        step = nr_now / 8;
+                        if (step > 32768) step = 32768;
+                        if (step < 4096) step = 4096;
+                    } else if (gap >= 3000) {
+                        step = gap / 2;
+                        if (step > 8192) step = 8192;
+                        if (step < 2048) step = 2048;
+                    } else {
+                        step = gap / 2;
+                        if (step > 1024) step = 1024;
+                        if (step < 128) step = 128;
+                    }
                 } else {
-                    step = gap / 2;
-                    if (step > 1024) step = 1024;
-                    if (step < 128) step = 128;
+                    int dr = nr_now - *(ctx->prev_check_rels_p);
+                    int dce = ce - *(ctx->prev_check_ce_p);
+                    if (*(ctx->prev_check_rels_p) > 0 && dce > 0 && dr > 0) {
+                        int64_t est = ((int64_t)gap * (int64_t)dr) / (int64_t)dce;
+                        int64_t half = est / 2;
+                        step = (half > 262144) ? 262144 : (int)half;
+                    } else {
+                        step = (gap >= 20000) ? (nr_now / 4) : (gap * 2);
+                    }
+                    if (gap >= 20000) {
+                        if (step > 262144) step = 262144;
+                        if (step < 32768) step = 32768;
+                    } else if (gap >= 3000) {
+                        if (step > 65536) step = 65536;
+                        if (step < 4096) step = 4096;
+                    } else {
+                        if (step > 16384) step = 16384;
+                        if (step < 1024) step = 1024;
+                    }
                 }
+                *(ctx->prev_check_rels_p) = nr_now;
+                *(ctx->prev_check_ce_p) = ce;
                 *(ctx->next_check_rels_p) = nr_now + step;
             }
         }
@@ -5960,6 +6190,7 @@ static inline void gnfs_fill_gpu_side_input(
     GNFSGpuSideInput *dst,
     const GNFSSide *s,
     double fudge,
+    int W,
     int split_idx,
     int bucket_end,
     int use_2lp
@@ -5990,6 +6221,10 @@ static inline void gnfs_fill_gpu_side_input(
     int sp_small = 0;
     while (sp_small < split_idx && (int)s->sieve_p[sp_small] < 256) ++sp_small;
     dst->sp_small = sp_small;
+    int sp_w = sp_small;
+    while (sp_w < split_idx && (int)s->sieve_p[sp_w] < W) ++sp_w;
+    dst->sp_w = sp_w;
+    dst->_sp_pad = 0;
 
     dst->lp_base = 0;
     dst->lp_use_lut = 0;
@@ -6192,19 +6427,24 @@ static void gnfs_process_one_gpu_sq(
                          &wk->td_cols, &n_c_tot, &wk->td_cap, lps1, &n_lp1, &full1) == 1);
         if (do_profile) wk->loc_cofac += (omp_get_wtime() - td_t0) * 1000.0;
         if (fc_ok) {
-            if (wk->n_loc >= wk->cap_loc) {
-                wk->cap_loc *= 2;
-                wk->loc = (GNFSLocalRel *)realloc(wk->loc, (size_t)wk->cap_loc * sizeof(GNFSLocalRel));
+            int n_lp_tot = n_lp0 + n_lp1;
+            int tot_c = n_c_tot + n_lp_tot;
+            int32_t *col_buf = (int32_t *)malloc((size_t)tot_c * sizeof(int32_t));
+            if (col_buf) {
+                if (wk->n_loc >= wk->cap_loc) {
+                    wk->cap_loc *= 2;
+                    wk->loc = (GNFSLocalRel *)realloc(wk->loc, (size_t)wk->cap_loc * sizeof(GNFSLocalRel));
+                }
+                GNFSLocalRel *lr = &wk->loc[wk->n_loc++];
+                lr->a = a; lr->b = b; lr->field_id = my_sq->field_id;
+                lr->n_cols = n_c_tot;
+                lr->cols = col_buf;
+                memcpy(lr->cols, wk->td_cols, (size_t)n_c_tot * sizeof(int32_t));
+                lr->n_lp = n_lp_tot;
+                for (int u = 0; u < n_lp0; ++u) lr->lps[u] = lps0[u];
+                for (int u = 0; u < n_lp1; ++u) lr->lps[n_lp0 + u] = lps1[u];
+                lr->is_full = (uint8_t)(full0 && full1);
             }
-            GNFSLocalRel *lr = &wk->loc[wk->n_loc++];
-            lr->a = a; lr->b = b; lr->field_id = my_sq->field_id;
-            lr->n_cols = n_c_tot;
-            lr->cols = (int32_t *)malloc((size_t)n_c_tot * sizeof(int32_t));
-            memcpy(lr->cols, wk->td_cols, (size_t)n_c_tot * sizeof(int32_t));
-            lr->n_lp = n_lp0 + n_lp1;
-            for (int u = 0; u < n_lp0; ++u) lr->lps[u] = lps0[u];
-            for (int u = 0; u < n_lp1; ++u) lr->lps[n_lp0 + u] = lps1[u];
-            lr->is_full = (uint8_t)(full0 && full1);
         }
     }
 }
@@ -6393,14 +6633,14 @@ static int run_gnfs_core(
     GNFSSqGen sqg;
     memset(&sqg, 0, sizeof(sqg));
     if (use_special_q) {
-        int cap_sq = (B1 >= 860000) ? 6000000 : ((B1 >= 740000) ? 5242880 : ((B1 >= 600000) ? 2621440 : ((B1 >= 520000) ? 1400000 : ((B1 >= 450000) ? 800000 : 524288))));
+        int cap_sq = (B1 >= 1050000) ? 15000000 : ((B1 >= 860000) ? 6000000 : ((B1 >= 740000) ? 5242880 : ((B1 >= 600000) ? 2621440 : ((B1 >= 520000) ? 1400000 : ((B1 >= 450000) ? 800000 : 524288)))));
         sq_list = (SQItem *)malloc((size_t)GNFS_SQ_BUF_CAP * sizeof(SQItem));
         if (!sq_list) {
             side_clear(&side0); side_clear(&side1); if (has_field2) side_clear(&side2);
             return -1;
         }
-        uint64_t q_max = (uint64_t)B1 * ((B1 >= 860000) ? 140ULL : ((B1 >= 740000) ? 120ULL : ((B1 >= 600000) ? 80ULL : ((B1 >= 520000) ? 48ULL : 40ULL)))) + 200000ULL;
-        uint64_t q_cap = (B1 >= 860000) ? 140000000ULL : ((B1 >= 740000) ? 100000000ULL : ((B1 >= 600000) ? 60000000ULL : ((B1 >= 520000) ? 30000000ULL : ((B1 >= 450000) ? 18000000ULL : ((B1 >= 350000) ? 14000000ULL : 10000000ULL)))));
+        uint64_t q_max = (uint64_t)B1 * ((B1 >= 1050000) ? 260ULL : ((B1 >= 860000) ? 140ULL : ((B1 >= 740000) ? 120ULL : ((B1 >= 600000) ? 80ULL : ((B1 >= 520000) ? 48ULL : 40ULL))))) + 200000ULL;
+        uint64_t q_cap = (B1 >= 1050000) ? 360000000ULL : ((B1 >= 860000) ? 140000000ULL : ((B1 >= 740000) ? 100000000ULL : ((B1 >= 600000) ? 60000000ULL : ((B1 >= 520000) ? 30000000ULL : ((B1 >= 450000) ? 18000000ULL : ((B1 >= 350000) ? 14000000ULL : 10000000ULL))))));
         if (q_max > q_cap) q_max = q_cap;
         if (gnfs_sqgen_init(&sqg, B1, q_max, cap_sq, has_field2, thr, &side1, &side2) != 0) {
             free(sq_list);
@@ -6416,13 +6656,23 @@ static int run_gnfs_core(
     double prof_sq_setup_ms = 0.0, prof_norm_ms = 0.0, prof_t1_ms = 0.0, prof_t2_ms = 0.0;
     double prof_scan_ms = 0.0, prof_td0_ms = 0.0, prof_td1_ms = 0.0, prof_cofac_ms = 0.0;
     double prof_filter_ms = 0.0, prof_gpu_sync_ms = 0.0, prof_gpu_sort_ms = 0.0, prof_gpu_launch_ms = 0.0, prof_gpu_omp_ms = 0.0;
+    double prof_commit_ms = 0.0, prof_peel_ms = 0.0;
+    int prof_peel_cnt = 0;
     long long prof_sq_done = 0, prof_surv = 0, prof_pass0 = 0, prof_pass1 = 0;
 
     int cap_rels = n_fixed_rows * 3 + 4096;
     GNFSRel *rels = (GNFSRel *)malloc((size_t)cap_rels * sizeof(GNFSRel));
+    int32_t (*rel_lps)[4] = (int32_t (*)[4])malloc((size_t)cap_rels * sizeof(*rel_lps));
+    uint8_t *rel_nlp = (uint8_t *)malloc((size_t)cap_rels);
+    LPPeelScratch peel_scratch;
+    memset(&peel_scratch, 0, sizeof(peel_scratch));
     GHashMap64 seen_ab, lp_map;
-    if (!rels || ghashmap_init(&seen_ab, 32768) != 0 || ghashmap_init(&lp_map, 32768) != 0) {
-        free(rels); ghashmap_free(&seen_ab); ghashmap_free(&lp_map); gnfs_sqgen_clear(&sqg); free(sq_list);
+    memset(&seen_ab, 0, sizeof(seen_ab));
+    memset(&lp_map, 0, sizeof(lp_map));
+    size_t init_hm = (n_fixed_rows >= 60000) ? (1ULL << 20) : ((n_fixed_rows >= 12000) ? (1ULL << 18) : 32768ULL);
+    if (!rels || !rel_lps || !rel_nlp || ghashmap_init(&seen_ab, init_hm) != 0 || ghashmap_init(&lp_map, init_hm) != 0) {
+        free(rels); free(rel_lps); free(rel_nlp); lp_peel_scratch_free(&peel_scratch);
+        ghashmap_free(&seen_ab); ghashmap_free(&lp_map); gnfs_sqgen_clear(&sqg); free(sq_list);
         side_clear(&side0); side_clear(&side1); if (has_field2) side_clear(&side2);
         return -1;
     }
@@ -6433,6 +6683,8 @@ static int run_gnfs_core(
     volatile int stop_flag = 0;
     int target_excess = (n_fixed_rows >= 12000) ? 128 : 48;
     int next_check_rels = (n_fixed_rows >= 12000) ? (n_fixed_rows * 2) : (n_fixed_rows + 80);
+    int prev_check_rels = 0;
+    int prev_check_ce = -1000000000;
     int cur_excess = -1000;
 
     int line_b_cursor = 1;
@@ -6470,7 +6722,9 @@ static int run_gnfs_core(
 
     if (use_special_q && use_2lp) {
         double extra_f = 0.0;
-        if (B1 >= 860000) {
+        if (B1 >= 1050000) {
+            extra_f = 18.5;
+        } else if (B1 >= 860000) {
             extra_f = 15.0;
         } else if (B1 >= 740000) {
             extra_f = 14.0;
@@ -6547,14 +6801,23 @@ static int run_gnfs_core(
     int last_m_act = 0, last_n_act = 0;
 
     GNFSRelCommitCtx rc_ctx = {
-        &rels, &n_rels, &cap_rels, &seen_ab, &lp_map, &next_lp_id, n_fixed_rows,
-        &cnt_full, &cnt_1lp, &cnt_2lp, &next_check_rels, &cur_excess, target_excess,
-        &stop_flag, &alloc_fail
+        &rels, &rel_lps, &rel_nlp, &n_rels, &cap_rels, &seen_ab, &lp_map, &next_lp_id, n_fixed_rows,
+        &cnt_full, &cnt_1lp, &cnt_2lp, &next_check_rels, &prev_check_rels, &prev_check_ce,
+        &cur_excess, target_excess, &stop_flag, &alloc_fail,
+        &peel_scratch, do_profile, &prof_commit_ms, &prof_peel_ms, &prof_peel_cnt
     };
+
+    int gpu_split_p = (B1 >= 200000 && W <= 8192) ? GPU_REG_SIZE : W;
+    int gpu_split_idx0 = 0;
+    while (gpu_split_idx0 < side0.n_sieve && (int)side0.sieve_fb[gpu_split_idx0].p < gpu_split_p) ++gpu_split_idx0;
+    int gpu_split_idx1 = 0;
+    while (gpu_split_idx1 < side1.n_sieve && (int)side1.sieve_fb[gpu_split_idx1].p < gpu_split_p) ++gpu_split_idx1;
+    int gpu_bucket_end0 = (side0.n_sieve < 262144) ? side0.n_sieve : 262144;
+    int gpu_bucket_end1 = (side1.n_sieve < 262144) ? side1.n_sieve : 262144;
 
     int gpu_active = (use_gpu && use_special_q && !has_field2 &&
                       W >= 256 && W <= GPU_REG_SIZE && (W & (W - 1)) == 0 &&
-                      bucket_end0 <= 262144 && bucket_end1 <= 262144 &&
+                      gpu_bucket_end0 <= 262144 && gpu_bucket_end1 <= 262144 &&
                       gnfs_gpu_available_c());
     GNFSGpuCtx *gpu_ctx = NULL;
     GNFSTdWork *gpu_wks = NULL;
@@ -6562,8 +6825,8 @@ static int run_gnfs_core(
     int32_t *gpu_sq_off = NULL, *gpu_sq_cnt = NULL;
     if (gpu_active) {
         GNFSGpuSideInput gsi0, gsi1;
-        gnfs_fill_gpu_side_input(&gsi0, &side0, fudge0, split_idx0, bucket_end0, use_2lp);
-        gnfs_fill_gpu_side_input(&gsi1, &side1, fudge1, split_idx1, bucket_end1, use_2lp);
+        gnfs_fill_gpu_side_input(&gsi0, &side0, fudge0, W, gpu_split_idx0, gpu_bucket_end0, use_2lp);
+        gnfs_fill_gpu_side_input(&gsi1, &side1, fudge1, W, gpu_split_idx1, gpu_bucket_end1, use_2lp);
         int req_bsq = (B1 < 50000) ? 16 : ((B1 < 220000) ? 64 : 128);
         gpu_ctx = gnfs_gpu_create_ctx(req_bsq, W, I_q, J_q, logW, &gsi0, &gsi1, do_profile);
         if (!gpu_ctx) {
@@ -6583,10 +6846,10 @@ static int run_gnfs_core(
                 for (int t = 0; t < thr; ++t) {
                     GNFSTdWork *w = &gpu_wks[t];
                     mpz_init(w->val0); mpz_init(w->val1); mpz_init(w->t1); mpz_init(w->t2);
-                    w->rho0 = (int32_t *)malloc((size_t)(split_idx0 + 1) * sizeof(int32_t));
-                    w->off0 = (int32_t *)malloc((size_t)(split_idx0 + 1) * sizeof(int32_t));
-                    w->rho1 = (int32_t *)malloc((size_t)(split_idx1 + 1) * sizeof(int32_t));
-                    w->off1 = (int32_t *)malloc((size_t)(split_idx1 + 1) * sizeof(int32_t));
+                    w->rho0 = (int32_t *)malloc((size_t)(gpu_split_idx0 + 1) * sizeof(int32_t));
+                    w->off0 = (int32_t *)malloc((size_t)(gpu_split_idx0 + 1) * sizeof(int32_t));
+                    w->rho1 = (int32_t *)malloc((size_t)(gpu_split_idx1 + 1) * sizeof(int32_t));
+                    w->off1 = (int32_t *)malloc((size_t)(gpu_split_idx1 + 1) * sizeof(int32_t));
                     w->td_cap = 256;
                     w->td_cols = (int32_t *)malloc(256 * sizeof(int32_t));
                     w->cap_loc = 128;
@@ -6630,6 +6893,9 @@ static int run_gnfs_core(
             } while (0)
 
             GPU_POP_AND_LAUNCH(0);
+            if (!stop_flag && omp_get_wtime() < deadline && gnfs_sqgen_has_more(&sqg, sq_cursor, n_sq)) {
+                GPU_POP_AND_LAUNCH(1);
+            }
             while ((slot_pending[0] || slot_pending[1]) && !alloc_fail) {
                 int nxt = cur ^ 1;
                 if (slot_pending[cur]) {
@@ -6669,7 +6935,7 @@ static int run_gnfs_core(
 
                         double t_gomp0 = do_profile ? omp_get_wtime() : 0.0;
                         const GNFSGpuStreamSlot *sl = &gpu_ctx->slots[cur];
-                        int gpu_thr = (n_surv < 32U) ? 1 : ((thr > 6) ? 6 : thr);
+                        int gpu_thr = (n_surv < 32U) ? 1 : thr;
                         if (gpu_thr < 1) gpu_thr = 1;
                         #pragma omp parallel num_threads(gpu_thr) if(gpu_thr > 1)
                         {
@@ -6681,7 +6947,7 @@ static int run_gnfs_core(
                                 gnfs_process_one_gpu_sq(
                                     s, &slot_sqs[cur][s], &slot_descs[cur][s], gpu_ctx, sl,
                                     svs, gpu_surv_perm, gpu_sq_off[s], gpu_sq_off[s + 1],
-                                    &side0, &side1, split_idx0, bucket_end0, split_idx1, bucket_end1,
+                                    &side0, &side1, gpu_split_idx0, gpu_bucket_end0, gpu_split_idx1, gpu_bucket_end1,
                                     I_q, J_q, logW, use_2lp, do_profile, wk
                                 );
                             }
@@ -6692,6 +6958,9 @@ static int run_gnfs_core(
                             }
                         }
                         if (do_profile) prof_gpu_omp_ms += (omp_get_wtime() - t_gomp0) * 1000.0;
+                    }
+                    if (!stop_flag && omp_get_wtime() < deadline && gnfs_sqgen_has_more(&sqg, sq_cursor, n_sq)) {
+                        GPU_POP_AND_LAUNCH(cur);
                     }
                     if (do_profile) {
                         prof_sq_done += (long long)batch_n;
@@ -6880,18 +7149,23 @@ static int run_gnfs_core(
                                     n_lp1 = 0; full1 = 1;
                                     int ok1 = trial_divide_side(&side1, 1, a, b, 0ULL, 0ULL, val1, t1, t2, use_2lp, &td_cols, &n_c_tot, &td_cap, lps + n_lp0, &n_lp1, &full1);
                                     if (ok1 == 1) {
-                                        if (n_loc >= cap_loc) {
-                                            cap_loc *= 2;
-                                            loc = (GNFSLocalRel *)realloc(loc, (size_t)cap_loc * sizeof(GNFSLocalRel));
+                                        int n_lp_tot = n_lp0 + n_lp1;
+                                        int tot_c = n_c_tot + n_lp_tot;
+                                        int32_t *col_buf = (int32_t *)malloc((size_t)tot_c * sizeof(int32_t));
+                                        if (col_buf) {
+                                            if (n_loc >= cap_loc) {
+                                                cap_loc *= 2;
+                                                loc = (GNFSLocalRel *)realloc(loc, (size_t)cap_loc * sizeof(GNFSLocalRel));
+                                            }
+                                            GNFSLocalRel *lr = &loc[n_loc++];
+                                            lr->a = a; lr->b = b; lr->field_id = 1U;
+                                            lr->n_cols = n_c_tot;
+                                            lr->cols = col_buf;
+                                            memcpy(lr->cols, td_cols, (size_t)n_c_tot * sizeof(int32_t));
+                                            lr->n_lp = n_lp_tot;
+                                            for (int u = 0; u < lr->n_lp; ++u) lr->lps[u] = lps[u];
+                                            lr->is_full = (uint8_t)(full0 && full1);
                                         }
-                                        GNFSLocalRel *lr = &loc[n_loc++];
-                                        lr->a = a; lr->b = b; lr->field_id = 1U;
-                                        lr->n_cols = n_c_tot;
-                                        lr->cols = (int32_t *)malloc((size_t)n_c_tot * sizeof(int32_t));
-                                        memcpy(lr->cols, td_cols, (size_t)n_c_tot * sizeof(int32_t));
-                                        lr->n_lp = n_lp0 + n_lp1;
-                                        for (int u = 0; u < lr->n_lp; ++u) lr->lps[u] = lps[u];
-                                        lr->is_full = (uint8_t)(full0 && full1);
                                     }
                                 }
                                 if (hit2) {
@@ -6900,18 +7174,23 @@ static int run_gnfs_core(
                                     n_lp0 = 0; n_lp1 = 0; full0 = 1; full1 = 1;
                                     if (trial_divide_side(&side0, 0, a, b, 0ULL, 0ULL, val0, t1, t2, use_2lp, &td_cols, &n_c_tot, &td_cap, lps, &n_lp0, &full0) == 1 &&
                                         trial_divide_side(&side2, 2, a, b, 0ULL, 0ULL, val2, t1, t2, use_2lp, &td_cols, &n_c_tot, &td_cap, lps + n_lp0, &n_lp1, &full1) == 1) {
-                                        if (n_loc >= cap_loc) {
-                                            cap_loc *= 2;
-                                            loc = (GNFSLocalRel *)realloc(loc, (size_t)cap_loc * sizeof(GNFSLocalRel));
+                                        int n_lp_tot = n_lp0 + n_lp1;
+                                        int tot_c = n_c_tot + n_lp_tot;
+                                        int32_t *col_buf = (int32_t *)malloc((size_t)tot_c * sizeof(int32_t));
+                                        if (col_buf) {
+                                            if (n_loc >= cap_loc) {
+                                                cap_loc *= 2;
+                                                loc = (GNFSLocalRel *)realloc(loc, (size_t)cap_loc * sizeof(GNFSLocalRel));
+                                            }
+                                            GNFSLocalRel *lr = &loc[n_loc++];
+                                            lr->a = a; lr->b = b; lr->field_id = 2U;
+                                            lr->n_cols = n_c_tot;
+                                            lr->cols = col_buf;
+                                            memcpy(lr->cols, td_cols, (size_t)n_c_tot * sizeof(int32_t));
+                                            lr->n_lp = n_lp_tot;
+                                            for (int u = 0; u < lr->n_lp; ++u) lr->lps[u] = lps[u];
+                                            lr->is_full = (uint8_t)(full0 && full1);
                                         }
-                                        GNFSLocalRel *lr = &loc[n_loc++];
-                                        lr->a = a; lr->b = b; lr->field_id = 2U;
-                                        lr->n_cols = n_c_tot;
-                                        lr->cols = (int32_t *)malloc((size_t)n_c_tot * sizeof(int32_t));
-                                        memcpy(lr->cols, td_cols, (size_t)n_c_tot * sizeof(int32_t));
-                                        lr->n_lp = n_lp0 + n_lp1;
-                                        for (int u = 0; u < lr->n_lp; ++u) lr->lps[u] = lps[u];
-                                        lr->is_full = (uint8_t)(full0 && full1);
                                     }
                                 }
                             }
@@ -7291,19 +7570,24 @@ static int run_gnfs_core(
                                              &td_cols, &n_c_tot, &td_cap, lps1, &n_lp1, &full1) == 1);
                             if (do_profile) loc_cofac += (omp_get_wtime() - td_t0) * 1000.0;
                             if (fc_ok) {
-                                if (n_loc >= cap_loc) {
-                                    cap_loc *= 2;
-                                    loc = (GNFSLocalRel *)realloc(loc, (size_t)cap_loc * sizeof(GNFSLocalRel));
+                                int n_lp_tot = n_lp0 + n_lp1;
+                                int tot_c = n_c_tot + n_lp_tot;
+                                int32_t *col_buf = (int32_t *)malloc((size_t)tot_c * sizeof(int32_t));
+                                if (col_buf) {
+                                    if (n_loc >= cap_loc) {
+                                        cap_loc *= 2;
+                                        loc = (GNFSLocalRel *)realloc(loc, (size_t)cap_loc * sizeof(GNFSLocalRel));
+                                    }
+                                    GNFSLocalRel *lr = &loc[n_loc++];
+                                    lr->a = a; lr->b = b; lr->field_id = my_sq.field_id;
+                                    lr->n_cols = n_c_tot;
+                                    lr->cols = col_buf;
+                                    memcpy(lr->cols, td_cols, (size_t)n_c_tot * sizeof(int32_t));
+                                    lr->n_lp = n_lp_tot;
+                                    for (int u = 0; u < n_lp0; ++u) lr->lps[u] = lps0[u];
+                                    for (int u = 0; u < n_lp1; ++u) lr->lps[n_lp0 + u] = lps1[u];
+                                    lr->is_full = (uint8_t)(full0 && full1);
                                 }
-                                GNFSLocalRel *lr = &loc[n_loc++];
-                                lr->a = a; lr->b = b; lr->field_id = my_sq.field_id;
-                                lr->n_cols = n_c_tot;
-                                lr->cols = (int32_t *)malloc((size_t)n_c_tot * sizeof(int32_t));
-                                memcpy(lr->cols, td_cols, (size_t)n_c_tot * sizeof(int32_t));
-                                lr->n_lp = n_lp0 + n_lp1;
-                                for (int u = 0; u < n_lp0; ++u) lr->lps[u] = lps0[u];
-                                for (int u = 0; u < n_lp1; ++u) lr->lps[n_lp0 + u] = lps1[u];
-                                lr->is_full = (uint8_t)(full0 && full1);
                             }
                         }
                         }
@@ -7358,7 +7642,12 @@ static int run_gnfs_core(
         }
         }
 
-        cur_excess = compute_lp_peel_excess(rels, n_rels, n_fixed_rows, next_lp_id);
+        double t_pl_end0 = do_profile ? omp_get_wtime() : 0.0;
+        cur_excess = compute_lp_peel_excess_fast(rels, rel_lps, rel_nlp, n_rels, n_fixed_rows, next_lp_id, &peel_scratch);
+        if (do_profile) {
+            prof_peel_ms += (omp_get_wtime() - t_pl_end0) * 1000.0;
+            prof_peel_cnt++;
+        }
         if (cur_excess < 4) {
             target_excess += 16;
             if ((use_special_q && !gnfs_sqgen_has_more(&sqg, sq_cursor, n_sq)) || (!use_special_q && line_b_cursor > B_lim)) break;
@@ -7479,7 +7768,7 @@ static int run_gnfs_core(
                 }
             }
             int n_try = (nv < 16) ? nv : 16;
-            int conc_w = (n_act_rels >= 60000 && thr >= 16 && n_try >= 4) ? 4
+            int conc_w = (n_act_rels >= 60000 && n_act_rels < 550000 && side1.deg <= 4 && thr >= 16 && n_try >= 4) ? 4
                        : ((n_act_rels >= 2048 && thr >= 8 && n_try >= 2) ? 2 : 1);
             int seq_sqrt = (n_act_rels >= 2048 || n_try <= 1 || thr <= 1);
             int sqrt_found = 0;
@@ -7623,6 +7912,8 @@ static int run_gnfs_core(
 
         if (!solved) {
             target_excess = cur_excess + 28;
+            prev_check_rels = n_rels;
+            prev_check_ce = cur_excess;
             next_check_rels = n_rels + 64;
         }
     }
@@ -7635,14 +7926,14 @@ static int run_gnfs_core(
         double kf1 = gpu_ctx ? gpu_ctx->k_filt1_ms : 0.0;
         fprintf(
             stderr,
-            "[GNFS_PROFILE] thr=%d sq=%lld rels=%d(f=%lld,1=%lld,2=%lld) mat=%dx%d | "
+            "[GNFS_PROFILE] thr=%d sq=%lld rels=%d(f=%lld,1=%lld,2=%lld) mat=%dx%d ex=%d lp=%d | "
             "cpu_ms: sq_setup=%.1f norm=%.1f t1=%.1f t2=%.1f scan=%.1f td0=%.1f td1=%.1f cofac=%.1f | "
-            "wall_ms: gpu_launch=%.1f gpu_sync=%.1f gpu_sort=%.1f gpu_omp=%.1f filter=%.1f la=%.1f sqrt=%.1f | "
+            "wall_ms: gpu_launch=%.1f gpu_sync=%.1f gpu_sort=%.1f gpu_omp=%.1f commit=%.1f peel=%.1f(%d) filter=%.1f la=%.1f sqrt=%.1f | "
             "gpu_k=(setup=%.1f,sieve=%.1f,f0=%.1f,f1=%.1f) | surv=%lld pass0=%lld pass1=%lld\n",
             thr, prof_sq_done, n_rels, (long long)cnt_full, (long long)cnt_1lp, (long long)cnt_2lp,
-            last_m_act, last_n_act,
+            last_m_act, last_n_act, cur_excess, (int)next_lp_id,
             prof_sq_setup_ms, prof_norm_ms, prof_t1_ms, prof_t2_ms, prof_scan_ms, prof_td0_ms, prof_td1_ms, prof_cofac_ms,
-            prof_gpu_launch_ms, prof_gpu_sync_ms, prof_gpu_sort_ms, prof_gpu_omp_ms, prof_filter_ms, total_linalg_ms - prof_filter_ms, total_sqrt_ms,
+            prof_gpu_launch_ms, prof_gpu_sync_ms, prof_gpu_sort_ms, prof_gpu_omp_ms, prof_commit_ms, prof_peel_ms, prof_peel_cnt, prof_filter_ms, total_linalg_ms - prof_filter_ms, total_sqrt_ms,
             ks, kv, kf0, kf1,
             prof_surv, prof_pass0, prof_pass1
         );
@@ -7678,6 +7969,9 @@ static int run_gnfs_core(
     free(gpu_surv_perm); free(gpu_sq_off); free(gpu_sq_cnt);
     for (int r = 0; r < n_rels; ++r) free(rels[r].cols);
     free(rels);
+    free(rel_lps);
+    free(rel_nlp);
+    lp_peel_scratch_free(&peel_scratch);
     ghashmap_free(&seen_ab);
     ghashmap_free(&lp_map);
     gnfs_sqgen_clear(&sqg);
@@ -8020,9 +8314,17 @@ int gnfs_test_gpu_sieve_parity_c(
         }
     }
 
+    int gpu_split_p = (B1 >= 200000 && W <= 8192) ? GPU_REG_SIZE : W;
+    int gpu_split_idx0 = 0;
+    while (gpu_split_idx0 < side0.n_sieve && (int)side0.sieve_fb[gpu_split_idx0].p < gpu_split_p) ++gpu_split_idx0;
+    int gpu_split_idx1 = 0;
+    while (gpu_split_idx1 < side1.n_sieve && (int)side1.sieve_fb[gpu_split_idx1].p < gpu_split_p) ++gpu_split_idx1;
+    int gpu_bucket_end0 = (side0.n_sieve < 262144) ? side0.n_sieve : 262144;
+    int gpu_bucket_end1 = (side1.n_sieve < 262144) ? side1.n_sieve : 262144;
+
     GNFSGpuSideInput gsi0, gsi1;
-    gnfs_fill_gpu_side_input(&gsi0, &side0, fudge0, split_idx0, bucket_end0, 1);
-    gnfs_fill_gpu_side_input(&gsi1, &side1, fudge1, split_idx1, bucket_end1, 1);
+    gnfs_fill_gpu_side_input(&gsi0, &side0, fudge0, W, gpu_split_idx0, gpu_bucket_end0, 1);
+    gnfs_fill_gpu_side_input(&gsi1, &side1, fudge1, W, gpu_split_idx1, gpu_bucket_end1, 1);
 
     GNFSGpuCtx *gctx = gnfs_gpu_create_ctx(got_n > 0 ? got_n : 4, W, I_q, J_q, logW, &gsi0, &gsi1, 0);
     int parity_rc = 0;
@@ -8045,24 +8347,24 @@ int gnfs_test_gpu_sieve_parity_c(
             mpz_init(v0_z); mpz_init(t1_z); mpz_init(t2_z);
             int32_t td_cap = 256;
             int32_t *td_cols = (int32_t *)malloc(256 * sizeof(int32_t));
-            int32_t *sq_rho0 = (int32_t *)malloc((size_t)(got_n > 0 ? got_n : 1) * (size_t)(split_idx0 + 1) * sizeof(int32_t));
-            int32_t *sq_off0 = (int32_t *)malloc((size_t)(got_n > 0 ? got_n : 1) * (size_t)(split_idx0 + 1) * sizeof(int32_t));
-            int32_t *sq_rho1 = (int32_t *)malloc((size_t)(got_n > 0 ? got_n : 1) * (size_t)(split_idx1 + 1) * sizeof(int32_t));
-            int32_t *sq_off1 = (int32_t *)malloc((size_t)(got_n > 0 ? got_n : 1) * (size_t)(split_idx1 + 1) * sizeof(int32_t));
+            int32_t *sq_rho0 = (int32_t *)malloc((size_t)(got_n > 0 ? got_n : 1) * (size_t)(gpu_split_idx0 + 1) * sizeof(int32_t));
+            int32_t *sq_off0 = (int32_t *)malloc((size_t)(got_n > 0 ? got_n : 1) * (size_t)(gpu_split_idx0 + 1) * sizeof(int32_t));
+            int32_t *sq_rho1 = (int32_t *)malloc((size_t)(got_n > 0 ? got_n : 1) * (size_t)(gpu_split_idx1 + 1) * sizeof(int32_t));
+            int32_t *sq_off1 = (int32_t *)malloc((size_t)(got_n > 0 ? got_n : 1) * (size_t)(gpu_split_idx1 + 1) * sizeof(int32_t));
             int32_t dummy_alw0[256], dummy_dv0[256], dummy_alw1[256], dummy_dv1[256];
             for (int s = 0; s < got_n; ++s) {
                 int da = 0, dd = 0;
                 gnfs_sq_setup_tier1(
-                    &side0, split_idx0, sq_descs[s].u0, sq_descs[s].v0, sq_descs[s].u1, sq_descs[s].v1, I_q,
-                    sq_rho0 + (size_t)s * (size_t)(split_idx0 + 1),
-                    sq_off0 + (size_t)s * (size_t)(split_idx0 + 1),
+                    &side0, gpu_split_idx0, sq_descs[s].u0, sq_descs[s].v0, sq_descs[s].u1, sq_descs[s].v1, I_q,
+                    sq_rho0 + (size_t)s * (size_t)(gpu_split_idx0 + 1),
+                    sq_off0 + (size_t)s * (size_t)(gpu_split_idx0 + 1),
                     dummy_alw0, &da, dummy_dv0, &dd
                 );
                 int da1 = 0, dd1 = 0;
                 gnfs_sq_setup_tier1(
-                    &side1, split_idx1, sq_descs[s].u0, sq_descs[s].v0, sq_descs[s].u1, sq_descs[s].v1, I_q,
-                    sq_rho1 + (size_t)s * (size_t)(split_idx1 + 1),
-                    sq_off1 + (size_t)s * (size_t)(split_idx1 + 1),
+                    &side1, gpu_split_idx1, sq_descs[s].u0, sq_descs[s].v0, sq_descs[s].u1, sq_descs[s].v1, I_q,
+                    sq_rho1 + (size_t)s * (size_t)(gpu_split_idx1 + 1),
+                    sq_off1 + (size_t)s * (size_t)(gpu_split_idx1 + 1),
                     dummy_alw1, &da1, dummy_dv1, &dd1
                 );
             }
@@ -8081,14 +8383,14 @@ int gnfs_test_gpu_sieve_parity_c(
                 int64_t b = sq_descs[s].v0 * iv + sq_descs[s].v1 * (int64_t)j;
                 for (int h = 0; h < (int)sv->cnt0; ++h) {
                     int k = sv->hits0[h];
-                    if (k < split_idx0 || k >= bucket_end0) { bad_hits++; continue; }
+                    if (k < gpu_split_idx0 || k >= gpu_bucket_end0) { bad_hits++; continue; }
                     int64_t p = (int64_t)side0.sieve_p[k], r = (int64_t)side0.sieve_r[k];
                     int ok = (r == p) ? ((b % p) == 0) : (((a - r * b) % p) == 0);
                     if (!ok) bad_hits++;
                 }
                 for (int h = 0; h < (int)sv->cnt1; ++h) {
                     int k = sv->hits1[h];
-                    if (k < split_idx1 || k >= bucket_end1) { bad_hits++; continue; }
+                    if (k < gpu_split_idx1 || k >= gpu_bucket_end1) { bad_hits++; continue; }
                     int64_t p = (int64_t)side1.sieve_p[k], r = (int64_t)side1.sieve_r[k];
                     int ok = (r == p) ? ((b % p) == 0) : (((a - r * b) % p) == 0);
                     if (!ok) bad_hits++;
@@ -8107,9 +8409,9 @@ int gnfs_test_gpu_sieve_parity_c(
                     uint64_t rem0 = 0ULL, rem1 = 0ULL;
                     int p0_ok = trial_divide_side_bucket_phase_a(
                         &side0, 0, a, b, (int64_t)j, (int32_t)x, (int32_t)(j - 1), (int32_t)J_q,
-                        sq_rho0 + (size_t)s * (size_t)(split_idx0 + 1),
-                        sq_off0 + (size_t)s * (size_t)(split_idx0 + 1),
-                        0ULL, 0ULL, split_idx0, bucket_end0,
+                        sq_rho0 + (size_t)s * (size_t)(gpu_split_idx0 + 1),
+                        sq_off0 + (size_t)s * (size_t)(gpu_split_idx0 + 1),
+                        0ULL, 0ULL, gpu_split_idx0, gpu_bucket_end0,
                         sl->h_t2_alw0 + (size_t)s * GPU_MAX_ALW, n_alw0,
                         sl->h_t2_divj0 + (size_t)s * GPU_MAX_DIVJ, n_divj0,
                         sv->hits0, (int)sv->cnt0, (int)sv->ovf0,
@@ -8119,9 +8421,9 @@ int gnfs_test_gpu_sieve_parity_c(
                         raw_p0_ok[cell] = 1U;
                         int p1_ok = trial_divide_side_bucket_phase_a(
                             &side1, 1, a, b, (int64_t)j, (int32_t)x, (int32_t)(j - 1), (int32_t)J_q,
-                            sq_rho1 + (size_t)s * (size_t)(split_idx1 + 1),
-                            sq_off1 + (size_t)s * (size_t)(split_idx1 + 1),
-                            sqs[s].q, sqs[s].r_q, split_idx1, bucket_end1,
+                            sq_rho1 + (size_t)s * (size_t)(gpu_split_idx1 + 1),
+                            sq_off1 + (size_t)s * (size_t)(gpu_split_idx1 + 1),
+                            sqs[s].q, sqs[s].r_q, gpu_split_idx1, gpu_bucket_end1,
                             sl->h_t2_alw1 + (size_t)s * GPU_MAX_ALW, n_alw1,
                             sl->h_t2_divj1 + (size_t)s * GPU_MAX_DIVJ, n_divj1,
                             sv->hits1, (int)sv->cnt1, (int)sv->ovf1,

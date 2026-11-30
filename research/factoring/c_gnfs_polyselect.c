@@ -753,7 +753,7 @@ int gnfs_polyselect_c(
     /* 1. Generate 23-smooth a_d pool */
     uint32_t ad_max = (bits <= 150) ? 12000U
                     : (degree == 4 ? (uint32_t)fmin(1ULL << 27, fmax(60000.0, pow(2.0, bits / 10.0)))
-                                   : (uint32_t)fmin((bits >= 352) ? (double)(1ULL << 24) : ((bits >= 320) ? (double)(1ULL << 23) : (double)(1ULL << 22)), fmax(24000.0, pow(2.0, bits / 11.2))));
+                                   : (uint32_t)fmin((bits >= 368) ? (double)(1ULL << 25) : ((bits >= 352) ? (double)(1ULL << 24) : ((bits >= 320) ? (double)(1ULL << 23) : (double)(1ULL << 22))), fmax(24000.0, pow(2.0, bits / 11.2))));
     uint32_t *ads = (uint32_t *)malloc(65536 * sizeof(uint32_t));
     if (!ads) { mpz_clear(N); return -2; }
     int n_ads = ps_gen_smooth_ads(ad_max, 60U, ads, 65536);
@@ -831,8 +831,8 @@ int gnfs_polyselect_c(
 
     /* 3. Pool A2: Kleinjung (2006) l1 = p1*p2 (bits >= 180) + Pool A3: Kleinjung (2008) l1 = p1*p2*p3 (bits >= 260) */
     int n_nm_keep = 0, n_nm3_keep = 0;
-    int nm_cap = (bits >= 352) ? 560 : ((bits >= 332) ? 480 : 320);
-    int nm3_cap = (bits >= 352) ? 440 : ((bits >= 332) ? 360 : 220);
+    int nm_cap = (bits >= 368) ? 640 : ((bits >= 352) ? 560 : ((bits >= 332) ? 480 : 320));
+    int nm3_cap = (bits >= 368) ? 520 : ((bits >= 352) ? 440 : ((bits >= 332) ? 360 : 220));
     NMHit *nm_top = (NMHit *)calloc((size_t)nm_cap, sizeof(NMHit));
     NMHit *nm3_top = (bits >= 260) ? (NMHit *)calloc((size_t)nm3_cap, sizeof(NMHit)) : NULL;
     if (bits >= 180 && nm_top) {
@@ -848,23 +848,25 @@ int gnfs_polyselect_c(
         for (int i = 0; i < n_ads; ++i) {
             if (ads[i] <= ad_cap_nm) ++n_elig;
         }
+        int max_sad = (bits >= 368) ? 1536 : 1024;
+        int half_sad = max_sad / 2;
         int n_sad = 0;
-        uint32_t small_ads[1024];
-        if (n_elig <= 1024) {
-            for (int i = 0; i < n_ads && n_sad < 1024; ++i) {
+        uint32_t small_ads[1536];
+        if (n_elig <= max_sad) {
+            for (int i = 0; i < n_ads && n_sad < max_sad; ++i) {
                 if (ads[i] <= ad_cap_nm) small_ads[n_sad++] = ads[i];
             }
         } else {
             int kept = 0, rem_idx = 0;
-            int rem_total = n_elig - 512;
+            int rem_total = n_elig - half_sad;
             for (int i = 0; i < n_ads; ++i) {
                 if (ads[i] > ad_cap_nm) continue;
-                if (kept < 512) {
+                if (kept < half_sad) {
                     small_ads[n_sad++] = ads[i];
                     ++kept;
                 } else {
-                    int target_pos = ((n_sad - 512) * rem_total) / 512;
-                    if (n_sad < 1024 && rem_idx >= target_pos) {
+                    int target_pos = ((n_sad - half_sad) * rem_total) / half_sad;
+                    if (n_sad < max_sad && rem_idx >= target_pos) {
                         small_ads[n_sad++] = ads[i];
                     }
                     ++rem_idx;
@@ -973,7 +975,7 @@ int gnfs_polyselect_c(
                 for (int d = 3; d * d <= p; d += 2) if ((p % d) == 0) { is_p = 0; break; }
                 if (is_p) a3_primes[n_a3p++] = p;
             }
-            const int64_t B_DELTA = 1048576LL;
+            const int64_t B_DELTA = (bits >= 368) ? 2097152LL : 1048576LL;
             const size_t N_WIN = (size_t)(2 * B_DELTA + 1);
             const uint64_t l1_lo_a3 = 4000ULL, l1_hi_a3 = 30000000ULL;
 
@@ -1116,7 +1118,7 @@ int gnfs_polyselect_c(
     }
 
     /* 4. Build concrete Stage-1 candidates from Pool B + Pool A2 + Pool A3, rank by quick Murphy-E */
-    int cap_s1 = (bits >= 352) ? 1300 : ((bits >= 332) ? 1060 : 660);
+    int cap_s1 = (bits >= 368) ? 1600 : ((bits >= 352) ? 1300 : ((bits >= 332) ? 1060 : 660));
     PSCand *s1 = (PSCand *)calloc((size_t)cap_s1, sizeof(PSCand));
     if (!s1) { free(nm_top); free(nm3_top); for (int i = 0; i < n_ads; ++i) mpz_clear(mon_hits[i].m); free(mon_hits); free(ads); mpz_clear(N); return -2; }
     for (int i = 0; i < cap_s1; ++i) {
@@ -1135,7 +1137,7 @@ int gnfs_polyselect_c(
             ++n_s1;
         }
     }
-    int n_nm_take_lim = (bits >= 352) ? 480 : ((bits >= 332) ? 360 : 220);
+    int n_nm_take_lim = (bits >= 368) ? 560 : ((bits >= 352) ? 480 : ((bits >= 332) ? 360 : 220));
     int n_nm_take = (n_nm_keep < n_nm_take_lim) ? n_nm_keep : n_nm_take_lim;
     #pragma omp parallel for schedule(dynamic, 8)
     for (int i = 0; i < n_nm_take; ++i) {
@@ -1158,7 +1160,7 @@ int gnfs_polyselect_c(
         mpz_clear(l0_loc);
         for (int c = 0; c < PS_MAX_COEFF; ++c) mpz_clear(f_loc[c]);
     }
-    int n_nm3_take_lim = (bits >= 352) ? 440 : ((bits >= 332) ? 360 : 220);
+    int n_nm3_take_lim = (bits >= 368) ? 520 : ((bits >= 352) ? 440 : ((bits >= 332) ? 360 : 220));
     int n_nm3_take = (n_nm3_keep < n_nm3_take_lim) ? n_nm3_keep : n_nm3_take_lim;
     if (nm3_top && n_nm3_take > 0) {
         #pragma omp parallel for schedule(dynamic, 8)
@@ -1225,10 +1227,10 @@ int gnfs_polyselect_c(
     }
 
     /* 5. Stage 2: Native C99 + OpenMP 2D/3D Root-Sieve across top K Stage-1 candidates */
-    int n_s2 = (bits <= 180) ? 28 : ((bits >= 344) ? 200 : ((bits >= 332) ? 140 : ((bits >= 280) ? 64 : 52)));
+    int n_s2 = (bits <= 180) ? 28 : ((bits >= 368) ? 240 : ((bits >= 344) ? 200 : ((bits >= 332) ? 140 : ((bits >= 280) ? 64 : 52))));
     if (n_s2 > n_s1) n_s2 = n_s1;
     int U_MAX = (bits <= 180) ? 16 : ((bits >= 332) ? 48 : ((bits >= 280) ? 36 : 24));
-    int V_MAX = (bits <= 180) ? 128 : ((bits >= 332) ? 1024 : ((bits >= 280) ? 768 : 512));
+    int V_MAX = (bits <= 180) ? 128 : ((bits >= 368) ? 2048 : ((bits >= 332) ? 1024 : ((bits >= 280) ? 768 : 512)));
     int NU = 2 * U_MAX + 1;
     int NV = 2 * V_MAX + 1;
     int n_peaks = (bits <= 180) ? 16 : 24;
@@ -1255,7 +1257,7 @@ int gnfs_polyselect_c(
             int w_list[8] = {0, 0, 0, 0, 0, 0, 0, 0};
             int n_w = 1;
             if (degree == 5) {
-                int w_lim = (bits >= 320) ? 20 : 8;
+                int w_lim = (bits >= 368) ? 32 : ((bits >= 320) ? 20 : 8);
                 double w_scores[8] = {-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0};
                 int w_best[8] = {0, 0, 0, 0, 0, 0, 0, 0};
                 int n_wb = 0;

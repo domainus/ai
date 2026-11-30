@@ -1,4 +1,4 @@
-"""Generate self-contained T3-themed HTML/SVG visual report for GNFS v9 L2-Streaming GPU Sieve, 4x4 Concurrent Sqrt, Cavallar Filtering &amp; 111-Digit Frontier."""
+"""Generate self-contained T3-themed HTML/SVG visual report for GNFS v10 Wide-T1 GPU Sieve, Kronecker Sqrt, Flat LP Peel &amp; 116-Digit Frontier."""
 
 from __future__ import annotations
 
@@ -145,7 +145,7 @@ def _build_crossover_curve_svg(xover: dict[str, Any]) -> str:
         lines.append(
             f'<line x1="{xc:.1f}" y1="{pad_t}" x2="{xc:.1f}" y2="{H - pad_b}" '
             f'stroke="var(--success)" stroke-width="1.2" stroke-dasharray="3,2"/>'
-            f'<text x="{xc - 4:.1f}" y="{pad_t + 11}" text-anchor="end" '
+            f'<text x="{xc + 4:.1f}" y="{pad_t + 11}" text-anchor="start" '
             f'fill="var(--success)" font-size="7.6" font-family="var(--font-mono)" font-weight="600">'
             f'Live Crossover {live_cb}b</text>'
         )
@@ -279,9 +279,9 @@ def _build_ratio_convergence_svg(xover: dict[str, Any]) -> str:
         elif idx == n_k - 2:
             dx, dy, anchor = 6.0, -4.0, "start"
         elif idx == n_k - 3:
-            dx, dy, anchor = 5.0, -5.0, "start"
+            dx, dy, anchor = 0.0, 12.0, "middle"
         elif idx == n_k - 4:
-            dx, dy, anchor = 3.0, -9.0, "start"
+            dx, dy, anchor = -4.0, -6.0, "end"
         elif idx == n_k - 5 and n_k >= 6:
             dx, dy, anchor = 0.0, -7.0, "middle"
         elif idx == n_k - 6 and n_k >= 7:
@@ -387,7 +387,7 @@ def _build_stage_breakdown_svg(xover: dict[str, Any]) -> str:
 
     lines.append(
         f'<text x="{pad_l + pw / 2:.1f}" y="{H - 4}" text-anchor="middle" '
-        f'fill="var(--muted-foreground)" font-size="8.0">GNFS v9 (1,4) Stage Time Share Across Modulus Bits</text>'
+        f'fill="var(--muted-foreground)" font-size="8.0">GNFS v10 (1,4) Stage Time Share Across Modulus Bits</text>'
     )
     lines.append("</svg>")
     return "\n".join(lines)
@@ -673,6 +673,7 @@ def build_html(data: dict[str, Any]) -> str:
     g_344 = gpu_by_b.get(344)
     g_352 = gpu_by_b.get(352)
     g_368 = gpu_by_b.get(368)
+    g_384 = gpu_by_b.get(384)
     b39_ref = ca.get("baseline_39dccd0_ref") or {}
     b2f_ref = ca.get("baseline_2f20bef_ref") or {}
     bb9_ref = ca.get("baseline_b91ceab_ref") or {}
@@ -680,6 +681,7 @@ def build_html(data: dict[str, Any]) -> str:
     ba2_ref = ca.get("baseline_a26717f_ref") or {}
     b4c_ref = ca.get("baseline_4c0abf2_ref") or {}
     b3b_ref = ca.get("baseline_3b72e45_ref") or {}
+    babb_ref = ca.get("baseline_abb7bea_ref") or {}
     b39_272 = (b39_ref.get("wall_ms_by_bits") or {}).get("272")
     b2f_272 = (b2f_ref.get("wall_ms_by_bits") or {}).get("272")
     b2f_280 = (b2f_ref.get("wall_ms_by_bits") or {}).get("280")
@@ -690,6 +692,7 @@ def build_html(data: dict[str, Any]) -> str:
     ba2_cont = ba2_ref.get("contended_wall_ms_by_bits") or {}
     b4c_wall = b4c_ref.get("wall_ms_by_bits") or {}
     b3b_wall = b3b_ref.get("wall_ms_by_bits") or {}
+    babb_wall = babb_ref.get("wall_ms_by_bits") or {}
     sieve_opt_note = ""
     if k_272 and b39_272 and k_272.get("solve_rate", 0.0) > 0.0:
         sp272_39 = float(b39_272) / max(1.0, float(k_272["wall_ms"]))
@@ -728,21 +731,24 @@ def build_html(data: dict[str, Any]) -> str:
             sp344 = f"{float(base344) / max(1.0, float(g_344['wall_ms'])):.2f}x vs <code>3b72e45</code> {_fmt_ms(float(base344))}" if base344 else f"{int(g_344['n_rels']):,} rels"
             g_parts.append(f"<strong>344b (104d)</strong> {_fmt_ms(float(g_344['wall_ms']))} ({sp344})")
         if g_352 and g_352.get("solve_rate", 0.0) > 0.0:
-            base352 = b3b_wall.get("352")
-            sieve352_b = b3b_ref.get("t_sieve_ms_352b")
-            m352_b = b3b_ref.get("m_act_352b")
-            sp352 = f"{float(base352) / max(1.0, float(g_352['wall_ms'])):.2f}x vs {_fmt_ms(float(base352))}" if base352 else f"{int(g_352['n_rels']):,} rels"
-            sv_cmp = f", sieve {_fmt_ms(float(sieve352_b))} &rarr; {_fmt_ms(float(g_352['t_sieve_ms']))}" if sieve352_b else ""
-            mat_cmp = f", mat {int(m352_b)//1000}k &rarr; {int(g_352['m_act'])//1000}k" if m352_b else ""
-            g_parts.append(f"<strong>352b (106d)</strong> {_fmt_ms(float(g_352['wall_ms']))} ({sp352}{sv_cmp}{mat_cmp})")
+            base352 = babb_wall.get("352") or b3b_wall.get("352")
+            lbl352 = "<code>abb7bea</code> " if babb_wall.get("352") else ""
+            sp352 = f"{float(base352) / max(1.0, float(g_352['wall_ms'])):.2f}x vs {lbl352}{_fmt_ms(float(base352))}" if base352 else f"{int(g_352['n_rels']):,} rels"
+            g_parts.append(f"<strong>352b (106d)</strong> {_fmt_ms(float(g_352['wall_ms']))} ({sp352})")
         if g_368 and g_368.get("solve_rate", 0.0) > 0.0:
+            base368 = babb_wall.get("368")
+            sieve368_b = babb_ref.get("t_sieve_ms_368b")
+            sp368 = f"{float(base368) / max(1.0, float(g_368['wall_ms'])):.2f}x vs <code>abb7bea</code> {_fmt_ms(float(base368))}" if base368 else f"{int(g_368['n_rels']):,} rels"
+            sv368_cmp = f", sieve {_fmt_ms(float(sieve368_b))} &rarr; {_fmt_ms(float(g_368['t_sieve_ms']))}" if sieve368_b else ""
+            g_parts.append(f"<strong>368b (111d)</strong> {_fmt_ms(float(g_368['wall_ms']))} ({sp368}{sv368_cmp})")
+        if g_384 and g_384.get("solve_rate", 0.0) > 0.0:
             g_parts.append(
-                f"<strong>368b (111d)</strong> {_fmt_ms(float(g_368['wall_ms']))} ({int(g_368['n_rels']):,} rels, {g_368['m_act']//1000}k&times;{g_368['n_act']//1000}k mat, deg-{int(g_368.get('poly_degree', 5))})"
+                f"<strong>384b (116d)</strong> {_fmt_ms(float(g_384['wall_ms']))} ({int(g_384['n_rels']):,} rels, {g_384['m_act']//1000}k&times;{g_384['n_act']//1000}k mat, deg-{int(g_384.get('poly_degree', 5))})"
             )
         detail_g = "; ".join(g_parts) if g_parts else f"{top_gpu['bits']}b in {_fmt_ms(float(top_gpu['wall_ms']))}"
         gpu_opt_note = (
-            f"<li><strong>GNFS v9 RTX 5080 L2-streaming setup + <code>__noinline__</code> 16K sieve + 368b calibration:</strong> "
-            f"Swapped <code>kernel_sq_setup_side</code> grid (<code>p=blockIdx.x, sq=blockIdx.y, bdim=256</code>), marked <code>accumulate_side_region</code> <code>__noinline__</code> with hoisted <code>lp_cut[0..7]</code>, raised VRAM cap to preserve <code>B_sq=128</code>, and tuned 368b (<code>620k/980k, lp1_cap=22M</code>): {detail_g}.</li>"
+            f"<li><strong>GNFS v10 RTX 5080 Wide-T1 (<code>sp=16384</code>) + Subwarp Filter + Cliff-Free 384b Calibration:</strong> "
+            f"Expanded GPU Tier-1 sieve split to <code>16384</code> with a <code>p &ge; W</code> fast path, 4-lane subwarp <code>kernel_filter_side0</code> + 32-lane warp <code>kernel_filter_side1</code>, 2-slot pre-queued async pipeline, slope-aware flat <code>LPPeelScratch</code> LP peeling, and <code>1150k/1800k</code> Special-Q cliff-free 384b calibration: {detail_g}.</li>"
         )
     poly_me_note = ""
     if "kleinjung_15" in top_poly and "murphy_e" in top_poly["kleinjung_14"] and "murphy_e" in top_poly["kleinjung_15"]:
@@ -752,8 +758,8 @@ def build_html(data: dict[str, Any]) -> str:
         l1_top = int(top_poly["kleinjung_14"].get("l1", 1))
         me_cmp = f"leads ({me4 / max(1e-30, me5):.2f}x)" if me4 >= me5 else f"crosses over to deg-5 ({me5 / max(1e-30, me4):.2f}x E)"
         poly_me_note = (
-            f"<li><strong>Bin-smoothed Murphy-&Epsilon; + strengthened Pool A3 &amp; deg-5 rotation (160b&ndash;{top_poly_bits}b):</strong> "
-            f"Tangent-regularized <code>hypot(V, c_bin&middot;dV/d&theta;)</code> quadrature eliminates root-node spikes, paired with wider 332b&ndash;384b skew/Stage-2 budgets and deg-5 <code>w&isin;[-20..20]</code> top-5 rotation. "
+            f"<li><strong>Bin-smoothed Murphy-&Epsilon; + deeper 368b&ndash;384b Pool A3 &amp; deg-5 rotation (160b&ndash;{top_poly_bits}b):</strong> "
+            f"Tangent-regularized <code>hypot(V, c_bin&middot;dV/d&theta;)</code> quadrature eliminates root-node spikes, paired with <code>ad_max=2^25</code>, <code>B_DELTA=2M</code>, and deg-5 <code>w&isin;[-32..32]</code> top-5 rotation for &ge;368b. "
             f"At {top_poly_bits}b, non-monic deg-4 (<code>l1={l1_top:,}</code>: {k_top:.1f}b norm, Murphy-&Epsilon; {me4:.2e}) {me_cmp} "
             f"(<code>kleinjung_15</code>: {k5_top:.1f}b norm, Murphy-&Epsilon; {me5:.2e}; <code>kleinjung_auto</code> selects deg-{a_top_deg}).</li>"
         )
@@ -794,7 +800,7 @@ def build_html(data: dict[str, Any]) -> str:
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>GNFS v9: L2-Streaming GPU Sieve, 4x4 Concurrent Sqrt, Cavallar Filtering &amp; {top_gpu_d}-Digit Frontier</title>
+<title>GNFS v10: Wide-T1 GPU Sieve, Kronecker Sqrt, Flat LP Peel &amp; {top_gpu_d}-Digit Frontier</title>
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
@@ -844,7 +850,7 @@ def build_html(data: dict[str, Any]) -> str:
       <div class="kpi-sub">{_esc(_fmt_ms(base_sqrt_ms))} &rarr; {_esc(_fmt_ms(new_sqrt_160_ms))} real dep</div>
     </div>
     <div class="kpi">
-      <div class="kpi-lbl">Peak GNFS v9 Solved</div>
+      <div class="kpi-lbl">Peak GNFS v10 Solved</div>
       <div class="kpi-val" style="color:var(--chart-2)">{_esc(peak_lbl)}</div>
       <div class="kpi-sub">{peak_sub}</div>
     </div>
@@ -861,7 +867,7 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">SIQS Turbo v2 vs GNFS v9 CPU &amp; RTX 5080 Scaling ({min_xb}b&ndash;{max_xb}b)</div>
+    <div class="card-title">SIQS Turbo v2 vs GNFS v10 CPU &amp; RTX 5080 Scaling ({min_xb}b&ndash;{max_xb}b)</div>
     <div class="card-sub">Left: Verified wall-clock times (log10 ms) on identical balanced semiprimes. Right: GNFS CPU &amp; RTX 5080 / SIQS Turbo v2 {(f"runtime ratios below 1.0x parity from {ca['live_crossover_bits']}b onward." if ca.get('live_crossover_bits') is not None else "runtime ratios closing toward parity.")}</div>
     <div class="grid-2">
       <div>{svg_xover}</div>
@@ -870,7 +876,7 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">GNFS v9 CPU Stage Breakdown &amp; Parallel Algebraic Square-Root Ablation</div>
+    <div class="card-title">GNFS v10 CPU Stage Breakdown &amp; Parallel Algebraic Square-Root Ablation</div>
     <div class="card-sub">Left: Sieve, Block Lanczos, Rational+Hensel Sqrt, and Setup+Poly time share. Right: Signed binary product tree fix vs buggy 580caf6 leaf-mod and Montgomery ideal-LLL.</div>
     <div class="grid-2">
       <div>{svg_stages}</div>
@@ -891,7 +897,7 @@ def build_html(data: dict[str, Any]) -> str:
       <tbody>{''.join(table_rows_html)}</tbody>
     </table>
     <ul class="findings">
-      <li><strong>Concurrent 4&times;4 <code>abort_flag</code> sqrt + 500k&ndash;800k Cavallar filtering:</strong> Cancellable 4-dep concurrent sqrt (<code>4&times;4</code> nested OpenMP cores via <code>omp_set_max_active_levels(2)</code>), parallel <code>zpoly_product_tree</code>, and tighter large-matrix merges cut 160b sqrt from 14,526 ms to {new_sqrt_160_ms:.1f} ms{sqrt352_cmp} while solving {(top_gpu['bits'] if top_gpu else top_k14['bits'])}b cleanly.</li>
+      <li><strong>Kronecker <code>2&times;8</code> <code>abort_flag</code> sqrt + fill-in-ordered Cavallar filtering:</strong> Exact signed Kronecker polynomial multiplication in deep saturated product-tree leaves, cancellable <code>2&times;8</code> deg-5 concurrent sqrt (via <code>omp_set_max_active_levels(2)</code>), and <code>w_piv_wt</code> counting-sorted Cavallar merges cut 160b sqrt from 14,526 ms to {new_sqrt_160_ms:.1f} ms{sqrt352_cmp} while solving {(top_gpu['bits'] if top_gpu else top_k14['bits'])}b cleanly.</li>
       {sieve_opt_note}
       {gpu_opt_note}
       {poly_me_note}
