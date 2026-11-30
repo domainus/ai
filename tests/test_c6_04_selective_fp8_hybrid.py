@@ -72,8 +72,8 @@ from research.quant_ptq import selective_nvfp4_blackwell as sel  # noqa: E402
 CANONICAL_RESULT = ROOT / "results" / "cycle6_c6_04_selective_fp8_hybrid.json"
 # The canonical result and its producer commit. ``None`` only in the producer commit itself, before the canonical run
 # (the result file does not exist there); the result commit pins both.
-CANONICAL_SHA256 = None
-CANONICAL_PRODUCER = None
+CANONICAL_SHA256 = "64270f0f7da2cf1484929ecf557869caa8b49d5215127b533e447af7b2565c16"
+CANONICAL_PRODUCER = "f36cb609f914939111aaa673a45cc855ec9b71fd"
 C6_03_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
 
 
@@ -2206,11 +2206,12 @@ def test_external_evidence_parses_only_the_prefix_through_this_run(v1_result, tm
     transcript.write_bytes(b"transcript\n")
     (aborted,) = b.ABORTED_OPENINGS
     monkeypatch.setattr(b, "ABORTED_OPENINGS", ({**aborted, "transcript_sha256": hashlib.sha256(b"transcript\n").hexdigest()},))
-    report = b.verify_external_evidence(p, log_path=log, checkpoint_dirs={})
+    absent = {preset: tmp_path / "no_checkpoints" for preset in b.CANONICAL["presets"]}
+    report = b.verify_external_evidence(p, log_path=log, checkpoint_dirs=absent)
     assert report["test_access_log"] == "verified" and report["aborted_transcripts"] == {"55b784a": "verified"}
     assert report["superseded_receipts"] == b.verify_superseded_receipts()
     assert not b.external_evidence_complete(report, p)  # the checkpoints are absent here
-    assert b.verify_external_evidence(p, log_path=log, checkpoint_dirs={}, transcript_path=tmp_path / "x.log"
+    assert b.verify_external_evidence(p, log_path=log, checkpoint_dirs=absent, transcript_path=tmp_path / "x.log"
                                       )["aborted_transcripts"] == {"55b784a": "absent"}
     v1_line, aborted_line = b.opening_prefix_bytes().splitlines(keepends=True)
     reordered = (json.dumps(dict(reversed(list(json.loads(v1_line).items())))) + "\n").encode()  # same JSON, other bytes
@@ -2219,7 +2220,7 @@ def test_external_evidence_parses_only_the_prefix_through_this_run(v1_result, tm
                        "no_line_3": v1_line + aborted_line}.items():
         log.write_bytes(raw)
         with pytest.raises(ValueError, match="test-access log"):
-            b.verify_external_evidence(p, log_path=log, checkpoint_dirs={})
+            b.verify_external_evidence(p, log_path=log, checkpoint_dirs=absent)
     log.write_bytes(b.opening_prefix_bytes() + line3)
     for name in ("../ab_seed1_muon_ss3_54.pt", "/etc/passwd", "sub/x.pt", ".."):
         bad = copy.deepcopy(p)
