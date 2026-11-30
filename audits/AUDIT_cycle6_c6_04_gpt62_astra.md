@@ -1,3 +1,35 @@
+## Post-Remediation v3 Live RTX 5080 Final Audit
+
+**FAIL — HOLD RETAINED** · 2026-11-30 · RTX 5080 (sm_120), PyTorch 2.14.1+cu130 · snapshot `1f9fe5fb62c6b97976797b1e8841f098332d643e`
+
+Both v2 reproducers are closed. The numerical result and its external evidence verified. Two other public `load_state_dict` sequences violate the published layer-local guarantees on CPU and CUDA.
+
+### Promotion blockers
+
+1. **A rejected copy load changes a running graph.** Use an ordinary FP8Linear subclass with static weights `+eye(64)` at the destination and `-eye(64)` at the source, input scale 0.1. Register two buffers in order. Give `marker` zeros at the destination and ones at the source. Give `aux` a sparse COO `zeros(3).to_sparse()` at the destination and a dense `ones(3)` at the source. Capture the destination on ones of shape `(17, 64)`. Under either strict setting, `dst.load_state_dict(src.state_dict(), assign=False)` raises “copy_() between dense and sparse Tensors is not implemented”. The weight pointer survives, the marker changes, and eager and captured outputs both flip from +1 to −1. Caller tensors keep their values. The assignment control succeeds. The sparse destination passes through `_clone_isolated` unchanged (line 469), skips the dry run (893), and fails its copy (912) after the FP8 commit (826). Reject unsupported destinations or validate their copies before the first write. [Load implementation](../research/quant_ptq/fp8_blackwell.py#L819)
+2. **An explicit copy load can leave a graph on old weights.** On plain FP8Linear layers, save `sd = src.state_dict()`, call `first.load_state_dict(sd, assign=True)`, then call `dst.load_state_dict(sd, assign=False)` on a separately captured destination. With either strict setting, the second load adopts the source pointer. Eager output becomes −1 while the graph stays at +1 with its buffers held alive. A fresh state dictionary keeps the pointer and updates the graph to −1. A native `nn.Linear` control confirmed that PyTorch retains `assign_to_params_buffers=True` in the reused dictionary’s metadata. To honor the in-place graph reload guarantee, FP8Linear must use the current caller’s copy request. [Assignment decision](../research/quant_ptq/fp8_blackwell.py#L780)
+
+### Closed v2 findings
+
+- **HIGH 1.** New or duplicate error diagnostics veto both strict settings. Added missing or unexpected keys veto a strict load and are returned by a non-strict load. Removing or reordering sibling entries allows the layer to load. Successful key migrations still work. An independent 48-case CUDA matrix combined key migration with sibling-list edits and verified pointers, caller values and graph replay.
+- **MEDIUM 2.** Subclass extra-state methods raise `TypeError` at definition. Class, instance and pre-hook patches raise before a write. Rejections preserved pointers, strides, caller tensors and replay. A plain layer reports a prefixed `_extra_state` as unexpected, atomically under strict loading. The non-strict load returns the key and installs the weights. Parent-owned extra state works on CPU and CUDA. Expanded and inference buffers, failing casts, and parameter gradient rules passed their dry-run and control cases.
+
+### Reproduction and evidence
+
+| Independent calculation | Result |
+|---|---|
+| Part A, 8 shapes × 8 methods | Raw GPU events and wall samples reproduced the timings. Geometric-mean BF16 speedups were 1.316× rowwise FP8, 1.494× tensor dynamic, 1.584× tensor static, 2.069× NVFP4 and 2.277× NVFP4 static global scale. |
+| Part B, 3 seeds per model | Rebuilt NLL means, sample SDs and deltas from 714 validation and 378 test grid scores. All 224 paired contrasts, 95% intervals, sign-flip tests and Holm adjustments matched. Rowwise won the validation fallback. Ranked retention was 87.79% / 88.29% on validation and **89.40% / 88.46% on test** for 50m / 120m. Each model had **0/16** ranked test cells at 95%. |
+| Part C, 66 methods × 3 models | BF16 graph medians were 14.5573, 12.8744 and 17.5872 ms for 50m, 120m and the wide proxy. A/A differences were 0.1155%, 0.3191% and 0.0981%. No cell met the stall rule. Maximum relative IQR was 0.00960057. Pairwise dominance over 65 candidates reproduced all 13 frontier members in order for each trained model. |
+
+The live 16×4096×4096 replay matched all 11 quantizer and graph checks. CUPTI reproduced every kernel name, count and kind across 20 replays of each of eight methods. For the seed-1 rowwise `had_b16_gptq@top_12_val` cell, hardware and emulation each reproduced the archived NLL exactly over 2,001,920 validation tokens per model. Test NLLs were reconstructed from archived scores. The audit mapped only the real train and validation shards.
+
+The canonical validator accepted schema `cycle6_c6_04.v3` and result SHA-256 `681f3fdb9e495247d350f4fb66284f97f3c031a2aa1512ed7614e6b4e27a32e6`. The clean producer was `8dfb27673e07cdec162562794d27a2a474d691ab`, with code SHA-256 `e2710cb1765c0dd65787ec509ae313fb540fa17eb331d9f972861adede6b6042`. All ten input pins and the frozen schedule digest `17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216` matched.
+
+`external_evidence_complete` returned true for the six checkpoints, both superseded receipts (`db60660`, `1c8ab9a`), the aborted transcript (`55b784a`) and the ledger. The three-line prefix hashed to `591b040aecd202b662face6a941419f8af87167f4663a62c421137b9fb3547da`. The read-only ledger retained four lines, 1,052 bytes and SHA-256 `04fb3ba2f56d8cb960784e69caaf945cd1daa6b605af2a31ef99819b28c373e5` before and after verification. The separate v3 run transcript hashed to `663df712efc7ad651f18119bc18940326e9506a128225fbf895ec40e5c319cb8`. Its supplied reference omitted two hex digits. The external verifier authenticates the aborted transcript through its own pin.
+
+**Full live suite** · 701 passed, 0 failed, 0 skipped. The first invocation passed 700 and skipped the checkout-relative artifact check. The complete rerun mounted the retained directory read-only at both paths. After the last probe, the GPU returned to its initial 0% utilization and 2,189 MiB desktop baseline.
+
 # C6-04 independent RTX 5080 audit
 
 **FAIL — HOLD RETAINED** · 2026-11-30 · GPT-6.2 Astra · bazzite, RTX 5080, sm_120
