@@ -19,9 +19,9 @@ Commit 1b regressions (GPT 6.2 Astra pre-regeneration CPU audit): every pure tes
 layers cover aliasing under ``assign=True`` and ``assign=False``, meta, sparse and nested tensors, the exact PyTorch
 key rules (dotted keys, ``_extra_state``, load pre-hooks, a nested model), registry damage, an invalid mode, atomic
 dtype-safe conversions, empty axes, the emulator contract, the static-scale guard and ``fp8_layers``. Driver tests
-cover the ordered two-opening contract (the aborted 55b784a receipt, the exact 526-byte log prefix, the locked
-append, the transcript and v1 blob cross-checks, prefix-only parsing), and the validator on an in-memory v2
-adaptation of the v1 canonical result (``v2_canonical``) with mutation probes that each check the expected message
+cover the ordered opening contract (the aborted 55b784a receipt, the exact log prefix, the locked append, the
+transcript and v1 blob cross-checks, prefix-only parsing), and the validator on an in-memory adaptation of the v1
+canonical result to the current schema (``v3_canonical``) with mutation probes that each check the expected message
 after the unmutated fixture validates.
 
 Commit 1c regressions (GPT 6.2 Astra CPU re-check): the shakedown mutation probes run on a CPU-built shakedown
@@ -32,6 +32,15 @@ the L2 size in the run hash and the preflight, shakedown checkpoint names and di
 shard digests, one argv grammar for startup and validator, exact launch counts, environment types, telemetry and
 duration bounds, subclass buffers and a failing ``set_extra_state`` in ``FP8Linear`` loads, partial-cast callbacks
 in ``_apply``, and the retained-artifact check before and after the canonical run.
+
+Schema v3 regressions (GPT 6.2 Astra v2 RTX 5080 audit, ``hooks_v2.py``): a load pre-hook that appends to
+``error_msgs`` (with and without a key migration), or under a strict load to ``missing_keys`` / ``unexpected_keys``,
+leaves the layer, its pointers, a captured graph and eager output unchanged for both ``assign`` settings, while an
+earlier sibling's error does not veto the layer and a clean migration still loads; a failing ``set_extra_state`` that
+transposes, rebinds (``set_``, ``.data =``), resizes or unsqueezes a buffer, or transposes an ``expand()`` or
+inference buffer, is rolled back on the same objects and pointers of the destination and of an assigned source. The
+driver pins the 3-line chronological log prefix (70f438b, 55b784a, f36cb60; 789 bytes) and both superseded
+receipts (db60660, 1c8ab9a), and ``external_evidence_complete`` returns ``False`` for a malformed status.
 """
 
 import copy
@@ -72,8 +81,8 @@ from research.quant_ptq import selective_nvfp4_blackwell as sel  # noqa: E402
 CANONICAL_RESULT = ROOT / "results" / "cycle6_c6_04_selective_fp8_hybrid.json"
 # The canonical result and its producer commit. ``None`` only in the producer commit itself, before the canonical run
 # (the result file does not exist there); the result commit pins both.
-CANONICAL_SHA256 = "64270f0f7da2cf1484929ecf557869caa8b49d5215127b533e447af7b2565c16"
-CANONICAL_PRODUCER = "f36cb609f914939111aaa673a45cc855ec9b71fd"
+CANONICAL_SHA256 = None
+CANONICAL_PRODUCER = None
 C6_03_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
 
 
@@ -918,27 +927,44 @@ ABORTED_55B784A = {
 }
 
 
+V2_RECEIPT_TEST_OPENING = {"git_sha": "f36cb609f914939111aaa673a45cc855ec9b71fd", "run_config_hash": "cf9824a7974f9375",
+                           "timestamp": "2026-11-30T00:54:29-0700",
+                           "schedules_sha256": "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216",
+                           "primary_fp8_mode": "fp8_rowwise_dyn"}
+REAL_LOG_SHA256 = "591b040aecd202b662face6a941419f8af87167f4663a62c421137b9fb3547da"  # 3 lines, 789 bytes
+
+
 def test_superseded_receipts_and_the_required_openings(tmp_path):
-    (receipt,) = b.SUPERSEDED_RECEIPTS
-    assert receipt["schema_version"] == "cycle6_c6_04.v1" and b.SCHEMA_VERSION == "cycle6_c6_04.v2"
-    assert receipt["result_sha256"] == "6e97e11abd2bef7a3bca6ea9c367a1f13487defa0595eac93077f3d551424dd9"
-    assert b.verify_superseded_receipts() == {f"{receipt['result_commit'][:7]}:{b.RESULT_REPO_PATH}": "verified"}
+    v1, v2 = b.SUPERSEDED_RECEIPTS
+    assert (v1["schema_version"], v2["schema_version"], b.SCHEMA_VERSION) == (
+        "cycle6_c6_04.v1", "cycle6_c6_04.v2", "cycle6_c6_04.v3")
+    assert v1["result_sha256"] == "6e97e11abd2bef7a3bca6ea9c367a1f13487defa0595eac93077f3d551424dd9"
+    assert (v2["producer_sha"], v2["result_commit"], v2["result_sha256"], v2["audit_commit"]) == (
+        "f36cb609f914939111aaa673a45cc855ec9b71fd", "1c8ab9a5e37ae3158effb7769e85164ddb332dd5",
+        "64270f0f7da2cf1484929ecf557869caa8b49d5215127b533e447af7b2565c16", "b23219c9ee14466446a4f7cdfda2f008a9f11ece")
+    assert v2["test_opening"] == V2_RECEIPT_TEST_OPENING
+    assert b.verify_superseded_receipts() == {"db60660:results/cycle6_c6_04_selective_fp8_hybrid.json": "verified",
+                                              "1c8ab9a:results/cycle6_c6_04_selective_fp8_hybrid.json": "verified"}
     assert b.ABORTED_OPENINGS == (ABORTED_55B784A,)
-    want = [receipt["test_opening"], ABORTED_55B784A["test_opening"]]
+    # Chronological log order: v1 (70f438b), the aborted 55b784a, then v2 (f36cb60), not receipts-then-aborted.
+    want = [v1["test_opening"], ABORTED_55B784A["test_opening"], v2["test_opening"]]
     assert b.required_prior_openings() == want
     prefix = b.opening_prefix_bytes()
-    assert len(prefix) == 526 and prefix.count(b"\n") == 2
-    assert hashlib.sha256(prefix).hexdigest() == ABORTED_55B784A["access_log_prefix_sha256"]
+    assert len(prefix) == 789 and prefix.count(b"\n") == b.OPENING_PREFIX_LINES == 3
+    assert hashlib.sha256(prefix).hexdigest() == b.OPENING_PREFIX_SHA256 == REAL_LOG_SHA256
+    assert hashlib.sha256(b"".join(prefix.splitlines(keepends=True)[:2])).hexdigest() == \
+        ABORTED_55B784A["access_log_prefix_sha256"]
     assert hashlib.sha256(prefix.splitlines(keepends=True)[0]).hexdigest() == \
         "610ea95e886b2637424adfb18d6cc0b822a413039f85c300f7581872a281a540"  # the retained v1 log line
     log = tmp_path / "c6_04_test_access_log.jsonl"
     with pytest.raises(RuntimeError, match="superseded and aborted"):
         b.require_superseded_openings(log)  # no log
-    v1_line, aborted_line = prefix.splitlines(keepends=True)
-    third = (json.dumps({**want[1], "git_sha": "c" * 40}) + "\n").encode()
-    for label, raw in {"v1_only": v1_line, "aborted_only": aborted_line, "swapped": aborted_line + v1_line,
-                       "duplicated": v1_line + v1_line + aborted_line, "appended": prefix + third,
-                       "no_final_newline": prefix[:-1], "reformatted": v1_line + aborted_line.replace(b", ", b",", 1),
+    v1_line, aborted_line, v2_line = prefix.splitlines(keepends=True)
+    fourth = (json.dumps({**want[2], "git_sha": "c" * 40}) + "\n").encode()
+    for label, raw in {"v1_only": v1_line, "missing_line_3": v1_line + aborted_line,
+                       "missing_aborted": v1_line + v2_line, "swapped_2_3": v1_line + v2_line + aborted_line, "reversed": v2_line + aborted_line + v1_line,
+                       "duplicated": v1_line + v1_line + aborted_line + v2_line, "appended": prefix + fourth,
+                       "no_final_newline": prefix[:-1], "reformatted": v1_line + aborted_line + v2_line.replace(b", ", b",", 1),
                        "altered": prefix.replace(b"fp8_rowwise_dyn", b"fp8_tensor_dyn", 1), "blank": prefix + b"\n"}.items():
         log.write_bytes(raw)
         with pytest.raises(RuntimeError, match="superseded and aborted"):
@@ -948,10 +974,29 @@ def test_superseded_receipts_and_the_required_openings(tmp_path):
     b.require_superseded_openings(log)
 
 
+def test_prefix_pins_are_enforced_besides_the_rebuilt_bytes(tmp_path, monkeypatch):
+    """A wrong pinned 3-line SHA-256, or a wrong aborted 2-line pin, refuses even the exact rebuilt prefix."""
+    log = tmp_path / "c6_04_test_access_log.jsonl"
+    log.write_bytes(b.opening_prefix_bytes())
+    b.require_superseded_openings(log)
+    monkeypatch.setattr(b, "OPENING_PREFIX_SHA256", "0" * 64)
+    with pytest.raises(RuntimeError, match="superseded and aborted"):
+        b.require_superseded_openings(log)
+    monkeypatch.setattr(b, "OPENING_PREFIX_SHA256", REAL_LOG_SHA256)
+    monkeypatch.setattr(b, "OPENING_PREFIX_LINES", 2)
+    with pytest.raises(RuntimeError, match="superseded and aborted"):
+        b.require_superseded_openings(log)
+    monkeypatch.setattr(b, "OPENING_PREFIX_LINES", 3)
+    (aborted,) = b.ABORTED_OPENINGS
+    monkeypatch.setattr(b, "ABORTED_OPENINGS", ({**aborted, "access_log_prefix_sha256": "0" * 64},))
+    with pytest.raises(RuntimeError, match="superseded and aborted"):
+        b.require_superseded_openings(log)
+
+
 @pytest.fixture(scope="module")
 def v1_result():
     """The superseded v1 canonical result, read from git (its unit, calibration and ledger schema is unchanged)."""
-    (receipt,) = b.SUPERSEDED_RECEIPTS
+    receipt = b.SUPERSEDED_RECEIPTS[0]
     blob = subprocess.run(["git", "show", f"{receipt['result_commit']}:{b.RESULT_REPO_PATH}"], cwd=ROOT,
                           capture_output=True, check=True).stdout
     assert hashlib.sha256(blob).hexdigest() == receipt["result_sha256"]
@@ -2151,7 +2196,7 @@ def test_record_test_access_rechecks_the_prefix_under_an_exclusive_lock(tmp_path
     assert entry["prior_openings"] == b.required_prior_openings()
     raw = log.read_bytes()
     assert raw.startswith(prefix) and raw[len(prefix):] == (json.dumps(entry["this_opening"]) + "\n").encode()
-    with pytest.raises(RuntimeError, match="superseded and aborted"):  # line 3 exists: a second canonical append
+    with pytest.raises(RuntimeError, match="superseded and aborted"):  # line 4 exists: a second canonical append
         b.record_test_access({"git_sha": "d" * 40}, "2" * 16, b.FROZEN_SCHEDULES_SHA256, "fp8_rowwise_dyn", log,
                              b.TEST_ACCESS_LOG_REPO_PATH, canonical=True)
     assert log.read_bytes() == raw
@@ -2162,14 +2207,20 @@ def test_record_test_access_rechecks_the_prefix_under_an_exclusive_lock(tmp_path
     assert torn.read_bytes() == prefix[:-1]
 
 
-def test_superseded_receipt_is_cross_checked_against_its_git_blob(monkeypatch):
-    (receipt,) = b.SUPERSEDED_RECEIPTS
+@pytest.mark.parametrize("index", [0, 1])
+def test_superseded_receipt_is_cross_checked_against_its_git_blob(monkeypatch, index):
+    receipts = b.SUPERSEDED_RECEIPTS
+    receipt = receipts[index]
+
+    def with_(edited):
+        return tuple(edited if i == index else r for i, r in enumerate(receipts))
+
     for key, value in (("producer_sha", "a" * 40), ("test_opening", {**receipt["test_opening"], "run_config_hash": "0" * 16}),
                        ("schema_version", "cycle6_c6_04.v0")):
-        monkeypatch.setattr(b, "SUPERSEDED_RECEIPTS", ({**receipt, key: value},))
+        monkeypatch.setattr(b, "SUPERSEDED_RECEIPTS", with_({**receipt, key: value}))
         with pytest.raises(ValueError, match="does not name"):
             b.verify_superseded_receipts()
-    monkeypatch.setattr(b, "SUPERSEDED_RECEIPTS", ({**receipt, "result_sha256": "0" * 64},))
+    monkeypatch.setattr(b, "SUPERSEDED_RECEIPTS", with_({**receipt, "result_sha256": "0" * 64}))
     with pytest.raises(ValueError, match="SHA-256"):
         b.verify_superseded_receipts()
 
@@ -2200,8 +2251,8 @@ def _canonical_access(v1_result, producer="c" * 40):
 def test_external_evidence_parses_only_the_prefix_through_this_run(v1_result, tmp_path, monkeypatch):
     p = _canonical_access(v1_result)
     log = tmp_path / "c6_04_test_access_log.jsonl"
-    line3 = (json.dumps(p["data"]["test_access"]["this_opening"]) + "\n").encode()
-    log.write_bytes(b.opening_prefix_bytes() + line3 + b"{not json\n")
+    line4 = (json.dumps(p["data"]["test_access"]["this_opening"]) + "\n").encode()
+    log.write_bytes(b.opening_prefix_bytes() + line4 + b"{not json\n")
     transcript = tmp_path / "c6_04_canonical_55b784a.log"
     transcript.write_bytes(b"transcript\n")
     (aborted,) = b.ABORTED_OPENINGS
@@ -2213,15 +2264,23 @@ def test_external_evidence_parses_only_the_prefix_through_this_run(v1_result, tm
     assert not b.external_evidence_complete(report, p)  # the checkpoints are absent here
     assert b.verify_external_evidence(p, log_path=log, checkpoint_dirs=absent, transcript_path=tmp_path / "x.log"
                                       )["aborted_transcripts"] == {"55b784a": "absent"}
-    v1_line, aborted_line = b.opening_prefix_bytes().splitlines(keepends=True)
+    v1_line, aborted_line, v2_line = b.opening_prefix_bytes().splitlines(keepends=True)
     reordered = (json.dumps(dict(reversed(list(json.loads(v1_line).items())))) + "\n").encode()  # same JSON, other bytes
-    for label, raw in {"reordered_keys": reordered + aborted_line + line3,
-                       "swapped": aborted_line + v1_line + line3, "missing_aborted": v1_line + line3,
-                       "no_line_3": v1_line + aborted_line}.items():
+    reordered_v2 = (json.dumps(dict(reversed(list(json.loads(v2_line).items())))) + "\n").encode()
+    for label, raw in {"reordered_keys": reordered + aborted_line + v2_line + line4,
+                       "reordered_keys_line_3": v1_line + aborted_line + reordered_v2 + line4,
+                       "swapped": aborted_line + v1_line + v2_line + line4,
+                       "swapped_2_3": v1_line + v2_line + aborted_line + line4,
+                       "missing_aborted": v1_line + v2_line + line4, "missing_line_3": v1_line + aborted_line + line4,
+                       "no_line_4": v1_line + aborted_line + v2_line}.items():
         log.write_bytes(raw)
         with pytest.raises(ValueError, match="test-access log"):
             b.verify_external_evidence(p, log_path=log, checkpoint_dirs=absent)
-    log.write_bytes(b.opening_prefix_bytes() + line3)
+    log.write_bytes(b.opening_prefix_bytes() + line4)
+    monkeypatch.setattr(b, "OPENING_PREFIX_SHA256", "0" * 64)  # the 3-line pin is enforced on its own
+    with pytest.raises(ValueError, match="3-line test-access log prefix"):
+        b.verify_external_evidence(p, log_path=log, checkpoint_dirs=absent)
+    monkeypatch.setattr(b, "OPENING_PREFIX_SHA256", REAL_LOG_SHA256)
     for name in ("../ab_seed1_muon_ss3_54.pt", "/etc/passwd", "sub/x.pt", ".."):
         bad = copy.deepcopy(p)
         bad["units"][0]["training"]["checkpoint_file"] = name
@@ -2331,11 +2390,12 @@ def _shifted(text, shift):
     return (c502._timestamp(text, "t") + shift).strftime("%Y-%m-%dT%H:%M:%S%z")
 
 
-def adapt_v1_to_v2(v1, producer):
-    """The v1 canonical result as the v2 producer ``producer`` would record it: schema, receipts, the L2 size,
-    full CUPTI kernel names (v1 kept 160 characters), the two prior openings and an opening after them (every clock
-    six hours later), then the derived records recomputed. A test fixture only: never written as a result."""
-    shift = timedelta(hours=6)
+def adapt_v1_to_v3(v1, producer):
+    """The v1 canonical result as the v3 producer ``producer`` would record it: schema, receipts, the L2 size,
+    full CUPTI kernel names (v1 kept 160 characters), the three prior openings and an opening after them (every
+    clock 30 hours later, after the superseded v2 opening), then the derived records recomputed. A test fixture only:
+    never written as a result."""
+    shift = timedelta(hours=30)
     p = copy.deepcopy(v1)
     p["schema_version"] = b.SCHEMA_VERSION
     meta = p["meta"]
@@ -2368,20 +2428,26 @@ def adapt_v1_to_v2(v1, producer):
 
 
 @pytest.fixture(scope="module")
-def v2_canonical(v1_result):
+def v3_canonical(v1_result):
     producer = _fixture_producer()
     if producer is None:
         pytest.skip("the adapted canonical fixture needs a clean checkout of a producer commit (commit the change)")
-    payload = adapt_v1_to_v2(v1_result, producer)
+    payload = adapt_v1_to_v3(v1_result, producer)
     b.validate_results(copy.deepcopy(payload), canonical=True)  # the unmutated baseline is valid
     return payload
 
 
-def test_adapted_v2_canonical_fixture_is_valid_and_discloses_the_aborted_opening(v2_canonical):
-    p = b.validate_results(copy.deepcopy(v2_canonical), canonical=True)
+def test_adapted_v3_canonical_fixture_is_valid_and_discloses_the_aborted_opening(v3_canonical):
+    p = b.validate_results(copy.deepcopy(v3_canonical), canonical=True)
     access = p["data"]["test_access"]
     assert access["prior_openings"] == b.required_prior_openings() and access["c6_03_openings"] == b.c6_03_openings()
-    assert p["meta"]["aborted_openings"] == [ABORTED_55B784A]
+    assert [o["git_sha"][:7] for o in access["prior_openings"]] == ["70f438b", "55b784a", "f36cb60"]
+    assert p["schema_version"] == "cycle6_c6_04.v3" and p["meta"]["aborted_openings"] == [ABORTED_55B784A]
+    assert [r["result_commit"][:7] for r in p["meta"]["superseded_receipts"]] == ["db60660", "1c8ab9a"]
+    for version, producer, result, at in (("v1", "70f438b", "db60660", "2026-11-29T04:27:37-0700"),
+                                          ("v2", "f36cb60", "1c8ab9a", "2026-11-30T00:54:29-0700")):
+        (superseded,) = [c for c in p["caveats"] if f"cycle6_c6_04.{version} canonical result (producer {producer}" in c]
+        assert f"result commit {result}" in superseded and at in superseded, superseded
     text = " ".join(p["caveats"])
     assert "the FP8-tier test NLLs were not" not in text and "hashing read no score" in text
     assert "scoring unlock" in text and "FP8-tier test.bin scores of these checkpoints were therefore known" in text
@@ -2394,7 +2460,12 @@ def test_adapted_v2_canonical_fixture_is_valid_and_discloses_the_aborted_opening
 
 CANONICAL_PROBES = {
     "prior_openings_swapped": (lambda p: p["data"]["test_access"]["prior_openings"].reverse(), "prior_openings"),
-    "prior_openings_without_aborted": (lambda p: p["data"]["test_access"]["prior_openings"].pop(), "aborted attempt"),
+    "prior_openings_without_aborted": (lambda p: p["data"]["test_access"]["prior_openings"].pop(1), "aborted attempt"),
+    "prior_openings_without_v2": (lambda p: p["data"]["test_access"]["prior_openings"].pop(), "aborted attempt"),
+    "prior_openings_receipts_then_aborted": (lambda p: p["data"]["test_access"].update(prior_openings=[
+        r["test_opening"] for r in (*b.SUPERSEDED_RECEIPTS, *b.ABORTED_OPENINGS)]), "prior_openings"),
+    "superseded_v2_receipt_edited": (lambda p: p["meta"]["superseded_receipts"][1].update(result_sha256="0" * 64),
+                                     "superseded_receipts"),
     "prior_openings_duplicated": (lambda p: p["data"]["test_access"]["prior_openings"].append(
         copy.deepcopy(p["data"]["test_access"]["prior_openings"][-1])), "repeated"),
     "this_opening_is_the_aborted_producer": (lambda p: (p["meta"].update(git_sha=b.ABORTED_OPENINGS[0]["producer_sha"]),
@@ -2440,29 +2511,29 @@ def _add_part_c_gemms(p, extra):
 
 
 @pytest.mark.parametrize("name", sorted({*TAMPERS, *CANONICAL_PROBES} - SHAKEDOWN_ONLY_TAMPERS))
-def test_validator_rejects_tampering_of_the_adapted_canonical_fixture(v2_canonical, name):
+def test_validator_rejects_tampering_of_the_adapted_canonical_fixture(v3_canonical, name):
     fn, match = {**TAMPERS, **CANONICAL_PROBES}[name]
-    payload = copy.deepcopy(v2_canonical)
-    assert payload == v2_canonical  # the baseline validated in the fixture
+    payload = copy.deepcopy(v3_canonical)
+    assert payload == v3_canonical  # the baseline validated in the fixture
     fn(payload)
-    assert not b._strict_equal(payload, v2_canonical), name  # the probe changed the result (1 is not True)
+    assert not b._strict_equal(payload, v3_canonical), name  # the probe changed the result (1 is not True)
     with pytest.raises(ValueError, match=match) as raised:
         b.validate_results(json.loads(json.dumps(payload)) if name != "nan" else payload, canonical=True)
     assert not re.search(r"^meta\.git_sha|git_dirty", str(raised.value)) or "git" in match, str(raised.value)
 
 
-def test_validator_checks_the_pinned_inputs_at_the_producer_commit(v2_canonical, monkeypatch):
-    b._validate_meta(copy.deepcopy(v2_canonical), True, None)
+def test_validator_checks_the_pinned_inputs_at_the_producer_commit(v3_canonical, monkeypatch):
+    b._validate_meta(copy.deepcopy(v3_canonical), True, None)
     real = c503._git_blob
     path = b.C6_03_RESULT
     monkeypatch.setattr(c503, "_git_blob", lambda sha, p: b"edited" if p == path else real(sha, p))
     with pytest.raises(ValueError, match="pinned input at meta.git_sha"):
-        b._validate_meta(copy.deepcopy(v2_canonical), True, None)
+        b._validate_meta(copy.deepcopy(v3_canonical), True, None)
 
 
-def test_external_evidence_of_the_adapted_canonical_fixture(v2_canonical, tmp_path, monkeypatch):
-    """Line 3 appended to the pinned prefix in a private copy, a stand-in transcript and stand-in checkpoints."""
-    p = copy.deepcopy(v2_canonical)
+def test_external_evidence_of_the_adapted_canonical_fixture(v3_canonical, tmp_path, monkeypatch):
+    """Line 4 appended to the pinned prefix in a private copy, a stand-in transcript and stand-in checkpoints."""
+    p = copy.deepcopy(v3_canonical)
     log = tmp_path / "c6_04_test_access_log.jsonl"
     log.write_bytes(b.opening_prefix_bytes())
     b.require_superseded_openings(log)
@@ -2494,24 +2565,25 @@ CHECKPOINT_ROOT = os.environ.get("C6_04_CHECKPOINT_ROOT")  # the directory that 
 
 
 @pytest.mark.skipif(not (RETAINED and CHECKPOINT_ROOT), reason="set C6_04_RETAINED_ARTIFACTS and C6_04_CHECKPOINT_ROOT")
-def test_release_verification_of_the_retained_artifacts(v2_canonical, tmp_path):
+def test_release_verification_of_the_retained_artifacts(v3_canonical, tmp_path):
     """The real test-access log, the real aborted transcript and the six real checkpoints (all read-only).
 
-    Pre-run (the log holds the two pinned lines): the canonical preflight accepts exactly that prefix, and the
-    post-publication check runs on a simulated three-line release log (a private copy with this result's line 3),
-    which the preflight then refuses. Post-run (the real log holds three lines): the preflight refuses it and the
-    release check verifies its line 3 against the committed canonical result."""
+    Pre-run (the log holds the three pinned lines): the canonical preflight accepts exactly that prefix, and the
+    post-publication check runs on a simulated four-line release log (a private copy with this result's line 4),
+    which the preflight then refuses. Post-run (the real log holds four lines): the preflight refuses it and the
+    release check verifies its line 4 against the committed canonical result."""
     real_log = Path(RETAINED) / Path(b.TEST_ACCESS_LOG_REPO_PATH).name
     raw = real_log.read_bytes()
     prefix = b.opening_prefix_bytes()
     if raw == prefix:  # before the canonical run
         b.require_superseded_openings(real_log)
-        payload, log = v2_canonical, tmp_path / real_log.name
+        payload, log = v3_canonical, tmp_path / real_log.name
         log.write_bytes(prefix + (json.dumps(payload["data"]["test_access"]["this_opening"]) + "\n").encode())
-    else:  # after the canonical run: line 3 is the published result's opening
-        assert raw.startswith(prefix) and raw.count(b"\n") == 3, "the release log is the pinned prefix and one line"
+    else:  # after the canonical run: line 4 is the published result's opening
+        assert raw.startswith(prefix) and raw.count(b"\n") == b.OPENING_PREFIX_LINES + 1, \
+            "the release log is the pinned prefix and one line"
         if not CANONICAL_RESULT.is_file():
-            pytest.fail("the release log has line 3 but the canonical result is not in this checkout")
+            pytest.fail("the release log has line 4 but the canonical result is not in this checkout")
         payload, log = json.loads(CANONICAL_RESULT.read_bytes()), real_log
     with pytest.raises(RuntimeError, match="superseded and aborted"):
         b.require_superseded_openings(log)  # the preflight holds only before the run
@@ -2520,7 +2592,7 @@ def test_release_verification_of_the_retained_artifacts(v2_canonical, tmp_path):
     transcript = Path(RETAINED) / Path(b.ABORTED_OPENINGS[0]["transcript"]).name
     report = b.verify_external_evidence(payload, log_path=log, checkpoint_dirs=dirs, transcript_path=transcript)
     assert b.external_evidence_complete(report, payload), report
-    if log != real_log:  # a different line 3 is refused
+    if log != real_log:  # a different line 4 is refused
         other = tmp_path / "other.jsonl"
         other.write_bytes(prefix + (json.dumps({**payload["data"]["test_access"]["this_opening"],
                                                 "primary_fp8_mode": "x"}) + "\n").encode())
@@ -2552,7 +2624,7 @@ def _signed_zero_record():
             "exact_reference_max_abs_diff": c602._max_abs_diff(fused, reference)}
 
 
-@pytest.mark.parametrize("fixture", ["shakedown", "v2_canonical"])
+@pytest.mark.parametrize("fixture", ["shakedown", "v3_canonical"])
 def test_signed_zero_bit_differences_pass_the_fidelity_check(fixture, request):
     payload = request.getfixturevalue(fixture)
     zero = _signed_zero_record()
@@ -2570,7 +2642,7 @@ def test_signed_zero_bit_differences_pass_the_fidelity_check(fixture, request):
             b.validate_results(json.loads(json.dumps(p)), canonical=canonical)
 
 
-@pytest.mark.parametrize("fixture", ["shakedown", "v2_canonical"])
+@pytest.mark.parametrize("fixture", ["shakedown", "v3_canonical"])
 def test_integer_flags_are_refused_by_every_check(fixture, request, tmp_path):
     payload = request.getfixturevalue(fixture)
     for flags in ({"canonical": int(payload["canonical"])}, {"shakedown": int(payload["shakedown"])},
@@ -2586,8 +2658,8 @@ def test_integer_flags_are_refused_by_every_check(fixture, request, tmp_path):
         b.validate_results(copy.deepcopy(payload), canonical=1)
 
 
-def test_complete_external_evidence_holds_exactly_the_expected_ids(v2_canonical, shakedown):
-    for p in (v2_canonical, shakedown):
+def test_complete_external_evidence_holds_exactly_the_expected_ids(v3_canonical, shakedown):
+    for p in (v3_canonical, shakedown):
         want = b.expected_evidence_keys(p)
         report = {
             **{k: "verified" if ids is None else dict.fromkeys(ids, "verified") for k, ids in want.items()},
@@ -2597,7 +2669,7 @@ def test_complete_external_evidence_holds_exactly_the_expected_ids(v2_canonical,
         assert len(report["checkpoints"]) == len(p["units"])
         for name, broken in _evidence_damage(report).items():
             assert not b.external_evidence_complete(broken, p), name
-    assert set(b.expected_evidence_keys(v2_canonical)) == {"test_access_log", "claims_sha256", "checkpoints",
+    assert set(b.expected_evidence_keys(v3_canonical)) == {"test_access_log", "claims_sha256", "checkpoints",
                                                            "superseded_receipts", "aborted_transcripts"}
     assert set(b.expected_evidence_keys(shakedown)) == {"test_access_log", "claims_sha256", "checkpoints"}
 
@@ -2809,8 +2881,8 @@ def test_cpu_failed_set_extra_state_rolls_back_attributes_and_scratch(assign):
     assert layer.frozen.requires_grad is False and incoming_param.requires_grad is True
 
 
-def test_standalone_external_evidence_rejects_empty_or_duplicated_units(v2_canonical, shakedown, tmp_path):
-    for p in (v2_canonical, shakedown):
+def test_standalone_external_evidence_rejects_empty_or_duplicated_units(v3_canonical, shakedown, tmp_path):
+    for p in (v3_canonical, shakedown):
         empty = copy.deepcopy(p)
         empty["units"] = []
         assert not b.external_evidence_complete({"test_access_log": "verified", "checkpoints": {},
@@ -2835,8 +2907,8 @@ def test_standalone_external_evidence_rejects_empty_or_duplicated_units(v2_canon
 # ======================================================================================
 # Commit 1e: typed seeds, pre-hash path/inode validation, complete stale-report guard, expand/inference rollback
 # ======================================================================================
-def test_external_evidence_complete_rejects_stale_report_on_malformed_payload(v2_canonical, shakedown):
-    for p in (v2_canonical, shakedown):
+def test_external_evidence_complete_rejects_stale_report_on_malformed_payload(v3_canonical, shakedown):
+    for p in (v3_canonical, shakedown):
         want = b.expected_evidence_keys(p)
         report = {
             **{k: "verified" if ids is None else dict.fromkeys(ids, "verified") for k, ids in want.items()},
@@ -2893,8 +2965,8 @@ def test_external_evidence_complete_rejects_stale_report_on_malformed_payload(v2
     assert not b.external_evidence_complete(real_report, edited)
 
 
-def test_float_and_bool_seeds_are_refused_by_validator_and_external_evidence(v2_canonical, shakedown, tmp_path):
-    for p in (v2_canonical, shakedown):
+def test_float_and_bool_seeds_are_refused_by_validator_and_external_evidence(v3_canonical, shakedown, tmp_path):
+    for p in (v3_canonical, shakedown):
         for bad_seed in (1.0, True):
             bad = copy.deepcopy(p)
             bad["units"][0]["seed"] = bad_seed
@@ -2904,7 +2976,7 @@ def test_float_and_bool_seeds_are_refused_by_validator_and_external_evidence(v2_
                 b.verify_external_evidence(bad, log_path=tmp_path / "none.jsonl", checkpoint_dirs={})
 
 
-def test_verify_external_evidence_validates_units_and_paths_before_hashing(v2_canonical, shakedown, tmp_path, monkeypatch):
+def test_verify_external_evidence_validates_units_and_paths_before_hashing(v3_canonical, shakedown, tmp_path, monkeypatch):
     hash_calls = []
     real_hash = c503.file_sha256
     monkeypatch.setattr(c503, "file_sha256", lambda path: hash_calls.append(Path(path)) or real_hash(path))
@@ -2912,14 +2984,14 @@ def test_verify_external_evidence_validates_units_and_paths_before_hashing(v2_ca
     # Case A: canonical with units=[] refuses before hashing aborted transcript.
     transcript = tmp_path / "c6_04_canonical_55b784a.log"
     transcript.write_bytes(b"transcript\n")
-    empty = copy.deepcopy(v2_canonical)
+    empty = copy.deepcopy(v3_canonical)
     empty["units"] = []
     with pytest.raises(ValueError, match="units differ"):
         b.verify_external_evidence(empty, log_path=tmp_path / "none.jsonl", checkpoint_dirs={}, transcript_path=transcript)
     assert hash_calls == []
 
     # Case B: symlink alias across two units fails before hashing seed 1 (shakedown and canonical).
-    for p in (shakedown, v2_canonical):
+    for p in (shakedown, v3_canonical):
         sub = tmp_path / f"sym_{'can' if p['canonical'] else 'shk'}"
         sub.mkdir()
         u0, u1 = p["units"][0], p["units"][1]
@@ -3034,3 +3106,238 @@ def test_cpu_failed_set_extra_state_rolls_back_incoming_inference_parameter(insi
     assert torch.equal(layer.scratch, torch.tensor([1.5, 2.5]))
     assert torch.equal(layer.untouched_exp, torch.full((4,), 3.5))
     assert torch.equal(layer.mut_exp, torch.full((4,), 4.5))
+
+
+# ======================================================================================
+# Schema v3: the GPT 6.2 Astra v2 RTX 5080 audit (pre-hook rejection, extra-state view rollback)
+# ======================================================================================
+def _graph_layer(layer, x):
+    """Warm ``layer`` up and capture it: ``(replay, out)`` where ``replay()`` refreshes ``out["y"]``."""
+    layer(x)
+    out = {}
+    replay = e2e.capture(lambda: out.update(y=layer(x)))
+    replay()
+    return replay, out
+
+
+def _veto(module, state, prefix, meta, strict, missing, unexpected, errors):
+    errors.append("checkpoint version rejected")
+    state.pop(prefix + "input_scale", None)  # the static checkpoint's shared weights migrated to the dynamic schema
+
+
+@needs_fp8
+@pytest.mark.parametrize("strict", [True, False])
+@pytest.mark.parametrize("assign", [False, True])
+def test_pre_hook_error_rejects_the_checkpoint_before_any_change(strict, assign):
+    """Astra's ``hooks_v2.py`` veto: the graph, the eager output and the pointer keep the old weights."""
+    x = torch.ones(17, 64, device="cuda")
+    dst, src = _identity(f8m.TENSOR_DYN), _identity(f8m.TENSOR_STATIC, -1.0)
+    replay, out = _graph_layer(dst, x)
+    assert out["y"][0, 0].item() == 1.0
+    held, snap = dst.weight_bytes, _snapshot(dst)
+    dst.register_load_state_dict_pre_hook(_veto)
+    with pytest.raises(RuntimeError, match="checkpoint version rejected"):
+        dst.load_state_dict(src.state_dict(), strict=strict, assign=assign)
+    replay()
+    assert held.data_ptr() == dst.weight_bytes.data_ptr() and dst.weight_bytes is held and _unchanged(dst, snap)
+    assert out["y"][0, 0].item() == 1.0 and dst(x)[0, 0].item() == 1.0 and dst.buffers_valid()
+
+
+@needs_fp8
+@pytest.mark.parametrize("assign", [False, True])
+def test_diagnostic_only_pre_hook_rejects_an_exact_schema_load(assign):
+    x = torch.ones(17, 64, device="cuda")
+    dst, src = _identity(f8m.TENSOR_DYN), _identity(f8m.TENSOR_DYN, -1.0)
+    replay, out = _graph_layer(dst, x)
+    held, snap = dst.weight_bytes, _snapshot(dst)
+    dst.register_load_state_dict_pre_hook(lambda *args: args[-1].append("calibration version mismatch"))
+    with pytest.raises(RuntimeError, match="calibration version mismatch"):
+        dst.load_state_dict(src.state_dict(), assign=assign)
+    replay()
+    assert held.data_ptr() == dst.weight_bytes.data_ptr() and _unchanged(dst, snap)
+    assert out["y"][0, 0].item() == 1.0 and dst(x)[0, 0].item() == 1.0
+
+
+@needs_fp8
+@pytest.mark.parametrize("assign", [False, True])
+@pytest.mark.parametrize("which", ["missing", "unexpected"])
+def test_pre_hook_reported_keys_reject_a_strict_load_and_are_kept_by_a_non_strict_one(assign, which):
+    x = torch.ones(17, 64, device="cuda")
+
+    def report(module, state, prefix, meta, strict, missing, unexpected, errors):
+        (missing if which == "missing" else unexpected).append(prefix + "calibration_version")
+
+    dst, src = _identity(f8m.TENSOR_DYN), _identity(f8m.TENSOR_DYN, -1.0)
+    replay, out = _graph_layer(dst, x)
+    held, snap = dst.weight_bytes, _snapshot(dst)
+    dst.register_load_state_dict_pre_hook(report)
+    with pytest.raises(RuntimeError, match="calibration_version"):
+        dst.load_state_dict(src.state_dict(), strict=True, assign=assign)
+    replay()
+    assert held.data_ptr() == dst.weight_bytes.data_ptr() and _unchanged(dst, snap)
+    assert out["y"][0, 0].item() == 1.0 and dst(x)[0, 0].item() == 1.0
+    keys = dst.load_state_dict(src.state_dict(), strict=False, assign=assign)  # non-strict: loads, keeps the report
+    assert getattr(keys, f"{which}_keys") == ["calibration_version"] and dst.buffers_valid()
+    assert dst(x)[0, 0].item() == -1.0
+    if not assign:  # loaded in place: the old graph replays the new weights
+        replay()
+        assert dst.weight_bytes is held and out["y"][0, 0].item() == -1.0
+
+
+class _SiblingError(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.register_load_state_dict_pre_hook(lambda *args: args[-1].append("sibling refused"))
+
+
+@needs_fp8
+@pytest.mark.parametrize("assign", [False, True])
+def test_an_earlier_sibling_error_does_not_veto_a_clean_layer_load_and_migration_hooks_load(assign):
+    x = torch.ones(17, 64, device="cuda")
+    model = nn.Sequential(_SiblingError(), _identity(f8m.TENSOR_DYN))
+    src = _identity(f8m.TENSOR_DYN, -1.0)
+    with pytest.raises(RuntimeError, match="sibling refused"):  # PyTorch raises for the sibling; the layer loads
+        model.load_state_dict({f"1.{k}": v for k, v in src.state_dict().items()}, assign=assign)
+    assert model[1].buffers_valid() and model[1](x)[0, 0].item() == -1.0
+    # A migration hook that reports nothing loads a static checkpoint into a dynamic layer under strict=True.
+    dst = _identity(f8m.TENSOR_DYN)
+    replay, out = _graph_layer(dst, x)
+    held = dst.weight_bytes
+    dst.register_load_state_dict_pre_hook(
+        lambda module, state, prefix, *args: state.pop(prefix + "input_scale", None))
+    keys = dst.load_state_dict(_identity(f8m.TENSOR_STATIC, -1.0).state_dict(), strict=True, assign=assign)
+    assert keys.missing_keys == [] and keys.unexpected_keys == [] and dst.buffers_valid()
+    assert dst(x)[0, 0].item() == -1.0 and dst.input_scale is None
+    replay()
+    assert (dst.weight_bytes is held and out["y"][0, 0].item() == -1.0) if not assign else out["y"][0, 0].item() == 1.0
+
+
+def _set_other(m):
+    m.weight_bytes.set_(torch.zeros(64, 64, dtype=torch.uint8, device=m.weight_bytes.device))
+
+
+def _inference_transpose(m):
+    with torch.inference_mode():
+        m.inf_grid.t_()
+
+
+SETTER_MUTATIONS = {
+    "transpose": lambda m: m.weight_bytes.t_(),
+    "fill_and_transpose": lambda m: m.weight_bytes.fill_(0).t_(),
+    "set_other": _set_other,
+    "data_cpu_float": lambda m: setattr(m.weight_bytes, "data", torch.zeros(2, 2, dtype=torch.float32, device="cpu")),
+    "resize_zero": lambda m: m.weight_bytes.resize_(0),
+    "unsqueeze_scalar_scale": lambda m: m.weight_scale.unsqueeze_(0),
+    "expand_transpose": lambda m: m.grid.t_(),
+    "inference_transpose": _inference_transpose,
+}
+
+
+class _MutatingExtraFP8Linear(f8m.FP8Linear):
+    """``hooks_v2.py``'s ``Extra``: ``set_extra_state`` changes a buffer's view (``SETTER_MUTATIONS``), then raises.
+    Also holds a 0-stride ``expand()`` buffer and an inference-mode buffer."""
+
+    mutation = "transpose"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        device = self.weight_bytes.device
+        self.register_buffer("grid", torch.tensor([[0.5]], device=device).expand(4, 8), persistent=False)
+        with torch.inference_mode():
+            inference = torch.arange(6.0, device=device).reshape(2, 3)
+        self.register_buffer("inf_grid", inference, persistent=False)
+
+    def get_extra_state(self):
+        return "format A"
+
+    def set_extra_state(self, state):
+        SETTER_MUTATIONS[self.mutation](self)
+        raise ValueError("unknown orientation")
+
+
+def _buffer_views(layer):
+    """Identity, pointer, view metadata, flags and values of every buffer."""
+    return {n: (t, t.data_ptr(), tuple(t.shape), t.stride(), t.storage_offset(), t.dtype, t.device, t.is_inference(),
+                t.requires_grad, t.clone())
+            for n, t in layer._buffers.items() if t is not None}
+
+
+def _same_views(layer, views):
+    now = {n: t for n, t in layer._buffers.items() if t is not None}
+    return set(now) == set(views) and all(
+        now[n] is t and (t.data_ptr(), tuple(t.shape), t.stride(), t.storage_offset(), t.dtype, t.device,
+                         t.is_inference(), t.requires_grad) == tuple(rest[:8]) and torch.equal(t, rest[8])
+        for n, (t, *rest) in views.items())
+
+
+@needs_fp8
+@pytest.mark.parametrize("assign", [False, True])
+@pytest.mark.parametrize("keep_vars", [False, True])
+@pytest.mark.parametrize("inside_inference", [False, True])
+@pytest.mark.parametrize("mutation", sorted(SETTER_MUTATIONS))
+def test_failed_set_extra_state_restores_views_of_destination_and_source(mutation, assign, keep_vars,
+                                                                         inside_inference):
+    """The destination keeps its objects, pointers, strides and values (``buffers_valid``, graph and eager +1), and an
+    assigned source (``keep_vars=True``: the very tensors the setter mutates) keeps its views too."""
+    x = torch.ones(17, 64, device="cuda")
+    w = torch.eye(64, device="cuda")
+    dst, src = _MutatingExtraFP8Linear.from_weight(w, f8m.TENSOR_DYN), _MutatingExtraFP8Linear.from_weight(-w, f8m.TENSOR_DYN)
+    dst.mutation = mutation
+    replay, out = _graph_layer(dst, x)
+    before, source = _buffer_views(dst), _buffer_views(src)
+    assert before["weight_bytes"][3] == (64, 1)
+    state = src.state_dict(keep_vars=keep_vars)
+    with torch.inference_mode(inside_inference), pytest.raises(ValueError, match="unknown orientation"):
+        dst.load_state_dict(state, assign=assign)
+    assert _same_views(dst, before) and dst.buffers_valid() and dst.weight_bytes.stride() == (64, 1)
+    assert _same_views(src, source) and src.buffers_valid() and src.weight_bytes.stride() == (64, 1)
+    assert dst.mutation == mutation and "mutation" in dst.__dict__
+    replay()
+    assert out["y"][0, 0].item() == 1.0 and dst(x)[0, 0].item() == 1.0 and src(x)[0, 0].item() == -1.0
+    if keep_vars:  # the caller's tensors themselves (installed with assign=True) are back as they were
+        assert all(state[n] is src._buffers[n] for n in ("weight_bytes", "weight_scale"))
+
+
+@pytest.mark.parametrize("assign", [False, True])
+@pytest.mark.parametrize("mutation", ["transpose", "set_other", "data_cpu_float", "resize_zero",
+                                      "unsqueeze_scalar_scale", "expand_transpose", "inference_transpose"])
+def test_cpu_failed_set_extra_state_restores_views(mutation, assign):
+    codes, scale = f8m.quantize_weight(torch.randn(64, 64) * 0.02, False)
+    dst, src = (_MutatingExtraFP8Linear(codes, s, mode=f8m.TENSOR_DYN) for s in (scale, scale * 2))
+    dst.mutation = mutation
+    before, source = _buffer_views(dst), _buffer_views(src)
+    with pytest.raises(ValueError, match="unknown orientation"):
+        dst.load_state_dict(src.state_dict(keep_vars=True), assign=assign)
+    assert _same_views(dst, before) and dst.buffers_valid()
+    assert _same_views(src, source) and src.buffers_valid()
+
+
+@pytest.mark.parametrize("assign", [False, True])
+def test_cpu_pre_hook_rejections_leave_the_layer_unchanged(assign):
+    dst, src = _cpu_layer(f8m.TENSOR_DYN), _cpu_layer(f8m.TENSOR_STATIC, seed=3)
+    held = _held(dst)
+    handle = dst.register_load_state_dict_pre_hook(_veto)
+    for strict in (True, False):
+        with pytest.raises(RuntimeError, match="checkpoint version rejected"):
+            dst.load_state_dict(src.state_dict(), strict=strict, assign=assign)
+        assert _kept(dst, held)
+    handle.remove()
+    handle = dst.register_load_state_dict_pre_hook(lambda m, s, prefix, meta, strict, missing, *a:
+                                                   missing.append(prefix + "v"))
+    with pytest.raises(RuntimeError, match="Missing key"):
+        dst.load_state_dict(_cpu_layer(f8m.TENSOR_DYN, seed=4).state_dict(), assign=assign)
+    assert _kept(dst, held)
+    handle.remove()
+
+
+def test_external_evidence_complete_is_false_for_malformed_statuses(shakedown):
+    want = b.expected_evidence_keys(shakedown)
+    report = {"test_access_log": "verified", "claims_sha256": b.external_evidence_digest(shakedown),
+              "checkpoints": dict.fromkeys(want["checkpoints"], "verified")}
+    assert b.external_evidence_complete(report, shakedown)
+    first = want["checkpoints"][0]
+    for bad in ([], {}, ["verified"], 1, None, b"verified"):
+        assert b.external_evidence_complete({**report, "checkpoints": {**report["checkpoints"], first: bad}},
+                                            shakedown) is False
+        assert b.external_evidence_complete({**report, "test_access_log": bad}, shakedown) is False
+

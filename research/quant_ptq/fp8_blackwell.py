@@ -60,7 +60,9 @@ Inputs
 
     ``load_state_dict`` reaches a layer through the ordinary ``nn.Module`` traversal (a root layer or one nested
     in a model, under its prefix). The layer keeps the key rules of ``nn.Module._load_from_state_dict``: its load
-    pre-hooks run first (a hook may migrate old keys), a buffer key matches exactly (a dotted key such as
+    pre-hooks run first (a hook may migrate old keys; a hook that adds an error to ``error_msgs`` rejects the
+    checkpoint, and so, under a strict load, does one that adds a missing or unexpected key: the layer then
+    returns before any check or change and ``load_state_dict`` raises), a buffer key matches exactly (a dotted key such as
     ``weight_bytes.x`` is unexpected unless its head is a child module), and ``<prefix>_extra_state`` is
     unexpected unless a subclass overrides ``set_extra_state`` (then it is loaded, or reported missing). The
     layer then inspects every key under its prefix before it changes anything; atomicity is layer-local (PyTorch
@@ -96,9 +98,11 @@ Inputs
        a missing one is reported, a tensor of another shape is a ``ValueError`` before any change), after the FP8
        buffers and before ``set_extra_state``. Incoming sources overlapping any destination buffer or parameter
        are staged aside before the first write. When a step after the first write raises (one of these loads or
-       ``set_extra_state``), the layer rolls back its instance attributes (``__dict__``), registries, readable
-       buffer and parameter values (including non-persistent, ``expand()``/strided, and ``torch.inference_mode()``
-       buffers), and ``Parameter.requires_grad`` flags (for both assigned and existing parameters) so the layer is
+       ``set_extra_state``), the layer rolls back its instance attributes (``__dict__``), registries, the storage
+       binding and view metadata (sizes, strides, offset, dtype, device) of every plain buffer and parameter and,
+       with ``assign=True``, of the installed incoming tensors (a ``t_()``, ``set_()`` or ``.data =`` in the setter
+       is undone on the same object and pointer), readable buffer and parameter values (including non-persistent,
+       ``expand()``/strided, ``torch.inference_mode()`` and installed incoming buffers), and ``Parameter.requires_grad`` flags (for both assigned and existing parameters) so the layer is
        unchanged (bytes and ``data_ptr``); mutable Python containers modified in place inside ``set_extra_state`` are
        outside tensor/attribute rollback.
 
@@ -449,6 +453,22 @@ def _storage_view(t: Tensor) -> tuple[Tensor, Tensor, bool] | None:
     return view, view.clone(), bool(is_inf or view.is_inference())
 
 
+def _view_meta(t: Tensor) -> tuple:
+    """``(t, alias, storage, storage bytes, offset, sizes, strides, is_inference)``: what ``FP8Linear._restore``
+    needs to rebind ``t`` (same object) to its storage and view. ``alias`` has ``t``'s storage, view, dtype, device,
+    neg and conj bits and inference-ness; it also keeps the storage alive if ``t`` is moved off it."""
+    is_inf = bool(t.is_inference())
+    st = t.untyped_storage()
+    off, size, stride = t.storage_offset(), tuple(t.size()), tuple(t.stride())
+    with torch.inference_mode(is_inf), torch.no_grad():
+        alias = torch.empty(0, dtype=t.dtype, device=t.device).set_(st, off, size, stride)
+        if t.is_neg():
+            alias = torch._neg_view(alias)
+        if t.is_conj():
+            alias = alias.conj()
+    return t, alias, st, st.nbytes(), off, size, stride, is_inf
+
+
 def _overlap(a, b) -> bool:
     """Two non-empty tensors with storage can read overlapping bytes of one device (metadata only)."""
     if not (_readable(a) and _readable(b)) or a.numel() == 0 or b.numel() == 0:
@@ -681,9 +701,18 @@ class FP8Linear(nn.Module):
                               error_msgs):
         """The ``load_state_dict`` contract of the module docstring: run the load pre-hooks, validate every key,
         then (strict) refuse an incompatible schema without any change, else plan the complete buffer set and
-        install it."""
+        install it.
+
+        A pre-hook that reports an error (``load_state_dict`` raises whenever ``error_msgs`` is non-empty, strict or
+        not) leaves the layer untouched; so does, under a strict load, a hook that reports a missing or unexpected
+        key. Entries that were already in the lists (an earlier sibling module) do not veto this layer."""
+        errors_before, missing_before, unexpected_before = list(error_msgs), list(missing_keys), list(unexpected_keys)
         for hook in self._load_state_dict_pre_hooks.values():  # as nn.Module: a hook may migrate old keys first
             hook(state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs)
+        if error_msgs and error_msgs != errors_before:  # a hook rejected the checkpoint: load_state_dict raises
+            return
+        hook_incompat = ((bool(missing_keys) and missing_keys != missing_before)
+                         or (bool(unexpected_keys) and unexpected_keys != unexpected_before))
         _mode(self.mode)
         where = f"FP8Linear ({self.mode}) at {prefix!r}"
         assign = bool(local_metadata.get("assign_to_params_buffers", False))
@@ -723,7 +752,7 @@ class FP8Linear(nn.Module):
         missing = [prefix + n for n in (*shapes, *others) if n not in incoming and n not in given] + (
             [extra] if has_extra and extra not in state_dict else [])
         unexpected = [k for k in state_dict if k.startswith(prefix) and not expected(k)]
-        if missing or unexpected:
+        if missing or unexpected or hook_incompat:
             missing_keys.extend(missing)
             unexpected_keys.extend(unexpected)
             if strict and _requested_strict():  # load_state_dict raises; nothing has changed
@@ -778,17 +807,19 @@ class FP8Linear(nn.Module):
                     self._buffers[name].copy_(value)
 
     def _snapshot(self, final: dict, sources: dict, given: dict, assign: bool, *, full_state: bool = False) -> tuple:
-        """Instance attributes, registries, readable destination/subclass storage byte spans (including non-persistent,
-        ``expand()`` / strided, and inference-mode buffers when ``full_state`` is True), and
-        ``Parameter.requires_grad``."""
+        """Instance attributes, registries, the view metadata and storage binding of every plain buffer and
+        parameter (with ``full_state`` and ``assign``: also of the incoming tensors the load installs), readable
+        destination/subclass storage byte spans (including non-persistent, ``expand()`` / strided, and inference-mode
+        buffers, and the installed incoming tensors, when ``full_state`` is True), and ``Parameter.requires_grad``."""
         buffers = dict(self._buffers)
         parameters = dict(self._parameters)
         non_persistent = set(self._non_persistent_buffers_set)
         modules = dict(self._modules)
         attrs = dict(self.__dict__)
+        installed = [t for t in (*final.values(), *given.values()) if t is not None] if full_state and assign else []
         targets = [final[n] for n in sources if final[n] is not None]
         if full_state:
-            targets.extend(t for t in (*buffers.values(), *parameters.values()) if t is not None)
+            targets.extend(t for t in (*buffers.values(), *parameters.values(), *installed) if t is not None)
         elif not assign:
             targets.extend(parameters[n] if n in parameters else buffers[n] for n in given)
         seen, values = {}, []
@@ -805,6 +836,11 @@ class FP8Linear(nn.Module):
             else:
                 seen[key] = len(values)
                 values.append((view, saved, is_inf))
+        seen_meta, meta = set(), []
+        for t in (*buffers.values(), *parameters.values(), *installed):
+            if _readable(t) and type(t) in (Tensor, nn.Parameter) and id(t) not in seen_meta:
+                seen_meta.add(id(t))
+                meta.append(_view_meta(t))
         seen_params, param_grads = set(), []
         for p in (*(v for v in given.values() if assign and isinstance(v, nn.Parameter)),
                   *(t for t in (*buffers.values(), *parameters.values())
@@ -812,10 +848,12 @@ class FP8Linear(nn.Module):
             if id(p) not in seen_params:
                 seen_params.add(id(p))
                 param_grads.append((p, p.requires_grad))
-        return (buffers, parameters, non_persistent, modules, attrs), values, param_grads
+        return (buffers, parameters, non_persistent, modules, attrs), meta, values, param_grads
 
     def _restore(self, snapshot: tuple) -> None:
-        (buffers, parameters, non_persistent, modules, attrs), values, param_grads = snapshot
+        """Undo a failed load: registries, then each tensor's storage binding and view metadata (the same object
+        and pointer, so a captured graph still reads it), then the saved bytes, then ``requires_grad``."""
+        (buffers, parameters, non_persistent, modules, attrs), meta, values, param_grads = snapshot
         self.__dict__.clear()
         self.__dict__.update(attrs)
         for registry, held in ((self._buffers, buffers), (self._parameters, parameters), (self._modules, modules)):
@@ -823,6 +861,17 @@ class FP8Linear(nn.Module):
             registry.update(held)
         self._non_persistent_buffers_set.clear()
         self._non_persistent_buffers_set.update(non_persistent)
+        for t, alias, st, nbytes, off, size, stride, is_inf in meta:
+            if st.nbytes() < nbytes:  # a shrunk storage: grow it back before rebinding and copying the bytes
+                st.resize_(nbytes)
+            ctx = torch.inference_mode if (is_inf or torch.is_inference_mode_enabled()) else torch.no_grad
+            with ctx():
+                if (t.dtype, t.device, t.is_neg(), t.is_conj()) != (alias.dtype, alias.device, alias.is_neg(),
+                                                                      alias.is_conj()):
+                    t.data = alias
+                elif (t.untyped_storage().data_ptr() != st.data_ptr() or t.storage_offset() != off
+                      or tuple(t.size()) != size or tuple(t.stride()) != stride):
+                    t.set_(st, off, size, stride)
         for view, saved, is_inf in values:
             ctx = torch.inference_mode if (is_inf or torch.is_inference_mode_enabled()) else torch.no_grad
             with ctx():

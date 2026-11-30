@@ -28,11 +28,12 @@ Data access. At startup ``Shards(verify=True)`` hashes and validates every shard
 (SHA-256, token range, document boundaries), and the driver maps train, val and test before it builds the
 ``SplitLedger``. The ledger locks test.bin from model scoring and from the mode selection until the val.bin-only
 freeze of the primary FP8 mode; the access log records that scoring unlock, not a first filesystem read. The log
-is cumulative over canonical attempts: a canonical run starts only when the log is exactly the openings of the
-superseded run (``SUPERSEDED_RECEIPTS``) and of the aborted attempt (``ABORTED_OPENINGS``: 55b784a unlocked test.bin
-scoring and printed test summaries before it was stopped), byte for byte (526 bytes, SHA-256 pinned). The append of
-its own line repeats that check under an exclusive file lock, and the result lists both as earlier openings in log
-order.
+is cumulative over canonical attempts: a canonical run starts only when the log is exactly the openings of the two
+superseded runs (``SUPERSEDED_RECEIPTS``: v1 70f438b and v2 f36cb60) and of the aborted attempt
+(``ABORTED_OPENINGS``: 55b784a unlocked test.bin scoring and printed test summaries before it was stopped), in
+chronological log order (70f438b, 55b784a, f36cb60), byte for byte (3 lines, 789 bytes, SHA-256 pinned in
+``OPENING_PREFIX_SHA256``, and the 2-line prefix through 55b784a pinned in its receipt). The append of its own line
+repeats that check under an exclusive file lock, and the result lists all three as earlier openings in log order.
 
 Schema v2 supersedes the v1 result after the GPT 6.2 Astra audit (``SUPERSEDED_RECEIPTS``): ``fp8_blackwell``
 checks GEMM operand alignment and buffer overlap, loads a state dict atomically across modes, resolves lazy neg
@@ -48,6 +49,11 @@ Astra CPU re-check) profiles each replay without its L2 flush (the flush runs be
 the L2 size in the run hash, reads argv with one grammar, pins the synthetic shards and checkpoint names of a
 shakedown and tightens the Boolean flags, the evidence IDs, the fidelity, count, environment, telemetry and
 duration checks.
+
+Schema v3 supersedes the v2 result (f36cb60, result commit 1c8ab9a) after the GPT 6.2 Astra v2 RTX 5080 audit
+(``SUPERSEDED_RECEIPTS``): a load pre-hook that reports an error (or, strict, a missing or unexpected key) now leaves
+the ``FP8Linear`` untouched, and a failing ``set_extra_state`` also rolls back the view metadata and storage binding
+of the buffers, parameters and assigned incoming tensors. The log prefix grows to the three prior openings.
 
 ``cycle6_c6_04*.json`` is reserved: only the canonical protocol, on an idle sm_120+ device, from a clean committed
 tree, in this checkout, may write it, once (atomic no-replace publication). The producer commit must not contain it.
@@ -101,7 +107,7 @@ from research.quant_ptq import rotated_qat as rq
 from research.quant_ptq import selective_nvfp4_blackwell as sel
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMA_VERSION = "cycle6_c6_04.v2"
+SCHEMA_VERSION = "cycle6_c6_04.v3"
 TASK = ("Cycle 6 C6-04: selective native Blackwell FP8 (W8A8) against BF16 as the tier of the retained layers of "
         "NVFP4 W4A4 models, on the frozen C6-03 schedules")
 DRIVER_MODULE = "research.quant_ptq.bench_c6_04_selective_fp8_hybrid"
@@ -123,7 +129,7 @@ PINNED_INPUTS = {
 }
 FROZEN_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
 # The earlier canonical results of this study and why each was superseded. ``test_opening`` is its line of the
-# test-access log: that run scored the same test.bin, so a canonical v2 result lists it as a prior opening.
+# test-access log: that run scored the same test.bin, so a canonical v3 result lists it as a prior opening.
 SUPERSEDED_RECEIPTS = (
     {"schema_version": "cycle6_c6_04.v1",
      "producer_sha": "70f438b0f270ad5c2124bf121df8fa059fa3da0d",
@@ -145,10 +151,27 @@ SUPERSEDED_RECEIPTS = (
                "erased or contradicting Part A CUPTI profile (HIGH 4), a negative relative L2, an empty calibration "
                "record and negative split reads (MEDIUM 5); the caveat said test.bin was not opened before the "
                "freeze, while Shards(verify=True) hashes it at startup. Schema v2 fixes these and repeats the run."},
+    {"schema_version": "cycle6_c6_04.v2",
+     "producer_sha": "f36cb609f914939111aaa673a45cc855ec9b71fd",
+     "result_commit": "1c8ab9a5e37ae3158effb7769e85164ddb332dd5",
+     "result_sha256": "64270f0f7da2cf1484929ecf557869caa8b49d5215127b533e447af7b2565c16",
+     "audit_commit": "b23219c9ee14466446a4f7cdfda2f008a9f11ece",
+     "audit_report": "audits/AUDIT_cycle6_c6_04_gpt62_astra.md",
+     "test_opening": {"git_sha": "f36cb609f914939111aaa673a45cc855ec9b71fd", "run_config_hash": "cf9824a7974f9375",
+                      "timestamp": "2026-11-30T00:54:29-0700",
+                      "schedules_sha256": "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216",
+                      "primary_fp8_mode": "fp8_rowwise_dyn"},
+     "reason": "Failed the independent GPT 6.2 Astra v2 RTX 5080 audit (verdict FAIL, hold retained) on the atomic "
+               "load of the reusable FP8 layer; the audit reproduced every v2 NLL, kernel count and both 13-point "
+               "frontiers. A load pre-hook that appended to error_msgs left the rejected checkpoint live: "
+               "load_state_dict raised, but the copy load had changed the weights read by a captured graph and the "
+               "assigned load had installed them for eager inference (HIGH 1). A subclass set_extra_state that "
+               "transposed weight_bytes in place and raised left the restored bytes with strides (1, 64), so the "
+               "layer failed buffers_valid (MEDIUM 2). Schema v3 fixes both and repeats the run."},
 )
-# Canonical attempts that unlocked test.bin scoring and stopped before a result, in log order after the superseded
-# runs. A canonical result lists their openings after those of ``SUPERSEDED_RECEIPTS`` (``prior_openings``); the raw
-# log prefix through the last of them and each transcript are pinned by SHA-256.
+# Canonical attempts that unlocked test.bin scoring and stopped before a result. A canonical result lists their
+# openings with those of ``SUPERSEDED_RECEIPTS`` in chronological log order (``prior_openings``); the raw log prefix
+# through each of them and each transcript are pinned by SHA-256.
 ABORTED_OPENINGS = (
     {"schema_version": "cycle6_c6_04.v2",
      "status": "aborted_after_test_scoring_began",
@@ -169,6 +192,10 @@ ABORTED_EXPOSURE = {
         "had_b16_gptq and the all_fp8 test delta NLL), with the completed 50m Part C session and the profiling "
         "after it",
 }
+# The raw test-access log a canonical v3 run finds before its own line: the openings of every superseded and aborted
+# run in chronological order (70f438b, 55b784a, f36cb60), 789 bytes.
+OPENING_PREFIX_LINES = 3
+OPENING_PREFIX_SHA256 = "591b040aecd202b662face6a941419f8af87167f4663a62c421137b9fb3547da"
 DATA_REPO_PATH = c603.DATA_REPO_PATH
 TEST_ACCESS_LOG_REPO_PATH = "artifacts/c6_04_test_access_log.jsonl"
 SHAKEDOWN_TEST_ACCESS_LOG = "<output>.work/c6_04_test_access_log.jsonl"
@@ -1724,31 +1751,42 @@ def require_canonical_host(device, git: dict, output: Path) -> None:
     c603.require_canonical_host(device, git, output)
 
 
+def _prior_runs() -> list[dict]:
+    """Every superseded and aborted run, in the chronological order of its test.bin opening (the log order)."""
+    return sorted((*SUPERSEDED_RECEIPTS, *ABORTED_OPENINGS),
+                  key=lambda r: c502._timestamp(r["test_opening"]["timestamp"], "receipt test_opening.timestamp"))
+
+
 def required_prior_openings() -> list[dict]:
-    """The test.bin openings that a canonical v2 run finds before its own, in log order: every superseded run,
-    then every aborted attempt."""
-    return [copy.deepcopy(r["test_opening"]) for r in (*SUPERSEDED_RECEIPTS, *ABORTED_OPENINGS)]
+    """The test.bin openings that a canonical v3 run finds before its own, in chronological log order: every
+    superseded run and every aborted attempt (70f438b, 55b784a, f36cb60)."""
+    return [copy.deepcopy(r["test_opening"]) for r in _prior_runs()]
 
 
 def opening_prefix_bytes() -> bytes:
-    """The raw test-access log through the last aborted attempt: one ``json.dumps`` line per opening."""
+    """The raw test-access log before a canonical run: one ``json.dumps`` line per prior opening."""
     return "".join(json.dumps(e) + "\n" for e in required_prior_openings()).encode()
 
 
+def _prefix_pins_hold(lines: list[bytes]) -> bool:
+    """The raw log ``lines`` start with every pinned prefix: the full ``OPENING_PREFIX_LINES`` /
+    ``OPENING_PREFIX_SHA256`` one and that of each aborted attempt (``access_log_prefix_lines`` / ``_sha256``)."""
+    pins = [(OPENING_PREFIX_LINES, OPENING_PREFIX_SHA256),
+            *((r["access_log_prefix_lines"], r["access_log_prefix_sha256"]) for r in ABORTED_OPENINGS)]
+    return all(len(lines) >= k and hashlib.sha256(b"".join(lines[:k])).hexdigest() == sha for k, sha in pins)
+
+
 def _require_opening_prefix(raw: bytes, log_path: Path) -> None:
-    """``raw`` is exactly the pinned log prefix (``ABORTED_OPENINGS``: its line count and SHA-256), so no line is
-    missing, altered, swapped, repeated or already appended. Raises ``RuntimeError``."""
+    """``raw`` is exactly the pinned log prefix (``OPENING_PREFIX_LINES`` lines, ``OPENING_PREFIX_SHA256``, and every
+    ``ABORTED_OPENINGS`` prefix pin), so no line is missing, altered, swapped, repeated or already appended. Raises
+    ``RuntimeError``."""
     lines = raw.splitlines(keepends=True)
-    pins_hold = all(len(lines) >= r["access_log_prefix_lines"] and hashlib.sha256(
-        b"".join(lines[:r["access_log_prefix_lines"]])).hexdigest() == r["access_log_prefix_sha256"]
-        for r in ABORTED_OPENINGS)
-    if not (raw == opening_prefix_bytes() and pins_hold
-            and len(lines) == ABORTED_OPENINGS[-1]["access_log_prefix_lines"]):
-        names = [r["producer_sha"][:7] for r in (*SUPERSEDED_RECEIPTS, *ABORTED_OPENINGS)]
+    if not (raw == opening_prefix_bytes() and _prefix_pins_hold(lines) and len(lines) == OPENING_PREFIX_LINES):
+        names = [r["producer_sha"][:7] for r in _prior_runs()]
         raise RuntimeError(
-            f"{log_path} must hold exactly the test.bin openings of the superseded and aborted runs {names} "
-            f"({ABORTED_OPENINGS[-1]['access_log_prefix_lines']} lines, SHA-256 "
-            f"{ABORTED_OPENINGS[-1]['access_log_prefix_sha256'][:12]}) and no later line before a canonical run")
+            f"{log_path} must hold exactly the test.bin openings of the superseded and aborted runs {names}, in "
+            f"chronological order ({OPENING_PREFIX_LINES} lines, SHA-256 {OPENING_PREFIX_SHA256[:12]}) and no later "
+            "line before a canonical run")
 
 
 def require_superseded_openings(log_path: Path) -> None:
@@ -1985,6 +2023,9 @@ def verify_external_evidence(payload: dict, *, log_path: Path | None = None, che
                 _require(n >= k and hashlib.sha256(b"".join(raw[:k])).hexdigest() == r["access_log_prefix_sha256"],
                          f"{log_path}: the raw {k}-line test-access log prefix differs from the receipt of the "
                          f"aborted run {r['producer_sha'][:7]}")
+            _require(n >= OPENING_PREFIX_LINES and _prefix_pins_hold(raw),
+                     f"{log_path}: the raw {OPENING_PREFIX_LINES}-line test-access log prefix differs from the pinned "
+                     f"prior openings (SHA-256 {OPENING_PREFIX_SHA256[:12]})")
         out["test_access_log"] = "verified"
     for key, u, path in resolved_units:
         if path is None or not path.is_file():
@@ -2028,12 +2069,14 @@ def external_evidence_complete(report: dict, payload: dict) -> bool:
     except (ValueError, TypeError):
         return False
     if not (isinstance(report, dict) and set(report) == set(want)
-            and report["test_access_log"] == "verified"
+            and type(report["test_access_log"]) is str and report["test_access_log"] == "verified"
             and type(report["claims_sha256"]) is str and report["claims_sha256"] == claims_sha256):
         return False
+    # Every status must be the string "verified": a malformed (list, dict) status is False, never a TypeError.
     return all(isinstance(report[k], dict) and all(type(x) is str for x in report[k])
                and sorted(report[k]) == sorted(ids) and len(ids) == len(set(ids))
-               and set(report[k].values()) <= {"verified"} for k, ids in want.items() if ids is not None)
+               and all(type(v) is str and v == "verified" for v in report[k].values())
+               for k, ids in want.items() if ids is not None)
 
 
 def work_dir(output: Path) -> Path:
@@ -2549,8 +2592,8 @@ def _validate_data(payload: dict, canonical: bool) -> None:
         seen.add(key)
     if canonical:
         _require(_strict_equal(access["prior_openings"], required_prior_openings()),
-                 "data.test_access.prior_openings must be the test.bin openings of the superseded run and of the "
-                 "aborted attempt, in log order")
+                 "data.test_access.prior_openings must be the test.bin openings of the superseded runs and of the "
+                 "aborted attempt, in chronological log order")
         _require(all(e["git_sha"] != this["git_sha"] for e in access["prior_openings"])
                  and not any(_strict_equal(e, c) for e in access["prior_openings"] for c in access["c6_03_openings"]),
                  "data.test_access.this_opening must be a new producer, and the C6-03 openings stay separate")
