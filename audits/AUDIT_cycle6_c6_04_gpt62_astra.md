@@ -1,3 +1,14 @@
+## Post-Remediation v3 Final Signoff
+
+**PASS — HOLD LIFTED** · 2026-11-30 · `d6567082aa12519a5400eb3f4878ae13185043f2` · GeForce RTX 5080 (sm_120) · PyTorch 2.14.1+cu130
+
+- **Blocker 1 closed.** On CPU and CUDA, a dense copy into sparse COO (`zeros(3).to_sparse()`), sparse CSR, meta, or custom Tensor-subclass buffers raised under both strict settings. All 16 rejections preserved the FP8 buffers, earlier marker, auxiliary buffer and caller tensors. Their identities, storage pointers where present, values and version counters held. Each pre-captured CUDA graph and eager call still returned +1 across the full 17 × 64 output. All 16 `assign=True` controls loaded cleanly and produced −1. CPU outputs used FP8 emulation.
+- **Blocker 2 closed.** After a first `assign=True` load left assignment metadata in the source dictionary, all 16 subsequent copy loads kept every destination buffer pointer. Tests covered explicit and default `assign=False`, plain and nested sequential modules, both strict settings, and both devices. CUDA eager inference and pre-captured replay changed from +1 to −1 in every case. Direct `_load_from_state_dict` calls honored the assignment flag in local metadata on both devices.
+- **Producer integrity.** Of 24 modules compared with `8dfb276`, 22 matched byte for byte. Independent AST comparison found changes only in loader and provenance code, apart from docstrings. `_matches_current_summary_code(PRESERVED_V3_PRODUCER_SHA)` passed and rejected eight separate mutations covering quantization, GEMM, forward, calibration, census, scoring, timing and summary.
+- **Release evidence.** The validator returned `valid (canonical)`. The result matched its published bytes and SHA-256 `681f3fdb9e495247d350f4fb66284f97f3c031a2aa1512ed7614e6b4e27a32e6`. The read-only ledger remained 4 lines and 1,052 bytes with SHA-256 `04fb3ba2f56d8cb960784e69caaf945cd1daa6b605af2a31ef99819b28c373e5`. The separate run transcript matched the full digest in the prior audit, `663df712efc7ad651f18119bc18940326e9506a128225fbf895ec40e5c319cb8`. The supplied shorthand omitted two hex digits.
+
+**Full live suite** · 729 passed, 0 failed, 0 skipped, 6 warnings in 289.29 seconds. The RTX 5080 returned to 0% utilization with only the pre-existing desktop processes present.
+
 ## Post-Remediation v3 Live RTX 5080 Final Audit
 
 **FAIL — HOLD RETAINED** · 2026-11-30 · RTX 5080 (sm_120), PyTorch 2.14.1+cu130 · snapshot `1f9fe5fb62c6b97976797b1e8841f098332d643e`
