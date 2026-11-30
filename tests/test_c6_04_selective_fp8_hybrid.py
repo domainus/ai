@@ -4451,3 +4451,118 @@ def test_a_non_leaf_view_is_staged_bit_exact(bits, device):
     assert alias.untyped_storage().data_ptr() == cache.untyped_storage().data_ptr() and alias.data_ptr() == cache.data_ptr()
     for t in (cache, alias):
         assert t.detach().view(torch.int32).item() & 0xFFFFFFFF == bits
+
+
+# ======================================================================================
+# v3 commit 1g: every staged install/real decision is final before any attribute resolves (caller attribute chains
+# at any depth); a cross-dtype rebound view slices only its own aligned byte span (any storage size)
+# ======================================================================================
+def _links(t, depth: int) -> list:
+    """``[t, t.child]`` (depth 1), or ``[t, t.a, t.a.b, ...]``: every link of a chain ``depth`` attributes long."""
+    out = [t]
+    for name in ("child",) if depth == 1 else ("a", "b", "c")[:depth]:
+        out.append(getattr(out[-1], name))
+    return out
+
+
+def _chain(t, depth: int):
+    return _links(t, depth)[-1]
+
+
+def _wire_chain(caller, depth: int) -> None:
+    """``caller.child = caller.view(-1)`` (depth 1), or ``caller.a.b... = caller.view(-1)`` one per level."""
+    node = caller
+    for name in ("child",) if depth == 1 else ("a", "b", "c")[:depth]:
+        setattr(node, name, caller.view(-1))
+        node = getattr(node, name)
+
+
+STAGED_ACTIONS.update({
+    "chain1_alias": lambda m: setattr(_chain(m.weight_scale, 1), "alias", m.weight_scale.view(-1)),
+    "chain2_alias": lambda m: setattr(_chain(m.weight_scale, 2), "alias", m.weight_scale.view(-1)),
+    "chain3_alias": lambda m: setattr(_chain(m.weight_scale, 3), "alias", m.weight_scale.view(-1)),
+    "chain1_zero": lambda m: _chain(m.weight_scale, 1).zero_(),
+})
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("action,depth", [("chain1_alias", 1), ("chain2_alias", 2), ("chain3_alias", 3),
+                                          ("chain1_zero", 1)])
+def test_a_setter_edit_down_a_caller_attribute_chain_stays_on_the_installed_copies(action, depth, device):
+    """Astra 1f finding 1: ``caller = sd["weight_scale"]`` carries ``caller.child = caller.view(-1)`` (or a chain
+    ``caller.a.b...`` of such views) and ``assign=True``; the setter hangs ``self.weight_scale.view(-1)`` on the last
+    link (or zeroes ``child``). Every link the edit reaches is installed as its staged copy on one isolated storage
+    with ``weight_scale``: a write through the new view (or the zero) reaches ``dst.weight_scale``, while the caller
+    keeps ``1/448`` and no link of the caller's chain gains an attribute."""
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
+    dst.fail = False
+    sd = src.state_dict()
+    caller = sd["weight_scale"]
+    _wire_chain(caller, depth)
+    links = _links(caller, depth)
+    attrs = [dict(t.__dict__) for t in links]
+    value = torch.tensor(1 / 448).item()
+    dst.load_state_dict(sd, assign=True)
+    ws = dst.weight_scale
+    assert ws is not caller and ws.untyped_storage().data_ptr() != caller.untyped_storage().data_ptr()
+    last = _chain(ws, depth)
+    if action != "chain1_zero":
+        last.alias.zero_()
+    assert ws.item() == 0.0  # the zero (or a write through the setter's view) reached ``dst.weight_scale``
+    assert caller.item() == value and all(t.item() == value for t in links)
+    assert [dict(t.__dict__) for t in links] == attrs and not hasattr(_chain(caller, depth), "alias")
+    assert all(t.untyped_storage().data_ptr() == ws.untyped_storage().data_ptr() for t in _links(ws, depth))
+    assert dst.buffers_valid()
+
+
+def _cache3(m):
+    m.register_buffer("cache", torch.ones(3, device=m.p.device))
+
+
+def _cache5(m):
+    m.register_buffer("cache", torch.ones(5, device=m.p.device))
+
+
+def _odd_storage_scale(m):
+    """``weight_scale`` reads the first 4 bytes of a 5-byte storage."""
+    ws = m.weight_scale
+    raw = torch.zeros(5, dtype=torch.uint8, device=ws.device)
+    raw[:4] = ws.detach().reshape(1).view(torch.uint8)
+    m._buffers["weight_scale"] = torch.empty(0, device=ws.device).set_(raw.untyped_storage(), 0, (), ())
+
+
+CROSS_DTYPE_VIEWS = {  # action -> (setup, the live tensor its view reads, the same view made natively from it)
+    "cache3_int64": (_cache3, "cache", lambda t: t[:2].view(torch.int64)),
+    "cache5_offset_int64": (_cache5, "cache", lambda t: t[2:4].view(torch.int64)),
+    "odd_ws_int32": (_odd_storage_scale, "weight_scale", lambda t: t.view(torch.int32)),
+    "odd_ws_uint8": (_odd_storage_scale, "weight_scale", lambda t: t.view(-1).view(torch.uint8)[1:3]),
+}
+STAGED_ACTIONS.update({a: (lambda native, owner: lambda m: setattr(m, "alias", native(getattr(m, owner))))(n, o)
+                       for a, (_, o, n) in CROSS_DTYPE_VIEWS.items()})
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("action", sorted(CROSS_DTYPE_VIEWS))
+def test_a_cross_dtype_setter_view_shares_the_live_version_counter_in_any_storage(action, device):
+    """Astra 1f finding 2: a cross-dtype view the setter stores, in a storage whose size is no multiple of the view's
+    element size (``ones(3)[:2].view(torch.int64)``, the offset ``ones(5)[2:4].view(torch.int64)``, the 4-byte
+    ``weight_scale`` of a 5-byte storage viewed as ``int32`` or as a ``uint8`` slice), becomes a real view of the live
+    tensor: zeroing it advances the live ``_version`` and a backward that saved the live tensor raises PyTorch's
+    in-place modification error exactly as through the native view."""
+    setup, owner, native_view = CROSS_DTYPE_VIEWS[action]
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
+    dst.fail = False
+    setup(dst)
+    setup(src)  # a persistent ``cache`` on both sides
+    live = getattr(dst, owner)
+    nbytes = live.untyped_storage().nbytes()
+    dst.load_state_dict(src.state_dict())
+    assert getattr(dst, owner) is live and live.untyped_storage().nbytes() == nbytes
+    alias = dst.alias
+    expected = native_view(live)
+    assert alias.untyped_storage().data_ptr() == live.untyped_storage().data_ptr()
+    assert (alias.dtype, alias.shape, alias.stride(), alias.data_ptr()) == (
+        expected.dtype, expected.shape, expected.stride(), expected.data_ptr())
+    advanced, message = _inplace_backward_error(live, alias)
+    assert advanced and torch.equal(alias, torch.zeros_like(alias))
+    assert (advanced, message) == _inplace_backward_error(live, native_view(live))
