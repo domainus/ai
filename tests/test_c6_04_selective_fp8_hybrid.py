@@ -4295,3 +4295,159 @@ def test_a_returning_setter_view_of_a_repaired_buffer_shares_it(device):
     assert ws.item() == 0.0
     if device == "cuda":
         assert dst(torch.ones(17, 64, device="cuda"))[0, 0].item() == 0.0
+
+
+# ======================================================================================
+# v3 commit 1f: caller attribute edits decided first; rebound views share the version counter; FP8 self-loads in
+# the fixed point; bit-exact non-leaf view staging
+# ======================================================================================
+STAGED_ACTIONS.update({
+    "ws_attr_alias": lambda m: setattr(m.weight_scale, "alias", m.weight_scale.view(-1)),
+    "alias_then_tag": lambda m: (_weight_scale_view(m), setattr(m.weight_scale, "tag", 1)),
+    "rebind_p_detached_view": lambda m: setattr(m, "alias", m.p.detach().view(-1)),
+    "rebind_ws_int32": lambda m: setattr(m, "alias", m.weight_scale.view(torch.int32)),
+})
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("action", ["ws_attr_alias", "alias_then_tag"])
+def test_a_setter_view_on_an_assigned_caller_tensor_stays_on_the_installed_copy(action, device):
+    """Astra 1e finding 1: under ``assign=True`` the setter hangs a view on ``weight_scale``
+    (``self.weight_scale.alias = self.weight_scale.view(-1)``, or ``self.alias = ...`` plus a ``tag``), so the
+    caller's tensor cannot be installed. The view shares the installed staged copy: zeroing it zeroes
+    ``dst.weight_scale`` and the caller's ``sd["weight_scale"]`` keeps ``1/448`` and its attributes."""
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
+    dst.fail = False
+    sd = src.state_dict()
+    caller = sd["weight_scale"]
+    assert caller.item() == torch.tensor(1 / 448).item()
+    dst.load_state_dict(sd, assign=True)
+    ws = dst.weight_scale
+    alias = ws.alias if action == "ws_attr_alias" else dst.alias
+    assert ws is not caller and ws.untyped_storage().data_ptr() != caller.untyped_storage().data_ptr()
+    assert alias.untyped_storage().data_ptr() == ws.untyped_storage().data_ptr() and alias.data_ptr() == ws.data_ptr()
+    assert "alias" not in caller.__dict__ and "tag" not in caller.__dict__
+    if action == "alias_then_tag":
+        assert ws.tag == 1
+    alias.zero_()
+    assert ws.item() == 0.0 and caller.item() == torch.tensor(1 / 448).item()
+
+
+REBIND_VERSIONED = {  # action -> (the live tensor its view reads, the same view made natively from it)
+    "rebind_alias_attr": ("weight_scale", lambda t: t.view(-1)),
+    "rebind_p_detached_view": ("p", lambda t: t.detach().view(-1)),
+    "rebind_vbuf_slice": ("vbuf", lambda t: t[1:]),
+    "rebind_ws_int32": ("weight_scale", lambda t: t.view(torch.int32)),
+}
+
+
+def _inplace_backward_error(live, view) -> tuple[bool, str]:
+    """Save ``live`` for backward, zero ``view`` in place, run the backward: (``live._version`` advanced, the
+    error with version numbers masked)."""
+    x = torch.ones(live.shape, device=live.device, requires_grad=True)
+    loss = (x * live).sum()
+    version = live._version
+    view.zero_()
+    with pytest.raises(RuntimeError, match="modified by an inplace operation") as raised:
+        loss.backward()
+    message = re.sub(r"version \d+", "version N", str(raised.value))
+    del raised
+    return live._version > version, message
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("action", sorted(REBIND_VERSIONED))
+def test_a_returning_setter_view_shares_the_live_version_counter(action, device):
+    """Astra 1e finding 2: a view the setter stores (``self.alias = self.weight_scale.view(-1)``, a detached view of
+    a ``Parameter``, the offset slice ``vbuf[1:]``, the cross-dtype ``view(torch.int32)``) becomes a real view of the
+    live tensor: an in-place write through it advances the live ``_version``, so a backward that saved the live
+    tensor raises PyTorch's in-place modification error exactly as through a native view."""
+    owner, native_view = REBIND_VERSIONED[action]
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
+    dst.fail = False
+    live = getattr(dst, owner)
+    dst.load_state_dict(src.state_dict())
+    assert getattr(dst, owner) is live
+    alias = dst.alias
+    assert alias.untyped_storage().data_ptr() == live.untyped_storage().data_ptr()
+    advanced, message = _inplace_backward_error(live, alias)
+    assert advanced and torch.equal(alias, torch.zeros_like(alias))
+    assert (advanced, message) == _inplace_backward_error(live, native_view(live))
+
+
+class _CacheExpandFP8Linear(f8m.FP8Linear):
+    """A persistent buffer ``cache = weight_scale.expand(3)`` on the FP8 scale's own storage."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.register_buffer("cache", self.weight_scale.expand(3))
+
+
+class _CacheExpandSetterFP8Linear(_CacheExpandFP8Linear):
+    def get_extra_state(self):
+        return "tag"
+
+    def set_extra_state(self, state):
+        self.tag = state
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("setter", [False, True])
+def test_a_self_load_of_a_buffer_on_the_fp8_scale_matches_native(setter, device):
+    """Astra 1e finding 3: ``m.load_state_dict(m.state_dict())`` with ``cache = weight_scale.expand(3)`` succeeds as
+    natively (the self-copy of ``weight_scale`` writes nothing, so ``cache`` self-loads too), keeping the shared
+    storage and the 0 stride; loading another ``weight_scale`` alongside the self-loaded ``cache`` raises before any
+    FP8 buffer changes."""
+    cls = _CacheExpandSetterFP8Linear if setter else _CacheExpandFP8Linear
+    w = torch.eye(64, device=device)
+    m, src = cls.from_weight(w, f8m.TENSOR_DYN), cls.from_weight(2 * w, f8m.TENSOR_DYN)
+    native = nn.Module()
+    native.register_buffer("weight_scale", m.weight_scale.clone())
+    native.register_buffer("cache", native.weight_scale.expand(3))
+    versions = native.weight_scale._version, m.weight_scale._version
+    native.load_state_dict(native.state_dict())
+    ws, cache, value = m.weight_scale, m.cache, m.weight_scale.item()
+    m.load_state_dict(m.state_dict())
+    assert m.weight_scale is ws and m.cache is cache and cache.stride() == (0,) and cache.data_ptr() == ws.data_ptr()
+    assert cache.tolist() == [value] * 3 and m.buffers_valid()
+    assert native.weight_scale._version - versions[0] == ws._version - versions[1]
+    held = _all_held(m)
+    with pytest.raises(RuntimeError, match="single memory location"):
+        m.load_state_dict({**src.state_dict(), "cache": m.state_dict()["cache"]})
+    assert _all_kept(m, held) and m.buffers_valid() and m.cache is cache and cache.stride() == (0,)
+
+
+def _float_bits(bits: int, device) -> torch.Tensor:
+    return torch.tensor([bits - (1 << 32) if bits >= 1 << 31 else bits], dtype=torch.int32, device=device).view(
+        torch.float32)
+
+
+class _BitCacheFP8Linear(f8m.FP8Linear):
+    """A non-leaf view attribute ``cache = leaf.view(1)`` holding exact float bits; the setter stores
+    ``self.alias = self.cache.view(-1)``."""
+
+    def __init__(self, *args, bits=0x80000000, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.cache = _float_bits(bits, self.weight_bytes.device).requires_grad_(True).view(1)
+
+    def get_extra_state(self):
+        return "tag"
+
+    def set_extra_state(self, state):
+        self.alias = self.cache.view(-1)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("bits", [0x80000000, 0x7F800001, 0xFFC00123], ids=["neg_zero", "snan", "nan_payload"])
+def test_a_non_leaf_view_is_staged_bit_exact(bits, device):
+    """Astra 1e finding 4: a non-leaf view ``cache`` holding ``-0.0`` (or a NaN payload) is staged bit for bit, so the
+    setter's ``self.alias = self.cache.view(-1)`` rebinds to the committed ``cache``: both keep the exact bits and
+    share its storage."""
+    m = _BitCacheFP8Linear.from_weight(torch.eye(64, device=device), f8m.TENSOR_DYN, bits=bits)
+    cache = m.cache
+    m.load_state_dict(m.state_dict())
+    alias = m.alias
+    assert m.cache is cache and not cache.is_leaf and not alias.is_leaf
+    assert alias.untyped_storage().data_ptr() == cache.untyped_storage().data_ptr() and alias.data_ptr() == cache.data_ptr()
+    for t in (cache, alias):
+        assert t.detach().view(torch.int32).item() & 0xFFFFFFFF == bits
