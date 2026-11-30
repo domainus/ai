@@ -62,9 +62,11 @@ Inputs
     in a model, under its prefix). The layer keeps the key rules of ``nn.Module._load_from_state_dict``: its load
     pre-hooks run first (a hook may migrate old keys; a hook that adds an error to ``error_msgs`` rejects the
     checkpoint, and so, under a strict load, does one that adds a missing or unexpected key: the layer then
-    returns before any check or change and ``load_state_dict`` raises), a buffer key matches exactly (a dotted key such as
-    ``weight_bytes.x`` is unexpected unless its head is a child module), and ``<prefix>_extra_state`` is
-    unexpected unless a subclass overrides ``set_extra_state`` (then it is loaded, or reported missing). The
+    returns before any check or change and ``load_state_dict`` raises; an added entry is a new one or a duplicate,
+    while a hook that removes or reorders entries already in the lists, such as a sibling module's, does not veto
+    and the layer loads), a buffer key matches exactly (a dotted key such as ``weight_bytes.x`` is unexpected
+    unless its head is a child module), and ``<prefix>_extra_state`` is unexpected unless a subclass overrides
+    ``set_extra_state`` (then it is loaded, or reported missing). The
     layer then inspects every key under its prefix before it changes anything; atomicity is layer-local (PyTorch
     itself loads module by module, so another module of a model may change before a strict load raises):
 
@@ -98,13 +100,21 @@ Inputs
        a missing one is reported, a tensor of another shape is a ``ValueError`` before any change), after the FP8
        buffers and before ``set_extra_state``. Incoming sources overlapping any destination buffer or parameter
        are staged aside before the first write. When a step after the first write raises (one of these loads or
-       ``set_extra_state``), the layer rolls back its instance attributes (``__dict__``), registries, the storage
-       binding and view metadata (sizes, strides, offset, dtype, device) of every plain buffer and parameter and,
-       with ``assign=True``, of the installed incoming tensors (a ``t_()``, ``set_()`` or ``.data =`` in the setter
-       is undone on the same object and pointer), readable buffer and parameter values (including non-persistent,
-       ``expand()``/strided, ``torch.inference_mode()`` and installed incoming buffers), and ``Parameter.requires_grad`` flags (for both assigned and existing parameters) so the layer is
-       unchanged (bytes and ``data_ptr``); mutable Python containers modified in place inside ``set_extra_state`` are
-       outside tensor/attribute rollback.
+       ``set_extra_state``), the layer rolls back and the original exception propagates (the rollback never
+       replaces it; a rollback step that fails is added to it as a note). It restores the instance attributes
+       (``__dict__``) and registries, and, on the same tensor objects, every plain buffer and parameter and, with ``assign=True``, every installed incoming tensor (the
+       caller's own tensors with ``state_dict(keep_vars=True)``): the storage binding and storage byte size, the
+       view metadata (sizes, strides, offset, dtype, device, neg and conj bits), inference-ness, leaf status,
+       ``.grad`` and ``requires_grad`` (``torch.utils.swap_tensors`` with a saved alias, so a ``t_()``, ``set_()``,
+       ``.data =``, ``requires_grad_()``, a grad-recording ``copy_`` or an inference-mode ``.data =`` in the setter
+       is undone), and the readable values (including non-persistent, ``expand()``/strided and inference-mode
+       buffers). Every in-place change of values, view, dtype, device or metadata is undone at the original
+       ``data_ptr``, so the layer is unchanged (bytes and ``data_ptr``) and a captured CUDA graph still replays
+       it. One exception: when the setter reallocates a storage in place (``Tensor.resize_()`` past its capacity,
+       ``untyped_storage().resize_()``), the rollback restores the storage's byte size, the values, shape,
+       strides and ``buffers_valid()`` on the same tensor object, but the allocator may give it a new
+       ``data_ptr``, so a CUDA graph captured before such a failure must be captured again. Mutable Python
+       containers modified in place inside ``set_extra_state`` are outside tensor/attribute rollback.
 
 Every launch runs on the current stream without a host synchronization or a device-to-host copy, so the
 module is CUDA-graph capturable. Warm up each shape eagerly once before capture (the first call compiles the
@@ -449,24 +459,51 @@ def _storage_view(t: Tensor) -> tuple[Tensor, Tensor, bool] | None:
     es = base.element_size()
     start = base.storage_offset() * es + low * es
     nbytes = (high - low + 1) * es
-    view = torch.empty(0, dtype=torch.uint8, device=base.device).set_(st, start, (nbytes,), (1,))
-    return view, view.clone(), bool(is_inf or view.is_inference())
+    with torch.inference_mode(is_inf), torch.no_grad():  # the view is an inference tensor exactly when ``t`` is
+        view = torch.empty(0, dtype=torch.uint8, device=base.device).set_(st, start, (nbytes,), (1,))
+        return view, view.clone(), is_inf
 
 
 def _view_meta(t: Tensor) -> tuple:
-    """``(t, alias, storage, storage bytes, offset, sizes, strides, is_inference)``: what ``FP8Linear._restore``
-    needs to rebind ``t`` (same object) to its storage and view. ``alias`` has ``t``'s storage, view, dtype, device,
-    neg and conj bits and inference-ness; it also keeps the storage alive if ``t`` is moved off it."""
+    """``(t, alias, storage, storage bytes, offset, sizes, strides, is_inference, is_leaf, requires_grad)``: what
+    ``FP8Linear._restore`` needs to put ``t`` (same object) back. ``alias`` is a fresh tensor of ``t``'s class with its
+    storage, view, dtype, device, neg and conj bits, inference-ness, ``requires_grad``, ``.grad`` and instance
+    attributes: ``torch.utils.swap_tensors(t, alias)`` restores all of them at once on ``t``. It also keeps the
+    storage alive if ``t`` is moved off it."""
     is_inf = bool(t.is_inference())
     st = t.untyped_storage()
     off, size, stride = t.storage_offset(), tuple(t.size()), tuple(t.stride())
+    was_leaf = bool(t.is_leaf)
+    had_grad = bool(t.requires_grad)
+    saved_grad = t.grad if was_leaf else None
     with torch.inference_mode(is_inf), torch.no_grad():
         alias = torch.empty(0, dtype=t.dtype, device=t.device).set_(st, off, size, stride)
         if t.is_neg():
             alias = torch._neg_view(alias)
         if t.is_conj():
             alias = alias.conj()
-    return t, alias, st, st.nbytes(), off, size, stride, is_inf
+        if isinstance(t, nn.Parameter):
+            alias = nn.Parameter(alias, requires_grad=had_grad)
+        elif had_grad:
+            alias.requires_grad_(True)
+        if saved_grad is not None:
+            alias.grad = saved_grad
+    alias.__dict__.update(t.__dict__)  # a swap moves the instance attributes too: keep ``t``'s own
+    return t, alias, st, st.nbytes(), off, size, stride, is_inf, was_leaf, had_grad
+
+
+def _added_entry(before: list, after: list) -> bool:
+    """Whether ``after`` holds an entry not accounted for in ``before`` (multiset surplus: a new or a duplicate entry
+    is ``True``; removing or reordering entries that were already there is ``False``). Tensors match by identity."""
+    remaining = list(before)
+    for item in after:
+        for i, prev in enumerate(remaining):
+            if prev is item or (not isinstance(prev, Tensor) and not isinstance(item, Tensor) and prev == item):
+                remaining.pop(i)
+                break
+        else:
+            return True
+    return False
 
 
 def _overlap(a, b) -> bool:
@@ -703,16 +740,16 @@ class FP8Linear(nn.Module):
         then (strict) refuse an incompatible schema without any change, else plan the complete buffer set and
         install it.
 
-        A pre-hook that reports an error (``load_state_dict`` raises whenever ``error_msgs`` is non-empty, strict or
-        not) leaves the layer untouched; so does, under a strict load, a hook that reports a missing or unexpected
-        key. Entries that were already in the lists (an earlier sibling module) do not veto this layer."""
+        A pre-hook that adds an error (``load_state_dict`` raises whenever ``error_msgs`` is non-empty, strict or
+        not) leaves the layer untouched; so does, under a strict load, a hook that adds a missing or unexpected key.
+        Only added entries count (a new one or a duplicate): a hook that removes or reorders entries that were
+        already in the lists (an earlier sibling module's) does not veto this layer."""
         errors_before, missing_before, unexpected_before = list(error_msgs), list(missing_keys), list(unexpected_keys)
         for hook in self._load_state_dict_pre_hooks.values():  # as nn.Module: a hook may migrate old keys first
             hook(state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs)
-        if error_msgs and error_msgs != errors_before:  # a hook rejected the checkpoint: load_state_dict raises
+        if _added_entry(errors_before, error_msgs):  # a hook reported a new error: load_state_dict raises
             return
-        hook_incompat = ((bool(missing_keys) and missing_keys != missing_before)
-                         or (bool(unexpected_keys) and unexpected_keys != unexpected_before))
+        hook_incompat = _added_entry(missing_before, missing_keys) or _added_entry(unexpected_before, unexpected_keys)
         _mode(self.mode)
         where = f"FP8Linear ({self.mode}) at {prefix!r}"
         assign = bool(local_metadata.get("assign_to_params_buffers", False))
@@ -772,9 +809,12 @@ class FP8Linear(nn.Module):
             self._load_other_state(given, assign)
             if full_state:
                 self.set_extra_state(state_dict[extra])
-        except BaseException:
+        except BaseException as error:
             if rollback is not None:
-                self._restore(rollback)
+                try:
+                    self._restore(rollback)
+                except Exception as undo:  # never replace the caller's error with a rollback error
+                    error.add_note(f"{where}: the rollback after this error was incomplete: {undo!r}")
             raise
 
     def _other_state(self) -> dict:
@@ -807,16 +847,19 @@ class FP8Linear(nn.Module):
                     self._buffers[name].copy_(value)
 
     def _snapshot(self, final: dict, sources: dict, given: dict, assign: bool, *, full_state: bool = False) -> tuple:
-        """Instance attributes, registries, the view metadata and storage binding of every plain buffer and
-        parameter (with ``full_state`` and ``assign``: also of the incoming tensors the load installs), readable
-        destination/subclass storage byte spans (including non-persistent, ``expand()`` / strided, and inference-mode
-        buffers, and the installed incoming tensors, when ``full_state`` is True), and ``Parameter.requires_grad``."""
+        """Instance attributes, registries, the full tensor state (``_view_meta``: storage binding and size, view
+        metadata, inference-ness, leaf status, ``requires_grad``, ``.grad``) of every plain buffer and parameter and,
+        with ``assign``, of the incoming tensors the load installs, readable destination/subclass storage byte spans
+        (with ``full_state``: every buffer and parameter, including non-persistent, ``expand()`` / strided and
+        inference-mode ones, and the installed incoming tensors), and ``requires_grad`` of the remaining leaves
+        (``Tensor`` subclasses, which ``_view_meta`` does not cover)."""
         buffers = dict(self._buffers)
         parameters = dict(self._parameters)
         non_persistent = set(self._non_persistent_buffers_set)
         modules = dict(self._modules)
         attrs = dict(self.__dict__)
-        installed = [t for t in (*final.values(), *given.values()) if t is not None] if full_state and assign else []
+        installed = ([t for t in (*final.values(), *given.values()) if t is not None]
+                     if assign and (full_state or given) else [])
         targets = [final[n] for n in sources if final[n] is not None]
         if full_state:
             targets.extend(t for t in (*buffers.values(), *parameters.values(), *installed) if t is not None)
@@ -841,7 +884,7 @@ class FP8Linear(nn.Module):
             if _readable(t) and type(t) in (Tensor, nn.Parameter) and id(t) not in seen_meta:
                 seen_meta.add(id(t))
                 meta.append(_view_meta(t))
-        seen_params, param_grads = set(), []
+        seen_params, param_grads = set(seen_meta), []
         for p in (*(v for v in given.values() if assign and isinstance(v, nn.Parameter)),
                   *(t for t in (*buffers.values(), *parameters.values())
                     if full_state and isinstance(t, Tensor) and t.is_leaf)):
@@ -851,8 +894,9 @@ class FP8Linear(nn.Module):
         return (buffers, parameters, non_persistent, modules, attrs), meta, values, param_grads
 
     def _restore(self, snapshot: tuple) -> None:
-        """Undo a failed load: registries, then each tensor's storage binding and view metadata (the same object
-        and pointer, so a captured graph still reads it), then the saved bytes, then ``requires_grad``."""
+        """Undo a failed load: registries, then each tensor's storage size and full state (``_restore_tensor``),
+        then the saved bytes, then ``requires_grad`` of the remaining leaves. A tensor that cannot be restored does
+        not stop the others; it is raised at the end, and the caller adds it to the original error as a note."""
         (buffers, parameters, non_persistent, modules, attrs), meta, values, param_grads = snapshot
         self.__dict__.clear()
         self.__dict__.update(attrs)
@@ -861,29 +905,61 @@ class FP8Linear(nn.Module):
             registry.update(held)
         self._non_persistent_buffers_set.clear()
         self._non_persistent_buffers_set.update(non_persistent)
-        for t, alias, st, nbytes, off, size, stride, is_inf in meta:
-            if st.nbytes() < nbytes:  # a shrunk storage: grow it back before rebinding and copying the bytes
-                st.resize_(nbytes)
-            ctx = torch.inference_mode if (is_inf or torch.is_inference_mode_enabled()) else torch.no_grad
-            with ctx():
-                if (t.dtype, t.device, t.is_neg(), t.is_conj()) != (alias.dtype, alias.device, alias.is_neg(),
-                                                                      alias.is_conj()):
-                    t.data = alias
-                elif (t.untyped_storage().data_ptr() != st.data_ptr() or t.storage_offset() != off
-                      or tuple(t.size()) != size or tuple(t.stride()) != stride):
-                    t.set_(st, off, size, stride)
+        failed = []
+        for t, alias, st, nbytes, off, size, stride, is_inf, was_leaf, had_grad in meta:
+            try:
+                self._restore_tensor(t, alias, st, nbytes, off, size, stride, is_inf, was_leaf, had_grad)
+            except Exception as error:  # restore the other tensors, then report this one
+                failed.append(error)
         for view, saved, is_inf in values:
-            ctx = torch.inference_mode if (is_inf or torch.is_inference_mode_enabled()) else torch.no_grad
-            with ctx():
+            with torch.inference_mode(is_inf), torch.no_grad():
                 if not torch.equal(view, saved):
                     view.copy_(saved)
         for p, req in param_grads:
             if p.requires_grad != req:
-                if p.is_inference():
-                    with torch.inference_mode():
-                        p.requires_grad_(req)
-                else:
+                with torch.inference_mode(p.is_inference()):
                     p.requires_grad_(req)
+        if failed:
+            raise RuntimeError(f"could not restore {len(failed)} tensor(s): {failed!r}")
+
+    @staticmethod
+    def _restore_tensor(t, alias, st, nbytes, off, size, stride, is_inf, was_leaf, had_grad) -> None:
+        """Put one ``_view_meta`` tensor back. A changed leaf takes the saved alias's ``TensorImpl``
+        (``torch.utils.swap_tensors``: one atomic step, the same object and the pointer of the saved view). A
+        non-leaf, or a leaf whose ``TensorImpl`` has another owner (a live view of it, a weakref), is put back step by
+        step in place: detached, rebound (``.data =`` also restores dtype, device and inference-ness; ``set_`` the
+        view), then ``requires_grad`` and ``.grad``."""
+        if st.nbytes() != nbytes:  # a shrunk (``resize_(0)``) or grown (``resize_(8192)``) storage: its old size
+            with torch.inference_mode(is_inf), torch.no_grad():
+                st.resize_(nbytes)
+        with torch.inference_mode(False), torch.no_grad():
+            bound = _readable(t) and ((t.dtype, t.device, t.is_neg(), t.is_conj())
+                                      == (alias.dtype, alias.device, alias.is_neg(), alias.is_conj()))
+            view_ok = bound and (t.untyped_storage().data_ptr() == st.data_ptr() and t.storage_offset() == off
+                                 and tuple(t.size()) == size and tuple(t.stride()) == stride)
+            if view_ok and t.is_inference() == is_inf and (not was_leaf or (
+                    t.is_leaf and t.requires_grad == had_grad and t.grad is alias.grad)):
+                return
+            if was_leaf:
+                try:
+                    torch.utils.swap_tensors(t, alias)
+                    return
+                except Exception:  # another owner holds t's TensorImpl, or an inference leaf: put it back in place
+                    pass
+            if was_leaf and t.requires_grad and not (had_grad and t.is_leaf):
+                with torch.inference_mode(t.is_inference()):  # no requires_grad (``.data =`` of an integer dtype)
+                    t.requires_grad_(False) if t.is_leaf else t.detach_()  # a non-leaf becomes a leaf again
+            if not bound or t.is_inference() != is_inf:
+                t.data = alias
+            elif not view_ok:
+                with torch.inference_mode(t.is_inference()):
+                    t.set_(st, off, size, stride)
+            if was_leaf:
+                if t.requires_grad != had_grad:
+                    with torch.inference_mode(t.is_inference()):
+                        t.requires_grad_(had_grad)
+                if t.grad is not alias.grad:
+                    t.grad = alias.grad
 
     def quantize_input(self, x2: Tensor) -> tuple[Tensor, Tensor]:
         return quantize_activation(x2, self.mode, self.input_scale)

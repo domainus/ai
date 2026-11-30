@@ -3341,3 +3341,259 @@ def test_external_evidence_complete_is_false_for_malformed_statuses(shakedown):
                                             shakedown) is False
         assert b.external_evidence_complete({**report, "test_access_log": bad}, shakedown) is False
 
+
+
+# ======================================================================================
+# v3 commit 1b: the GPT 6.2 Astra live-GPU pre-regeneration signoff (pre-hook multiset veto, swap_tensors rollback)
+# ======================================================================================
+def _strict_post_hook_clears(model):
+    """A parent post-hook that accepts the remaining missing and unexpected keys (a strict load then succeeds)."""
+    def accept(module, keys):
+        keys.missing_keys.clear()
+        keys.unexpected_keys.clear()
+    model.register_load_state_dict_post_hook(accept)
+
+
+@needs_fp8
+@pytest.mark.parametrize("assign", [False, True])
+def test_pre_hook_removing_a_sibling_missing_key_does_not_veto_the_layer(assign):
+    """Astra's reproducer: the layer's pre-hook removes the sibling's ``0.bias`` and the parent's post-hook removes
+    ``0.weight``. The strict load succeeds, so the layer holds the new weights (eager, and the old graph in place)."""
+    x = torch.ones(17, 64, device="cuda")
+    dst, src = _identity(f8m.TENSOR_DYN), _identity(f8m.TENSOR_DYN, -1.0)
+    replay, out = _graph_layer(dst, x)
+    held, ptr = dst.weight_bytes, dst.weight_bytes.data_ptr()
+    model = nn.Sequential(nn.Linear(1, 1), dst)
+    dst.register_load_state_dict_pre_hook(lambda m, sd, prefix, meta, strict, missing, *a: missing.remove("0.bias"))
+    model.register_load_state_dict_post_hook(lambda m, keys: keys.missing_keys.remove("0.weight"))
+    keys = model.load_state_dict({f"1.{k}": v for k, v in src.state_dict().items()}, strict=True, assign=assign)
+    assert keys.missing_keys == [] and keys.unexpected_keys == [] and dst.buffers_valid()
+    assert dst(x)[0, 0].item() == -1.0
+    replay()
+    if not assign:
+        assert dst.weight_bytes is held and held.data_ptr() == ptr and out["y"][0, 0].item() == -1.0
+
+
+class _SiblingReports(nn.Module):
+    """A sibling whose pre-hook reports two missing keys, two unexpected keys and (``errors``) two errors."""
+
+    def __init__(self, errors: bool):
+        super().__init__()
+
+        def report(module, state, prefix, meta, strict, missing, unexpected, error_msgs):
+            missing.extend([prefix + "b", prefix + "a"])
+            unexpected.extend([prefix + "z", prefix + "y"])
+            if errors:
+                error_msgs.extend(["sibling b", "sibling a"])
+
+        self.register_load_state_dict_pre_hook(report)
+
+
+_INHERITED_EDITS = {
+    "sort": lambda lst: lst.sort(),
+    "reverse": lambda lst: lst.reverse(),
+    "remove": lambda lst: lst.pop(0),
+}
+
+
+@needs_fp8
+@pytest.mark.parametrize("assign", [False, True])
+@pytest.mark.parametrize("errors", [False, True])
+@pytest.mark.parametrize("edit", sorted(_INHERITED_EDITS))
+def test_pre_hook_reordering_or_removing_inherited_entries_does_not_veto_the_layer(edit, errors, assign):
+    x = torch.ones(17, 64, device="cuda")
+    dst, src = _identity(f8m.TENSOR_DYN), _identity(f8m.TENSOR_DYN, -1.0)
+    replay, out = _graph_layer(dst, x)
+    held = dst.weight_bytes
+    model = nn.Sequential(_SiblingReports(errors), dst)
+
+    def touch_inherited(module, state, prefix, meta, strict, missing, unexpected, error_msgs):
+        for lst in (missing, unexpected, error_msgs):
+            if lst:
+                _INHERITED_EDITS[edit](lst)
+
+    dst.register_load_state_dict_pre_hook(touch_inherited)
+    _strict_post_hook_clears(model)
+    state = {f"1.{k}": v for k, v in src.state_dict().items()}
+    if errors:  # PyTorch raises for the sibling's (inherited) errors; the layer itself loads
+        with pytest.raises(RuntimeError, match="sibling"):
+            model.load_state_dict(state, strict=True, assign=assign)
+    else:
+        model.load_state_dict(state, strict=True, assign=assign)
+    assert dst.buffers_valid() and dst(x)[0, 0].item() == -1.0
+    replay()
+    if not assign:
+        assert dst.weight_bytes is held and out["y"][0, 0].item() == -1.0
+
+
+@needs_fp8
+@pytest.mark.parametrize("assign", [False, True])
+@pytest.mark.parametrize("which", ["error_msgs", "missing", "unexpected"])
+def test_pre_hook_adding_a_duplicate_entry_still_vetoes_atomically(which, assign):
+    """A duplicate of an inherited entry is an added entry: an error vetoes strict and non-strict loads, a missing or
+    unexpected key vetoes a strict load (and a non-strict one loads)."""
+    x = torch.ones(17, 64, device="cuda")
+    dst, src = _identity(f8m.TENSOR_DYN), _identity(f8m.TENSOR_DYN, -1.0)
+    replay, out = _graph_layer(dst, x)
+    held, snap = dst.weight_bytes, _snapshot(dst)
+    model = nn.Sequential(_SiblingReports(which == "error_msgs"), dst)
+
+    def duplicate(module, state, prefix, meta, strict, missing, unexpected, error_msgs):
+        lst = {"error_msgs": error_msgs, "missing": missing, "unexpected": unexpected}[which]
+        lst.append(lst[0])
+
+    dst.register_load_state_dict_pre_hook(duplicate)
+    state = {f"1.{k}": v for k, v in src.state_dict().items()}
+    for strict in (True, False) if which == "error_msgs" else (True,):
+        with pytest.raises(RuntimeError):
+            model.load_state_dict(state, strict=strict, assign=assign)
+        replay()
+        assert dst.weight_bytes is held and _unchanged(dst, snap) and dst.buffers_valid()
+        assert out["y"][0, 0].item() == 1.0 and dst(x)[0, 0].item() == 1.0
+    if which != "error_msgs":  # non-strict: the reported keys are returned and the layer loads
+        model.load_state_dict(state, strict=False, assign=assign)
+        assert dst.buffers_valid() and dst(x)[0, 0].item() == -1.0
+
+
+def _grad_copy_view(m):
+    m.vbuf.copy_(m.p[0])
+
+
+def _inference_data(m):
+    with torch.inference_mode():
+        m.input_scale.data = torch.zeros_like(m.input_scale)
+
+
+def _normal_data_on_inference_buffer(m):
+    with torch.inference_mode(False):
+        m.inf_grid.data = torch.zeros(2, 3, device=m.inf_grid.device)
+
+
+def _float_requires_grad(m):
+    m.weight_bytes.data = m.weight_bytes.float()
+    m.weight_bytes.requires_grad_(True)
+
+
+ROLLBACK_ROWS = {  # Astra's five setter failure rows (and their view and reverse variants)
+    "1_float_requires_grad": _float_requires_grad,
+    "2_scale_requires_grad": lambda m: m.input_scale.requires_grad_(True),
+    "3_grad_copy": lambda m: m.weight_scale.copy_(m.p[0, 0]),
+    "3_grad_copy_view": _grad_copy_view,
+    "4_inference_data": _inference_data,
+    "4_normal_data_on_inference_buffer": _normal_data_on_inference_buffer,
+    "5_grow_storage": lambda m: m.weight_bytes.resize_(8192),
+    "5_free_storage": lambda m: m.weight_bytes.untyped_storage().resize_(0),
+}
+REALLOCATING_ROWS = ("5_grow_storage", "5_free_storage")
+
+
+class _RowFP8Linear(f8m.FP8Linear):
+    """``set_extra_state`` runs one ``ROLLBACK_ROWS`` mutation, then raises. Holds a trainable ``Parameter`` ``p``,
+    a non-persistent view buffer and a non-persistent inference-mode buffer."""
+
+    row = "1_float_requires_grad"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        device = self.weight_bytes.device
+        self.p = nn.Parameter(torch.full((2, 4), 3.0, device=device))
+        self.register_buffer("vbuf", torch.zeros(2, 4, device=device)[1], persistent=False)
+        with torch.inference_mode():
+            inference = torch.arange(6.0, device=device).reshape(2, 3)
+        self.register_buffer("inf_grid", inference, persistent=False)
+
+    def get_extra_state(self):
+        return "format A"
+
+    def set_extra_state(self, state):
+        ROLLBACK_ROWS[self.row](self)
+        raise ValueError("original setter failure")
+
+
+def _full_state(t):
+    """Everything the rollback promises for one tensor."""
+    return (id(t), t.data_ptr(), tuple(t.shape), t.stride(), t.storage_offset(), t.dtype,
+            t.device, t.is_inference(), t.requires_grad, t.is_leaf, t.grad_fn is None, t.untyped_storage().nbytes(),
+            t.detach().clone())
+
+
+def _same_full_state(tensors: dict, saved: dict, pointer=True) -> bool:
+    """``pointer=False``: everything but the ``data_ptr`` (after a storage reallocation)."""
+    def key(state):
+        return state[:-1] if pointer else (state[0], *state[2:-1])
+    return set(tensors) == set(saved) and all(
+        key(_full_state(t)) == key(saved[n]) and torch.equal(t.detach(), saved[n][-1]) for n, t in tensors.items())
+
+
+def _tensors(layer):
+    return {n: t for n, t in (*layer._buffers.items(), *layer._parameters.items()) if t is not None}
+
+
+@needs_fp8
+@pytest.mark.parametrize("live_views", [False, True])
+@pytest.mark.parametrize("assign", [False, True])
+@pytest.mark.parametrize("keep_vars", [False, True])
+@pytest.mark.parametrize("inside_inference", [False, True])
+@pytest.mark.parametrize("row", sorted(ROLLBACK_ROWS))
+def test_failed_setter_rows_roll_back_the_full_tensor_state(row, inside_inference, keep_vars, assign, live_views):
+    """The original ``ValueError`` propagates, and the destination, the source and the incoming checkpoint tensors
+    keep their objects, storage sizes, views, dtypes, inference-ness, leaf status and ``requires_grad`` (and their
+    pointers, except after a storage reallocation), so ``buffers_valid`` holds and the eager outputs are exact.
+    ``live_views``: the caller holds a view of every tensor, so ``swap_tensors`` refuses and the rollback works in
+    place."""
+    x = torch.ones(17, 64, device="cuda")
+    w = torch.eye(64, device="cuda")
+    scale = torch.tensor(0.1, device="cuda")
+    dst = _RowFP8Linear.from_weight(w, f8m.TENSOR_STATIC, scale)
+    src = _RowFP8Linear.from_weight(-w, f8m.TENSOR_STATIC, scale)
+    with torch.no_grad():
+        src.p.fill_(5.0)
+    dst.row = row
+    replay, out = _graph_layer(dst, x)
+    pointer = row not in REALLOCATING_ROWS
+    before = {n: _full_state(t) for n, t in _tensors(dst).items()}
+    source = {n: _full_state(t) for n, t in _tensors(src).items()}
+    state = src.state_dict(keep_vars=keep_vars)
+    incoming = {k: _full_state(v) for k, v in state.items() if isinstance(v, torch.Tensor)}
+    tensors = (*_tensors(dst).values(), *_tensors(src).values(), *(v for v in state.values() if torch.is_tensor(v)))
+    live = [t.view(-1)[:1] for t in tensors] * live_views
+    with torch.inference_mode(inside_inference), pytest.raises(ValueError, match="original setter failure") as raised:
+        dst.load_state_dict(state, assign=assign)
+    notes = getattr(raised.value, "__notes__", None)
+    del raised  # the traceback cycle would keep this test's CUDA graph alive until a GC inside a later capture
+    assert not notes and len(live) == 16 * live_views
+    assert _same_full_state(_tensors(dst), before, pointer=pointer or assign)
+    assert _same_full_state(_tensors(src), source, pointer=pointer or not assign)
+    assert _same_full_state({k: v for k, v in state.items() if isinstance(v, torch.Tensor)}, incoming,
+                            pointer=pointer or not assign)
+    assert dst.buffers_valid() and src.buffers_valid() and dst.row == row
+    wb = dst.weight_bytes
+    assert wb.dtype == torch.uint8 and tuple(wb.shape) == (64, 64) and wb.stride() == (64, 1)
+    assert wb.untyped_storage().nbytes() == 4096 and not wb.requires_grad and wb.is_leaf
+    assert not dst.input_scale.requires_grad and dst.weight_scale.grad_fn is None and dst.vbuf.is_leaf
+    assert not dst.input_scale.is_inference() and dst.inf_grid.is_inference()
+    if pointer or assign:  # the pre-load graph still reads the destination's storage
+        replay()
+        assert out["y"][0, 0].item() == 1.0
+    assert dst(x)[0, 0].item() == 1.0 and src(x)[0, 0].item() == -1.0
+
+
+@pytest.mark.parametrize("live_views", [False, True])
+@pytest.mark.parametrize("assign", [False, True])
+@pytest.mark.parametrize("row", sorted(ROLLBACK_ROWS))
+def test_cpu_failed_setter_rows_roll_back_the_full_tensor_state(row, assign, live_views):
+    codes, scale = f8m.quantize_weight(torch.randn(64, 64) * 0.02, False)
+    dst = _RowFP8Linear(codes, scale, mode=f8m.TENSOR_STATIC, input_scale=torch.tensor(0.1))
+    src = _RowFP8Linear(codes, scale * 2, mode=f8m.TENSOR_STATIC, input_scale=torch.tensor(0.2))
+    dst.row = row
+    pointer = row not in REALLOCATING_ROWS
+    before = {n: _full_state(t) for n, t in _tensors(dst).items()}
+    source = {n: _full_state(t) for n, t in _tensors(src).items()}
+    live = [t.view(-1)[:1] for t in (*_tensors(dst).values(), *_tensors(src).values())] * live_views
+    with pytest.raises(ValueError, match="original setter failure") as raised:
+        dst.load_state_dict(src.state_dict(keep_vars=True), assign=assign)
+    notes = getattr(raised.value, "__notes__", None)
+    del raised  # the traceback cycle would keep this test's CUDA graph alive until a GC inside a later capture
+    assert not notes and len(live) == 12 * live_views
+    assert _same_full_state(_tensors(dst), before, pointer=pointer or assign) and dst.buffers_valid()
+    assert _same_full_state(_tensors(src), source, pointer=pointer or not assign) and src.buffers_valid()
