@@ -1,0 +1,310 @@
+{
+  "symbolic_verification": {
+    "tuniform_var_formula": "(2*B**2 + 1)/6",
+    "tuniform_exact_checks": {
+      "b=0": {
+        "exact_var": "1/2",
+        "std": 0.70711
+      },
+      "b=1": {
+        "exact_var": "3/2",
+        "std": 1.22474
+      },
+      "b=2": {
+        "exact_var": "11/2",
+        "std": 2.34521
+      },
+      "b=3": {
+        "exact_var": "43/2",
+        "std": 4.63681
+      }
+    },
+    "binary_coset_gain_bits_per_coord": 0.5,
+    "ols_tau_star_formula": "log((2*N/delta)**(8*sigma_sm**2/(N*v)))",
+    "ols_rounding_half_width": "1/2 (exact factor 8 in numerator)"
+  },
+  "theorem13a_tfhe_binfhe_audit": [
+    {
+      "name": "TFHE-rs v1.0 LWE (n=879)",
+      "library": "Zama TFHE-rs v1.0",
+      "secret_dist": "BINARY",
+      "n": 879,
+      "log2_q": 64,
+      "log2_sigma_e": 45.21,
+      "beta_uncentered": 409,
+      "beta_coset_centered": 395,
+      "beta_gain_coset": 14,
+      "bits_uncentered_unb": 133.35,
+      "bits_coset_unb": 129.21,
+      "bits_coset_d4f_unb": 118.68,
+      "bits_ours_ram80": 157.59,
+      "bits_cl23_ram80": 161.51,
+      "erosion_vs_cl23_ram80": -3.92,
+      "bits_ours_ram64": 265.29,
+      "bits_cl23_ram64": 265.29
+    },
+    {
+      "name": "TFHE-rs Classic LWE (n=742)",
+      "library": "Zama TFHE-rs <=0.8",
+      "secret_dist": "BINARY",
+      "n": 742,
+      "log2_q": 64,
+      "log2_sigma_e": 48.3,
+      "beta_uncentered": 409,
+      "beta_coset_centered": 392,
+      "beta_gain_coset": 17,
+      "bits_uncentered_unb": 133.09,
+      "bits_coset_unb": 128.07,
+      "bits_coset_d4f_unb": 117.54,
+      "bits_ours_ram80": 151.82,
+      "bits_cl23_ram80": 158.42,
+      "erosion_vs_cl23_ram80": -6.6,
+      "bits_ours_ram64": 262.44,
+      "bits_cl23_ram64": 262.44
+    },
+    {
+      "name": "TFHE-rs v1.0 GLWE BSK (N=2048)",
+      "library": "Zama TFHE-rs v1.0",
+      "secret_dist": "BINARY",
+      "n": 2048,
+      "log2_q": 64,
+      "log2_sigma_e": 16.21,
+      "beta_uncentered": 380,
+      "beta_coset_centered": 374,
+      "beta_gain_coset": 6,
+      "bits_uncentered_unb": 126.12,
+      "bits_coset_unb": 124.35,
+      "bits_coset_d4f_unb": 114.12,
+      "bits_ours_ram80": 136.15,
+      "bits_cl23_ram80": 142.99,
+      "erosion_vs_cl23_ram80": -6.84,
+      "bits_ours_ram64": 248.53,
+      "bits_cl23_ram64": 248.53
+    },
+    {
+      "name": "OpenFHE BinFHE STD128 LWE",
+      "library": "OpenFHE BinFHE",
+      "secret_dist": "UNIFORM_TERNARY",
+      "n": 556,
+      "log2_q": 14,
+      "log2_sigma_e": 1.67,
+      "beta_uncentered": 386,
+      "beta_coset_centered": 386,
+      "beta_gain_coset": 0,
+      "bits_uncentered_unb": 125.96,
+      "bits_coset_unb": 125.96,
+      "bits_coset_d4f_unb": 115.43,
+      "bits_ours_ram80": 144.55,
+      "bits_cl23_ram80": 152.4,
+      "erosion_vs_cl23_ram80": -7.85,
+      "bits_ours_ram64": 256.9,
+      "bits_cl23_ram64": 256.9
+    },
+    {
+      "name": "OpenFHE BinFHE STD128 RGSW",
+      "library": "OpenFHE BinFHE",
+      "secret_dist": "UNIFORM_TERNARY",
+      "n": 1024,
+      "log2_q": 27,
+      "log2_sigma_e": 1.67,
+      "beta_uncentered": 347,
+      "beta_coset_centered": 347,
+      "beta_gain_coset": 0,
+      "bits_uncentered_unb": 115.47,
+      "bits_coset_unb": 115.47,
+      "bits_coset_d4f_unb": 105.81,
+      "bits_ours_ram80": 118.86,
+      "bits_cl23_ram80": 121.25,
+      "erosion_vs_cl23_ram80": -2.39,
+      "bits_ours_ram64": 170.02,
+      "bits_cl23_ram64": 224.82
+    },
+    {
+      "name": "OpenFHE STD128_LMKCDEY RGSW",
+      "library": "OpenFHE BinFHE",
+      "secret_dist": "GAUSSIAN",
+      "n": 1024,
+      "log2_q": 28,
+      "log2_sigma_e": 1.67,
+      "beta_uncentered": 364,
+      "beta_coset_centered": 364,
+      "beta_gain_coset": 0,
+      "bits_uncentered_unb": 120.54,
+      "bits_coset_unb": 120.54,
+      "bits_coset_d4f_unb": 110.6,
+      "bits_ours_ram80": 128.42,
+      "bits_cl23_ram80": 132.67,
+      "erosion_vs_cl23_ram80": -4.25,
+      "bits_ours_ram64": 239.17,
+      "bits_cl23_ram64": 239.17
+    }
+  ],
+  "theorem13b_threshold_fhe_smudging": [
+    {
+      "smudging_bits_lambda": 10,
+      "log2_sigma_sm": 11.67,
+      "log2_tau_ind_cpa_d_distinguish": 5.86,
+      "log2_tau_exact_ols_share_recovery": 15.9,
+      "feasible_within_1e7_decryptions": true,
+      "notes": "CATASTROPHIC (<10^7 decryptions)"
+    },
+    {
+      "smudging_bits_lambda": 16,
+      "log2_sigma_sm": 17.67,
+      "log2_tau_ind_cpa_d_distinguish": 17.86,
+      "log2_tau_exact_ols_share_recovery": 27.9,
+      "feasible_within_1e7_decryptions": false,
+      "notes": "VULNERABLE (<2^40 decryptions)"
+    },
+    {
+      "smudging_bits_lambda": 20,
+      "log2_sigma_sm": 21.67,
+      "log2_tau_ind_cpa_d_distinguish": 25.86,
+      "log2_tau_exact_ols_share_recovery": 35.9,
+      "feasible_within_1e7_decryptions": false,
+      "notes": "VULNERABLE (<2^40 decryptions)"
+    },
+    {
+      "smudging_bits_lambda": 30,
+      "log2_sigma_sm": 31.67,
+      "log2_tau_ind_cpa_d_distinguish": 45.86,
+      "log2_tau_exact_ols_share_recovery": 55.9,
+      "feasible_within_1e7_decryptions": false,
+      "notes": "SAFE"
+    },
+    {
+      "smudging_bits_lambda": 40,
+      "log2_sigma_sm": 41.67,
+      "log2_tau_ind_cpa_d_distinguish": 65.86,
+      "log2_tau_exact_ols_share_recovery": 75.9,
+      "feasible_within_1e7_decryptions": false,
+      "notes": "MARGINAL (40b stat default)"
+    },
+    {
+      "smudging_bits_lambda": 64,
+      "log2_sigma_sm": 65.67,
+      "log2_tau_ind_cpa_d_distinguish": 113.86,
+      "log2_tau_exact_ols_share_recovery": 123.9,
+      "feasible_within_1e7_decryptions": false,
+      "notes": "SAFE"
+    },
+    {
+      "smudging_bits_lambda": 128,
+      "log2_sigma_sm": 129.67,
+      "log2_tau_ind_cpa_d_distinguish": 241.86,
+      "log2_tau_exact_ols_share_recovery": 251.9,
+      "feasible_within_1e7_decryptions": false,
+      "notes": "SAFE"
+    }
+  ],
+  "experiment_e_live_ols_recovery": {
+    "N": 64,
+    "var_c1": 0.6667,
+    "delta": 0.05,
+    "n_trials_per_pt": 6,
+    "results": [
+      {
+        "sigma_sm": 4.0,
+        "theoretical_tau_star_delta05": 23.5,
+        "sweep": [
+          {
+            "tau_multiplier": 0.25,
+            "tau_samples": 6,
+            "exact_full_share_recovery": "0/6",
+            "exact_hits": 0,
+            "mean_coord_accuracy": 0.9531
+          },
+          {
+            "tau_multiplier": 0.5,
+            "tau_samples": 12,
+            "exact_full_share_recovery": "5/6",
+            "exact_hits": 5,
+            "mean_coord_accuracy": 0.9974
+          },
+          {
+            "tau_multiplier": 1.0,
+            "tau_samples": 24,
+            "exact_full_share_recovery": "6/6",
+            "exact_hits": 6,
+            "mean_coord_accuracy": 1.0
+          },
+          {
+            "tau_multiplier": 1.5,
+            "tau_samples": 36,
+            "exact_full_share_recovery": "6/6",
+            "exact_hits": 6,
+            "mean_coord_accuracy": 1.0
+          }
+        ]
+      },
+      {
+        "sigma_sm": 8.0,
+        "theoretical_tau_star_delta05": 94.2,
+        "sweep": [
+          {
+            "tau_multiplier": 0.25,
+            "tau_samples": 24,
+            "exact_full_share_recovery": "1/6",
+            "exact_hits": 1,
+            "mean_coord_accuracy": 0.9714
+          },
+          {
+            "tau_multiplier": 0.5,
+            "tau_samples": 48,
+            "exact_full_share_recovery": "5/6",
+            "exact_hits": 5,
+            "mean_coord_accuracy": 0.9974
+          },
+          {
+            "tau_multiplier": 1.0,
+            "tau_samples": 95,
+            "exact_full_share_recovery": "6/6",
+            "exact_hits": 6,
+            "mean_coord_accuracy": 1.0
+          },
+          {
+            "tau_multiplier": 1.5,
+            "tau_samples": 142,
+            "exact_full_share_recovery": "6/6",
+            "exact_hits": 6,
+            "mean_coord_accuracy": 1.0
+          }
+        ]
+      },
+      {
+        "sigma_sm": 16.0,
+        "theoretical_tau_star_delta05": 376.7,
+        "sweep": [
+          {
+            "tau_multiplier": 0.25,
+            "tau_samples": 95,
+            "exact_full_share_recovery": "0/6",
+            "exact_hits": 0,
+            "mean_coord_accuracy": 0.9714
+          },
+          {
+            "tau_multiplier": 0.5,
+            "tau_samples": 189,
+            "exact_full_share_recovery": "5/6",
+            "exact_hits": 5,
+            "mean_coord_accuracy": 0.9948
+          },
+          {
+            "tau_multiplier": 1.0,
+            "tau_samples": 377,
+            "exact_full_share_recovery": "6/6",
+            "exact_hits": 6,
+            "mean_coord_accuracy": 1.0
+          },
+          {
+            "tau_multiplier": 1.5,
+            "tau_samples": 566,
+            "exact_full_share_recovery": "6/6",
+            "exact_hits": 6,
+            "mean_coord_accuracy": 1.0
+          }
+        ]
+      }
+    ]
+  }
+}

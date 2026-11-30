@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Wave 5 & Unified Standards Cryptanalysis — TFHE, Threshold-FHE, Poseidon2, & Code-Based PQC</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.45;
+  }
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .panel-title { font-size: 14px; font-weight: 600; color: var(--foreground); }
+  .panel-sub { font-size: 11.5px; color: var(--muted-foreground); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 10px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  svg { width: 100%; display: block; overflow: visible; }
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .kpi {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 8px);
+    padding: 10px 12px;
+  }
+  .kpi-val { font-size: 18px; font-weight: 700; font-family: var(--font-mono, monospace); }
+  .kpi-lbl { font-size: 11px; color: var(--muted-foreground); margin-top: 2px; }
+  .c-dest { color: var(--destructive); }
+  .c-warn { color: var(--warning); }
+  .c-info { color: var(--chart-1); }
+  .c-succ { color: var(--success); }
+</style>
+</head>
+<body>
+<div class="stack">
+
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-val c-dest">115.5b</div>
+      <div class="kpi-lbl">OpenFHE STD128 RGSW &amp; 10b-smudge OLS in 2¹⁵·⁹</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val c-warn">0 slack / √3</div>
+      <div class="kpi-lbl">Plonky3 legacy P2 (R_P=13) &amp; weight-3 NTT zero-div</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val c-dest">94.25× DFR</div>
+      <div class="kpi-lbl">Exp G: Live QC-MDPC BGF weak-key DFR amplification</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val c-info">0.2902</div>
+      <div class="kpi-lbl">Thm 14: Exact MNRS &amp; non-mat barrier vs 0.2846 at M₃</div>
+    </div>
+  </div>
+
+  <!-- Chart 1: Code-Based PQC Head-to-Head (BIKE vs Classic McEliece vs HQC) -->
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Theorem 16: Code-Based PQC Head-to-Head (BIKE R4 vs Classic McEliece R4 vs HQC)</div>
+      <div class="panel-sub">Classical ISD under 2⁶⁴-bit RAM &amp; Quantum Grover-Prange under MAXDEPTH=2⁶⁴</div>
+    </div>
+    <div class="legend">
+      <span class="leg-item"><span class="swatch" style="background:var(--chart-1)"></span>Best Classical ISD (2⁶⁴-bit RAM)</span>
+      <span class="leg-item"><span class="swatch" style="background:var(--warning)"></span>Quantum Grover-Prange (MAXDEPTH=2⁶⁴)</span>
+      <span class="leg-item"><span class="swatch" style="background:var(--destructive)"></span>AES Level Target (143 / 207 / 272b)</span>
+    </div>
+    <div id="chart1" style="height: 260px;"></div>
+  </div>
+
+  <!-- Chart 2 & 3 side-by-side: Poseidon2 Slack & TFHE/BinFHE Margins -->
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">Theorem 15A: Deployed Poseidon2 CICO Margins</div>
+        <div class="panel-sub">BBLP22 Gröbner bits after k = t−2 subspace skip</div>
+      </div>
+      <div class="legend">
+        <span class="leg-item"><span class="swatch" style="background:var(--destructive)"></span>Sparse Wiedemann (ω=2.0)</span>
+        <span class="leg-item"><span class="swatch" style="background:var(--chart-2)"></span>Strassen (ω=2.807)</span>
+      </div>
+      <div id="chart2" style="height: 225px;"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">Theorem 13A: Deployed TFHE-rs &amp; OpenFHE BinFHE</div>
+        <div class="panel-sub">Exact Coset-Centered uSVP (Unb, d4f, &amp; 2⁸⁰ RAM)</div>
+      </div>
+      <div class="legend">
+        <span class="leg-item"><span class="swatch" style="background:var(--chart-1)"></span>Unbounded RAM</span>
+        <span class="leg-item"><span class="swatch" style="background:var(--destructive)"></span>With Ducas d4f</span>
+        <span class="leg-item"><span class="swatch" style="background:var(--chart-4)"></span>2⁸⁰-bit RAM (Ours)</span>
+      </div>
+      <div id="chart3" style="height: 225px;"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, text) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+// Chart 1: Code-Based PQC Head-to-Head
+(function() {
+  const data = [
+    { name: "BIKE-L1\nKeyRec", cls: 134.8, q64: 118.1, tgt: 143 },
+    { name: "HQC-128\nKeyRec", cls: 136.6, q64: 109.5, tgt: 143 },
+    { name: "McEliece\n348864", cls: 136.0, q64: 116.6, tgt: 143 },
+    { name: "BIKE-L3\nKeyRec", cls: 197.4, q64: 185.3, tgt: 207 },
+    { name: "HQC-192\nKeyRec", cls: 204.4, q64: 180.7, tgt: 207 },
+    { name: "McEliece\n460896", cls: 177.7, q64: 161.3, tgt: 207 },
+    { name: "BIKE-L5\nKeyRec", cls: 264.2, q64: 255.6, tgt: 272 },
+    { name: "HQC-256\nKeyRec", cls: 266.3, q64: 244.9, tgt: 272 },
+    { name: "McEliece\n6688128", cls: 251.6, q64: 240.6, tgt: 272 },
+    { name: "McEliece\n8192128", cls: 288.9, q64: 278.7, tgt: 272 },
+  ];
+  const W = 680, H = 260, ml = 36, mr = 10, mt = 14, mb = 42;
+  const pw = W - ml - mr, ph = H - mt - mb, yMax = 310;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H });
+
+  for (let y = 0; y <= 300; y += 50) {
+    const py = mt + ph * (1 - y / yMax);
+    svg.appendChild(el("line", { x1: ml, x2: W - mr, y1: py, y2: py, stroke: "var(--border)" }));
+    svg.appendChild(el("text", { x: ml - 6, y: py + 3.5, "text-anchor": "end", fill: "var(--muted-foreground)", "font-size": 10 }, y));
+  }
+  const gw = pw / data.length;
+  const bw = 18;
+  data.forEach((d, i) => {
+    const gx = ml + i * gw + (gw - 2 * bw - 3) / 2;
+    const h1 = ph * (d.cls / yMax), h2 = ph * (d.q64 / yMax);
+    svg.appendChild(el("rect", { x: gx, y: mt + ph - h1, width: bw, height: h1, rx: 2, fill: "var(--chart-1)" }));
+    svg.appendChild(el("rect", { x: gx + bw + 3, y: mt + ph - h2, width: bw, height: h2, rx: 2, fill: "var(--warning)" }));
+    // Target tick mark
+    const pyT = mt + ph * (1 - d.tgt / yMax);
+    svg.appendChild(el("line", { x1: gx - 3, x2: gx + 2 * bw + 6, y1: pyT, y2: pyT, stroke: "var(--destructive)", "stroke-width": 2 }));
+    svg.appendChild(el("text", { x: gx + bw / 2, y: mt + ph - h1 - 3, "text-anchor": "middle", fill: "var(--foreground)", "font-size": 8.5, "font-weight": 600 }, Math.round(d.cls)));
+    d.name.split("\n").forEach((ln, li) => {
+      svg.appendChild(el("text", { x: ml + (i + 0.5) * gw, y: mt + ph + 13 + li * 11, "text-anchor": "middle", fill: "var(--muted-foreground)", "font-size": 9 }, ln));
+    });
+  });
+  document.getElementById("chart1").appendChild(svg);
+})();
+
+// Chart 2: Poseidon2 CICO Margins (capped display at 180b with BN254 annotated)
+(function() {
+  const data = [
+    { name: "BabyBear\nRP=13*", w2: 37.0, w28: 52.0 },
+    { name: "KoalaBear\nα=3", w2: 46.4, w28: 65.1 },
+    { name: "BabyBear\nRP=20", w2: 75.2, w28: 105.5 },
+    { name: "Goldilocks\nRP=22", w2: 113.6, w28: 159.4 },
+  ];
+  const W = 320, H = 225, ml = 32, mr = 10, mt = 14, mb = 38;
+  const pw = W - ml - mr, ph = H - mt - mb, yMax = 175;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H });
+
+  for (let y = 0; y <= 160; y += 40) {
+    const py = mt + ph * (1 - y / yMax);
+    svg.appendChild(el("line", { x1: ml, x2: W - mr, y1: py, y2: py, stroke: "var(--border)" }));
+    svg.appendChild(el("text", { x: ml - 5, y: py + 3.5, "text-anchor": "end", fill: "var(--muted-foreground)", "font-size": 9.5 }, y));
+  }
+  const py100 = mt + ph * (1 - 100 / yMax);
+  svg.appendChild(el("line", { x1: ml, x2: W - mr, y1: py100, y2: py100, stroke: "var(--warning)", "stroke-dasharray": "4,3", "stroke-width": 1.2 }));
+  svg.appendChild(el("text", { x: ml + 4, y: py100 - 4, "text-anchor": "start", fill: "var(--warning)", "font-size": 9, "font-weight": 600 }, "100b target"));
+
+  const gw = pw / data.length, bw = 20;
+  data.forEach((d, i) => {
+    const gx = ml + i * gw + (gw - 2 * bw - 4) / 2;
+    const h1 = ph * (d.w2 / yMax), h2 = ph * (d.w28 / yMax);
+    svg.appendChild(el("rect", { x: gx, y: mt + ph - h1, width: bw, height: h1, rx: 2, fill: "var(--destructive)" }));
+    svg.appendChild(el("rect", { x: gx + bw + 4, y: mt + ph - h2, width: bw, height: h2, rx: 2, fill: "var(--chart-2)" }));
+    svg.appendChild(el("text", { x: gx + bw / 2, y: mt + ph - h1 - 3, "text-anchor": "middle", fill: "var(--destructive)", "font-size": 8.5, "font-weight": 700 }, d.w2.toFixed(0)));
+    svg.appendChild(el("text", { x: gx + bw + 4 + bw / 2, y: mt + ph - h2 - 3, "text-anchor": "middle", fill: "var(--foreground)", "font-size": 8.5 }, d.w28.toFixed(0)));
+    d.name.split("\n").forEach((ln, li) => {
+      svg.appendChild(el("text", { x: ml + (i + 0.5) * gw, y: mt + ph + 13 + li * 11, "text-anchor": "middle", fill: "var(--muted-foreground)", "font-size": 9 }, ln));
+    });
+  });
+  document.getElementById("chart2").appendChild(svg);
+})();
+
+// Chart 3: TFHE-rs & OpenFHE BinFHE
+(function() {
+  const data = [
+    { name: "TFHE\n879", u: 129.2, d: 118.7, r80: 157.6 },
+    { name: "TFHE\n742", u: 128.1, d: 117.5, r80: 151.8 },
+    { name: "TFHE\nBSK", u: 124.3, d: 114.1, r80: 136.2 },
+    { name: "BinFHE\nLWE", u: 126.0, d: 115.4, r80: 144.6 },
+    { name: "BinFHE\nRGSW", u: 115.5, d: 105.8, r80: 118.9 },
+    { name: "LMKC\nRGSW", u: 120.5, d: 110.6, r80: 128.4 },
+  ];
+  const W = 320, H = 225, ml = 32, mr = 8, mt = 14, mb = 38;
+  const pw = W - ml - mr, ph = H - mt - mb, yMax = 175;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H });
+
+  for (let y = 0; y <= 160; y += 40) {
+    const py = mt + ph * (1 - y / yMax);
+    svg.appendChild(el("line", { x1: ml, x2: W - mr, y1: py, y2: py, stroke: "var(--border)" }));
+    svg.appendChild(el("text", { x: ml - 5, y: py + 3.5, "text-anchor": "end", fill: "var(--muted-foreground)", "font-size": 9.5 }, y));
+  }
+  const py128 = mt + ph * (1 - 128 / yMax);
+  svg.appendChild(el("line", { x1: ml, x2: W - mr, y1: py128, y2: py128, stroke: "var(--warning)", "stroke-dasharray": "4,3", "stroke-width": 1.2 }));
+
+  const gw = pw / data.length, bw = 10;
+  data.forEach((d, i) => {
+    const gx = ml + i * gw + (gw - 3 * bw - 4) / 2;
+    [
+      { v: d.u, c: "var(--chart-1)" },
+      { v: d.d, c: "var(--destructive)" },
+      { v: d.r80, c: "var(--chart-4)" },
+    ].forEach((bar, j) => {
+      const h = ph * (bar.v / yMax);
+      svg.appendChild(el("rect", { x: gx + j * (bw + 2), y: mt + ph - h, width: bw, height: h, rx: 1.5, fill: bar.c }));
+    });
+    const hmax = ph * (d.r80 / yMax);
+    svg.appendChild(el("text", { x: gx + 1.5 * bw + 2, y: mt + ph - hmax - 4, "text-anchor": "middle", fill: "var(--destructive)", "font-size": 8.5, "font-weight": 700 }, Math.round(d.d) + "b"));
+    d.name.split("\n").forEach((ln, li) => {
+      svg.appendChild(el("text", { x: ml + (i + 0.5) * gw, y: mt + ph + 13 + li * 11, "text-anchor": "middle", fill: "var(--muted-foreground)", "font-size": 8.5 }, ln));
+    });
+  });
+  document.getElementById("chart3").appendChild(svg);
+})();
+</script>
+</body>
+</html>
