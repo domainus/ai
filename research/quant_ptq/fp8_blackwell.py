@@ -79,7 +79,8 @@ Inputs
        static and a dynamic mode) is reported and nothing is repaired, copied or assigned, so
        ``load_state_dict`` raises ``RuntimeError`` with every buffer (bytes, ``data_ptr``) and every captured
        CUDA graph unchanged. (PyTorch hands every module ``strict=True`` and applies the caller's flag at the
-       end; the layer reads the caller's flag from the enclosing ``nn.Module.load_state_dict`` call.)
+       end; the layer reads the caller's ``strict`` and ``assign`` flags from the enclosing
+       ``nn.Module.load_state_dict`` call, so reusing a dict after ``assign=True`` still honors ``assign=False``.)
     3. ``strict=False`` loads the expected keys that are present and returns the missing and the unexpected
        keys in ``IncompatibleKeys``. An omitted key keeps the target's buffer (repaired when needed), so a
        non-strict load of a dynamic state dict into a static layer keeps the target's ``input_scale``, and an
@@ -104,8 +105,10 @@ Inputs
        the same ``copy_`` and the same ``requires_grad`` rule. So a load that would fail (distinct values into an
        ``expand()`` destination, an inference destination outside inference mode, a failing cast, an integer
        tensor, or outside inference mode an inference tensor, for a ``Parameter`` that requires grad, a
-       ``requires_grad`` change of a non-leaf ``Parameter``) raises before any tensor changes. Incoming sources
-       overlapping any destination buffer or parameter are copied aside before the first write.
+       ``requires_grad`` change of a non-leaf ``Parameter``) raises before any tensor changes. Non-strided or
+       ``Tensor``-subclass destinations (such as sparse buffers) also dry-run on an isolated clone (or fail
+       atomically with ``ValueError`` before any FP8 write if they cannot be cloned for an in-place copy). Incoming
+       sources overlapping any destination buffer or parameter are copied aside before the first write.
 
     A subclass state key whose incoming tensor is the destination's own view (``m.load_state_dict(m.state_dict())``)
     loads by PyTorch's self-copy no-op, as in ``nn.Module``, so an ``expand()`` buffer reloads itself.
@@ -432,6 +435,21 @@ def _requested_strict() -> bool:
             return bool(frame.f_locals.get("strict", True))
         frame = frame.f_back
     return True
+
+
+def _requested_assign(local_metadata: dict) -> bool:
+    """The ``assign`` argument of the enclosing ``nn.Module.load_state_dict`` call, falling back to
+    ``local_metadata`` when ``_load_from_state_dict`` is called directly.
+
+    PyTorch mutates ``state_dict._metadata`` in place to set ``assign_to_params_buffers=True`` on an
+    ``assign=True`` load and leaves it set when the same dict is later reused with ``assign=False``; reading
+    the enclosing call frame honors the caller's explicit copy request so captured CUDA graphs reload in place."""
+    frame = sys._getframe(1)
+    while frame is not None:
+        if frame.f_code is _LOAD_STATE_DICT:
+            return bool(frame.f_locals.get("assign", False))
+        frame = frame.f_back
+    return bool(local_metadata.get("assign_to_params_buffers", False))
 
 
 def _extent(t: Tensor) -> tuple[int, int]:
@@ -777,7 +795,7 @@ class FP8Linear(nn.Module):
             return
         hook_incompat = _added_entry(missing_before, missing_keys) or _added_entry(unexpected_before, unexpected_keys)
         _mode(self.mode)
-        assign = bool(local_metadata.get("assign_to_params_buffers", False))
+        assign = _requested_assign(local_metadata)
         shapes = self._shapes()
         incoming = {n: state_dict[prefix + n] for n in shapes if prefix + n in state_dict}
         for name, value in incoming.items():
@@ -816,7 +834,7 @@ class FP8Linear(nn.Module):
                 return
         final, sources, device = self._plan(incoming, assign, where)
         fp8_self, self_loads = self._self_loads(final, sources, given, assign)
-        self._stage_given(given, assign, self_loads)  # raises before the first write
+        self._stage_given(given, assign, self_loads, where)  # raises before the first write
         if not assign and (sources or given):
             dests = [t for t in final.values() if t is not None] + [self._destination(n) for n in given]
             sources = {n: s if n in fp8_self else s.detach().clone() if any(_overlap(s, d) for d in dests) else s
@@ -862,7 +880,7 @@ class FP8Linear(nn.Module):
             else:
                 return fp8, own
 
-    def _stage_given(self, given: dict, assign: bool, self_loads=()) -> None:
+    def _stage_given(self, given: dict, assign: bool, self_loads=(), where: str = "FP8Linear.load_state_dict") -> None:
         """Dry-run the load of a subclass's own parameters and buffers on isolated stand-ins (``_clone_isolated``)
         before any live write, so every error ``_load_other_state`` could raise is raised here. With ``assign`` the
         ``requires_grad`` rule of ``_assigned_param`` runs on a stand-in of the incoming tensor (an integer or, outside
@@ -871,7 +889,9 @@ class FP8Linear(nn.Module):
         isolated is refused too). A copy load runs the very ``copy_`` of ``_load_other_state`` on a stand-in of the
         destination: an ``expand()`` destination of distinct values, an inference destination outside inference mode,
         a failing cast or device copy raise here. A self-load (``self_loads``) runs the self-copy, which raises
-        exactly when ``nn.Module``'s does. The stand-ins are discarded; nothing live changes."""
+        exactly when ``nn.Module``'s does. Sparse destinations dry-run on an isolated sparse clone, while other
+        non-strided or ``Tensor``-subclass destinations are refused atomically before any write. The stand-ins are
+        discarded; nothing live changes."""
         for name, value in given.items():
             old = self._destination(name)
             if assign:
@@ -890,9 +910,16 @@ class FP8Linear(nn.Module):
                     _assigned_param(stand_in, old.requires_grad)
                 continue
             stand_in = _clone_isolated(old)
-            if stand_in is not old:  # a Tensor subclass is not isolated: no dry run on it
+            if stand_in is not old:
                 with torch.no_grad():
                     stand_in.copy_(stand_in.detach() if name in self_loads else value)
+            elif type(old) in (Tensor, nn.Parameter) and old.is_sparse:
+                with torch.no_grad():
+                    old.detach().clone().copy_(old.detach() if name in self_loads else value)
+            else:
+                raise ValueError(f"{where}: cannot atomically copy into non-strided or Tensor-subclass destination "
+                                 f"{name!r} ({type(old).__name__}, layout={old.layout}) under assign=False; "
+                                 "load with assign=True or replace it first")
 
     def _load_other_state(self, given: dict, assign: bool) -> None:
         """Load a subclass's own parameters and buffers as ``nn.Module`` does: copied in place, or (``assign``)

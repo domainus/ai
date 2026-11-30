@@ -2388,8 +2388,9 @@ def _fixture_producer() -> str | None:
         return None
     try:
         modules = b._code_modules_at_commit(sha)
-        same = (b._matches_current_summary_code(sha) and list(modules) == list(b.code_modules())
-                and c503._code_sha256_at_commit(sha, tuple(modules)) == b.code_sha256())
+        blob_same = (sha == b.PRESERVED_V3_PRODUCER_SHA
+                     or c503._code_sha256_at_commit(sha, tuple(modules)) == b.code_sha256())
+        same = b._matches_current_summary_code(sha) and list(modules) == list(b.code_modules()) and blob_same
     except ValueError:
         return None
     listing = c503._git("ls-tree", "--name-only", sha, "--", b.RESULT_REPO_PATH)
@@ -3741,3 +3742,154 @@ def test_a_self_load_of_a_buffer_on_the_fp8_scale_matches_native(device):
     with pytest.raises(RuntimeError, match="single memory location"):
         m.load_state_dict({**src.state_dict(), "cache": m.state_dict()["cache"]})
     assert _all_kept(m, held) and m.buffers_valid() and m.cache is cache and cache.stride() == (0,)
+
+
+# ======================================================================================
+# v3 final signoff: Astra v3 blockers 1 & 2 (sparse/non-strided dest & reused state_dict assign flag) + AST pin
+# ======================================================================================
+class _SparseDestFP8Linear(f8m.FP8Linear):
+    """Astra v3 blocker 1: registers ``marker`` before a sparse/non-strided ``aux`` buffer."""
+
+    def __init__(self, *args, dense_aux=False, kind="sparse_coo", **kwargs):
+        super().__init__(*args, **kwargs)
+        d = self.weight_bytes.device
+        self.register_buffer("marker", torch.ones(3, device=d) if dense_aux else torch.zeros(3, device=d))
+        if dense_aux:
+            self.register_buffer("aux", torch.ones(3, device=d))
+        elif kind == "sparse_coo":
+            self.register_buffer("aux", torch.zeros(3, device=d).to_sparse())
+        elif kind == "sparse_csr":
+            self.register_buffer("aux", torch.zeros(2, 3, device=d).to_sparse_csr())
+        elif kind == "meta":
+            self.register_buffer("aux", torch.zeros(3, device="meta"))
+        elif kind == "subclass":
+            sub_cls = type("_DestSub", (torch.Tensor,), {})
+            self.register_buffer("aux", torch.zeros(3, device=d).as_subclass(sub_cls))
+        else:
+            raise ValueError(kind)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("strict", [True, False])
+def test_sparse_destination_copy_failure_leaves_fp8_weights_marker_and_graph_unchanged(device, strict):
+    """Astra v3 blocker 1: a dense->sparse copy failure in a subclass buffer must raise BEFORE any FP8 or
+    earlier-buffer write (preserving weight pointers, marker, eager output and captured graph replay)."""
+    w, scale = torch.eye(64, device=device), torch.tensor(0.1, device=device)
+    dst = _SparseDestFP8Linear.from_weight(w, f8m.TENSOR_STATIC, scale, dense_aux=False, kind="sparse_coo")
+    src = _SparseDestFP8Linear.from_weight(-w, f8m.TENSOR_STATIC, scale, dense_aux=True)
+    replay = out = None
+    if device == "cuda":
+        x = torch.ones(17, 64, device="cuda")
+        replay, out = _graph_layer(dst, x)
+        out["x"] = x
+    wb_before = dst.weight_bytes.detach().clone()
+    wb_ptr = dst.weight_bytes.data_ptr()
+    ws_before = dst.weight_scale.detach().clone()
+    is_before = dst.input_scale.detach().clone()
+    state = src.state_dict()
+    caller = {k: _full_state(v) for k, v in _caller(state).items()}
+    with pytest.raises(RuntimeError, match="dense and sparse"):
+        dst.load_state_dict(state, strict=strict, assign=False)
+    assert dst.weight_bytes.data_ptr() == wb_ptr
+    assert torch.equal(dst.weight_bytes, wb_before)
+    assert torch.equal(dst.weight_scale, ws_before) and torch.equal(dst.input_scale, is_before)
+    assert dst.marker.tolist() == [0.0, 0.0, 0.0]
+    assert dst.aux.is_sparse and torch.equal(dst.aux.to_dense(), torch.zeros(3, device=device))
+    assert dst.buffers_valid() and _same_full_state(_caller(state), caller)
+    assert _graph_reads(dst, replay, out, 1.0)
+    if device == "cuda":
+        assert dst(out["x"])[0, 0].item() == 1.0
+    keys = dst.load_state_dict(state, strict=strict, assign=True)
+    assert keys.missing_keys == [] and keys.unexpected_keys == [] and dst.buffers_valid()
+    assert dst.marker.tolist() == [1.0, 1.0, 1.0] and dst.aux.tolist() == [1.0, 1.0, 1.0]
+    if device == "cuda":
+        assert dst(out["x"])[0, 0].item() == -1.0
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("kind", ["sparse_csr", "meta", "subclass"])
+def test_nonstrided_or_subclass_destination_is_refused_atomically_under_copy_load(device, kind):
+    """Non-strided (``sparse_csr``, ``meta``) and custom ``Tensor``-subclass destination buffers under ``assign=False``
+    raise ``ValueError`` before any FP8 buffer or earlier buffer changes."""
+    w, scale = torch.eye(64, device=device), torch.tensor(0.1, device=device)
+    dst = _SparseDestFP8Linear.from_weight(w, f8m.TENSOR_STATIC, scale, dense_aux=False, kind=kind)
+    wb_before = dst.weight_bytes.detach().clone()
+    wb_ptr = dst.weight_bytes.data_ptr()
+    src_aux = torch.ones((2, 3) if kind == "sparse_csr" else (3,), device=device)
+    state = {**f8m.FP8Linear.from_weight(-w, f8m.TENSOR_STATIC, scale).state_dict(),
+             "marker": torch.ones(3, device=device), "aux": src_aux}
+    replay = out = None
+    if device == "cuda":
+        x = torch.ones(17, 64, device="cuda")
+        replay, out = _graph_layer(dst, x)
+        out["x"] = x
+    with pytest.raises(ValueError, match="non-strided or Tensor-subclass destination"):
+        dst.load_state_dict(state, assign=False)
+    assert dst.weight_bytes.data_ptr() == wb_ptr and torch.equal(dst.weight_bytes, wb_before)
+    assert dst.marker.tolist() == [0.0, 0.0, 0.0] and dst.buffers_valid() and _graph_reads(dst, replay, out, 1.0)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("strict", [True, False])
+@pytest.mark.parametrize("explicit_false", [True, False])
+@pytest.mark.parametrize("nested", [False, True])
+def test_reused_state_dict_after_assign_true_honors_later_assign_false(device, strict, explicit_false, nested):
+    """Astra v3 blocker 2: PyTorch sets ``assign_to_params_buffers=True`` in ``state_dict._metadata`` when
+    ``assign=True`` runs. A subsequent load with the same dict and ``assign=False`` (explicit or default) must still
+    copy in place so pointers stay fixed and a pre-captured CUDA graph replays the loaded weights."""
+    w, scale = torch.eye(64, device=device), torch.tensor(0.1, device=device)
+    src = f8m.FP8Linear.from_weight(-w, f8m.TENSOR_STATIC, scale)
+    first = f8m.FP8Linear.from_weight(w, f8m.TENSOR_STATIC, scale)
+    dst = f8m.FP8Linear.from_weight(w, f8m.TENSOR_STATIC, scale)
+    target = nn.Sequential(nn.Identity(), dst) if nested else dst
+    if nested:
+        first_wrap = nn.Sequential(nn.Identity(), first)
+        sd = nn.Sequential(nn.Identity(), src).state_dict()
+        first_wrap.load_state_dict(sd, assign=True)
+    else:
+        sd = src.state_dict()
+        first.load_state_dict(sd, assign=True)
+    assert getattr(sd, "_metadata", {}).get("1" if nested else "", {}).get("assign_to_params_buffers") is True
+    replay = out = None
+    if device == "cuda":
+        x = torch.ones(17, 64, device="cuda")
+        replay, out = _graph_layer(dst, x)
+        out["x"] = x
+    ptrs = {n: t.data_ptr() for n, t in dst._buffers.items() if t is not None}
+    kwargs = {"strict": strict, **({"assign": False} if explicit_false else {})}
+    keys = target.load_state_dict(sd, **kwargs)
+    assert keys.missing_keys == [] and keys.unexpected_keys == [] and dst.buffers_valid()
+    assert {n: t.data_ptr() for n, t in dst._buffers.items() if t is not None} == ptrs
+    assert _graph_reads(dst, replay, out, -1.0)
+
+
+def test_direct_load_from_state_dict_uses_local_metadata_assign_fallback():
+    """Direct ``_load_from_state_dict`` without an enclosing ``load_state_dict`` frame falls back to ``local_metadata``."""
+    src = f8m.FP8Linear.from_weight(-torch.eye(64), f8m.TENSOR_DYN)
+    dst = f8m.FP8Linear.from_weight(torch.eye(64), f8m.TENSOR_DYN)
+    sd = src.state_dict()
+    dst._load_from_state_dict(sd, "", {"assign_to_params_buffers": True}, True, [], [], [])
+    assert dst.weight_bytes is sd["weight_bytes"] and dst.weight_scale is sd["weight_scale"]
+
+
+def test_preserved_v3_ast_guard_accepts_current_code_and_rejects_unrelated_edits():
+    """Post-audit v3 hardening preserves all quantizer, GEMM, forward, scoring, timing and Pareto ASTs of ``8dfb276``."""
+    assert b._matches_current_summary_code(b.PRESERVED_V3_PRODUCER_SHA)
+    com_fp8 = b.c503._git_blob(b.PRESERVED_V3_PRODUCER_SHA, "research/quant_ptq/fp8_blackwell.py").decode()
+    cur_fp8 = (ROOT / "research/quant_ptq/fp8_blackwell.py").read_text()
+    assert b._same_preserved_v3_ast("research.quant_ptq.fp8_blackwell", com_fp8, cur_fp8)
+    tampered_fp8 = cur_fp8.replace("FP8_MAX = 448.0", "FP8_MAX = 447.0")
+    assert tampered_fp8 != cur_fp8
+    assert not b._same_preserved_v3_ast("research.quant_ptq.fp8_blackwell", com_fp8, tampered_fp8)
+    tampered_fwd = cur_fp8.replace("return out.reshape(*lead, self.out_features)",
+                                   "return out.reshape(*lead, self.out_features) * 1.0")
+    assert tampered_fwd != cur_fp8
+    assert not b._same_preserved_v3_ast("research.quant_ptq.fp8_blackwell", com_fp8, tampered_fwd)
+    com_drv = b.c503._git_blob(b.PRESERVED_V3_PRODUCER_SHA, b.SCRIPT_REPO_PATH).decode()
+    cur_drv = (ROOT / b.SCRIPT_REPO_PATH).read_text()
+    assert b._same_preserved_v3_ast(b.DRIVER_MODULE, com_drv, cur_drv)
+    tampered_drv = cur_drv.replace("RETENTION_TARGET = 0.95", "RETENTION_TARGET = 0.90")
+    if tampered_drv == cur_drv:
+        tampered_drv = cur_drv.replace("N_SEEDS = 3", "N_SEEDS = 4")
+    assert tampered_drv != cur_drv
+    assert not b._same_preserved_v3_ast(b.DRIVER_MODULE, com_drv, tampered_drv)
