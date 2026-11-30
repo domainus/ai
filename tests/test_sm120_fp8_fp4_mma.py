@@ -250,6 +250,27 @@ def test_live_sm120_nvfp4_witnesses() -> None:
 
 
 @requires_sm120
+def test_live_sm120_mxfp6_and_sparse24_regression() -> None:
+    """Verify MXFP6 (e3m2/e2m3, 26-bit G=2, E_min=-133) and 2:4 Sparse FP16/BF16/FP8 on RTX 5080."""
+    from research.blackwell_mma_spec.verify_sm120_fp6_sparse import (
+        stress_mxfp6,
+        stress_sparse24_f16,
+        stress_sparse24_fp8,
+    )
+
+    for res in [
+        stress_mxfp6("e3m2", "e3m2", 2000, seed=911),
+        stress_mxfp6("e2m3", "e2m3", 2000, seed=912),
+        stress_mxfp6("e3m2", "e2m3", 1000, seed=913),
+        stress_sparse24_f16("f16", 2000, seed=914),
+        stress_sparse24_f16("bf16", 2000, seed=915),
+        stress_sparse24_fp8("e4m3", "e4m3", 2000, seed=916),
+        stress_sparse24_fp8("e5m2", "e5m2", 2000, seed=917),
+    ]:
+        assert res["mismatches"] == 0, f"{res['suite']} had mismatches: {res}"
+
+
+@requires_sm120
 def test_live_sm120_random_bitwise_regression() -> None:
     """Quick 2,000-row per-format live RTX 5080 bitwise regression across FP8, MXFP4, and NVFP4."""
     from research.blackwell_mma_spec.verify_sm120_stress import (

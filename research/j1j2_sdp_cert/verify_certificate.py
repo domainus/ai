@@ -279,9 +279,11 @@ def certify_sector_exact_int_sos(M_rat: Dict[Tuple[int, int], Fraction], dim: in
     if ev_min <= 0.0:
         return False, ev_min, float("inf")
 
-    # Pick exact dyadic delta = floor(0.4 * ev_min * 2^38) / 2^38 > 0
-    B = 38
-    HALF_B = 19  # 2^19 = 524,288
+    # Pick exact dyadic delta = floor(0.4 * ev_min * 2^39) / 2^39 > 0
+    # 3-limb exact splitting (B=39, LIMB=13): |L_0|, |L_1| <= 2^12 = 4096,
+    # guaranteeing dim * max_limb^2 < 2^52 (exact IEEE-754 float64 matmuls) even for dim > 15,000!
+    B = 39
+    LIMB = 13
     delta_num = max(1, int(math.floor(0.4 * ev_min * (1 << B))))
     delta_frac = Fraction(delta_num, 1 << B)
     delta_f = float(delta_frac)
@@ -291,59 +293,73 @@ def certify_sector_exact_int_sos(M_rat: Dict[Tuple[int, int], Fraction], dim: in
     except np.linalg.LinAlgError:
         return False, ev_min, float("inf")
 
-    # Exact dyadic integer factor L_int = round(L_f * 2^38)
+    # Exact dyadic integer factor L_int = round(L_f * 2^39)
     L_int = np.rint(L_f * float(1 << B)).astype(np.int64)
-    # Split L_int = L_hi * 2^19 + L_lo with |L_lo| < 2^19
-    mask_lo = (1 << HALF_B) - 1
-    # Signed balanced split so |L_lo| <= 2^18 and |L_hi| <= max(|L_int|)/2^19 + 1
-    L_hi = np.floor_divide(L_int + (1 << (HALF_B - 1)), 1 << HALF_B).astype(np.float64)
-    L_lo = (L_int - L_hi.astype(np.int64) * (1 << HALF_B)).astype(np.float64)
+    # Balanced 3-limb split: L_int = L_2 * 2^26 + L_1 * 2^13 + L_0, with |L_0|, |L_1| <= 2^12
+    q1 = np.floor_divide(L_int + (1 << (LIMB - 1)), 1 << LIMB)
+    L_0 = (L_int - q1 * (1 << LIMB)).astype(np.float64)
+    L_2_i = np.floor_divide(q1 + (1 << (LIMB - 1)), 1 << LIMB)
+    L_1 = (q1 - L_2_i * (1 << LIMB)).astype(np.float64)
+    L_2 = L_2_i.astype(np.float64)
 
     # Assert exactness of IEEE-754 float64 limb matmuls:
     # Worst-case dot product bound: dim * max_abs_a * max_abs_b < 2^52 (< 2^53 exact mantissa!)
-    max_hi = float(np.max(np.abs(L_hi))) if L_hi.size else 0.0
-    max_lo = float(np.max(np.abs(L_lo))) if L_lo.size else 0.0
-    assert dim * max(max_hi, max_lo) ** 2 < float(1 << 52), (
-        f"Limb overflow risk: dim={dim}, max_hi={max_hi}, max_lo={max_lo}"
+    max_limb = max(
+        float(np.max(np.abs(L_2))) if L_2.size else 0.0,
+        float(np.max(np.abs(L_1))) if L_1.size else 0.0,
+        float(np.max(np.abs(L_0))) if L_0.size else 0.0,
+    )
+    assert dim * max_limb * max_limb < float(1 << 52), (
+        f"Limb overflow risk: dim={dim}, max_limb={max_limb}"
     )
 
-    P_hh = L_hi @ L_hi.T
-    P_hl = L_hi @ L_lo.T
-    P_ll = L_lo @ L_lo.T
-    assert np.all(P_hh == np.trunc(P_hh)) and np.all(P_hl == np.trunc(P_hl)) and np.all(P_ll == np.trunc(P_ll))
-    P_hh_i = P_hh.astype(np.int64)
-    P_hl_sym_i = (P_hl + P_hl.T).astype(np.int64)
-    P_ll_i = P_ll.astype(np.int64)
+    P22 = L_2 @ L_2.T
+    P21 = L_2 @ L_1.T
+    P20 = L_2 @ L_0.T
+    P11 = L_1 @ L_1.T
+    P10 = L_1 @ L_0.T
+    P00 = L_0 @ L_0.T
+    for P in (P22, P21, P20, P11, P10, P00):
+        assert np.all(P == np.trunc(P)), "Float64 limb product lost exactness!"
+
+    P22_i = P22.astype(np.int64)
+    P21s_i = (P21 + P21.T).astype(np.int64)
+    P20p11_i = (P20 + P20.T + P11).astype(np.int64)
+    P10s_i = (P10 + P10.T).astype(np.int64)
+    P00_i = P00.astype(np.int64)
 
     # Find exact LCM of denominators of M_rat so EVERY entry of M_rat * Q_lcm is an exact integer!
     q_lcm = 1
     for v in M_rat.values():
         q_lcm = math.lcm(q_lcm, v.denominator)
-    # Scale everything by exact integer S = q_lcm * 2^(2*B) = q_lcm * 2^76!
-    shift2 = 2 * B  # 76
-    delta_scaled = delta_num * q_lcm * (1 << B)  # delta_frac * q_lcm * 2^76
+    # Scale everything by exact integer S = q_lcm * 2^(2*B) = q_lcm * 2^78!
+    shift2 = 2 * B  # 78
+    delta_scaled = delta_num * q_lcm * (1 << B)  # delta_frac * q_lcm * 2^78
 
     # Build row-wise sparse lookup for M_rat
     row_entries: List[Dict[int, int]] = [{} for _ in range(dim)]
     for (r, c), v in M_rat.items():
         row_entries[r][c] = (v.numerator * (q_lcm // v.denominator)) << shift2
 
-    # Compute exact integer Gershgorin row sums max_i sum_j |R_scaled[i, j]|!
+    # Compute exact arbitrary-precision integer Gershgorin row sums max_i sum_j |R_scaled[i, j]|
+    # Vectorized per row over Python exact ints (object dtype) for zero overflow and high speed!
+    s4, s3, s2, s1 = 4 * LIMB, 3 * LIMB, 2 * LIMB, LIMB
     max_row_sum_int = 0
     for i in range(dim):
+        p_row = (
+            (P22_i[i].astype(object) << s4)
+            + (P21s_i[i].astype(object) << s3)
+            + (P20p11_i[i].astype(object) << s2)
+            + (P10s_i[i].astype(object) << s1)
+            + P00_i[i].astype(object)
+        )
+        # diff_j = m_ij - q_lcm * p_ij; for 99%+ of j where m_ij == 0, diff_j = -q_lcm * p_ij
+        diff_row = (-q_lcm) * p_row
         rmap = row_entries[i]
-        row_sum = 0
-        hh_row = P_hh_i[i]
-        hl_row = P_hl_sym_i[i]
-        ll_row = P_ll_i[i]
-        for j in range(dim):
-            # Exact (L_int @ L_int^T)[i, j] = (hh << 38) + (hl_sym << 19) + ll
-            p_ij = (int(hh_row[j]) << (2 * HALF_B)) + (int(hl_row[j]) << HALF_B) + int(ll_row[j])
-            m_ij = rmap.get(j, 0)
-            if i == j:
-                m_ij -= delta_scaled
-            diff = m_ij - q_lcm * p_ij
-            row_sum += abs(diff)
+        for j, m_ij in rmap.items():
+            diff_row[j] += m_ij
+        diff_row[i] -= delta_scaled
+        row_sum = int(np.sum(np.abs(diff_row)))
         if row_sum > max_row_sum_int:
             max_row_sum_int = row_sum
 
