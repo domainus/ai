@@ -180,6 +180,27 @@ BASELINE_2F85CA0_REF = {
     "m_act_384b": 1130854,
 }
 
+BASELINE_F6A09BC_REF = {
+    "commit": "f6a09bc",
+    "mode": "kleinjung_auto_sq_gpu",
+    "wall_ms_by_bits": {
+        "288": 5752.76,
+        "300": 10785.5,
+        "312": 18061.64,
+        "320": 21545.73,
+        "332": 39089.41,
+        "344": 62839.3,
+        "352": 142656.65,
+        "368": 197443.38,
+        "384": 552102.87,
+        "400": 808282.37,
+    },
+    "t_sieve_ms_400b": 595116.51,
+    "t_linalg_ms_400b": 138591.46,
+    "t_sqrt_ms_400b": 67854.96,
+    "m_act_400b": 1754406,
+}
+
 
 def _load_existing() -> dict[str, Any]:
     if RESULTS_PATH.exists():
@@ -269,11 +290,11 @@ def run_sqrt_ablation() -> dict[str, Any]:
 
 def run_poly_ladder(
     bits_list: tuple[int, ...] = (
-        160, 192, 224, 240, 256, 264, 272, 280, 288, 300, 312, 320, 332, 344, 352, 368, 384, 400
+        160, 192, 224, 240, 256, 264, 272, 280, 288, 300, 312, 320, 332, 344, 352, 368, 384, 400, 416
     ),
     n_seeds: int = 3,
 ) -> dict[str, Any]:
-    """Compare polynomial log-norms, skew, l1, Murphy alpha, and K=128 Murphy-E from 160b to 400b."""
+    """Compare polynomial log-norms, skew, l1, Murphy alpha, and K=128 Murphy-E from 160b to 416b."""
     rows: list[dict[str, Any]] = []
     inv_ln2 = 1.0 / math.log(2.0)
 
@@ -391,7 +412,7 @@ def run_siqs_vs_gnfs_crossover(
     existing_xover: dict[str, Any] | None = None,
     rerun_siqs: bool = False,
 ) -> dict[str, Any]:
-    """Run apples-to-apples SIQS Turbo v2 vs GNFS CPU (to 300b) & RTX 5080 GPU (to 400b)."""
+    """Run apples-to-apples SIQS Turbo v2 vs GNFS CPU (to 300b) & RTX 5080 GPU (to 416b)."""
     gpu_avail = gnfs_gpu_available()
     specs: dict[str, list[tuple[int, int, float]]] = {
         "apex_siqs_turbo": [
@@ -441,6 +462,7 @@ def run_siqs_vs_gnfs_crossover(
             (368, 1, 540.0),
             (384, 1, 900.0),
             (400, 1, 1500.0),
+            (416, 1, 2400.0),
         ]
 
     solvers: dict[str, list[dict[str, Any]]] = {k: [] for k in specs}
@@ -615,12 +637,13 @@ def run_siqs_vs_gnfs_crossover(
             "baseline_3b72e45_ref": BASELINE_3B72E45_REF,
             "baseline_abb7bea_ref": BASELINE_ABB7BEA_REF,
             "baseline_2f85ca0_ref": BASELINE_2F85CA0_REF,
+            "baseline_f6a09bc_ref": BASELINE_F6A09BC_REF,
         },
     }
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="GNFS Sqrt Ablation, Poly Ladder (160b-400b), and SIQS vs GNFS Crossover.")
+    parser = argparse.ArgumentParser(description="GNFS Sqrt Ablation, Poly Ladder (160b-416b), and SIQS vs GNFS Crossover.")
     parser.add_argument("--only", choices=["all", "sqrt", "poly", "crossover"], default="all")
     parser.add_argument("--rerun-siqs", action="store_true", help="Re-run SIQS Turbo v2 ladder instead of reusing cached SIQS rows.")
     args = parser.parse_args()
@@ -629,7 +652,7 @@ def main() -> None:
     out["meta"] = {
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "cpu_count": os.cpu_count(),
-        "description": "GNFS Sqrt Ablation, 160b-400b Poly Norm Ladder, and SIQS Turbo v2 vs GNFS (CPU + RTX 5080 GPU to 400b) Crossover",
+        "description": "GNFS Sqrt Ablation, 160b-416b Poly Norm Ladder, and SIQS Turbo v2 vs GNFS (CPU + RTX 5080 GPU to 416b) Crossover",
     }
 
     if args.only in ("all", "sqrt"):
@@ -639,13 +662,13 @@ def main() -> None:
         print(f"      Done in {time.perf_counter() - t0:.2f}s", flush=True)
 
     if args.only in ("all", "poly"):
-        print("[2/3] Running 160b-400b Polynomial Norm Ladder (base_m, evolved_13, montgomery_22, kleinjung_14, kleinjung_15, kleinjung_auto)...", flush=True)
+        print("[2/3] Running 160b-416b Polynomial Norm Ladder (base_m, evolved_13, montgomery_22, kleinjung_14, kleinjung_15, kleinjung_auto)...", flush=True)
         t0 = time.perf_counter()
         out["poly_ladder"] = run_poly_ladder()
         print(f"      Done in {time.perf_counter() - t0:.2f}s", flush=True)
 
     if args.only in ("all", "crossover"):
-        print("[3/3] Running Apples-to-Apples SIQS Turbo v2 vs GNFS CPU (to 300b) & RTX 5080 GPU (to 400b) Crossover...", flush=True)
+        print("[3/3] Running Apples-to-Apples SIQS Turbo v2 vs GNFS CPU (to 300b) & RTX 5080 GPU (to 416b) Crossover...", flush=True)
         t0 = time.perf_counter()
         out["siqs_vs_gnfs_crossover"] = run_siqs_vs_gnfs_crossover(
             existing_xover=out.get("siqs_vs_gnfs_crossover"),

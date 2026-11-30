@@ -844,7 +844,7 @@ int gnfs_polyselect_c(
             if (is_p) nm_primes[n_nmp++] = p;
         }
         int n_elig = 0;
-        uint32_t ad_cap_nm = (bits >= 240) ? 4000000U : 120000U;
+        uint32_t ad_cap_nm = (bits >= 416) ? 8000000U : ((bits >= 240) ? 4000000U : 120000U);
         for (int i = 0; i < n_ads; ++i) {
             if (ads[i] <= ad_cap_nm) ++n_elig;
         }
@@ -873,7 +873,7 @@ int gnfs_polyselect_c(
                 }
             }
         }
-        uint64_t l1_lo = 800ULL, l1_hi = (bits >= 352) ? 1200000ULL : ((bits >= 332) ? 900000ULL : ((bits >= 240) ? 480000ULL : 120000ULL));
+        uint64_t l1_lo = 800ULL, l1_hi = (bits >= 416) ? 2000000ULL : ((bits >= 352) ? 1200000ULL : ((bits >= 332) ? 900000ULL : ((bits >= 240) ? 480000ULL : 120000ULL)));
 
         #pragma omp parallel
         {
