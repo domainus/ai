@@ -1,0 +1,152 @@
+{
+  "symbolic_proofs": {
+    "johnson_over_capacity_query_ratio": 2,
+    "fs_state_restoration_speedup": "2**(b*(R - 1))/R",
+    "all_symbolic_identities_verified": true
+  },
+  "theorem19a_deployed_pcs_repricing": [
+    {
+      "name": "Plonky3 (BabyBear, blowup=2)",
+      "pcs": "FRI",
+      "blowup_1_over_rho": 2,
+      "queries_q": 84,
+      "pow_bits": 16,
+      "target_bits": 100,
+      "conjectured_capacity_bits": 100.0,
+      "provable_johnson_bits": 58.0,
+      "provable_unique_dec_bits": 50.9,
+      "soundness_loss_cap_to_johnson_bits": -42.0,
+      "johnson_margin_vs_target_bits": -42.0,
+      "queries_needed_for_provable_johnson": 168,
+      "query_overhead_factor": 2.0
+    },
+    {
+      "name": "Plonky3 (BabyBear, blowup=4)",
+      "pcs": "FRI",
+      "blowup_1_over_rho": 4,
+      "queries_q": 42,
+      "pow_bits": 16,
+      "target_bits": 100,
+      "conjectured_capacity_bits": 100.0,
+      "provable_johnson_bits": 58.0,
+      "provable_unique_dec_bits": 44.5,
+      "soundness_loss_cap_to_johnson_bits": -42.0,
+      "johnson_margin_vs_target_bits": -42.0,
+      "queries_needed_for_provable_johnson": 84,
+      "query_overhead_factor": 2.0
+    },
+    {
+      "name": "Plonky3 (BabyBear, blowup=8)",
+      "pcs": "FRI",
+      "blowup_1_over_rho": 8,
+      "queries_q": 28,
+      "pow_bits": 16,
+      "target_bits": 100,
+      "conjectured_capacity_bits": 100.0,
+      "provable_johnson_bits": 58.0,
+      "provable_unique_dec_bits": 39.2,
+      "soundness_loss_cap_to_johnson_bits": -42.0,
+      "johnson_margin_vs_target_bits": -42.0,
+      "queries_needed_for_provable_johnson": 56,
+      "query_overhead_factor": 2.0
+    },
+    {
+      "name": "SP1 v4 (BabyBear, blowup=2)",
+      "pcs": "FRI",
+      "blowup_1_over_rho": 2,
+      "queries_q": 84,
+      "pow_bits": 16,
+      "target_bits": 100,
+      "conjectured_capacity_bits": 100.0,
+      "provable_johnson_bits": 58.0,
+      "provable_unique_dec_bits": 50.9,
+      "soundness_loss_cap_to_johnson_bits": -42.0,
+      "johnson_margin_vs_target_bits": -42.0,
+      "queries_needed_for_provable_johnson": 168,
+      "query_overhead_factor": 2.0
+    },
+    {
+      "name": "RISC Zero (BabyBear, blowup=4)",
+      "pcs": "FRI",
+      "blowup_1_over_rho": 4,
+      "queries_q": 50,
+      "pow_bits": 0,
+      "target_bits": 100,
+      "conjectured_capacity_bits": 100.0,
+      "provable_johnson_bits": 50.0,
+      "provable_unique_dec_bits": 33.9,
+      "soundness_loss_cap_to_johnson_bits": -50.0,
+      "johnson_margin_vs_target_bits": -50.0,
+      "queries_needed_for_provable_johnson": 100,
+      "query_overhead_factor": 2.0
+    },
+    {
+      "name": "Stwo (Mersenne31, blowup=2)",
+      "pcs": "Circle-FRI",
+      "blowup_1_over_rho": 2,
+      "queries_q": 80,
+      "pow_bits": 16,
+      "target_bits": 96,
+      "conjectured_capacity_bits": 96.0,
+      "provable_johnson_bits": 56.0,
+      "provable_unique_dec_bits": 49.2,
+      "soundness_loss_cap_to_johnson_bits": -40.0,
+      "johnson_margin_vs_target_bits": -40.0,
+      "queries_needed_for_provable_johnson": 160,
+      "query_overhead_factor": 2.0
+    },
+    {
+      "name": "Starknet (Felt252, blowup=4)",
+      "pcs": "FRI",
+      "blowup_1_over_rho": 4,
+      "queries_q": 40,
+      "pow_bits": 16,
+      "target_bits": 96,
+      "conjectured_capacity_bits": 96.0,
+      "provable_johnson_bits": 56.0,
+      "provable_unique_dec_bits": 43.1,
+      "soundness_loss_cap_to_johnson_bits": -40.0,
+      "johnson_margin_vs_target_bits": -40.0,
+      "queries_needed_for_provable_johnson": 80,
+      "query_overhead_factor": 2.0
+    },
+    {
+      "name": "WHIR-128 (Goldilocks^2, blowup=4)",
+      "pcs": "WHIR",
+      "blowup_1_over_rho": 4,
+      "queries_q": 56,
+      "pow_bits": 16,
+      "target_bits": 128,
+      "conjectured_capacity_bits": 108.0,
+      "provable_johnson_bits": 72.0,
+      "provable_unique_dec_bits": 54.0,
+      "soundness_loss_cap_to_johnson_bits": -36.0,
+      "johnson_margin_vs_target_bits": -56.0,
+      "queries_needed_for_provable_johnson": 112,
+      "query_overhead_factor": 2.0
+    }
+  ],
+  "experiment_j_live_rs_and_fs": {
+    "J1_rs_folding_beyond_johnson": {
+      "field_p": 257,
+      "domain_size_n": 64,
+      "rate_rho": 0.25,
+      "johnson_bound": 0.5,
+      "capacity_bound": 0.75,
+      "initial_adversarial_distance": 0.625,
+      "median_folded_distance_across_257_alphas": 0.625,
+      "bad_challenge_alpha": 77,
+      "collapsed_distance_at_alpha_bad": 0.25,
+      "num_anomalous_challenges_below_johnson": 1
+    },
+    "J2_live_fiat_shamir_grinding": {
+      "rounds_R": 4,
+      "bits_per_round_b": 5,
+      "trials": 20,
+      "interactive_expected_work": 1048576,
+      "theoretical_fs_grinding_work": 128,
+      "empirical_mean_sha256_hashes": 145.9,
+      "empirical_speedup_over_interactive": 7184.5
+    }
+  }
+}

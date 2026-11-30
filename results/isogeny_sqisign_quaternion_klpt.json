@@ -1,0 +1,497 @@
+{
+  "seed": 2026,
+  "frobenius_3d_lattice_verification": [
+    {
+      "p": 251,
+      "det_G_O0_equals_p2": true,
+      "n_curves": 40,
+      "all_det_G3_equals_p_over_4": true,
+      "minkowski_bound_p_over_2_cbrt": 5.0067,
+      "max_delta_E": 4,
+      "median_delta_E": 1.0,
+      "mean_delta_E": 1.85,
+      "all_satisfy_bound": true,
+      "frac_7_smooth": 1.0,
+      "frac_19_smooth": 1.0
+    },
+    {
+      "p": 1019,
+      "det_G_O0_equals_p2": true,
+      "n_curves": 40,
+      "all_det_G3_equals_p_over_4": true,
+      "minkowski_bound_p_over_2_cbrt": 7.987,
+      "max_delta_E": 6,
+      "median_delta_E": 4.0,
+      "mean_delta_E": 3.0,
+      "all_satisfy_bound": true,
+      "frac_7_smooth": 1.0,
+      "frac_19_smooth": 1.0
+    },
+    {
+      "p": 4099,
+      "det_G_O0_equals_p2": true,
+      "n_curves": 40,
+      "all_det_G3_equals_p_over_4": true,
+      "minkowski_bound_p_over_2_cbrt": 12.7023,
+      "max_delta_E": 9,
+      "median_delta_E": 5.0,
+      "mean_delta_E": 4.525,
+      "all_satisfy_bound": true,
+      "frac_7_smooth": 1.0,
+      "frac_19_smooth": 1.0
+    },
+    {
+      "p": 10007,
+      "det_G_O0_equals_p2": true,
+      "n_curves": 40,
+      "all_det_G3_equals_p_over_4": true,
+      "minkowski_bound_p_over_2_cbrt": 17.1037,
+      "max_delta_E": 13,
+      "median_delta_E": 7.0,
+      "mean_delta_E": 6.975,
+      "all_satisfy_bound": true,
+      "frac_7_smooth": 0.925,
+      "frac_19_smooth": 1.0
+    },
+    {
+      "p": 32771,
+      "det_G_O0_equals_p2": true,
+      "n_curves": 40,
+      "all_det_G3_equals_p_over_4": true,
+      "minkowski_bound_p_over_2_cbrt": 25.3992,
+      "max_delta_E": 21,
+      "median_delta_E": 10.5,
+      "mean_delta_E": 10.325,
+      "all_satisfy_bound": true,
+      "frac_7_smooth": 0.75,
+      "frac_19_smooth": 1.0
+    }
+  ],
+  "klpt_scaling_trials": [
+    {
+      "p": 251,
+      "p_bits": 8,
+      "N_J": 41,
+      "e0": 9,
+      "e1": 33,
+      "M_prime": 41549,
+      "M_prime_bits": 16,
+      "step_count_s": 5,
+      "q_final": 1,
+      "quotients_loop": [
+        2,
+        2,
+        4,
+        1,
+        4
+      ],
+      "bit_lengths_loop": [
+        1,
+        1,
+        2,
+        0,
+        2
+      ],
+      "brillhart_palindromic_exact": true,
+      "direct_gamma_candidates": 2,
+      "direct_gamma_exact_J": true,
+      "L1": {
+        "raw_xy": 512,
+        "mod_survivors": 284,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0327
+      },
+      "L2": {
+        "missing_indices": [
+          0,
+          4
+        ],
+        "raw_xy": 1056,
+        "mod_survivors": 556,
+        "integ_survivors": 16,
+        "recovered_ideals": 4,
+        "exact_secret_recovered": true,
+        "wall_s": 0.1151
+      }
+    },
+    {
+      "p": 1019,
+      "p_bits": 10,
+      "N_J": 107,
+      "e0": 10,
+      "e1": 40,
+      "M_prime": 66337,
+      "M_prime_bits": 17,
+      "step_count_s": 3,
+      "q_final": 2,
+      "quotients_loop": [
+        2,
+        23,
+        2
+      ],
+      "bit_lengths_loop": [
+        1,
+        4,
+        1
+      ],
+      "brillhart_palindromic_exact": true,
+      "direct_gamma_candidates": 2,
+      "direct_gamma_exact_J": true,
+      "L1": {
+        "raw_xy": 512,
+        "mod_survivors": 132,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0344
+      },
+      "L2": {
+        "missing_indices": [
+          0,
+          2
+        ],
+        "raw_xy": 4416,
+        "mod_survivors": 1276,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0875
+      }
+    },
+    {
+      "p": 4099,
+      "p_bits": 13,
+      "N_J": 223,
+      "e0": 11,
+      "e1": 44,
+      "M_prime": 740581,
+      "M_prime_bits": 20,
+      "step_count_s": 4,
+      "q_final": 1,
+      "quotients_loop": [
+        60,
+        1,
+        1,
+        4
+      ],
+      "bit_lengths_loop": [
+        5,
+        0,
+        0,
+        2
+      ],
+      "brillhart_palindromic_exact": true,
+      "direct_gamma_candidates": 2,
+      "direct_gamma_exact_J": true,
+      "L1": {
+        "raw_xy": 1024,
+        "mod_survivors": 144,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0402
+      },
+      "L2": {
+        "missing_indices": [
+          0,
+          3
+        ],
+        "raw_xy": 29280,
+        "mod_survivors": 4456,
+        "integ_survivors": 16,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.3437
+      }
+    },
+    {
+      "p": 10007,
+      "p_bits": 14,
+      "N_J": 337,
+      "e0": 11,
+      "e1": 47,
+      "M_prime": 909409,
+      "M_prime_bits": 20,
+      "step_count_s": 8,
+      "q_final": 7,
+      "quotients_loop": [
+        2,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "bit_lengths_loop": [
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "brillhart_palindromic_exact": true,
+      "direct_gamma_candidates": 2,
+      "direct_gamma_exact_J": true,
+      "L1": {
+        "raw_xy": 72,
+        "mod_survivors": 16,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0294
+      },
+      "L2": {
+        "missing_indices": [
+          0,
+          7
+        ],
+        "raw_xy": 1188,
+        "mod_survivors": 160,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0365
+      }
+    },
+    {
+      "p": 65519,
+      "p_bits": 16,
+      "N_J": 509,
+      "e0": 14,
+      "e1": 51,
+      "M_prime": 8657161,
+      "M_prime_bits": 24,
+      "step_count_s": 5,
+      "q_final": 1,
+      "quotients_loop": [
+        13,
+        7,
+        2,
+        1,
+        6
+      ],
+      "bit_lengths_loop": [
+        3,
+        2,
+        1,
+        0,
+        2
+      ],
+      "brillhart_palindromic_exact": true,
+      "direct_gamma_candidates": 2,
+      "direct_gamma_exact_J": true,
+      "L1": {
+        "raw_xy": 2048,
+        "mod_survivors": 48,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0339
+      },
+      "L2": {
+        "missing_indices": [
+          0,
+          4
+        ],
+        "raw_xy": 1456,
+        "mod_survivors": 56,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0347
+      }
+    },
+    {
+      "p": 262147,
+      "p_bits": 19,
+      "N_J": 757,
+      "e0": 15,
+      "e1": 55,
+      "M_prime": 11926553,
+      "M_prime_bits": 24,
+      "step_count_s": 8,
+      "q_final": 1,
+      "quotients_loop": [
+        2,
+        3,
+        1,
+        2,
+        1,
+        1,
+        25,
+        1
+      ],
+      "bit_lengths_loop": [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        4,
+        0
+      ],
+      "brillhart_palindromic_exact": true,
+      "direct_gamma_candidates": 2,
+      "direct_gamma_exact_J": true,
+      "L1": {
+        "raw_xy": 1024,
+        "mod_survivors": 16,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0364
+      },
+      "L2": {
+        "missing_indices": [
+          0,
+          7
+        ],
+        "raw_xy": 5200,
+        "mod_survivors": 36,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0393
+      }
+    },
+    {
+      "p": 1048583,
+      "p_bits": 21,
+      "N_J": 1013,
+      "e0": 17,
+      "e1": 58,
+      "M_prime": 353893217,
+      "M_prime_bits": 29,
+      "step_count_s": 9,
+      "q_final": 1,
+      "quotients_loop": [
+        17,
+        2,
+        1,
+        4,
+        5,
+        1,
+        2,
+        1,
+        1
+      ],
+      "bit_lengths_loop": [
+        4,
+        1,
+        0,
+        2,
+        2,
+        0,
+        1,
+        0,
+        0
+      ],
+      "brillhart_palindromic_exact": true,
+      "direct_gamma_candidates": 2,
+      "direct_gamma_exact_J": true,
+      "L1": {
+        "raw_xy": 8192,
+        "mod_survivors": 28,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0407
+      },
+      "L2": {
+        "missing_indices": [
+          0,
+          8
+        ],
+        "raw_xy": 2448,
+        "mod_survivors": 12,
+        "integ_survivors": 4,
+        "recovered_ideals": 2,
+        "exact_secret_recovered": true,
+        "wall_s": 0.0375
+      }
+    }
+  ],
+  "multi_key_benchmark": {
+    "p": 10007,
+    "n_keys": 20,
+    "direct_gamma_recovery_rate": 1.0,
+    "L1_bitlength_recovery_rate": 1.0,
+    "L2_missing2_recovery_rate": 1.0,
+    "L1_median_raw_xy": 324.0,
+    "L1_median_integ_survivors": 4.0
+  },
+  "entropy_leakage_L3": [
+    {
+      "M_bits": 16.0,
+      "n_primes": 1500.0,
+      "H_M_bits": 10.550746785383243,
+      "I_step_count_bits": 2.624814477768993,
+      "I_bit_lengths_bits": 8.438204759331983,
+      "H_remaining_given_bit_lengths_bits": 2.11254202605126,
+      "fraction_entropy_leaked_by_bit_lengths": 0.7997732227847676,
+      "mean_step_count_s": 3.8826666666666667,
+      "std_step_count_s": 1.5009662073329817,
+      "empirical_frac_q_eq_1": 0.3712225274725275,
+      "gauss_kuzmin_theory_q_eq_1": 0.41503749927884376,
+      "empirical_frac_q_le_3": 0.7098214285714286,
+      "gauss_kuzmin_theory_q_le_3": 0.6780719051126377
+    },
+    {
+      "M_bits": 20.0,
+      "n_primes": 1500.0,
+      "H_M_bits": 10.550746785383243,
+      "I_step_count_bits": 2.8483571325436623,
+      "I_bit_lengths_bits": 9.917542888084142,
+      "H_remaining_given_bit_lengths_bits": 0.6332038972991008,
+      "fraction_entropy_leaked_by_bit_lengths": 0.9399849214297962,
+      "mean_step_count_s": 5.024,
+      "std_step_count_s": 1.7574860833967743,
+      "empirical_frac_q_eq_1": 0.3822983014861996,
+      "gauss_kuzmin_theory_q_eq_1": 0.41503749927884376,
+      "empirical_frac_q_le_3": 0.7036889596602972,
+      "gauss_kuzmin_theory_q_le_3": 0.6780719051126377
+    },
+    {
+      "M_bits": 24.0,
+      "n_primes": 1500.0,
+      "H_M_bits": 10.550746785383243,
+      "I_step_count_bits": 3.023358795037033,
+      "I_bit_lengths_bits": 10.424406935380382,
+      "H_remaining_given_bit_lengths_bits": 0.12633985000286074,
+      "fraction_entropy_leaked_by_bit_lengths": 0.9880255063861556,
+      "mean_step_count_s": 6.1,
+      "std_step_count_s": 1.9790570145063195,
+      "empirical_frac_q_eq_1": 0.3826229508196721,
+      "gauss_kuzmin_theory_q_eq_1": 0.41503749927884376,
+      "empirical_frac_q_le_3": 0.6968306010928962,
+      "gauss_kuzmin_theory_q_le_3": 0.6780719051126377
+    }
+  ],
+  "gauss_kuzmin_asymptotic_scaling": {
+    "gauss_kuzmin_H_q_bits": 3.4316161325294323,
+    "gauss_kuzmin_H_b_bits": 2.2270071183087796,
+    "gauss_kuzmin_H_q_given_b_bits": 1.2046090142206527,
+    "gauss_kuzmin_H_q_given_b_and_lsb_bits": 0.6396675787369923,
+    "fraction_step_entropy_leaked_by_bitlen": 0.6489674346726131,
+    "fraction_step_entropy_leaked_by_bitlen_and_lsb": 0.8135958236489885,
+    "levy_half_steps_per_bit_M": 0.2920804083283245,
+    "levy_bits_M_per_step": 3.4237147425373036,
+    "remaining_search_bits_per_bit_M_L1": 0.35184269274954866,
+    "remaining_search_bits_per_bit_M_L1_plus_lsb": 0.18683436759189137,
+    "projected_L1_search_bits_p324_3_M332": 116.81177399285015,
+    "projected_L1_search_bits_p500_27_M512": 180.1434586877689,
+    "projected_L1_search_bits_p664_17_M676": 237.8456602986949,
+    "projected_L1_plus_lsb_search_bits_p324_3_M332": 62.029010040507934,
+    "projected_L1_plus_lsb_search_bits_p500_27_M512": 95.65919620704838,
+    "projected_L1_plus_lsb_search_bits_p664_17_M676": 126.30003249211856
+  },
+  "generated_at_utc": "2026-11-30T02:27:12Z"
+}

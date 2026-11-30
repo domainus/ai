@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wave 7 SOTA Cryptanalysis: Boundary-Strip ML-DSA, Crites-Stewart PCS, SP 800-230 & 5-Track Consolidation</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.4;
+  }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 14px; width: 100%; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 600px) { .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 12px 13px;
+  }
+  .kpi-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); margin-bottom: 4px; }
+  .kpi-val { font-size: 16px; font-weight: 700; font-family: var(--font-mono, monospace); white-space: nowrap; }
+  .kpi-sub { font-size: 10.5px; color: var(--muted-foreground); margin-top: 2px; }
+  .c-bad { color: var(--destructive); }
+  .c-warn { color: var(--warning); }
+  .c-ok { color: var(--success); }
+  .c-info { color: var(--info); }
+  .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 15px;
+  }
+  .panel-title { font-size: 13px; font-weight: 700; margin: 0 0 3px 0; }
+  .panel-sub { font-size: 11px; color: var(--muted-foreground); margin: 0 0 10px 0; }
+  svg { display: block; width: 100%; height: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: var(--font-mono, monospace); }
+  th, td { padding: 6px 7px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted-foreground); font-family: var(--font-sans, sans-serif); font-weight: 600; font-size: 10.5px; }
+  .pill { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-weight: 600; font-family: var(--font-sans, sans-serif); }
+  .pill-bad { background: var(--destructive-surface, rgba(239,68,68,0.16)); color: var(--destructive); }
+  .pill-warn { background: var(--warning-surface, rgba(245,158,11,0.16)); color: var(--warning); }
+  .pill-ok { background: var(--accent-surface, rgba(34,197,94,0.16)); color: var(--success); }
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-label">Boundary-Strip ML-DSA</div>
+      <div class="kpi-val c-bad">2<sup>57.5</sup> &lt; 2<sup>64</sup></div>
+      <div class="kpi-sub">Breaks bc=50% (-13.4b vs OLS!)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Crites-Stewart FRI/WHIR</div>
+      <div class="kpi-val c-bad">-42b to -50b</div>
+      <div class="kpi-sub">Plonky3/SP1 58b, RISC0 50b (2x q)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">SP 800-230 2<sup>24</sup> Cliff</div>
+      <div class="kpi-val c-warn">-9.19b / 2x</div>
+      <div class="kpi-sub">256-24: 256.8b &#8594; 168.0b @ 2<sup>32</sup></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Unified Suite (5 Tracks)</div>
+      <div class="kpi-val c-ok">153 / 153 PASS</div>
+      <div class="kpi-sub">FAEST-256f -1.39b; SQIsign +19.2b</div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <!-- Left Chart: Post-Crites-Stewart Deployed zkVM Soundness Repricing -->
+    <div class="panel">
+      <div class="panel-title">Theorem 19A: Post-Crites-Stewart zkVM Soundness</div>
+      <div class="panel-sub">Disproved Capacity (1-&#961;) vs Provable Johnson (1-&#8730;&#961;) bits</div>
+      <svg viewBox="0 0 330 198" style="height:198px">
+        <line x1="38" y1="18" x2="320" y2="18" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="53" x2="320" y2="53" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="88" x2="320" y2="88" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="123" x2="320" y2="123" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="158" x2="320" y2="158" stroke="var(--border)"/>
+        <!-- 100b reference: y = 158 - (100/120)*140 = 41.3 -->
+        <line x1="38" y1="41.3" x2="320" y2="41.3" stroke="var(--warning)" stroke-width="1.3" stroke-dasharray="4,3"/>
+        <text x="34" y="21" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">120b</text>
+        <text x="34" y="56" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">90b</text>
+        <text x="34" y="91" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">60b</text>
+        <text x="34" y="126" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">30b</text>
+        <text x="34" y="161" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">0b</text>
+
+        <!-- Paired bars (Cap visible muted slate, Johnson accent): y = 158 - (v/120)*140 -->
+        <!-- Plonky3/SP1: 100 vs 58 -->
+        <rect x="48" y="41.3" width="17" height="116.7" rx="2" fill="rgba(148,163,184,0.26)" stroke="rgba(148,163,184,0.55)"/>
+        <text x="56.5" y="37" text-anchor="middle" font-size="7.5" fill="var(--muted-foreground)">100</text>
+        <rect x="67" y="90.3" width="17" height="67.7" rx="2" fill="var(--destructive)"/>
+        <text x="75.5" y="86" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--destructive)">58</text>
+        <text x="66" y="172" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">Plonky3</text>
+        <text x="66" y="183" text-anchor="middle" font-size="8" fill="var(--muted-foreground)">/ SP1</text>
+
+        <!-- RISC Zero: 100 vs 50 -->
+        <rect x="104" y="41.3" width="17" height="116.7" rx="2" fill="rgba(148,163,184,0.26)" stroke="rgba(148,163,184,0.55)"/>
+        <text x="112.5" y="37" text-anchor="middle" font-size="7.5" fill="var(--muted-foreground)">100</text>
+        <rect x="123" y="99.7" width="17" height="58.3" rx="2" fill="var(--destructive)"/>
+        <text x="131.5" y="95.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--destructive)">50</text>
+        <text x="122" y="172" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">RISC0</text>
+        <text x="122" y="183" text-anchor="middle" font-size="8" fill="var(--muted-foreground)">(PoW=0)</text>
+
+        <!-- Stwo: 96 vs 56 -->
+        <rect x="160" y="46.0" width="17" height="112.0" rx="2" fill="rgba(148,163,184,0.26)" stroke="rgba(148,163,184,0.55)"/>
+        <text x="168.5" y="42" text-anchor="middle" font-size="7.5" fill="var(--muted-foreground)">96</text>
+        <rect x="179" y="92.7" width="17" height="65.3" rx="2" fill="var(--destructive)"/>
+        <text x="187.5" y="88.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--destructive)">56</text>
+        <text x="178" y="172" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">Stwo</text>
+        <text x="178" y="183" text-anchor="middle" font-size="8" fill="var(--muted-foreground)">(M31)</text>
+
+        <!-- Starknet: 96 vs 56 -->
+        <rect x="216" y="46.0" width="17" height="112.0" rx="2" fill="rgba(148,163,184,0.26)" stroke="rgba(148,163,184,0.55)"/>
+        <text x="224.5" y="42" text-anchor="middle" font-size="7.5" fill="var(--muted-foreground)">96</text>
+        <rect x="235" y="92.7" width="17" height="65.3" rx="2" fill="var(--destructive)"/>
+        <text x="243.5" y="88.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--destructive)">56</text>
+        <text x="234" y="172" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">Starknet</text>
+        <text x="234" y="183" text-anchor="middle" font-size="8" fill="var(--muted-foreground)">(Felt)</text>
+
+        <!-- WHIR-128: 108 vs 72 -->
+        <rect x="272" y="32.0" width="17" height="126.0" rx="2" fill="rgba(148,163,184,0.26)" stroke="rgba(148,163,184,0.55)"/>
+        <text x="280.5" y="28" text-anchor="middle" font-size="7.5" fill="var(--muted-foreground)">108</text>
+        <rect x="291" y="74.0" width="17" height="84.0" rx="2" fill="var(--warning)"/>
+        <text x="299.5" y="69.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--warning)">72</text>
+        <text x="290" y="172" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">WHIR</text>
+        <text x="290" y="183" text-anchor="middle" font-size="8" fill="var(--muted-foreground)">(GL^2)</text>
+      </svg>
+    </div>
+
+    <!-- Right Chart: NIST Draft SP 800-230 Post-2^24 FORS Collapse -->
+    <div class="panel">
+      <div class="panel-title">Theorem 20A: NIST Draft SP 800-230 Post-2<sup>24</sup> Cliff</div>
+      <div class="panel-sub">Exact 80-digit FORS classical security across signature overruns</div>
+      <svg viewBox="0 0 330 198" style="height:198px">
+        <!-- Y: 60 to 270 bits -> height 140 => y = 158 - ((v-60)/210)*140 -->
+        <line x1="38" y1="18" x2="318" y2="18" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="53" x2="318" y2="53" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="88" x2="318" y2="88" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="123" x2="318" y2="123" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="158" x2="318" y2="158" stroke="var(--border)"/>
+        <!-- Cap line at x=60 (2^24) -->
+        <line x1="60" y1="18" x2="60" y2="158" stroke="var(--warning)" stroke-width="1.3" stroke-dasharray="4,3"/>
+        <text x="65" y="152" font-size="8.5" fill="var(--warning)" font-weight="600">2^24 cap</text>
+        <text x="34" y="21" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">270b</text>
+        <text x="34" y="56" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">218b</text>
+        <text x="34" y="91" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">165b</text>
+        <text x="34" y="126" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">112b</text>
+        <text x="34" y="161" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">60b</text>
+        <!-- X positions for 2^24, 2^25, 2^28, 2^32: 60, 125, 215, 305 -->
+        <!-- 256-24: 256.84->26.8, 247.65->32.9, 215.29->54.5, 167.95->86.0 -->
+        <polyline fill="none" stroke="var(--chart-1, #60a5fa)" stroke-width="2.2" points="60,26.8 125,32.9 215,54.5 305,86.0"/>
+        <circle cx="60" cy="26.8" r="3.5" fill="var(--chart-1, #60a5fa)"/>
+        <circle cx="305" cy="86.0" r="3.5" fill="var(--chart-1, #60a5fa)"/>
+        <text x="307" y="75" text-anchor="end" font-size="8.5" font-weight="700" fill="var(--chart-1, #60a5fa)">256-24: 168b</text>
+
+        <!-- 192-24: 193.69->68.9, 186.46->73.7, 161.61->90.3, 125.98->114.0 -->
+        <polyline fill="none" stroke="var(--warning)" stroke-width="2.2" points="60,68.9 125,73.7 215,90.3 305,114.0"/>
+        <circle cx="60" cy="68.9" r="3.5" fill="var(--warning)"/>
+        <circle cx="305" cy="114.0" r="3.5" fill="var(--warning)"/>
+        <text x="307" y="103" text-anchor="end" font-size="8.5" font-weight="700" fill="var(--warning)">192-24: 126b</text>
+
+        <!-- 128-24: 128.63->112.2, 123.97->115.4, 107.68->126.2, 83.98->142.0 -->
+        <polyline fill="none" stroke="var(--destructive)" stroke-width="2.2" points="60,112.2 125,115.4 215,126.2 305,142.0"/>
+        <circle cx="60" cy="112.2" r="3.5" fill="var(--destructive)"/>
+        <circle cx="305" cy="142.0" r="3.5" fill="var(--destructive)"/>
+        <text x="307" y="131" text-anchor="end" font-size="8.5" font-weight="700" fill="var(--destructive)">128-24: 84b</text>
+
+        <text x="60" y="174" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">2^24</text>
+        <text x="125" y="174" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">2^25</text>
+        <text x="215" y="174" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">2^28</text>
+        <text x="305" y="174" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">2^32</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Summary Matrix -->
+  <div class="panel">
+    <div class="panel-title">Wave 7 Breakthroughs &amp; Newly Consolidated NIST Round 3 Tracks (#5 &amp; #6)</div>
+    <div class="panel-sub">Verified symbolically &amp; empirically on CPU across 153/153 unified cryptanalysis tests</div>
+    <table>
+      <thead>
+        <tr><th>Track / Standard</th><th>Headline Discovery</th><th>Verified Metric</th><th>Verdict</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Thm 17 / Exp H2-H3</td>
+          <td>ML-DSA Boundary-Strip W<sub>j</sub> + Negacyclic Falcon (1-X)/2</td>
+          <td>bc=50%: 2<sup>57.5</sup>&lt;2<sup>64</sup>; 32/32 trapdoor coords</td>
+          <td><span class="pill pill-bad">CRITICAL</span></td>
+        </tr>
+        <tr>
+          <td>Thm 18 / Exp I1-I3</td>
+          <td>BFV odd-&#945; r=128 break, CKKS oracle, X25519 bit-255 CCA</td>
+          <td>100% r=128; 20/20 32b keys; 50/50 1-qry CCA</td>
+          <td><span class="pill pill-bad">BROKEN</span></td>
+        </tr>
+        <tr>
+          <td>Thm 19 / Exp J</td>
+          <td>Post-Crites-Stewart FRI/WHIR &amp; Live SHA-256 FS Grinding</td>
+          <td>-42b to -50b drop; 7,184x live FS speedup</td>
+          <td><span class="pill pill-bad">2x QUERIES</span></td>
+        </tr>
+        <tr>
+          <td>Thm 20 / Exp K</td>
+          <td>SP 800-230 2<sup>24</sup> cliff, LMS W16, GF(2<sup>128</sup>) Forbidden Attack</td>
+          <td>3/3 exact bytes; 10/10 128b H (124ms/key)</td>
+          <td><span class="pill pill-warn">HARD CLIFF</span></td>
+        </tr>
+        <tr>
+          <td>Track #5 (SQIsign)</td>
+          <td>Degree-Truncated Direct Wesolowski overturns 2026/1821</td>
+          <td>Beats DG by 19.2b @ 2<sup>64</sup>; v3.0 safe &#8804; 2<sup>96</sup></td>
+          <td><span class="pill pill-ok">CONSOLIDATED</span></td>
+        </tr>
+        <tr>
+          <td>Track #6 (MPCitH)</td>
+          <td>FAEST-256f Cat V deficit &amp; live F<sub>256</sub> PIOP fault recovery</td>
+          <td>FAEST-256f: 270.6b (-1.39b); 100% fault rec</td>
+          <td><span class="pill pill-ok">CONSOLIDATED</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

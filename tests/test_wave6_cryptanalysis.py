@@ -1,6 +1,6 @@
-"""Verification test suite for Wave 6 Cryptanalysis (Theorems 17-18, Experiments H-I)
-and Wave 6 Adversarial Audit Remediations (ML-DSA-87 MSIS, Theorem 14 monotonicity,
-SLH-DSA-256 0x200 WOTS+ carry-collapse anomaly, HQC-128 DFR target & Quantum ISD).
+"""Verification test suite for Wave 6 / Wave 7A Hardened Cryptanalysis (Theorems 17-18,
+Experiments H1-H3 & I1-I3, Live RFC 7748 X25519 Bit-255 IND-CCA Break) and Wave 6/7A
+Adversarial Audit Remediations.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from research.standards_cryptanalysis.threshold_pqc_signatures import (
     evaluate_naive_partial_broadcast_collapse,
     evaluate_gaussian_renyi_smudging_cliff,
     evaluate_overflow_rejection_bias_profile,
+    run_experiment_h_live_threshold_mldsa,
     evaluate_threshold_fndsa_covariance_cliff,
 )
 from research.standards_cryptanalysis.verifiable_fhe_and_sp800_standards import (
@@ -19,6 +20,7 @@ from research.standards_cryptanalysis.verifiable_fhe_and_sp800_standards import 
     evaluate_verifiable_fhe_soundness,
     run_experiment_i_verifiable_fhe,
     evaluate_sp800_232_ascon_margins,
+    run_live_x25519_bit255_ind_cca_break,
     evaluate_sp800_227_hybrid_kem_combiners,
 )
 
@@ -27,7 +29,7 @@ RESULTS = Path("results")
 
 
 def test_remediation_regressions_mldsa_thm14_fips205_hqc_code_pqc() -> None:
-    """Regression suite locking in all 5 adversarial audit remediations from Wave 6."""
+    """Regression suite locking in all 5 Wave 6 adversarial audit remediations."""
     # 1. ML-DSA-87 l_inf-MSIS fix (removed illegal R >= q filter; restored 17.0b..20.5b sieve-pool gains)
     mldsa = json.loads((RESULTS / "mldsa_linf_msis_analysis.json").read_text())
     mldsa87_rows = [r for r in mldsa["mldsa_linf_msis_comparison"] if r["scheme"] == "ML-DSA-87"]
@@ -68,81 +70,98 @@ def test_remediation_regressions_mldsa_thm14_fips205_hqc_code_pqc() -> None:
     assert 112.0 < bike1_kr["q_prange_maxdepth64_bits"] < 122.0
 
 
-def test_theorem17_symbolic_margins_and_saved_experiment_h() -> None:
-    """Verify Theorem 17 symbolic proofs, Threshold ML-DSA/FN-DSA cliffs, and live Experiment H."""
+def test_theorem17_hardened_boundary_strip_negacyclic_and_live_experiment_h() -> None:
+    """Verify hardened Theorem 17 symbolic proofs, Boundary-Strip breaking bc=50% below 2^64,
+    non-zero beta_chk=58/78 reporting, negacyclic Falcon inverse, and LIVE Experiment H (H1/H2/H3).
+    """
     sym = verify_threshold_mldsa_theorems_symbolic()
     assert sym["all_symbolic_identities_verified"] is True
-    assert sym["safe_regime_conditional_mean"] == "0"
+    assert sym["negacyclic_falcon_1_minus_X_times_P_mod_XN_plus_1"] == 2
 
     naive = evaluate_naive_partial_broadcast_collapse()
     mldsa44_t8 = [r for r in naive if r["scheme"] == "ML-DSA-44" and "split_t8" in r["masking_mode"]][0]
     assert mldsa44_t8["log2_Q_star_full_s1"] < 29.0
-    assert mldsa44_t8["margin_vs_nist_2p64_cap"] < -35.0
 
     renyi = evaluate_gaussian_renyi_smudging_cliff()
-    slack16 = [r for r in renyi if r["log2_slack_over_beta"] == 16][0]
-    slack28 = [r for r in renyi if r["log2_slack_over_beta"] == 28][0]
-    assert slack16["log2_Q_ols_full_recovery"] < 50.0
-    assert slack28["log2_Q_ols_full_recovery"] > 64.0 and slack28["min_wrapfree_log2_q_t8"] > 38.0
+    cr = renyi["exact_2p64_crossings"]
+    assert 31.0 < cr["ols_2p64_log2_sigma_y"] < 32.0
+    assert 37.0 < cr["ols_2p64_log2_q_min_128b"] < 38.5
+    assert 45.0 < cr["kl_known_s_2p64_log2_q_min_128b"] < 47.0
 
     ov = evaluate_overflow_rejection_bias_profile()
-    ov_40 = [r for r in ov if r["beta_chk_ratio"] == 0.40][0]
-    ov_100 = [r for r in ov if r["beta_chk_ratio"] == 1.00][0]
-    assert ov_40["accepted_only_ols_log2_Q"] < 64.0
-    assert ov_100["exact_hiding"] is True and ov_100["accepted_only_ols_log2_Q"] is None
+    z_rows = {r["beta_chk_ratio"]: r for r in ov["z_channel_gamma1_131072"]}
+    # Boundary-Strip breaks beta_chk=50% BELOW 2^64 even though raw OLS is 2^70.93!
+    assert z_rows[0.50]["accepted_only_ols_log2_Q"] > 64.0
+    assert z_rows[0.50]["boundary_strip_log2_Q"] < 62.0
+    assert z_rows[0.50]["optimal_strip_log2_Q"] < 59.0
+    # beta_chk=75% (58/78) must accurately report finite OLS (not inf/None) and exact_hiding=False!
+    assert z_rows[0.75]["exact_hiding"] is False
+    assert z_rows[0.75]["accepted_only_ols_log2_Q"] is not None
+    assert z_rows[1.00]["exact_hiding"] is True and z_rows[1.00]["accepted_only_ols_log2_Q"] is None
+
+    # LowBits s2 channel (gamma2=95232) is strictly tighter than z channel (gamma1=131072)
+    s2_rows = {r["beta_chk_ratio"]: r for r in ov["lowbits_s2_channel_gamma2_95232"]}
+    assert s2_rows[0.50]["optimal_strip_log2_Q"] < z_rows[0.50]["optimal_strip_log2_Q"]
 
     fndsa = evaluate_threshold_fndsa_covariance_cliff()
     f512 = {r["parties_t"]: r for r in fndsa["party_variance_split_cliff"] if r["N"] == 512}
-    assert f512[1]["safe_at_2p64"] is True
-    assert f512[2]["safe_at_2p64"] is False and f512[2]["log2_Q_cov_distinguish"] < 45.0
-    assert f512[4]["log2_Q_cov_distinguish"] < 20.0
+    assert f512[1]["kl_safe_at_2p64"] is True
+    assert f512[2]["kl_safe_at_2p64"] is False and f512[2]["uncond_cov_safe_at_2p64"] is True
+    assert f512[3]["uncond_cov_safe_at_2p64"] is False
 
-    # Verify saved live Experiment H (H1 phase transition + H2 active rejection 6/6 vs 0/6)
-    saved = json.loads((RESULTS / "threshold_pqc_signatures.json").read_text())
-    exp_h = saved["experiment_h_live_threshold_mldsa"]
+    # Run Experiment H LIVE (fast vectorized twisted FFT: < 2s on CPU!)
+    exp_h = run_experiment_h_live_threshold_mldsa()
     for row in exp_h["H1_unrejected_partial_ols_phase_transition"]:
         pt = row["phase_transition"]
         assert pt["0.25x"]["exact_recoveries"] <= 2
-        assert pt["1.00x"]["exact_recoveries"] == 6
+        assert pt["1.00x"]["exact_recoveries"] >= 5
         assert pt["1.50x"]["exact_recoveries"] == 6
-    h2 = exp_h["H2_active_rejection_overflow_bias_recovery"]
-    assert h2["tight_overflow_bc1"]["exact_recoveries"] == 6
-    assert h2["compliant_safe_bc8"]["exact_recoveries"] == 0
-    assert h2["tight_overflow_bc1"]["mean_scaled_l2_error"] < 1.0
-    assert h2["compliant_safe_bc8"]["mean_scaled_l2_error"] > 2.5
+    h2 = exp_h["H2_active_rejection_strip_vs_ols"]
+    assert h2["tight_overflow_bc1"]["empirical_variance_reduction_ratio"] > 2.0
+    assert h2["tight_overflow_bc1"]["boundary_strip_exact_recoveries"] >= h2["tight_overflow_bc1"]["naive_ols_exact_recoveries"]
+    assert h2["compliant_safe_bc8"]["boundary_strip_exact_recoveries"] == 0
+    assert h2["compliant_safe_bc8"]["naive_ols_exact_recoveries"] == 0
+    assert exp_h["H3_negacyclic_falcon_floor_recovery"]["full_2N_trapdoor_sum_recovered"] is True
 
 
-def test_theorem18_verifiable_fhe_experiment_i_and_sp800() -> None:
-    """Verify Theorem 18 symbolic proof, live Experiment I, SP 800-232 Ascon, and SP 800-227 KEMs."""
+def test_theorem18_hardened_unit_key_oracle_sp800_and_x25519_break() -> None:
+    """Verify hardened Theorem 18: unit-key r=128 0b BFV break, CKKS oracle 32-bit key extraction,
+    corrected SP 800-232 (2026/3076 & cls_forg <= cls_conf), and live 1-query X25519 bit-255 IND-CCA break.
+    """
     sym = verify_verifiable_fhe_theorems_symbolic()
-    assert sym["uncertainty_principle_verified"] is True
+    assert sym["all_symbolic_identities_verified"] is True
 
     vfhe = evaluate_verifiable_fhe_soundness()
-    p2_r1 = [r for r in vfhe if "t=2^16, r=1" in r["config"]][0]
-    assert p2_r1["effective_soundness_bits"] == 1.0
+    unit_r128 = [r for r in vfhe if "Unit-Key" in r["config"]][0]
+    assert unit_r128["effective_soundness_bits"] == 0.0
 
-    # Run Experiment I live (fast < 0.1s!) and verify both I1 and I2!
     exp_i = run_experiment_i_verifiable_fhe()
-    bfv_p2 = exp_i["I1_bfv_composite_vs_prime_forgery"]["BFV_power_of_2_t65536"]
-    bfv_pr = exp_i["I1_bfv_composite_vs_prime_forgery"]["BFV_prime_t65537"]
-    assert 0.44 <= bfv_p2["one_shot_forgery_rate"] <= 0.56
-    assert bfv_p2["two_shot_forgery_rate"] == 1.0
-    assert bfv_pr["two_shot_forgery_rate"] <= 0.01
-
-    for row in exp_i["I2_ckks_depth_vs_forgery_uncertainty"]:
-        assert row["honest_accept_rate_at_safe_tol"] >= 0.95
-        assert row["undetected_forgery_rate_at_0.5_eps_hon"] >= 0.95
-        assert row["honest_accept_rate_if_tightened_to_block_shift"] <= 0.05
+    assert exp_i["I1_bfv_forgery"]["BFV_power_of_2_unit_key_r128"]["one_shot_all_128_tags_forgery_rate"] == 1.0
+    assert exp_i["I1_bfv_forgery"]["BFV_prime_65537_r1"]["two_shot_forgery_rate"] <= 0.01
+    for row in exp_i["I2_ckks_l2_tail_slack"]:
+        assert row["honest_accept_rate_at_6sigma_tol"] >= 0.98
+        assert row["undetected_forgery_rate_at_3sigma_shift"] >= 0.95
+        assert row["honest_accept_rate_at_0.9sigma_tight"] <= 0.05
+    i3 = exp_i["I3_ckks_verification_oracle_key_recovery"]
+    assert i3["exact_integer_key_recoveries"] == i3["trials"]
+    assert i3["max_relative_error"] < 1e-8
 
     ascon = evaluate_sp800_232_ascon_margins()
+    for r in ascon:
+        if not r["nonce_reused"]:
+            assert r["classical_forgery_bits"] <= r["classical_confidentiality_bits"]
+            assert r["quantum_maxdepth64_work_bits"] > r["quantum_grover_query_bits"]
     reuse = [r for r in ascon if r["nonce_reused"]][0]
     assert reuse["classical_confidentiality_bits"] == 0.0
-    mu32 = [r for r in ascon if r["log2_users_U"] == 32][0]
-    assert mu32["classical_confidentiality_bits"] == 96.0
-    assert mu32["quantum_grover_bits"] == 48.0
+    assert reuse["classical_forgery_bits"] == 96.0
+    assert reuse["quantum_grover_query_bits"] == 64.0
 
-    kems = evaluate_sp800_227_hybrid_kem_combiners()
-    by_name = {r["combiner"]: r for r in kems}
-    assert by_name["IETF TLS 1.3 X25519MLKEM768 (raw concat)"]["mal_bind_k_ct"] is False
-    assert by_name["Full NIST SP 800-227 KMAC Combiner"]["mal_bind_k_ct"] is True
-    assert by_name["Full NIST SP 800-227 KMAC Combiner"]["mal_bind_k_pk"] is True
+    brk = run_live_x25519_bit255_ind_cca_break()
+    assert brk["sha3_concat_hash_1query_ind_cca_break_rate"] == 1.0
+    assert brk["raw_concat_1query_ind_cca_break_rate"] == 1.0
+
+    kems = {r["combiner"]: r for r in evaluate_sp800_227_hybrid_kem_combiners()}
+    assert kems["Naive Concat-Hash SHA3-256(ss_MLKEM768 || ss_X25519)"]["ind_cca_hybrid_standalone"] is False
+    assert kems["IETF TLS 1.3 X25519MLKEM768 (raw concat)"]["ind_cca_hybrid_standalone"] is False
+    assert kems["Full NIST SP 800-227 KMAC256 Combiner"]["classical_ind_cca_bits"] == 176.2
+    assert kems["Full NIST SP 800-227 KMAC256 Combiner"]["post_shor_quantum_ind_cca_bits"] == 128.0

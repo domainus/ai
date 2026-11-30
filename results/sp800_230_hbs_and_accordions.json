@@ -1,0 +1,313 @@
+{
+  "theorem20a_sp800_230_limited_slh_dsa": [
+    {
+      "name": "SLH-DSA-128-24",
+      "nist_level": 1,
+      "n": 16,
+      "h": 22,
+      "d": 1,
+      "a": 24,
+      "k": 6,
+      "w": 4,
+      "sig_bytes_exact_match": 3856,
+      "lambda_at_2p24": 4.0,
+      "fors_at_2p24_bits": 128.63,
+      "margin_over_target_at_2p24": 0.63,
+      "fors_at_2p25_bits": 123.97,
+      "fors_at_2p28_bits": 107.68,
+      "fors_at_2p32_bits": 83.98,
+      "post_cap_cliff_bits_per_doubling": 4.66,
+      "wots_1fault_median_bits": 37.41,
+      "wots_1fault_p10_bits": 30.47,
+      "qs_curve": [
+        {
+          "log2_qs": 20,
+          "lambda": 0.25,
+          "classical_fors_bits": 142.05,
+          "quantum_grover_bits": 71.03,
+          "quantum_maxdepth64_bits": 78.05,
+          "dominant_occupancy_r": 2
+        },
+        {
+          "log2_qs": 24,
+          "lambda": 4.0,
+          "classical_fors_bits": 128.63,
+          "quantum_grover_bits": 64.31,
+          "quantum_maxdepth64_bits": 64.63,
+          "dominant_occupancy_r": 8
+        },
+        {
+          "log2_qs": 25,
+          "lambda": 8.0,
+          "classical_fors_bits": 123.97,
+          "quantum_grover_bits": 61.99,
+          "quantum_maxdepth64_bits": 61.99,
+          "dominant_occupancy_r": 12
+        },
+        {
+          "log2_qs": 26,
+          "lambda": 16.0,
+          "classical_fors_bits": 118.85,
+          "quantum_grover_bits": 59.43,
+          "quantum_maxdepth64_bits": 59.43,
+          "dominant_occupancy_r": 21
+        },
+        {
+          "log2_qs": 28,
+          "lambda": 64.0,
+          "classical_fors_bits": 107.68,
+          "quantum_grover_bits": 53.84,
+          "quantum_maxdepth64_bits": 53.84,
+          "dominant_occupancy_r": 69
+        },
+        {
+          "log2_qs": 30,
+          "lambda": 256.0,
+          "classical_fors_bits": 95.92,
+          "quantum_grover_bits": 47.96,
+          "quantum_maxdepth64_bits": 47.96,
+          "dominant_occupancy_r": 261
+        },
+        {
+          "log2_qs": 32,
+          "lambda": 1024.0,
+          "classical_fors_bits": 83.98,
+          "quantum_grover_bits": 41.99,
+          "quantum_maxdepth64_bits": 41.99,
+          "dominant_occupancy_r": 1029
+        }
+      ]
+    },
+    {
+      "name": "SLH-DSA-192-24",
+      "nist_level": 3,
+      "n": 24,
+      "h": 21,
+      "d": 1,
+      "a": 25,
+      "k": 9,
+      "w": 8,
+      "sig_bytes_exact_match": 7752,
+      "lambda_at_2p24": 8.0,
+      "fors_at_2p24_bits": 193.69,
+      "margin_over_target_at_2p24": 1.69,
+      "fors_at_2p25_bits": 186.46,
+      "fors_at_2p28_bits": 161.61,
+      "fors_at_2p32_bits": 125.98,
+      "post_cap_cliff_bits_per_doubling": 7.23,
+      "wots_1fault_median_bits": 53.8,
+      "wots_1fault_p10_bits": 44.8,
+      "qs_curve": [
+        {
+          "log2_qs": 20,
+          "lambda": 0.5,
+          "classical_fors_bits": 214.78,
+          "quantum_grover_bits": 107.39,
+          "quantum_maxdepth64_bits": 150.78,
+          "dominant_occupancy_r": 4
+        },
+        {
+          "log2_qs": 24,
+          "lambda": 8.0,
+          "classical_fors_bits": 193.69,
+          "quantum_grover_bits": 96.85,
+          "quantum_maxdepth64_bits": 129.69,
+          "dominant_occupancy_r": 14
+        },
+        {
+          "log2_qs": 25,
+          "lambda": 16.0,
+          "classical_fors_bits": 186.46,
+          "quantum_grover_bits": 93.23,
+          "quantum_maxdepth64_bits": 122.46,
+          "dominant_occupancy_r": 23
+        },
+        {
+          "log2_qs": 26,
+          "lambda": 32.0,
+          "classical_fors_bits": 178.59,
+          "quantum_grover_bits": 89.29,
+          "quantum_maxdepth64_bits": 114.59,
+          "dominant_occupancy_r": 40
+        },
+        {
+          "log2_qs": 28,
+          "lambda": 128.0,
+          "classical_fors_bits": 161.61,
+          "quantum_grover_bits": 80.8,
+          "quantum_maxdepth64_bits": 97.61,
+          "dominant_occupancy_r": 136
+        },
+        {
+          "log2_qs": 30,
+          "lambda": 512.0,
+          "classical_fors_bits": 143.9,
+          "quantum_grover_bits": 71.95,
+          "quantum_maxdepth64_bits": 79.9,
+          "dominant_occupancy_r": 520
+        },
+        {
+          "log2_qs": 32,
+          "lambda": 2048.0,
+          "classical_fors_bits": 125.98,
+          "quantum_grover_bits": 62.99,
+          "quantum_maxdepth64_bits": 62.99,
+          "dominant_occupancy_r": 2056
+        }
+      ]
+    },
+    {
+      "name": "SLH-DSA-256-24",
+      "nist_level": 5,
+      "n": 32,
+      "h": 21,
+      "d": 1,
+      "a": 25,
+      "k": 12,
+      "w": 4,
+      "sig_bytes_exact_match": 14944,
+      "lambda_at_2p24": 8.0,
+      "fors_at_2p24_bits": 256.84,
+      "margin_over_target_at_2p24": 0.84,
+      "fors_at_2p25_bits": 247.65,
+      "fors_at_2p28_bits": 215.29,
+      "fors_at_2p32_bits": 167.95,
+      "post_cap_cliff_bits_per_doubling": 9.19,
+      "wots_1fault_median_bits": 63.56,
+      "wots_1fault_p10_bits": 55.01,
+      "qs_curve": [
+        {
+          "log2_qs": 20,
+          "lambda": 0.5,
+          "classical_fors_bits": 283.14,
+          "quantum_grover_bits": 141.57,
+          "quantum_maxdepth64_bits": 219.14,
+          "dominant_occupancy_r": 5
+        },
+        {
+          "log2_qs": 24,
+          "lambda": 8.0,
+          "classical_fors_bits": 256.84,
+          "quantum_grover_bits": 128.42,
+          "quantum_maxdepth64_bits": 192.84,
+          "dominant_occupancy_r": 16
+        },
+        {
+          "log2_qs": 25,
+          "lambda": 16.0,
+          "classical_fors_bits": 247.65,
+          "quantum_grover_bits": 123.83,
+          "quantum_maxdepth64_bits": 183.65,
+          "dominant_occupancy_r": 25
+        },
+        {
+          "log2_qs": 26,
+          "lambda": 32.0,
+          "classical_fors_bits": 237.52,
+          "quantum_grover_bits": 118.76,
+          "quantum_maxdepth64_bits": 173.52,
+          "dominant_occupancy_r": 42
+        },
+        {
+          "log2_qs": 28,
+          "lambda": 128.0,
+          "classical_fors_bits": 215.29,
+          "quantum_grover_bits": 107.65,
+          "quantum_maxdepth64_bits": 151.29,
+          "dominant_occupancy_r": 139
+        },
+        {
+          "log2_qs": 30,
+          "lambda": 512.0,
+          "classical_fors_bits": 191.82,
+          "quantum_grover_bits": 95.91,
+          "quantum_maxdepth64_bits": 127.82,
+          "dominant_occupancy_r": 523
+        },
+        {
+          "log2_qs": 32,
+          "lambda": 2048.0,
+          "classical_fors_bits": 167.95,
+          "quantum_grover_bits": 83.98,
+          "quantum_maxdepth64_bits": 103.95,
+          "dominant_occupancy_r": 2059
+        }
+      ]
+    }
+  ],
+  "theorem20b_sp800_208_lms_rollback": [
+    {
+      "scheme": "SP 800-208 LM-OTS_SHA256_N32_W2",
+      "w": 2,
+      "len1": 256,
+      "len2": 9,
+      "vm_rollback_1slot_median_bits": 70.42,
+      "vm_rollback_1slot_p10_bits": 61.0,
+      "lms_no_bitmask_multitarget_loss_2p20_sigs_bits": 28.0
+    },
+    {
+      "scheme": "SP 800-208 LM-OTS_SHA256_N32_W4",
+      "w": 4,
+      "len1": 128,
+      "len2": 5,
+      "vm_rollback_1slot_median_bits": 63.23,
+      "vm_rollback_1slot_p10_bits": 54.99,
+      "lms_no_bitmask_multitarget_loss_2p20_sigs_bits": 27.0
+    },
+    {
+      "scheme": "SP 800-208 LM-OTS_SHA256_N32_W16",
+      "w": 16,
+      "len1": 64,
+      "len2": 3,
+      "vm_rollback_1slot_median_bits": 61.68,
+      "vm_rollback_1slot_p10_bits": 36.36,
+      "lms_no_bitmask_multitarget_loss_2p20_sigs_bits": 26.0
+    }
+  ],
+  "theorem20b_nistir_8552_accordions": [
+    {
+      "mode": "AES-128-GCM (SP 800-38D)",
+      "type": "AEAD (POLYVAL/GHASH)",
+      "block_bits": 128,
+      "single_user_data_limit_log2_blocks": 36.0,
+      "birthday_bound_bits": 64.0,
+      "nonce_reuse_effect": "CATASTROPHIC: 1-reuse leaks P1^P2 AND exact 128-bit GHASH key H (Exp K) -> universal forgery!",
+      "mu_2p32_key_bits": 96.0
+    },
+    {
+      "mode": "HCTR2 (NISTIR 8552 Accordion Candidate)",
+      "type": "Wide-Block Tweakable Cipher (POLYVAL + XCTR)",
+      "block_bits": 128,
+      "single_user_data_limit_log2_blocks": 48.0,
+      "birthday_bound_bits": 64.0,
+      "nonce_reuse_effect": "NONCE-FREE / TWEAK-MISUSE RESISTANT (SPRP), but hard birthday collision barrier at 2^64 blocks!",
+      "mu_2p32_key_bits": 96.0
+    },
+    {
+      "mode": "HCTR++ / BBBAcc (NISTIR 8552 Beyond-Birthday)",
+      "type": "Beyond-Birthday Wide-Block Accordion",
+      "block_bits": 128,
+      "single_user_data_limit_log2_blocks": 80.0,
+      "birthday_bound_bits": 85.3,
+      "nonce_reuse_effect": "BEYOND-BIRTHDAY SPRP (2^{2n/3} = 2^{85.3} blocks), resistant to single-key birthday distinguishers.",
+      "mu_2p32_key_bits": 96.0
+    },
+    {
+      "mode": "Acc256 (256-bit Wide-Block Accordion)",
+      "type": "256-bit Wide-Block Accordion",
+      "block_bits": 256,
+      "single_user_data_limit_log2_blocks": 100.0,
+      "birthday_bound_bits": 128.0,
+      "nonce_reuse_effect": "POST-QUANTUM GROVER-SAFE (128b birthday, 128b Grover key search on 256-bit key).",
+      "mu_2p32_key_bits": 224.0
+    }
+  ],
+  "experiment_k_live_gf128_forbidden_attack": {
+    "field": "GF(2^128) / (x^128 + x^7 + x^2 + x + 1)",
+    "trials": 10,
+    "exact_128bit_H_recoveries": 10,
+    "mean_candidate_roots_per_reuse": 2.0,
+    "total_runtime_ms": 1239.5,
+    "ms_per_128bit_key_recovery": 123.95
+  }
+}
