@@ -1,0 +1,379 @@
+{
+  "dkls23_split_view_audits": [
+    {
+      "curve": "secp256k1",
+      "honest_3of3_ecdsa_verified": true,
+      "segev_2026_split_view_audit": {
+        "adversary_model": "Computationally unbounded in (F_mul, F_zero)-hybrid model (requires >=2 honest parties)",
+        "honest_P1_sig_valid": true,
+        "honest_P2_sig_valid": true,
+        "distinct_nonces_r1_neq_r2": true,
+        "statistical_uc_broken": true,
+        "statistical_distinguishing_advantage_lower_bound": "1 - 2/q (~1 - 2^-255)",
+        "computational_uc_broken": false,
+        "computational_security_assumption": "ECDSA SUF-CMA+- (Groth-Shoup EUROCRYPT 2022) + OT security",
+        "computational_security_bits": 128,
+        "segev_patch_extra_bytes_per_party": 33,
+        "segev_patch_extra_rounds": 0,
+        "segev_patch_detects_split_view": true,
+        "segev_patch_accepts_honest": true,
+        "segev_patch_restores_statistical_uc": true
+      },
+      "ot_mta_statistical_table": [
+        {
+          "statistical_security_s_bits": 40,
+          "gadget_width_ell_ot_bits": 336,
+          "mta_statistical_leakage_log2": -40,
+          "approx_pairwise_mta_bytes": 10816
+        },
+        {
+          "statistical_security_s_bits": 64,
+          "gadget_width_ell_ot_bits": 384,
+          "mta_statistical_leakage_log2": -64,
+          "approx_pairwise_mta_bytes": 12352
+        },
+        {
+          "statistical_security_s_bits": 80,
+          "gadget_width_ell_ot_bits": 416,
+          "mta_statistical_leakage_log2": -80,
+          "approx_pairwise_mta_bytes": 13376
+        },
+        {
+          "statistical_security_s_bits": 128,
+          "gadget_width_ell_ot_bits": 512,
+          "mta_statistical_leakage_log2": -128,
+          "approx_pairwise_mta_bytes": 16448
+        }
+      ],
+      "elapsed_ms": 12.67
+    },
+    {
+      "curve": "P-256",
+      "honest_3of3_ecdsa_verified": true,
+      "segev_2026_split_view_audit": {
+        "adversary_model": "Computationally unbounded in (F_mul, F_zero)-hybrid model (requires >=2 honest parties)",
+        "honest_P1_sig_valid": true,
+        "honest_P2_sig_valid": true,
+        "distinct_nonces_r1_neq_r2": true,
+        "statistical_uc_broken": true,
+        "statistical_distinguishing_advantage_lower_bound": "1 - 2/q (~1 - 2^-255)",
+        "computational_uc_broken": false,
+        "computational_security_assumption": "ECDSA SUF-CMA+- (Groth-Shoup EUROCRYPT 2022) + OT security",
+        "computational_security_bits": 128,
+        "segev_patch_extra_bytes_per_party": 33,
+        "segev_patch_extra_rounds": 0,
+        "segev_patch_detects_split_view": true,
+        "segev_patch_accepts_honest": true,
+        "segev_patch_restores_statistical_uc": true
+      },
+      "ot_mta_statistical_table": [
+        {
+          "statistical_security_s_bits": 40,
+          "gadget_width_ell_ot_bits": 336,
+          "mta_statistical_leakage_log2": -40,
+          "approx_pairwise_mta_bytes": 10816
+        },
+        {
+          "statistical_security_s_bits": 64,
+          "gadget_width_ell_ot_bits": 384,
+          "mta_statistical_leakage_log2": -64,
+          "approx_pairwise_mta_bytes": 12352
+        },
+        {
+          "statistical_security_s_bits": 80,
+          "gadget_width_ell_ot_bits": 416,
+          "mta_statistical_leakage_log2": -80,
+          "approx_pairwise_mta_bytes": 13376
+        },
+        {
+          "statistical_security_s_bits": 128,
+          "gadget_width_ell_ot_bits": 512,
+          "mta_statistical_leakage_log2": -128,
+          "approx_pairwise_mta_bytes": 16448
+        }
+      ],
+      "elapsed_ms": 13.62
+    }
+  ],
+  "cggmp21_parameter_profiles": [
+    {
+      "profile": "CGGMP21-3072 Production (2024+ / NIST-aligned)",
+      "N_bits": 3072,
+      "ell": 256,
+      "epsilon": 512,
+      "ell_prime": 1280,
+      "has_pi_mod": true,
+      "has_pi_fac": true,
+      "has_pi_enc": true,
+      "extracted_product_bound_bits": 1024,
+      "extracted_mask_bound_bits": 1792,
+      "paillier_wraparound_headroom_bits": 1279.0,
+      "mta_statistical_hiding_bits": 256,
+      "paillier_nfs_classical_bits": 133.85,
+      "effective_security_bits": 128.0,
+      "verdict": "SECURE (>=128-bit NIST IR 8214C compliant)"
+    },
+    {
+      "profile": "CGGMP21-2048 Paper Baseline (ePrint 2021/060)",
+      "N_bits": 2048,
+      "ell": 256,
+      "epsilon": 512,
+      "ell_prime": 1280,
+      "has_pi_mod": true,
+      "has_pi_fac": true,
+      "has_pi_enc": true,
+      "extracted_product_bound_bits": 1024,
+      "extracted_mask_bound_bits": 1792,
+      "paillier_wraparound_headroom_bits": 255.0,
+      "mta_statistical_hiding_bits": 256,
+      "paillier_nfs_classical_bits": 112.0,
+      "effective_security_bits": 112.0,
+      "verdict": "BELOW 128-BIT TARGET (2048-bit Paillier NFS ~112b < 128b)"
+    },
+    {
+      "profile": "CGGMP21-4096 Long-Term Conservative",
+      "N_bits": 4096,
+      "ell": 256,
+      "epsilon": 512,
+      "ell_prime": 1280,
+      "has_pi_mod": true,
+      "has_pi_fac": true,
+      "has_pi_enc": true,
+      "extracted_product_bound_bits": 1024,
+      "extracted_mask_bound_bits": 1792,
+      "paillier_wraparound_headroom_bits": 2303.0,
+      "mta_statistical_hiding_bits": 256,
+      "paillier_nfs_classical_bits": 151.61,
+      "effective_security_bits": 128.0,
+      "verdict": "SECURE (>=128-bit NIST IR 8214C compliant)"
+    },
+    {
+      "profile": "Misconfigured Slack A (ell'=2*ell=512, ignores eps=512)",
+      "N_bits": 2048,
+      "ell": 256,
+      "epsilon": 512,
+      "ell_prime": 512,
+      "has_pi_mod": true,
+      "has_pi_fac": true,
+      "has_pi_enc": true,
+      "extracted_product_bound_bits": 1024,
+      "extracted_mask_bound_bits": 1024,
+      "paillier_wraparound_headroom_bits": 1022.0,
+      "mta_statistical_hiding_bits": -512,
+      "paillier_nfs_classical_bits": 112.0,
+      "effective_security_bits": 0.0,
+      "verdict": "BROKEN (MtA mask overflow: 512 bits leaked directly)"
+    },
+    {
+      "profile": "Misconfigured Slack B (eps=128, ell'=512)",
+      "N_bits": 2048,
+      "ell": 256,
+      "epsilon": 128,
+      "ell_prime": 512,
+      "has_pi_mod": true,
+      "has_pi_fac": true,
+      "has_pi_enc": true,
+      "extracted_product_bound_bits": 640,
+      "extracted_mask_bound_bits": 640,
+      "paillier_wraparound_headroom_bits": 1406.0,
+      "mta_statistical_hiding_bits": -128,
+      "paillier_nfs_classical_bits": 112.0,
+      "effective_security_bits": 0.0,
+      "verdict": "BROKEN (MtA mask overflow: 128 bits leaked directly)"
+    },
+    {
+      "profile": "Unpatched Legacy (BitForge / CVE-2023-33241: no Pi^fac)",
+      "N_bits": 2048,
+      "ell": 256,
+      "epsilon": 512,
+      "ell_prime": 1280,
+      "has_pi_mod": false,
+      "has_pi_fac": false,
+      "has_pi_enc": false,
+      "extracted_product_bound_bits": 1024,
+      "extracted_mask_bound_bits": 1792,
+      "paillier_wraparound_headroom_bits": 255.0,
+      "mta_statistical_hiding_bits": 256,
+      "paillier_nfs_classical_bits": 112.0,
+      "effective_security_bits": 4.0,
+      "verdict": "BROKEN (BitForge small-factor / MtA extraction in 16 queries)"
+    }
+  ],
+  "cggmp21_bitforge_live_extraction": {
+    "curve": "secp256k1",
+    "malformed_N_bits": 2047,
+    "num_small_primes": 16,
+    "crt_modulus_bits": 257,
+    "queries_needed": 16,
+    "exact_256bit_share_recovered": true,
+    "progression": [
+      {
+        "query": 1,
+        "prime_pj": 65539,
+        "residue_exact": true,
+        "cumulative_known_bits": 16.0,
+        "remaining_unknown_bits": 240.0
+      },
+      {
+        "query": 2,
+        "prime_pj": 65543,
+        "residue_exact": true,
+        "cumulative_known_bits": 32.0,
+        "remaining_unknown_bits": 224.0
+      },
+      {
+        "query": 3,
+        "prime_pj": 65551,
+        "residue_exact": true,
+        "cumulative_known_bits": 48.0,
+        "remaining_unknown_bits": 208.0
+      },
+      {
+        "query": 4,
+        "prime_pj": 65563,
+        "residue_exact": true,
+        "cumulative_known_bits": 64.0,
+        "remaining_unknown_bits": 192.0
+      },
+      {
+        "query": 5,
+        "prime_pj": 65579,
+        "residue_exact": true,
+        "cumulative_known_bits": 80.0,
+        "remaining_unknown_bits": 176.0
+      },
+      {
+        "query": 6,
+        "prime_pj": 65587,
+        "residue_exact": true,
+        "cumulative_known_bits": 96.0,
+        "remaining_unknown_bits": 160.0
+      },
+      {
+        "query": 7,
+        "prime_pj": 65599,
+        "residue_exact": true,
+        "cumulative_known_bits": 112.0,
+        "remaining_unknown_bits": 144.0
+      },
+      {
+        "query": 8,
+        "prime_pj": 65647,
+        "residue_exact": true,
+        "cumulative_known_bits": 128.01,
+        "remaining_unknown_bits": 127.99
+      },
+      {
+        "query": 9,
+        "prime_pj": 65651,
+        "residue_exact": true,
+        "cumulative_known_bits": 144.01,
+        "remaining_unknown_bits": 111.99
+      },
+      {
+        "query": 10,
+        "prime_pj": 65687,
+        "residue_exact": true,
+        "cumulative_known_bits": 160.01,
+        "remaining_unknown_bits": 95.99
+      },
+      {
+        "query": 11,
+        "prime_pj": 65699,
+        "residue_exact": true,
+        "cumulative_known_bits": 176.02,
+        "remaining_unknown_bits": 79.98
+      },
+      {
+        "query": 12,
+        "prime_pj": 65707,
+        "residue_exact": true,
+        "cumulative_known_bits": 192.02,
+        "remaining_unknown_bits": 63.98
+      },
+      {
+        "query": 13,
+        "prime_pj": 65719,
+        "residue_exact": true,
+        "cumulative_known_bits": 208.02,
+        "remaining_unknown_bits": 47.98
+      },
+      {
+        "query": 14,
+        "prime_pj": 65731,
+        "residue_exact": true,
+        "cumulative_known_bits": 224.03,
+        "remaining_unknown_bits": 31.97
+      },
+      {
+        "query": 15,
+        "prime_pj": 65827,
+        "residue_exact": true,
+        "cumulative_known_bits": 240.03,
+        "remaining_unknown_bits": 15.97
+      },
+      {
+        "query": 16,
+        "prime_pj": 65831,
+        "residue_exact": true,
+        "cumulative_known_bits": 256.0,
+        "remaining_unknown_bits": 0.0
+      }
+    ],
+    "defense_separation": {
+      "valid_blum_biprime": {
+        "pi_mod": {
+          "num_prime_factors_k": 2,
+          "all_factors_3_mod_4": true,
+          "challenges_tested": 80,
+          "challenges_passed": 80,
+          "empirical_pass_rate": 1.0,
+          "theoretical_pass_rate": 1.0,
+          "pi_mod_accepts_full_proof": true
+        },
+        "pi_fac_passes": true,
+        "overall_accepted": true
+      },
+      "bitforge_17prime": {
+        "pi_mod": {
+          "num_prime_factors_k": 17,
+          "all_factors_3_mod_4": true,
+          "challenges_tested": 80,
+          "challenges_passed": 0,
+          "empirical_pass_rate": 0.0,
+          "theoretical_pass_rate": 1.5e-05,
+          "pi_mod_accepts_full_proof": false
+        },
+        "pi_fac_passes": false,
+        "overall_accepted": false
+      },
+      "sneaky_2prime_small_factor_blum": {
+        "pi_mod": {
+          "num_prime_factors_k": 2,
+          "all_factors_3_mod_4": true,
+          "challenges_tested": 80,
+          "challenges_passed": 80,
+          "empirical_pass_rate": 1.0,
+          "theoretical_pass_rate": 1.0,
+          "pi_mod_accepts_full_proof": true
+        },
+        "pi_fac_passes": false,
+        "bypasses_pi_mod_alone": true,
+        "caught_by_pi_fac": true,
+        "overall_accepted": false
+      },
+      "three_prime_blum": {
+        "pi_mod": {
+          "num_prime_factors_k": 3,
+          "all_factors_3_mod_4": true,
+          "challenges_tested": 80,
+          "challenges_passed": 20,
+          "empirical_pass_rate": 0.25,
+          "theoretical_pass_rate": 0.25,
+          "pi_mod_accepts_full_proof": false
+        }
+      }
+    },
+    "elapsed_ms": 5435.18
+  }
+}
