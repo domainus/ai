@@ -477,15 +477,28 @@ def _byte_range(t) -> tuple[int, int] | None:
     return (start, end) if start >= 0 and end <= t.untyped_storage().nbytes() else None
 
 
+# Every PyTorch element size (1 to 16 bytes, ``complex128``) divides it: a storage slice copied from a byte that is
+# a multiple of it keeps every element offset that is legal live legal staged (a cross-dtype view, say).
+_ALIGN = 16
+
+
+def _aligned(first: int, element_size: int = 1) -> int:
+    """``first`` rounded down to a multiple of ``_ALIGN`` (and of ``element_size``, a power of 2)."""
+    align = max(_ALIGN, element_size)
+    return first // align * align
+
+
 def _byte_view(t: Tensor) -> Tensor | None:
-    """A contiguous ``uint8`` tensor over the storage bytes ``t`` reads (gaps of a strided view included), an
-    inference tensor exactly when ``t`` is one. ``None`` when ``_byte_range`` is."""
+    """A contiguous ``uint8`` tensor over the storage bytes ``t`` reads (gaps of a strided view included), widened
+    down to an ``_ALIGN`` boundary of its storage; an inference tensor exactly when ``t`` is one. ``None`` when
+    ``_byte_range`` is. Its byte 0 is byte ``_aligned(_byte_range(t)[0])`` of ``t``'s storage."""
     span = _byte_range(t)
     if span is None:
         return None
+    first = _aligned(span[0])
     with torch.inference_mode(bool(t.is_inference())), torch.no_grad():
         return torch.empty(0, dtype=torch.uint8, device=t.device).set_(
-            t.untyped_storage(), span[0], (span[1] - span[0],), (1,))
+            t.untyped_storage(), first, (span[1] - first,), (1,))
 
 
 def _broadcast_index(t: Tensor) -> tuple:
@@ -543,6 +556,22 @@ def _same_layout_and_flags(a, b) -> bool:
             == (bool(b.is_inference()), b.is_leaf, b.requires_grad, b.is_neg(), b.is_conj()))
 
 
+def _same_version_counter(a, b) -> bool:
+    """``a`` and ``b`` share one autograd version counter (an in-place write through either advances both, as for a
+    view and its base; ``set_`` onto the same storage gives a tensor its own). Exact: it advances ``a``'s counter and
+    watches ``b``, then puts the counter back, so no ``_version`` changes. ``False`` for an inference tensor (it has
+    no counter) or a non-tensor."""
+    if a is b:
+        return True
+    if (not isinstance(a, Tensor) or not isinstance(b, Tensor) or a.is_inference() or b.is_inference()
+            or a._version != b._version):
+        return False
+    with torch.autograd._unsafe_preserve_version_counter((a,)):
+        before = b._version
+        torch._C._increment_version([a])  # a list: it advances each tensor of its argument once
+        return b._version != before
+
+
 def _write_back(real: Tensor, staged: Tensor) -> bool:
     """Write the logical elements of ``staged`` into ``real`` in place with ``copy_`` (its storage and ``data_ptr``
     stay, the gaps of a strided view are not touched, and ``real._version`` advances as for any in-place write, so
@@ -571,12 +600,16 @@ class _Staging:
     ``roots`` are the live tensors the setter can reach (registries and direct ``__dict__`` attributes). Every plain
     ``Tensor`` or ``Parameter`` reachable from them through tensor attributes (``t.__dict__``) and ``.grad`` (a
     non-leaf's after ``retain_grad()``) is staged once (``stage``, memoized by object, so aliases and cycles stay
-    aliases and cycles). Tensors that share a live storage are staged as views of one copy of the union of their
-    spans, so a write through one staged view is seen by the others as it would be live. A non-leaf that requires
-    grad becomes a non-leaf of a private leaf (own storage). ``Tensor`` subclasses, sparse and nested tensors are
-    returned as they are (not isolated). ``fresh`` stages an incoming ``assign=True`` (``caller``) tensor the same
-    way on storage of its own (``fresh_groups``: the tensors reachable from the caller tensors that are not live), never
-    shared with a live one; a live tensor it reaches is staged as live.
+    aliases and cycles). Tensors that share a live storage are staged on one copy of the union of their spans (from an
+    ``_ALIGN`` byte, so every element offset keeps its alignment), so a write through one staged view is seen by the
+    others as it would be live; copies of tensors that share a version counter share one, the others get their own,
+    so an in-place write advances exactly the ``_version``s it would live. A differentiable view of a reachable base
+    is a differentiable view of the base's staged copy; any other non-leaf that requires grad becomes a non-leaf of a
+    private leaf (own storage). ``Tensor`` subclasses, sparse and nested tensors are returned as they are (not
+    isolated). ``fresh`` stages an incoming ``assign=True`` (``caller``) tensor the same way on storage of its own
+    (``fresh_groups``: the tensors reachable from the caller tensors that are not live), never shared with a live one;
+    a live tensor it reaches is staged as live. Every ``fresh`` copy (and every ``Parameter`` ``adopt``ed around one)
+    is a caller copy: its real tensor belongs to the caller and is never written.
 
     After the setter, ``prepare`` decides for every staged copy at once whether its slot keeps the real tensor or
     installs the copy (``done``), and only then does ``resolve`` finalize attributes, grads and new views."""
@@ -585,12 +618,15 @@ class _Staging:
         self.memo, self.fresh_memo, self.origin, self.before, self.done = {}, {}, {}, {}, {}
         self.held, self.caller = [], list(caller)  # ``held`` keeps every original and copy alive: ids stay unique
         self.finalized = set()  # ids of staged copies whose attributes and grad ``commit`` has applied
-        # (device, storage pointer) -> [first byte, end byte, element size, any normal, copy]
+        # (device, storage pointer) -> [first byte, end byte, element size, any normal,
+        #                               (copy, its first byte in the live storage, version classes)]
         self.groups, self.fresh_groups = {}, {}
         self.staged_storages = {}  # (device, staged storage pointer) -> [its first byte in the live storage, owners]
         self.rebound = {}  # id(new view of a staged storage) -> what its slot keeps (``resolve``)
+        self.bare = {}  # (device, staged storage pointer) -> [(new view, its rebound view)] with their own counters
+        self.adopted = set()  # ids of ``Parameter``s wrapped around caller copies (``adopt``)
         self.live = self._collect(roots, self.groups)
-        self._collect(self.caller, self.fresh_groups, skip=self.live)
+        self.reachable = self.live | self._collect(self.caller, self.fresh_groups, skip=self.live)
 
     def _collect(self, roots, groups: dict, skip=frozenset()) -> set:
         """Walk every plain tensor reachable from ``roots`` through attributes and ``.grad`` (not into ``skip``),
@@ -615,18 +651,19 @@ class _Staging:
 
     @staticmethod
     def _shared(t, groups: dict):
-        """(storage copy, its first byte in the live storage) of ``t``'s group in ``groups``, made on first use;
-        ``None`` when ``t`` was not discovered within one (a private copy then)."""
+        """(storage copy, its first byte in the live storage, version classes) of ``t``'s group in ``groups``, made
+        on first use from an ``_ALIGN`` byte; ``None`` when ``t`` was not discovered within one (a private copy
+        then). The version classes list ``(original, staged)``: one staged tensor per version counter on the copy."""
         group = groups.get((t.device, t.untyped_storage().data_ptr()))
         span = _byte_range(t)
-        base = None if group is None else group[0] // group[2] * group[2]  # aligned for every element size
+        base = None if group is None else _aligned(group[0], group[2])
         if span is None or base is None or span[1] > group[1] or span[0] < base or base % t.element_size():
             return None
         if group[4] is None:
             with torch.inference_mode(not group[3]), torch.no_grad():
                 raw = torch.empty(0, dtype=torch.uint8, device=t.device).set_(
                     t.untyped_storage(), base, (group[1] - base,), (1,))
-                group[4] = raw.clone().untyped_storage(), base
+                group[4] = raw.clone().untyped_storage(), base, []
         return group[4]
 
     def register(self, c, first_byte: int):
@@ -636,24 +673,42 @@ class _Staging:
         entry = self.staged_storages.setdefault((c.device, c.untyped_storage().data_ptr()), [first_byte, []])
         entry[1].append(c)
 
-    def _copy_leaf(self, t, groups):
+    def adopt(self, p):
+        """Record ``p``, a new ``Parameter`` that ``assign=True`` wrapped around a caller copy, as a caller copy and an
+        owner of its staged storage."""
+        self.held.append(p)
+        self.adopted.add(id(p))
+        entry = self.staged_storages.get((p.device, p.untyped_storage().data_ptr())) if _readable(p) else None
+        if entry is not None:
+            entry[1].append(p)
+
+    def _copy_leaf(self, t, groups, is_view: bool):
         """A leaf copy of a plain leaf ``t`` (class, view, flags, ``requires_grad``; no attributes or grad), on the
-        shared copy of its group in ``groups`` when it has one."""
+        shared copy of its group in ``groups`` when it has one. The copy of an original that shares the version
+        counter of an earlier one on that copy is a view of it (a view when ``is_view``: the original is one, else
+        ``detach``ed, the counter still shared); any other gets its own (``set_``)."""
         is_inf, had_grad = bool(t.is_inference()), bool(t.requires_grad)
         with torch.inference_mode(is_inf), torch.no_grad():
             base = t.detach()
-            where, raw = self._shared(base, groups) if groups else None, None
+            where = self._shared(base, groups) if groups else None
             if where is None:
                 raw = _byte_view(base)
-                if raw is not None:  # a private copy of exactly the span ``t`` reads
-                    where = raw.clone().untyped_storage(), _byte_range(base)[0]
+                if raw is not None:  # a private copy of the span ``t`` reads, from an aligned byte
+                    where = raw.clone().untyped_storage(), _aligned(_byte_range(base)[0]), None
             if where is None:  # no readable span (a storage shrunk under it): an ordinary copy
                 c = base.clone()
             else:
-                st, first = where
+                st, first, classes = where
                 es = base.element_size()
-                c = torch.empty(0, dtype=base.dtype, device=base.device).set_(
-                    st, (base.storage_offset() * es - first) // es, tuple(base.shape), tuple(base.stride()))
+                offset = (base.storage_offset() * es - first) // es
+                rep = next((s for o, s in classes or () if _same_version_counter(o, t)), None)
+                if rep is not None:
+                    c = self._view_of(rep, base, offset, is_view)
+                else:
+                    c = torch.empty(0, dtype=base.dtype, device=base.device).set_(
+                        st, offset, tuple(base.shape), tuple(base.stride()))
+                    if classes is not None:
+                        classes.append((t, c))
                 if base.is_neg():
                     c = torch._neg_view(c)
                 if base.is_conj():
@@ -666,28 +721,58 @@ class _Staging:
             self.register(c, where[1])
         return c
 
-    def _copy(self, t, groups):
+    def _base_to_stage(self, t, scope: set):
+        """``t._base`` when ``t`` is a differentiable plain-``Tensor`` view of a base in ``scope`` (staged with it),
+        else ``None``."""
+        if (type(t) is Tensor and _readable(t) and not t.is_leaf and t.requires_grad
+                and not t.is_inference() and t._is_view() and t._base is not None and id(t._base) in scope):
+            return t._base
+        return None
+
+    def _view_of_staged(self, t, sb):
+        """``t`` as the same differentiable view of ``sb``, the staged copy of its base: one storage and one version
+        counter with it, and an autograd edge only to ``sb`` (a staged leaf or private non-leaf, never the live
+        graph). ``None`` when it does not fit there."""
+        if not (type(sb) in (Tensor, nn.Parameter) and _readable(sb) and sb.requires_grad and not sb.is_inference()
+                and (sb.dtype, sb.device, sb.is_neg(), sb.is_conj()) == (t.dtype, t.device, t.is_neg(), t.is_conj())):
+            return None
+        entry = self.staged_storages.get((sb.device, sb.untyped_storage().data_ptr()))
+        span = _byte_range(t)
+        if entry is None or span is None:
+            return None
+        first, es = entry[0], t.element_size()
+        at = t.storage_offset() * es - first
+        if at < 0 or at % es or span[0] < first or span[1] - first > sb.untyped_storage().nbytes():
+            return None
+        with torch.inference_mode(False), torch.enable_grad():
+            c = sb.as_strided(tuple(t.shape), tuple(t.stride()), at // es)
+        self.register(c, first)
+        return c
+
+    def _copy(self, t, groups, staged_base=None):
         if t.is_meta:
             c = t.detach().clone()
             return nn.Parameter(c, requires_grad=t.requires_grad) if isinstance(t, nn.Parameter) else c
         if not _readable(t) or type(t) not in (Tensor, nn.Parameter):
             return t
         if t.is_leaf:
-            return self._copy_leaf(t, groups)
+            return self._copy_leaf(t, groups, t._is_view())
         if not (t.requires_grad and not t.is_inference()):
-            return self._copy_leaf(t.detach(), groups)
+            return self._copy_leaf(t.detach(), groups, t._is_view())
         span = _byte_range(t)
-        if span is None:  # no readable span (empty, or a storage shrunk under it): a non-leaf of an ordinary copy
+        if staged_base is not None and (c := self._view_of_staged(t, staged_base)) is not None:
+            pass  # a view of its base's staged copy
+        elif span is None:  # no readable span (empty, or a storage shrunk under it): a non-leaf of an ordinary copy
             with torch.inference_mode(False), torch.enable_grad():
-                c = self._copy_leaf(t.detach(), None).requires_grad_(True).clone()
+                c = self._copy_leaf(t.detach(), None, False).requires_grad_(True).clone()
         else:  # the exact view (sizes, strides, offset, neg, conj) on a private non-leaf copy of the span
-            start, end = span
             es = t.element_size()
-            n = (end - start) // es
-            layout = tuple(t.shape), tuple(t.stride()), (t.storage_offset() * es - start) // es
+            first = _aligned(span[0], es)  # every element offset keeps its alignment (a cross-dtype view stays legal)
+            n = (span[1] - first) // es
+            layout = tuple(t.shape), tuple(t.stride()), (t.storage_offset() * es - first) // es
             with torch.inference_mode(False):
                 raw_flat = torch.empty(0, dtype=t.dtype, device=t.device).set_(
-                    t.untyped_storage(), start // es, (n,), (1,)).clone().requires_grad_(True)
+                    t.untyped_storage(), first // es, (n,), (1,)).clone().requires_grad_(True)
             with torch.inference_mode(False), torch.enable_grad():
                 if t._is_view():  # a view (``expand()``, a slice) of a private non-leaf, as live
                     added = raw_flat.clone()  # fresh storage, bit exact (``-0.0``, NaN payloads), no edge to the live graph
@@ -700,7 +785,7 @@ class _Staging:
                     c = torch._neg_view(c)
                 if t.is_conj():
                     c = c.conj()
-            self.register(c, start)
+            self.register(c, first)
         if t.retains_grad:
             c.retain_grad()
         return c
@@ -716,12 +801,17 @@ class _Staging:
             c.grad = sg if sg is not c else g  # a tensor cannot be its own grad
         return c
 
-    def _staged(self, t, memo: dict, groups: dict, child):
+    def _staged(self, t, memo: dict, groups: dict, child, scope: set):
         if not isinstance(t, Tensor):
             return t
         if id(t) in memo:
             return memo[id(t)]
-        c = self._copy(t, groups)
+        staged_base = None
+        if (base := self._base_to_stage(t, scope)) is not None:
+            staged_base = child(base)  # first: staging the base's attributes may stage ``t`` (a cycle)
+            if id(t) in memo:
+                return memo[id(t)]
+        c = self._copy(t, groups, staged_base)
         if c is t:
             return t
         memo[id(t)] = c  # before the attributes: a cycle back to ``t`` stays a cycle
@@ -729,52 +819,77 @@ class _Staging:
 
     def stage(self, t):
         """The memoized staged copy of a live tensor (``t`` itself when it is not isolated)."""
-        return self._staged(t, self.memo, self.groups, self.stage)
+        return self._staged(t, self.memo, self.groups, self.stage, self.live)
 
     def fresh(self, t):
         """The memoized staged copy of an incoming tensor on its own storage, shared only with the other incoming
         tensors it overlaps (``fresh_groups``); an attribute or grad that is a live tensor is staged as live."""
         return self._staged(t, self.fresh_memo, self.fresh_groups,
-                            lambda v: self.stage(v) if id(v) in self.live else self.fresh(v))
+                            lambda v: self.stage(v) if id(v) in self.live else self.fresh(v), self.reachable)
 
     def snapshot(self, extra=()) -> None:
-        """Fingerprint every staged copy (and ``extra``) with its attribute dict and ``.grad`` object, right before
-        the setter runs."""
+        """Fingerprint every staged copy (and ``extra``) with its attribute dict, ``.grad`` object and ``_version``
+        (``None``: an inference tensor has none), right before the setter runs."""
         for c in (*(c for c in self.held if id(c) in self.origin), *extra):
             if isinstance(c, Tensor) and id(c) not in self.before:
                 self.held.append(c)
-                self.before[id(c)] = _fingerprint(c), dict(c.__dict__), _grad_of(c)
+                self.before[id(c)] = (_fingerprint(c), dict(c.__dict__), _grad_of(c),
+                                      None if not _readable(c) or c.is_inference() else c._version)
+
+    def _bumped(self, c) -> bool:
+        """The setter advanced ``c``'s own version counter (or it has none to tell)."""
+        before = self.before[id(c)][3]
+        return before is None or not _readable(c) or c.is_inference() or c._version != before
 
     def prepare(self) -> None:
         """Decide, for every staged copy at once and before any slot resolves, the tensor it commits to (``done``):
         the copy itself (installed) or its real tensor. A copy is installed when it has no real tensor or its
-        metadata changed; a caller tensor's copy also when its elements, attributes or grad changed, or (to a fixed
+        metadata changed; a caller copy (``fresh``) also when its elements, attributes or grad changed, or (to a fixed
         point, so at any depth and through cycles) when an attribute or grad would not resolve to the caller's own
-        object; any other copy also when its changed elements cannot be written back into the real tensor in place
-        (``_write_back``, done here). Each decision is final: ``commit`` and ``_rebind`` only read it."""
+        object or a caller copy on its staged storage is installed (a view of an installed copy must stay on it);
+        any other copy also when its changed elements cannot be written back into the real tensor in place
+        (``_write_back``, done here: first the copies whose own version counter the setter advanced, then the others,
+        which skip a real tensor that already holds their elements, so a write through one of two tensors with their
+        own counters on one storage advances only that one's ``_version``). Each decision is final: ``commit`` and
+        ``_rebind`` only read it."""
         items = list({id(c): c for c in self.held if id(c) in self.origin and id(c) in self.before}.values())
+        fresh = {id(c) for c in self.fresh_memo.values()} | self.adopted
         install, caller = set(), {}
         for c in items:
+            real = self.origin[id(c)]
+            caller[id(c)] = id(c) in fresh or (real is not None and any(_overlap(real, t) for t in self.caller))
+        written = []  # real tensors written back so far
+        for c in sorted(items, key=lambda c: not self._bumped(c)):  # stable: the setter's own writes first
             cid, real = id(c), self.origin[id(c)]
-            caller[cid] = real is not None and any(_overlap(real, t) for t in self.caller)
-            (meta, data), attrs_before, grad_before = self.before[cid]
+            (meta, data), attrs_before, grad_before, _ = self.before[cid]
             now = _fingerprint(c)
             same_data = (data is None) == (now[1] is None) and (data is None or torch.equal(data, now[1]))
             if (real is None or real is c or now[0] != meta
                     or caller[cid] and (not same_data or not _same_attrs(c.__dict__, attrs_before)
-                                        or _grad_of(c) is not grad_before)
-                    or not caller[cid] and not same_data and not _write_back(real, c)):
-                install.add(id(c))
+                                        or _grad_of(c) is not grad_before)):
+                install.add(cid)
+            elif not caller[cid] and not same_data:
+                holds = (now[1] is not None and _same_layout_and_flags(real, c)
+                         and torch.equal(_logical_bytes(real), now[1]))
+                if holds and (not self._bumped(c) or any(_same_version_counter(real, w) for w in written)):
+                    continue  # an earlier write-back wrote these elements already, through ``real``'s counter or not
+                if _write_back(real, c):
+                    written.append(real)
+                else:
+                    install.add(cid)
 
         decided = set(caller)
 
         def target(v):  # what a slot holding ``v`` keeps, as far as the decisions so far go
             return self.origin[id(v)] if isinstance(v, Tensor) and id(v) in decided and id(v) not in install else v
 
+        def on(o, key) -> bool:  # ``o`` still reads staged storage ``key``
+            return _readable(o) and o.device == key[0] and o.untyped_storage().data_ptr() == key[1]
+
         changed = True
-        while changed:  # a caller copy whose attribute or grad installs its copy cannot keep the caller's object
+        while changed:
             changed = False
-            for c in items:
+            for c in items:  # a caller copy whose attribute or grad installs its copy cannot keep the caller's object
                 cid = id(c)
                 if cid in install or not caller[cid]:
                     continue
@@ -783,13 +898,22 @@ class _Staging:
                         or _grad_of(real) is not (None if g is None else target(g))):
                     install.add(cid)
                     changed = True
+            for key, (_, owners) in self.staged_storages.items():  # nor can a caller copy that shares its storage
+                if any(id(o) in install and on(o, key) for o in owners):
+                    for o in owners:
+                        if caller.get(id(o), False) and id(o) not in install and on(o, key):
+                            install.add(id(o))
+                            changed = True
         for c in items:
             self.done[id(c)] = c if id(c) in install else self.origin[id(c)]
 
     def resolve(self, v):
         """What a slot holding ``v`` after the setter keeps: the committed real tensor for a staged copy; for a new
         view of a staged storage (``self.alias = self.weight_scale.view(-1)``) the same view of the storage its
-        owners committed to (``_rebind``); else ``v``."""
+        owners committed to (``_rebind``); else ``v``. A view that shares the version counter of a staged copy stays
+        on the staged storage when that copy (or a copy sharing its counter) was installed, else it becomes a view
+        of that copy's real tensor, sharing its counter; a view with a counter of its own (``set_``, an inference
+        tensor) stays when it overlaps an installed copy, else it is rebound with a counter of its own."""
         if not isinstance(v, Tensor):
             return v
         if id(v) in self.origin:
@@ -798,14 +922,23 @@ class _Staging:
             return self.rebound[id(v)]
         if type(v) not in (Tensor, nn.Parameter) or not _readable(v):
             return v
-        entry = self.staged_storages.get((v.device, v.untyped_storage().data_ptr()))
+        key = (v.device, v.untyped_storage().data_ptr())
+        entry = self.staged_storages.get(key)
         if entry is None:
             return v
         self.held.append(v)  # its id stays unique while memoized
         first, owners = entry
-        out = v
-        if not any(self.done.get(id(o)) is o and _overlap(v, o) for o in owners):  # no staged copy was installed
-            out = self._rebind(v, first, owners)
+        here = [o for o in owners if id(o) in self.done and _readable(o) and o.device == v.device
+                and o.untyped_storage().data_ptr() == key[1]]
+        kin = [o for o in here if _same_version_counter(o, v)]  # the staged copies ``v`` shares a counter with
+        if kin:
+            installed = any(self.done[id(o)] is o for o in kin)
+            out = v if installed else self._rebind(v, first, self.done[id(kin[0])], owners, key, share=True)
+        elif any(self.done[id(o)] is o and _overlap(v, o) for o in here):
+            out = v
+        else:
+            live = next((t for o in here if (t := self.done[id(o)]) is not o), None)
+            out = v if live is None else self._rebind(v, first, live, owners, key, share=False)
         self.rebound[id(v)] = out  # before the attributes: a cycle back to ``v`` resolves to ``out``
         final = {k: self.resolve(a) for k, a in v.__dict__.items()}
         if out is not v or not _same_attrs(v.__dict__, final):
@@ -819,15 +952,14 @@ class _Staging:
                     pass
         return out
 
-    def _rebind(self, v, first: int, owners: list):
-        """``v``, a new view of a staged storage whose byte 0 is byte ``first`` of its owners' real storage, as the
-        same view (sizes, strides, flags, class, ``requires_grad``) of that real storage. A differentiable view of a
-        staged tensor becomes a view of its real base (gradients reach it). ``v`` itself when no owner committed to
-        a real tensor, the view does not fit there, or the real storage does not hold ``v``'s elements (a write the
-        commit did not carry, into the gaps of a strided owner, say)."""
-        live = next((t for o in owners if (t := self.done.get(id(o))) is not None and t is not o and _readable(t)
-                     and t.device == v.device), None)
-        if live is None:
+    def _rebind(self, v, first: int, live, owners: list, key, share: bool):
+        """``v``, a new view of a staged storage whose byte 0 is byte ``first`` of the real storage of ``live`` (a
+        committed real tensor), as the same view (sizes, strides, flags, class, ``requires_grad``) of that storage.
+        With ``share`` it shares ``live``'s version counter (a differentiable view of a staged tensor becomes a view
+        of its real base, so gradients reach it); without, it has a counter of its own, shared only with the earlier
+        rebound views that shared ``v``'s. ``v`` itself when the view does not fit there or the real storage does
+        not hold ``v``'s elements (a write the commit did not carry, into the gaps of a strided owner, say)."""
+        if not _readable(live) or live.device != v.device:
             return v
         live_st, es = live.untyped_storage(), v.element_size()
         at = first + v.storage_offset() * es
@@ -838,17 +970,23 @@ class _Staging:
             return v
         new_off = at // es
         try:
-            base = v._base if not v.is_leaf and v.requires_grad and not v.is_inference() else None
-            # the staged tensor ``v`` views: its base itself, or an owner viewing the same private base
-            bases = [] if base is None else [base] if id(base) in self.origin else [
-                o for o in owners if o._base is base and id(o) in self.origin]
-            real_base = next((r for b in bases if (r := self.resolve(b)) is not b and r.requires_grad
-                              and r.dtype == v.dtype and r.untyped_storage().data_ptr() == live_st.data_ptr()), None)
+            real_base = None
+            if share:
+                base = v._base if not v.is_leaf and v.requires_grad and not v.is_inference() else None
+                # the staged tensor ``v`` views: its base itself, or an owner viewing the same private base
+                bases = [] if base is None else [base] if id(base) in self.origin else [
+                    o for o in owners if o._base is base and id(o) in self.origin]
+                real_base = next((r for b in bases if (r := self.resolve(b)) is not b and r.requires_grad
+                                  and r.dtype == v.dtype and r.untyped_storage().data_ptr() == live_st.data_ptr()),
+                                 None)
             if real_base is not None:
                 with torch.inference_mode(False), torch.enable_grad():
                     out = real_base.as_strided(tuple(v.shape), tuple(v.stride()), new_off)
-            else:
+            elif share:
                 out = self._view_of(live, v, new_off)
+            else:
+                prior = next((r for o, r in self.bare.get(key, ()) if _same_version_counter(o, v)), None)
+                out = self._view_of(prior, v, new_off) if prior is not None else self._bare_view(live_st, v, new_off)
             with torch.inference_mode(bool(v.is_inference())):
                 if out.is_neg() != v.is_neg():
                     out = torch._neg_view(out)
@@ -863,42 +1001,43 @@ class _Staging:
         except RuntimeError:  # an inference/normal storage mismatch, say: the view stays staged
             return v
         a, b = _logical_bytes(out), _logical_bytes(v)
-        return out if (a is None) == (b is None) and (a is None or torch.equal(a, b)) else v
+        if not ((a is None) == (b is None) and (a is None or torch.equal(a, b))):
+            return v
+        if not share:
+            self.bare.setdefault(key, []).append((v, out))
+        return out
 
     @staticmethod
-    def _view_of(live, v, offset: int):
-        """A view of ``live``'s storage with ``v``'s dtype, sizes and strides at element ``offset``, made by a view op
+    def _bare_view(st, v, offset: int):
+        """A tensor on storage ``st`` with ``v``'s dtype, sizes and strides at element ``offset`` and inference-ness,
+        and a version counter of its own (``set_``)."""
+        with torch.inference_mode(bool(v.is_inference())), torch.no_grad():
+            return torch.empty(0, dtype=v.dtype, device=v.device).set_(st, offset, tuple(v.shape), tuple(v.stride()))
+
+    @staticmethod
+    def _view_of(live, v, offset: int, as_view=None):
+        """A view of ``live``'s storage with ``v``'s dtype, sizes and strides at element ``offset``, made by view ops
         of ``live`` so it shares ``live``'s version counter (an in-place write through it advances ``live._version``
-        and autograd sees it, as for a native view); a cross-dtype view goes through a flat view of just the bytes it
-        reads, widened to whole elements of both dtypes (element sizes are powers of 2), so any storage size works.
-        No neg or conj bit. Falls back to a bare ``set_`` view when no view op fits or it would differ from ``v`` in
+        and autograd sees it, as for a native view); a cross-dtype view goes through an empty view at byte 0, so any
+        dtype pair, storage size and offset works. Not a view (``detach()``, the counter still shared) unless
+        ``as_view`` (default: ``v._is_view()``), as ``v``: ``detach_()`` stays legal on it. No neg or conj bit. Falls
+        back to a bare ``set_`` view (``_bare_view``) when no view op fits or it would differ from ``v`` in
         inference-ness."""
-        base, st = live.detach(), live.untyped_storage()
+        base = live.detach()
         if base.is_neg():
             base = torch._neg_view(base)
         if base.is_conj():
             base = base.conj()
         layout = tuple(v.shape), tuple(v.stride()), offset
-        out = None
         with torch.inference_mode(bool(v.is_inference())), torch.no_grad():
             try:
-                if base.dtype == v.dtype:
-                    out = base.as_strided(*layout)
-                elif v.numel() == 0:
-                    out = base.as_strided((0,), (1,), 0).view(v.dtype).as_strided(*layout)
-                else:
-                    b_es, v_es = base.element_size(), v.element_size()
-                    low, high = _extent(v)
-                    lo_b, hi_b = (offset + low) * v_es, (offset + high + 1) * v_es
-                    a_lo, a_hi = lo_b // b_es * b_es, (hi_b + b_es - 1) // b_es * b_es
-                    if a_lo >= 0 and a_hi <= st.nbytes():
-                        chunk = base.as_strided(((a_hi - a_lo) // b_es,), (1,), a_lo // b_es)
-                        out = chunk.view(v.dtype).as_strided(*layout)
+                out = (base.as_strided(*layout) if base.dtype == v.dtype else
+                       base.as_strided((0,), (1,), 0).view(v.dtype).as_strided(*layout))
             except RuntimeError:
                 out = None
             if out is None or bool(out.is_inference()) != bool(v.is_inference()):
-                out = torch.empty(0, dtype=v.dtype, device=v.device).set_(st, offset, *layout[:2])
-        return out
+                return _Staging._bare_view(live.untyped_storage(), v, offset)
+            return out if (v._is_view() if as_view is None else as_view) else out.detach()
 
     def commit(self, staged):
         """The tensor a slot holding the staged copy ``staged`` keeps (``prepare`` decided it: its real tensor, or
@@ -1384,6 +1523,11 @@ class FP8Linear(nn.Module):
         if self.mode not in STATIC_MODES:
             fp8["input_scale"] = None
         given_params, given_buffers = self._stage_given(given, assign, self_loads, staging.stage, staging.fresh)
+        if assign:  # a plain incoming tensor assigned to a Parameter is wrapped in a new one: a caller copy too
+            copies = {id(c) for c in staging.fresh_memo.values()}
+            for p in given_params.values():
+                if id(p) not in copies:
+                    staging.adopt(p)
         staged_buffers = {}  # the registry order of the layer, then any FP8 name it did not hold
         for n, t in saved_buffers.items():
             staged_buffers[n] = (fp8.pop(n) if n in self._NAMES else

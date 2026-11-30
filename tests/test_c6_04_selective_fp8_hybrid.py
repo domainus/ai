@@ -4566,3 +4566,294 @@ def test_a_cross_dtype_setter_view_shares_the_live_version_counter_in_any_storag
     advanced, message = _inplace_backward_error(live, alias)
     assert advanced and torch.equal(alias, torch.zeros_like(alias))
     assert (advanced, message) == _inplace_backward_error(live, native_view(live))
+
+
+# ======================================================================================
+# v3 commit 1h: every staged copy of a caller tensor's descendants is a caller copy; an installed caller copy carries
+# the caller copies on its staged storage; staged copies and rebound views keep the exact version-counter classes of
+# the originals; staged storage slices start on a 16-byte boundary
+# ======================================================================================
+SCALE = torch.tensor(1 / 448).item()
+STAGED_ACTIONS.update({
+    "child_zero": lambda m: m.weight_scale.child.zero_(),
+    "child_tag": lambda m: setattr(m.weight_scale.child, "tag", 1),
+    "ref_zero": lambda m: m.weight_scale.ref.zero_(),
+    "ws_tag": lambda m: setattr(m.weight_scale, "tag", 1),
+    "a_tag": lambda m: setattr(m.weight_scale.a, "tag", 1),
+    "child_alias": lambda m: setattr(m.weight_scale.child, "alias", m.weight_scale.view(-1)),
+    "p_tag": lambda m: setattr(m.p, "tag", 1),
+    "cache_int64": lambda m: setattr(m, "alias", m.cache[1:3].view(torch.int64)),
+    "cache_c128": lambda m: setattr(m, "alias", m.cache[1:5].view(torch.complex128)),
+    "b_int64": lambda m: setattr(m, "alias", m.b[:2].view(torch.int64)),
+    "b_zero": lambda m: m.b.zero_(),
+})
+
+
+def test_same_version_counter_is_exact_and_changes_no_version():
+    """``_same_version_counter`` tells a view, a ``detach()`` and a ``Parameter`` of a tensor (0-dim included) from a
+    ``set_`` tensor on the same storage, an inference tensor and a non-tensor, and leaves every ``_version`` as it
+    was."""
+    x = torch.ones(3)
+    x.add_(1)
+    scalar = torch.tensor(1.0)
+    with torch.inference_mode():
+        inference = torch.ones(3)
+    cases = [(x, x.view(-1), True), (x, x.detach(), True), (x, nn.Parameter(x), True), (scalar, scalar.view(-1), True),
+             (x, torch.empty(0).set_(x.untyped_storage(), 0, (3,), (1,)), False), (x, torch.ones(3), False),
+             (x, inference, False), (inference, inference, True), (x, 1.0, False)]
+    for a, b, same in cases:
+        versions = [t._version for t in (a, b) if isinstance(t, torch.Tensor) and not t.is_inference()]
+        assert f8m._same_version_counter(a, b) is same and f8m._same_version_counter(b, a) is same
+        assert [t._version for t in (a, b) if isinstance(t, torch.Tensor) and not t.is_inference()] == versions
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("action", ["child_zero", "child_tag"])
+def test_a_setter_edit_of_a_caller_descendant_never_reaches_the_caller(action, device):
+    """Astra 1g defect 1: the caller's ``c = sd["weight_scale"]`` carries an unrelated ``c.child = ones(1)``
+    (``assign=True``); the setter zeroes ``self.weight_scale.child`` (or only tags it). ``c.child`` keeps ``[1.0]``
+    and no attribute, ``c`` keeps 1/448; ``dst.weight_scale`` and its child are the installed staged copies holding
+    the edit."""
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
+    dst.fail = False
+    sd = src.state_dict()
+    caller = sd["weight_scale"]
+    caller.child = child = torch.ones(1, device=device)
+    dst.load_state_dict(sd, assign=True)
+    ws = dst.weight_scale
+    assert ws is not caller and ws.child is not child and caller.child is child and not f8m._overlap(ws.child, child)
+    assert child.tolist() == [1.0] and child.__dict__ == {} and caller.item() == SCALE
+    assert ws.child.tolist() == [0.0] if action == "child_zero" else (ws.child.tag == 1 and ws.child.tolist() == [1.0])
+    assert dst.buffers_valid()
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_a_caller_attribute_naming_a_live_tensor_is_still_written_in_place(device):
+    """Control for defect 1: ``c.ref = dst.live_t`` names a live attribute; the setter zeroes
+    ``self.weight_scale.ref``. The live tensor is zeroed in place (same object, storage, an advanced ``_version``)
+    and the caller's ``c`` is installed as it is, its ``ref`` still the live tensor."""
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "ref_zero")
+    dst.fail = False
+    dst.live_t = live = torch.ones(2, device=device)
+    ptr, version = live.data_ptr(), live._version
+    sd = src.state_dict()
+    caller = sd["weight_scale"]
+    caller.ref = live
+    dst.load_state_dict(sd, assign=True)
+    assert dst.live_t is live and live.data_ptr() == ptr and live.tolist() == [0.0, 0.0] and live._version > version
+    assert dst.weight_scale is caller and caller.ref is live and caller.item() == SCALE
+
+
+def _caller_siblings(c):
+    c.a = torch.ones(2, device=c.device)
+    c.b = c.a.view(-1)
+
+
+CALLER_STORAGE_WIRINGS = {  # action -> (wire the caller, the installed view a test zeroes, the copy it must reach)
+    "ws_tag": (lambda c: setattr(c, "child", c.view(-1)), lambda ws: ws.child, lambda ws: ws),
+    "a_tag": (_caller_siblings, lambda ws: ws.b, lambda ws: ws.a),
+}
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("action", sorted(CALLER_STORAGE_WIRINGS))
+def test_an_installed_caller_copy_carries_the_caller_copies_on_its_storage(action, device):
+    """Astra 1g defect 2: ``c.child = c.view(-1)`` and the setter only tags ``self.weight_scale`` (or siblings
+    ``c.a = ones(2)``, ``c.b = c.a.view(-1)`` and the setter tags ``self.weight_scale.a``), ``assign=True``. The
+    installed copy takes the caller copies on its staged storage with it: zeroing ``dst.weight_scale.child`` (or
+    ``.b``) zeroes ``dst.weight_scale`` (or ``.a``), never the caller's tensors."""
+    wire, view, owner = CALLER_STORAGE_WIRINGS[action]
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
+    dst.fail = False
+    sd = src.state_dict()
+    caller = sd["weight_scale"]
+    wire(caller)
+    held = {k: v.detach().clone() for k, v in caller.__dict__.items()}
+    dst.load_state_dict(sd, assign=True)
+    ws = dst.weight_scale
+    assert ws is not caller and view(ws).untyped_storage().data_ptr() == owner(ws).untyped_storage().data_ptr()
+    assert not f8m._overlap(view(ws), caller) and all(not f8m._overlap(view(ws), t) for t in caller.__dict__.values())
+    view(ws).zero_()
+    assert torch.equal(owner(ws), torch.zeros_like(owner(ws)))
+    assert caller.item() == SCALE and all(torch.equal(caller.__dict__[k], v) for k, v in held.items())
+    if action == "a_tag":
+        assert ws.a.tag == 1 and "tag" not in caller.a.__dict__
+
+
+CALLER_CHILDREN = {  # how the caller's child reads the caller's storage, and whether it shares its version counter
+    "view": (lambda c: c.view(-1), True),
+    "set_": (lambda c: torch.empty(0, device=c.device).set_(c.untyped_storage(), 0, (1,), (1,)), False),
+}
+
+
+def _child_write_after_saving_scale(scale, child):
+    """Save ``scale`` for backward (``x * scale``), zero ``child`` in place, run the backward: ``(raised, x.grad)``."""
+    x = torch.tensor(2.0, device=scale.device, requires_grad=True)
+    loss = x * scale
+    child.zero_()
+    try:
+        loss.backward()
+    except RuntimeError as error:
+        assert "modified by an inplace operation" in str(error)
+        return True, None
+    return False, x.grad.item()
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("kind", sorted(CALLER_CHILDREN))
+def test_installed_caller_copies_keep_the_version_counters_of_the_caller(kind, device):
+    """Astra 1g defect 3: ``c.child = c.view(-1)`` and the setter hangs ``self.weight_scale.view(-1)`` on
+    ``self.weight_scale.child`` (``assign=True``), so both are installed. Zeroing ``dst.weight_scale.child`` after
+    ``loss = x * dst.weight_scale`` makes the backward raise, as natively (one version counter). The converse
+    ``c.child = empty(0).set_(c.untyped_storage(), ...)`` has its own counter: the backward runs, as natively."""
+    make, shared = CALLER_CHILDREN[kind]
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "child_alias")
+    dst.fail = False
+    sd = src.state_dict()
+    caller = sd["weight_scale"]
+    caller.child = make(caller)
+    native = caller.clone()
+    native.child = make(native)
+    dst.load_state_dict(sd, assign=True)
+    ws = dst.weight_scale
+    assert ws is not caller and ws.child.untyped_storage().data_ptr() == ws.untyped_storage().data_ptr()
+    assert ws.child.alias.data_ptr() == ws.data_ptr() and not f8m._overlap(ws, caller)
+    staged, natively = (_child_write_after_saving_scale(ws, ws.child),
+                        _child_write_after_saving_scale(native, native.child))
+    assert staged == natively == ((True, None) if shared else (False, 0.0))
+    assert caller.item() == SCALE and caller.child.item() == SCALE
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_an_assigned_parameter_child_view_stays_a_view_of_the_installed_copy(device):
+    """A caller ``Parameter`` ``p = sd["p"]`` (``keep_vars=True``) carries ``p.child = p.view(-1)``; the setter tags
+    ``self.p`` (``assign=True``). ``dst.p.child`` is a differentiable view of the installed ``dst.p`` (one storage,
+    one version counter, gradients reach ``dst.p``) with no edge to the caller's ``p``."""
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "p_tag")
+    dst.fail = False
+    sd = src.state_dict(keep_vars=True)
+    caller = sd["p"]
+    caller.child = caller.view(-1)
+    dst.load_state_dict(sd, assign=True)
+    p = dst.p
+    assert p is not caller and p.tag == 1 and "tag" not in caller.__dict__ and p.child._base is p
+    assert p.child.untyped_storage().data_ptr() == p.untyped_storage().data_ptr() and not f8m._overlap(p, caller)
+    version = p._version
+    with torch.no_grad():
+        p.child.zero_()
+    assert p._version > version and torch.equal(p, torch.zeros_like(p)) and torch.equal(caller, torch.full_like(p, 5.0))
+    p.child.sum().backward()
+    assert torch.equal(p.grad, torch.ones_like(p)) and caller.grad is None
+
+
+ALIGNED_CACHES = {  # case -> (action, the live cache, the setter's view made natively from it)
+    "offset_int64": ("cache_int64", lambda d: torch.ones(4, device=d)[1:], lambda t: t[1:3].view(torch.int64)),
+    "non_leaf_int64": ("cache_int64", lambda d: (torch.ones(4, device=d, requires_grad=True) * 2)[1:],
+                       lambda t: t[1:3].view(torch.int64)),
+    "offset_complex128": ("cache_c128", lambda d: torch.ones(10, device=d)[3:],
+                          lambda t: t[1:5].view(torch.complex128)),
+}
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", sorted(ALIGNED_CACHES))
+def test_a_setter_cross_dtype_view_at_an_offset_matches_native(case, device):
+    """Astra 1g defect 4: ``dst.cache = ones(4)[1:]`` (also a non-leaf ``(ones(4, requires_grad=True) * 2)[1:]``)
+    and the setter stores ``self.cache[1:3].view(torch.int64)`` (or ``ones(10)[3:]`` and
+    ``[1:5].view(torch.complex128)``). Staged storage keeps every byte offset modulo 16, so the view is legal as
+    natively and becomes the native view of the live cache, sharing its version counter."""
+    action, make, native_view = ALIGNED_CACHES[case]
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, action)
+    dst.fail = False
+    dst.cache = cache = make(device)
+    dst.load_state_dict(src.state_dict())
+    alias, expected = dst.alias, native_view(cache)
+    assert dst.cache is cache and alias.untyped_storage().data_ptr() == cache.untyped_storage().data_ptr()
+    assert (alias.dtype, alias.shape, alias.stride(), alias.data_ptr()) == (
+        expected.dtype, expected.shape, expected.stride(), expected.data_ptr())
+    advanced, message = _inplace_backward_error(cache, alias)
+    assert advanced and torch.equal(alias, torch.zeros_like(alias))
+    assert (advanced, message) == _inplace_backward_error(cache, native_view(cache))
+
+
+def _twin_counters(owner, device, equal_versions: bool):
+    """``owner.a = ones(3)`` and ``owner.b`` on its storage with a version counter of its own (``set_``); with
+    ``equal_versions`` both are at version 1."""
+    owner.a = torch.ones(3, device=device)
+    owner.b = torch.empty(0, device=device).set_(owner.a.untyped_storage(), 0, (3,), (1,))
+    if equal_versions:
+        owner.a.add_(0)
+    return owner.a, owner.b
+
+
+def _alias_write_after_saving_b(a, b, alias):
+    """Save ``b`` for backward, zero ``alias``, run the backward (it must raise): the ``(a, b)`` version advances."""
+    x = torch.ones(3, device=b.device, requires_grad=True)
+    loss = (x * b).sum()
+    before = a._version, b._version
+    alias.zero_()
+    with pytest.raises(RuntimeError, match="modified by an inplace operation"):
+        loss.backward()
+    return a._version - before[0], b._version - before[1]
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("equal_versions", [False, True])
+def test_a_setter_view_of_one_of_two_counters_on_a_storage_follows_its_own(equal_versions, device):
+    """Astra 1g defect 5: ``dst.a = ones(3)`` and ``dst.b = empty(0).set_(dst.a.untyped_storage(), ...)`` share a
+    storage with two version counters (also at equal versions); the setter stores ``self.b[:2].view(torch.int64)``
+    (copy load). Zeroing it advances ``dst.b`` only, ``(0, 1)``, and a backward that saved ``dst.b`` raises, as
+    natively; ``dst.a._version`` is not touched by the load."""
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "b_int64")
+    dst.fail = False
+    a, b = _twin_counters(dst, device, equal_versions)
+    native = SimpleNamespace()
+    native_a, native_b = _twin_counters(native, device, equal_versions)
+    versions = a._version, b._version
+    dst.load_state_dict(src.state_dict())
+    assert dst.a is a and dst.b is b and (a._version, b._version) == versions
+    assert dst.alias.untyped_storage().data_ptr() == a.untyped_storage().data_ptr()
+    native_alias = native_b[:2].view(torch.int64)
+    assert dst.alias.data_ptr() == a.data_ptr() and dst.alias.dtype == native_alias.dtype
+    assert _alias_write_after_saving_b(a, b, dst.alias) == _alias_write_after_saving_b(
+        native_a, native_b, native_alias) == (0, 1)
+
+
+def _b_set_views(m):
+    m.u = torch.empty(0, device=m.b.device).set_(m.b.untyped_storage(), 0, (3,), (1,))
+    m.w = m.u.view(-1)
+
+
+STAGED_ACTIONS["b_set_views"] = _b_set_views
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_a_setter_set_view_of_a_shared_storage_keeps_a_counter_of_its_own(device):
+    """With ``dst.a`` / ``dst.b`` as in defect 5, the setter stores ``self.u = empty(0).set_(self.b.untyped_storage(),
+    ...)`` and ``self.w = self.u.view(-1)``. Both are rebound onto the live storage sharing one counter of their own:
+    zeroing ``dst.w`` advances ``dst.u`` and neither ``dst.a`` nor ``dst.b``, as natively."""
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "b_set_views")
+    dst.fail = False
+    a, b = _twin_counters(dst, device, False)
+    dst.load_state_dict(src.state_dict())
+    u, w = dst.u, dst.w
+    assert u.untyped_storage().data_ptr() == w.untyped_storage().data_ptr() == a.untyped_storage().data_ptr()
+    versions = a._version, b._version, u._version
+    w.zero_()
+    assert (a._version, b._version, u._version) == (versions[0], versions[1], versions[2] + 1)
+    assert a.tolist() == [0.0, 0.0, 0.0]
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_a_setter_write_through_one_of_two_counters_advances_only_its_tensor(device):
+    """With ``dst.a`` / ``dst.b`` as in defect 5, the setter runs ``self.b.zero_()``. The write-back advances
+    ``dst.b._version`` and leaves ``dst.a._version`` as it was (both read the zeroed storage), as natively."""
+    dst, src, _, _ = _staged_pair(_StagedFP8Linear, device, "b_zero")
+    dst.fail = False
+    a, b = _twin_counters(dst, device, False)
+    native = SimpleNamespace()
+    native_a, native_b = _twin_counters(native, device, False)
+    STAGED_ACTIONS["b_zero"](native)
+    dst.load_state_dict(src.state_dict())
+    assert dst.a is a and dst.b is b and a.tolist() == native_a.tolist() == [0.0, 0.0, 0.0]
+    assert (a._version, b._version) == (native_a._version, native_b._version) == (0, 2)
