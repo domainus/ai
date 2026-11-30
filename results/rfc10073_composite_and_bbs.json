@@ -1,0 +1,87 @@
+{
+  "experiment_m1_rfc10073_vs_nested": {
+    "curve": "secp256k1 (exact 256-bit EC arithmetic)",
+    "trials": 25,
+    "rfc10073_parallel_suf_cma_malleability_breaks": 25,
+    "cfrg_nested_hybrid_suf_cma_breaks": 0,
+    "rfc10073_key_reuse_stripping_breaks": 25,
+    "cfrg_nested_hybrid_stripping_breaks": 0
+  },
+  "theorem22b_bls12_381_cheon_qsdh": {
+    "bls12_381_r_bits": 255,
+    "dlp_pollard_rho_bits": 127.43,
+    "r_minus_1_factorization": {
+      "2": 32,
+      "3": 1,
+      "11": 1,
+      "19": 1,
+      "10177": 1,
+      "125527": 1,
+      "859267": 1,
+      "906349": 2,
+      "2508409": 1,
+      "2529403": 1,
+      "52437899": 1,
+      "254760293": 2
+    },
+    "r_plus_1_factorization": {
+      "2": 1,
+      "2437": 1,
+      "242243": 1,
+      "1984995656740465093": 1,
+      "22373410911237213578226880503618900378439652157539": 1
+    },
+    "two_adicity_r_minus_1": 32,
+    "cheon_qsdh_curve": [
+      {
+        "log2_q_queries": 16,
+        "best_divisor_r_minus_1_log2": 16.0,
+        "best_divisor_r_plus_1_log2": 12.25,
+        "dominant_side": "r-1",
+        "cheon_qsdh_bits": 119.43,
+        "loss_vs_dlp_bits": -8.0
+      },
+      {
+        "log2_q_queries": 20,
+        "best_divisor_r_minus_1_log2": 20.0,
+        "best_divisor_r_plus_1_log2": 18.89,
+        "dominant_side": "r-1",
+        "cheon_qsdh_bits": 117.43,
+        "loss_vs_dlp_bits": -10.0
+      },
+      {
+        "log2_q_queries": 24,
+        "best_divisor_r_minus_1_log2": 24.0,
+        "best_divisor_r_plus_1_log2": 18.89,
+        "dominant_side": "r-1",
+        "cheon_qsdh_bits": 115.43,
+        "loss_vs_dlp_bits": -12.0
+      },
+      {
+        "log2_q_queries": 32,
+        "best_divisor_r_minus_1_log2": 32.0,
+        "best_divisor_r_plus_1_log2": 30.14,
+        "dominant_side": "r-1",
+        "cheon_qsdh_bits": 111.43,
+        "loss_vs_dlp_bits": -16.0
+      },
+      {
+        "log2_q_queries": 40,
+        "best_divisor_r_minus_1_log2": 39.98,
+        "best_divisor_r_plus_1_log2": 30.14,
+        "dominant_side": "r-1",
+        "cheon_qsdh_bits": 107.44,
+        "loss_vs_dlp_bits": -19.99
+      },
+      {
+        "log2_q_queries": 48,
+        "best_divisor_r_minus_1_log2": 47.99,
+        "best_divisor_r_plus_1_log2": 30.14,
+        "dominant_side": "r-1",
+        "cheon_qsdh_bits": 103.43,
+        "loss_vs_dlp_bits": -23.99
+      }
+    ],
+    "bbs_2025_1093_note": "BLS12-381's 2^32 | (r-1) FFT-friendly 2-adicity yields exact maximal Cheon q-SDH erosion (-log2(q)/2 bits up to q=2^48). Per Chairattana-Apirom & Tessaro (ePrint 2025/1093, ASIACRYPT 2025), concrete BBS/BBS+ unforgeability & key-recovery bounds must be distinguished from naive q-SDH loss."
+  }
+}

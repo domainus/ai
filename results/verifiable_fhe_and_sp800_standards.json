@@ -102,7 +102,7 @@
         "one_shot_all_128_tags_forgery_rate": 1.0
       }
     },
-    "I2_ckks_l2_tail_slack": [
+    "I2_ckks_rms_linf_tail_slack": [
       {
         "log2_mac_key_alpha": 4,
         "high_prob_shift_over_sigma_hon": 3.0059,
@@ -132,13 +132,14 @@
         "honest_accept_rate_at_0.9sigma_tight": 0.0
       }
     ],
-    "I3_ckks_verification_oracle_key_recovery": {
-      "secret_key_range": "[2^16, 2^32]",
+    "I3_ckks_real_noise_midpoint_oracle_key_recovery": {
+      "model": "Fixed-ciphertext replay under REAL CKKS noise (sigma=2^-18) & SECRET eps_ver(alpha)=6*sigma_tot",
+      "secret_key_range": "[2^12, 2^20]",
+      "max_delta_m_headroom": 65536,
       "trials": 20,
-      "oracle_queries_per_key": 40,
       "exact_integer_key_recoveries": 20,
-      "max_relative_error": 6.12e-11,
-      "bits_extracted_per_query": 0.8
+      "max_relative_error": 0.0,
+      "avg_oracle_queries_per_key": 633
     }
   },
   "theorem18b_sp800_232_ascon": [
@@ -149,9 +150,9 @@
       "classical_confidentiality_bits": 128.0,
       "classical_forgery_bits": 128.0,
       "quantum_grover_query_bits": 64.0,
-      "quantum_maxdepth64_work_bits": 71.4,
+      "quantum_maxdepth64_dw_bits": 78.8,
       "quantum_non_qram_gate_bits": 71.4,
-      "assessment": "NOMINAL: 128b cls, 64b Grover queries, ~71.4b MAXDEPTH=2^64 work (init/final key-XOR blocks backward p^12)"
+      "assessment": "NOMINAL: 128b cls, 64b Grover queries, 78.8b MAXDEPTH=2^64 DW-cost (init/final key-XOR blocks backward p^12)"
     },
     {
       "scenario": "Multi-User U=2^16 (shared IV/nonce=0)",
@@ -160,9 +161,9 @@
       "classical_confidentiality_bits": 112.0,
       "classical_forgery_bits": 112.0,
       "quantum_grover_query_bits": 56.0,
-      "quantum_maxdepth64_work_bits": 63.4,
-      "quantum_non_qram_gate_bits": 79.4,
-      "assessment": "MU KEY-COLLISION: -16b cls (112b conf & forg); non-QRAM gate cost = 79.4b"
+      "quantum_maxdepth64_dw_bits": 63.4,
+      "quantum_non_qram_gate_bits": 72.0,
+      "assessment": "MU KEY-COLLISION: -16b cls (112b conf & forg); additive non-QRAM gate cost = 72.0b"
     },
     {
       "scenario": "Multi-User U=2^32 (shared IV/nonce=0)",
@@ -171,9 +172,9 @@
       "classical_confidentiality_bits": 96.0,
       "classical_forgery_bits": 96.0,
       "quantum_grover_query_bits": 48.0,
-      "quantum_maxdepth64_work_bits": 55.4,
-      "quantum_non_qram_gate_bits": 87.4,
-      "assessment": "MU KEY-COLLISION: -32b cls (96b conf & forg); non-QRAM gate cost = 87.4b"
+      "quantum_maxdepth64_dw_bits": 55.4,
+      "quantum_non_qram_gate_bits": 80.0,
+      "assessment": "MU KEY-COLLISION: -32b cls (96b conf & forg); additive non-QRAM gate cost = 80.0b"
     },
     {
       "scenario": "Multi-User U=2^48 (IoT fleet, shared nonce=0)",
@@ -182,9 +183,9 @@
       "classical_confidentiality_bits": 80.0,
       "classical_forgery_bits": 80.0,
       "quantum_grover_query_bits": 40.0,
-      "quantum_maxdepth64_work_bits": 47.4,
-      "quantum_non_qram_gate_bits": 95.4,
-      "assessment": "MU KEY-COLLISION: -48b cls (80b conf & forg); non-QRAM gate cost = 95.4b"
+      "quantum_maxdepth64_dw_bits": 47.4,
+      "quantum_non_qram_gate_bits": 88.0,
+      "assessment": "MU KEY-COLLISION: -48b cls (80b conf & forg); additive non-QRAM gate cost = 88.0b"
     },
     {
       "scenario": "Single Nonce Reuse (Shiba-Iwata 2026/3076)",
@@ -193,13 +194,14 @@
       "classical_confidentiality_bits": 0.0,
       "classical_forgery_bits": 96.0,
       "quantum_grover_query_bits": 64.0,
-      "quantum_maxdepth64_work_bits": 71.4,
-      "quantum_non_qram_gate_bits": 71.4,
-      "assessment": "REUSED BLOCK: 0b confidentiality (P1^P2=C1^C2); classical forgery stays >=96b (init/final key-XOR blocks backward p^12); Shiba-Iwata 2026/3076 proves min(2^{k/2}, 2^{c/3})=2^64 quantum query bound!"
+      "quantum_maxdepth64_dw_bits": 78.8,
+      "quantum_non_qram_gate_bits": 96.0,
+      "assessment": "REUSED BLOCK: 0b confidentiality (P1^P2=C1^C2); classical forgery stays >=96b (init/final key-XOR blocks backward p^12); Shiba-Iwata 2026/3076 2^64 quantum bound requires O(2^64) qRAM!"
     }
   ],
   "live_x25519_bit255_ind_cca_break": {
-    "trials": 50,
+    "rfc7748_test_vector_verified": true,
+    "trials": 25,
     "distinct_ciphertext_verified": true,
     "sha3_concat_hash_1query_ind_cca_break_rate": 1.0,
     "raw_concat_1query_ind_cca_break_rate": 1.0

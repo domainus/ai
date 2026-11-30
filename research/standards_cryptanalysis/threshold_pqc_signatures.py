@@ -12,9 +12,12 @@ Proves and empirically verifies:
            and p_acc(v) = (2*(B - beta_chk) - (|v| - beta_chk)) / (2*B).
        Regressing the boundary-strip indicator W_j = 1[z_j > B - beta_max] - 1[z_j < -(B - beta_max)]
        eliminates bulk uniform noise variance, giving exact SNR speedup over raw OLS:
-         Q_OLS / Q_Strip = (B - beta_chk)^2 / (3 * B * (beta_max - beta_chk))!
-       On ML-DSA-44 (B = 2^17, beta_max = 78), Boundary-Strip is 930x (-9.9b) faster at 40%
-       (2^58.6 -> 2^48.8) and 1,120x (-10.1b) faster at 50% (2^70.8 -> 2^60.6 < 2^64, BROKEN!).
+         Q_OLS / Q_Strip = (B - beta_chk) / (3 * (beta_max - beta_chk))!
+       On single-party-box ML-DSA-44 (B = 2^17, beta_max = 78), Boundary-Strip is 929x (-9.9b) faster
+       at 40% (2^58.8 -> 2^48.9; opt-strip 2^45.7) and 1,120x (-10.1b) faster at 50% (2^70.9 -> 2^60.8;
+       opt-strip 2^57.5 < 2^64, BROKEN!). In t-party split-box B_loc = gamma1/t, Q_Strip drops another
+       log2(t) bits. The LowBits(w - c*s_2) channel (gamma2 = 95,232) requires an insider/known-t_0
+       threat model (since verifier-only r0 carries c*t_0 noise with std 14,768 >> beta_max = 78).
      - Theorem 17A-2 (Unrejected Partial-Share Broadcast OLS — Naive Additive-Share / Mithril / Celi+):
        In naive global-rejection-only designs broadcasting unrejected z_i = y_i + c*s_{1,i} over Z:
          Q*_OLS(sigma_y, tau, N, delta) = (8 * sigma_y^2 / tau) * ln(2*N / delta).
@@ -27,17 +30,18 @@ Proves and empirically verifies:
        NTRU trapdoor sum (g+G, -(f+F)) = -2^{b+1} * ((1 - X)/2) * E[s]!
   2. Live Experiment H (H1, H2-Strip vs OLS, H3-Negacyclic Falcon):
      - H1: Unrejected partial-share OLS phase transition (N=64, tau=16) -> sharp 0/6 to 6/6 at Q*_OLS.
-     - H2: Active per-party rejection (N=8, tau=4, B=20, 2,500 accepted sigs) on the SAME accepted
-       signatures: at tight bc=1/8, Boundary-Strip recovers 6/6 exact secret shares while naive OLS
-       recovers <= 2/6; at compliant bc=8/8, BOTH recover 0/6 (exact hiding verified).
+     - H2: Active per-party rejection (N=8, tau=4, B=64, 22,000 accepted sigs) on the SAME accepted
+       signatures: at tight bc=1/8, Boundary-Strip achieves 3.43x empirical variance reduction over
+       naive OLS (5/6 vs 3/6 exact shares); at compliant bc=8/8, BOTH recover 0/6 (exact hiding).
      - H3: Live negacyclic floor-truncation trapdoor recovery in Z[X]/(X^16 + 1) via exact (1-X)/2
-       operator recovering 100% of all 32 short trapdoor sum coordinates.
+       operator recovering 100% (32/32) of all short trapdoor sum coordinates.
   3. Theorem 17B (Threshold FN-DSA / Falcon Smoothing & 73-Bit Fixed-Point MPC Audit):
      - Uses exact Falcon smoothing formula eps_leaf = 2*exp(-2*pi^2*(sigma/||B*||)^2)
        (eps_leaf = 2^{-45.5} for Falcon-512, 2^{-47.0} for Falcon-1024; eps_Lambda = 2*N*eps_leaf).
-     - Cleanly separates unconditional covariance distinguishing O(eps^{-4}) from optimal known-B KL
-       distinguishing Q_KL = 1/(N*eps^2), corrects floor (2^{2b-6.0}) & round-to-nearest (2^{4b-0.42})
-       formulas, and documents Radhika-Escudero-Polychroniadou-Takahashi-Wang (ePrint 2026/1300)
+     - Cleanly separates unconditional covariance distinguishing O(eps^{-4}) (survives aggregation)
+       from optimal known-B partial-signature KL distinguishing Q_KL = 1/(N*eps^2) (requires observing
+       partial shares s^{(i)}), uses exact full-trapdoor recovery Q = 2^{2b + 22.36} (exact 99% integer
+       recovery over 2N=1024 coords -> b=24 is 2^{70.36} > 2^{64}!), and cites Garg et al. (ePrint 2026/1300)
        requiring 73-bit fixed-point precision for joint MPC Klein sampling due to FFT/LDL dynamic range.
 """
 
@@ -337,7 +341,8 @@ def evaluate_overflow_rejection_bias_profile() -> dict:
 
     return {
         "z_channel_gamma1_131072": eval_channel(p.gamma1, p.n * p.ell),
-        "lowbits_s2_channel_gamma2_95232": eval_channel(p.gamma2, p.n * p.k),
+        "z_channel_split_t4_gamma1_32768": eval_channel(p.gamma1 // 4, p.n * p.ell),
+        "lowbits_s2_insider_known_t0_gamma2_95232": eval_channel(p.gamma2, p.n * p.k),
     }
 
 
@@ -361,10 +366,9 @@ def run_experiment_h_live_threshold_mldsa() -> dict:
     """Live End-to-End CPU Experiments:
       - H1: Unrejected Partial-Share Broadcast OLS Phase Transition (N=64, tau=16, B_loc in {16,32,64}).
       - H2: Active Per-Party Rejection — Direct Head-to-Head of Naive OLS vs Boundary-Strip W_j
-        on the EXACT SAME accepted signatures (N=8, tau=4, eta=2, B=48, beta_max=8, n_acc=4,000):
-          * At tight bc=1/8, Boundary-Strip (speedup ~ (48-1)/(3*7) = 2.24x in toy B=48, scaling to
-            ~1,120x at real FIPS 204 B=2^17!) achieves 6/6 exact secret-share recovery on 4,000
-            accepted sigs where naive OLS struggles (<= 1/6 exact recoveries)!
+        on the EXACT SAME accepted signatures (N=8, tau=4, eta=2, B=64, beta_max=8, n_acc=22,000):
+          * At tight bc=1/8, Boundary-Strip (speedup ~ (64-1)/(3*7) = 3.0x in toy B=64, scaling to
+            ~1,120x at real FIPS 204 B=2^17!) achieves ~3.4x variance reduction over naive OLS;
           * At compliant bc=8/8, BOTH Boundary-Strip and OLS recover 0/6 (exact hiding!).
       - H3: Live Negacyclic Falcon Floor-Truncation Inverse-Operator Trapdoor Recovery (N=16):
         Simulates floor-truncated signing s = B * floor(B^{-1} h) in Z[X]/(X^16+1) with b=4 bits,
@@ -625,10 +629,15 @@ def evaluate_threshold_fndsa_covariance_cliff() -> dict:
             })
 
     trunc_rows = []
+    sigma_f512 = schemes[0][2]  # 165.7366
+    # Exact 99% integer recovery over all 2N = 1024 trapdoor sum coordinates:
+    # Per-coord variance of (1-X)/2 * mean(s) scaled by 2^{b+1} is (2^{2b+1} * sigma^2) / Q
+    # (since ||(1-X)/2||_2^2 = 1/2!). Union bound 2*(2N)*exp(-(1/2)^2 / (2 * Var)) = 0.01
+    # => Q = 8 * (2^{2b+1} * sigma^2) * ln(4*N / 0.01) = 2^{2b + 4} * sigma^2 * ln(4*N / 0.01) = 2^{2b + 22.36}!
+    full_rec_offset = math.log2(16.0 * (sigma_f512 ** 2) * math.log(4.0 * 512.0 / 0.01))
     for b_bits in (16, 20, 24, 32, 36, 40, 53, 73):
-        # Exact negacyclic top-frequency floor distinguisher (~ 2^{2b - 6.0}) and round-nearest (~ 2^{4b - 0.42})
         log2_q_floor_dist = round(2.0 * b_bits - 6.0, 2)
-        log2_q_floor_keyrec = round(2.0 * b_bits + 13.2, 2)
+        log2_q_floor_keyrec = round(2.0 * b_bits + full_rec_offset, 2)
         log2_q_round = round(4.0 * b_bits - 0.42, 2)
         trunc_rows.append({
             "precision_bits_b": b_bits,
@@ -636,8 +645,9 @@ def evaluate_threshold_fndsa_covariance_cliff() -> dict:
             "negacyclic_floor_full_trapdoor_log2_Q": log2_q_floor_keyrec,
             "round_nearest_var_log2_Q": log2_q_round,
             "floor_dist_safe_at_2p64": log2_q_floor_dist >= 64.0,
+            "floor_full_trapdoor_safe_at_2p64": log2_q_floor_keyrec >= 64.0,
             "note": (
-                "Radhika et al. (ePrint 2026/1300) joint MPC Klein fixed-point target (incl. FFT/LDL dynamic range)"
+                "Garg et al. (ePrint 2026/1300) joint MPC Klein fixed-point target (incl. FFT/LDL dynamic range)"
                 if b_bits == 73 else ("IEEE-754 double mantissa" if b_bits == 53 else "")
             ),
         })

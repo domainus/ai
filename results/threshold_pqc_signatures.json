@@ -327,7 +327,81 @@
         "exact_hiding": true
       }
     ],
-    "lowbits_s2_channel_gamma2_95232": [
+    "z_channel_split_t4_gamma1_32768": [
+      {
+        "beta_chk_ratio": 0.15,
+        "beta_chk": 12,
+        "beta_max": 78,
+        "exact_coord_overflow_prob": 0.1573,
+        "exact_ols_signal_slope_rho": 0.08603,
+        "accepted_only_ols_log2_Q": 36.82,
+        "boundary_strip_speedup_x": 165.4,
+        "boundary_strip_log2_Q": 29.45,
+        "optimal_strip_log2_Q": 26.75,
+        "exact_hiding": false
+      },
+      {
+        "beta_chk_ratio": 0.25,
+        "beta_chk": 20,
+        "beta_max": 78,
+        "exact_coord_overflow_prob": 0.01979,
+        "exact_ols_signal_slope_rho": 0.0111,
+        "accepted_only_ols_log2_Q": 42.73,
+        "boundary_strip_speedup_x": 188.2,
+        "boundary_strip_log2_Q": 35.17,
+        "optimal_strip_log2_Q": 32.2,
+        "exact_hiding": false
+      },
+      {
+        "beta_chk_ratio": 0.4,
+        "beta_chk": 31,
+        "beta_max": 78,
+        "exact_coord_overflow_prob": 0.000294,
+        "exact_ols_signal_slope_rho": 0.0001693,
+        "accepted_only_ols_log2_Q": 54.8,
+        "boundary_strip_speedup_x": 232.2,
+        "boundary_strip_log2_Q": 46.94,
+        "optimal_strip_log2_Q": 43.74,
+        "exact_hiding": false
+      },
+      {
+        "beta_chk_ratio": 0.5,
+        "beta_chk": 39,
+        "beta_max": 78,
+        "exact_coord_overflow_prob": 4.344e-06,
+        "exact_ols_signal_slope_rho": 2.527e-06,
+        "accepted_only_ols_log2_Q": 66.93,
+        "boundary_strip_speedup_x": 279.7,
+        "boundary_strip_log2_Q": 58.8,
+        "optimal_strip_log2_Q": 55.51,
+        "exact_hiding": false
+      },
+      {
+        "beta_chk_ratio": 0.75,
+        "beta_chk": 58,
+        "beta_max": 78,
+        "exact_coord_overflow_prob": 9.399e-13,
+        "exact_ols_signal_slope_rho": 5.376e-13,
+        "accepted_only_ols_log2_Q": 111.25,
+        "boundary_strip_speedup_x": 545.2,
+        "boundary_strip_log2_Q": 102.16,
+        "optimal_strip_log2_Q": 99.01,
+        "exact_hiding": false
+      },
+      {
+        "beta_chk_ratio": 1.0,
+        "beta_chk": 78,
+        "beta_max": 78,
+        "exact_coord_overflow_prob": 0.0,
+        "exact_ols_signal_slope_rho": 0.0,
+        "accepted_only_ols_log2_Q": null,
+        "boundary_strip_speedup_x": null,
+        "boundary_strip_log2_Q": null,
+        "optimal_strip_log2_Q": null,
+        "exact_hiding": true
+      }
+    ],
+    "lowbits_s2_insider_known_t0_gamma2_95232": [
       {
         "beta_chk_ratio": 0.15,
         "beta_chk": 12,
@@ -627,66 +701,74 @@
       {
         "precision_bits_b": 16,
         "negacyclic_floor_distinguish_log2_Q": 26.0,
-        "negacyclic_floor_full_trapdoor_log2_Q": 45.2,
+        "negacyclic_floor_full_trapdoor_log2_Q": 54.36,
         "round_nearest_var_log2_Q": 63.58,
         "floor_dist_safe_at_2p64": false,
+        "floor_full_trapdoor_safe_at_2p64": false,
         "note": ""
       },
       {
         "precision_bits_b": 20,
         "negacyclic_floor_distinguish_log2_Q": 34.0,
-        "negacyclic_floor_full_trapdoor_log2_Q": 53.2,
+        "negacyclic_floor_full_trapdoor_log2_Q": 62.36,
         "round_nearest_var_log2_Q": 79.58,
         "floor_dist_safe_at_2p64": false,
+        "floor_full_trapdoor_safe_at_2p64": false,
         "note": ""
       },
       {
         "precision_bits_b": 24,
         "negacyclic_floor_distinguish_log2_Q": 42.0,
-        "negacyclic_floor_full_trapdoor_log2_Q": 61.2,
+        "negacyclic_floor_full_trapdoor_log2_Q": 70.36,
         "round_nearest_var_log2_Q": 95.58,
         "floor_dist_safe_at_2p64": false,
+        "floor_full_trapdoor_safe_at_2p64": true,
         "note": ""
       },
       {
         "precision_bits_b": 32,
         "negacyclic_floor_distinguish_log2_Q": 58.0,
-        "negacyclic_floor_full_trapdoor_log2_Q": 77.2,
+        "negacyclic_floor_full_trapdoor_log2_Q": 86.36,
         "round_nearest_var_log2_Q": 127.58,
         "floor_dist_safe_at_2p64": false,
+        "floor_full_trapdoor_safe_at_2p64": true,
         "note": ""
       },
       {
         "precision_bits_b": 36,
         "negacyclic_floor_distinguish_log2_Q": 66.0,
-        "negacyclic_floor_full_trapdoor_log2_Q": 85.2,
+        "negacyclic_floor_full_trapdoor_log2_Q": 94.36,
         "round_nearest_var_log2_Q": 143.58,
         "floor_dist_safe_at_2p64": true,
+        "floor_full_trapdoor_safe_at_2p64": true,
         "note": ""
       },
       {
         "precision_bits_b": 40,
         "negacyclic_floor_distinguish_log2_Q": 74.0,
-        "negacyclic_floor_full_trapdoor_log2_Q": 93.2,
+        "negacyclic_floor_full_trapdoor_log2_Q": 102.36,
         "round_nearest_var_log2_Q": 159.58,
         "floor_dist_safe_at_2p64": true,
+        "floor_full_trapdoor_safe_at_2p64": true,
         "note": ""
       },
       {
         "precision_bits_b": 53,
         "negacyclic_floor_distinguish_log2_Q": 100.0,
-        "negacyclic_floor_full_trapdoor_log2_Q": 119.2,
+        "negacyclic_floor_full_trapdoor_log2_Q": 128.36,
         "round_nearest_var_log2_Q": 211.58,
         "floor_dist_safe_at_2p64": true,
+        "floor_full_trapdoor_safe_at_2p64": true,
         "note": "IEEE-754 double mantissa"
       },
       {
         "precision_bits_b": 73,
         "negacyclic_floor_distinguish_log2_Q": 140.0,
-        "negacyclic_floor_full_trapdoor_log2_Q": 159.2,
+        "negacyclic_floor_full_trapdoor_log2_Q": 168.36,
         "round_nearest_var_log2_Q": 291.58,
         "floor_dist_safe_at_2p64": true,
-        "note": "Radhika et al. (ePrint 2026/1300) joint MPC Klein fixed-point target (incl. FFT/LDL dynamic range)"
+        "floor_full_trapdoor_safe_at_2p64": true,
+        "note": "Garg et al. (ePrint 2026/1300) joint MPC Klein fixed-point target (incl. FFT/LDL dynamic range)"
       }
     ]
   }

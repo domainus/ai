@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wave 8 SOTA Cryptanalysis: Nov 2026 NIST Breaks, RFC 10073, BLS12-381 & 8-Track Consolidation</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.4;
+  }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 14px; width: 100%; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 600px) { .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 12px 13px;
+  }
+  .kpi-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); margin-bottom: 4px; }
+  .kpi-val { font-size: 16px; font-weight: 700; font-family: var(--font-mono, monospace); white-space: nowrap; }
+  .kpi-sub { font-size: 10.5px; color: var(--muted-foreground); margin-top: 2px; }
+  .c-bad { color: var(--destructive); }
+  .c-warn { color: var(--warning); }
+  .c-ok { color: var(--success); }
+  .c-info { color: var(--info); }
+  .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 15px;
+  }
+  .panel-title { font-size: 13px; font-weight: 700; margin: 0 0 3px 0; }
+  .panel-sub { font-size: 11px; color: var(--muted-foreground); margin: 0 0 10px 0; }
+  svg { display: block; width: 100%; height: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: var(--font-mono, monospace); }
+  th, td { padding: 6px 7px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted-foreground); font-family: var(--font-sans, sans-serif); font-weight: 600; font-size: 10.5px; }
+  .pill { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-weight: 600; font-family: var(--font-sans, sans-serif); }
+  .pill-bad { background: var(--destructive-surface, rgba(239,68,68,0.16)); color: var(--destructive); }
+  .pill-warn { background: var(--warning-surface, rgba(245,158,11,0.16)); color: var(--warning); }
+  .pill-ok { background: var(--accent-surface, rgba(34,197,94,0.16)); color: var(--success); }
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-label">BBBAcc O(1) Commit (Exp L1)</div>
+      <div class="kpi-val c-bad">20/20 vs 0/20</div>
+      <div class="kpi-sub">2 GF(2^128) ops vs CACH (2026/2811)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Keyber ML-KEM SIFA (Exp L2)</div>
+      <div class="kpi-val c-bad">10/10 (100%)</div>
+      <div class="kpi-sub">1 KeyGen fault, 0 decaps faults</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">RFC 10073 vs Nested (Exp M1)</div>
+      <div class="kpi-val c-warn">25/25 vs 0/25</div>
+      <div class="kpi-sub">SUF-CMA &amp; stripping on secp256k1</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Unified Suite (8 Tracks)</div>
+      <div class="kpi-val c-ok">245 / 245 PASS</div>
+      <div class="kpi-sub">9 packages, 24 W8A audit fixes</div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <!-- Left Chart: SP 800-208 RFC 8554 LMOTS W1/W2/W4/W8 Rollback Cliff -->
+    <div class="panel">
+      <div class="panel-title">Wave 8A Fix: RFC 8554 LMOTS 1-Slot VM Rollback</div>
+      <div class="panel-sub">Median &amp; p10 forgery bits — W8 (base 256) collapses to 37.0b / 27.4b</div>
+      <svg viewBox="0 0 330 194" style="height:194px">
+        <line x1="38" y1="18" x2="318" y2="18" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="53" x2="318" y2="53" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="88" x2="318" y2="88" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="123" x2="318" y2="123" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="158" x2="318" y2="158" stroke="var(--border)"/>
+        <text x="34" y="21" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">80b</text>
+        <text x="34" y="56" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">60b</text>
+        <text x="34" y="91" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">40b</text>
+        <text x="34" y="126" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">20b</text>
+        <text x="34" y="161" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">0b</text>
+        <!-- Paired bars (Median slate/blue, p10 accent): y = 158 - (v/80)*140 -->
+        <!-- W1: 70.42 vs 61.00 -->
+        <rect x="54" y="34.8" width="22" height="123.2" rx="2" fill="rgba(96,165,250,0.45)" stroke="var(--chart-1, #60a5fa)"/>
+        <text x="65" y="30" text-anchor="middle" font-size="8" fill="var(--foreground)">70.4</text>
+        <rect x="78" y="51.2" width="22" height="106.8" rx="2" fill="var(--success)"/>
+        <text x="89" y="46.5" text-anchor="middle" font-size="8" font-weight="700" fill="var(--success)">61.0</text>
+        <text x="77" y="173" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">W1 (b=2)</text>
+
+        <!-- W2: 63.23 vs 54.99 -->
+        <rect x="122" y="47.3" width="22" height="110.7" rx="2" fill="rgba(96,165,250,0.45)" stroke="var(--chart-1, #60a5fa)"/>
+        <text x="133" y="42.5" text-anchor="middle" font-size="8" fill="var(--foreground)">63.2</text>
+        <rect x="146" y="61.8" width="22" height="96.2" rx="2" fill="var(--chart-1, #60a5fa)"/>
+        <text x="157" y="57" text-anchor="middle" font-size="8" font-weight="700" fill="var(--chart-1, #60a5fa)">55.0</text>
+        <text x="145" y="173" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">W2 (b=4)</text>
+
+        <!-- W4: 61.68 vs 36.36 -->
+        <rect x="190" y="50.1" width="22" height="107.9" rx="2" fill="rgba(96,165,250,0.45)" stroke="var(--chart-1, #60a5fa)"/>
+        <text x="201" y="45.5" text-anchor="middle" font-size="8" fill="var(--foreground)">61.7</text>
+        <rect x="214" y="94.4" width="22" height="63.6" rx="2" fill="var(--warning)"/>
+        <text x="225" y="89.5" text-anchor="middle" font-size="8" font-weight="700" fill="var(--warning)">36.4</text>
+        <text x="213" y="173" text-anchor="middle" font-size="8.5" fill="var(--muted-foreground)">W4 (b=16)</text>
+
+        <!-- W8: 37.02 vs 27.36 -->
+        <rect x="258" y="93.2" width="22" height="64.8" rx="2" fill="rgba(239,68,68,0.4)" stroke="var(--destructive)"/>
+        <text x="269" y="88.5" text-anchor="middle" font-size="8" fill="var(--destructive)">37.0</text>
+        <rect x="282" y="110.1" width="22" height="47.9" rx="2" fill="var(--destructive)"/>
+        <text x="293" y="105.5" text-anchor="middle" font-size="8" font-weight="700" fill="var(--destructive)">27.4</text>
+        <text x="281" y="173" text-anchor="middle" font-size="8.5" fill="var(--destructive)" font-weight="600">W8 (b=256)</text>
+      </svg>
+    </div>
+
+    <!-- Right Chart: BLS12-381 Exact Cheon q-SDH Erosion -->
+    <div class="panel">
+      <div class="panel-title">Theorem 22B: BLS12-381 Exact Cheon q-SDH Erosion</div>
+      <div class="panel-sub">Exact 2^32 | (r-1) smooth divisors cut security -8b to -24b vs DLP</div>
+      <svg viewBox="0 0 330 194" style="height:194px">
+        <!-- Y: 95 to 135 bits -> y = 158 - ((v-95)/40)*140 -->
+        <line x1="38" y1="18" x2="318" y2="18" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="53" x2="318" y2="53" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="88" x2="318" y2="88" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="123" x2="318" y2="123" stroke="var(--border)" stroke-dasharray="2,2"/>
+        <line x1="38" y1="158" x2="318" y2="158" stroke="var(--border)"/>
+        <!-- DLP line 127.43 -> y = 158 - (32.43/40)*140 = 44.5 -->
+        <line x1="38" y1="44.5" x2="318" y2="44.5" stroke="var(--success)" stroke-width="1.3" stroke-dasharray="4,3"/>
+        <text x="315" y="39" text-anchor="end" font-size="8.5" fill="var(--success)" font-weight="600">Pollard rho DLP: 127.4b</text>
+        <text x="34" y="21" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">135b</text>
+        <text x="34" y="56" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">125b</text>
+        <text x="34" y="91" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">115b</text>
+        <text x="34" y="126" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">105b</text>
+        <text x="34" y="161" text-anchor="end" font-size="8.5" fill="var(--muted-foreground)">95b</text>
+
+        <!-- Points for q=2^16, 2^20, 2^24, 2^32, 2^40, 2^48 at x=58, 108, 158, 208, 258, 304 -->
+        <!-- y: 119.43->72.5, 117.43->79.5, 115.43->86.5, 111.43->100.5, 107.44->114.5, 103.43->128.5 -->
+        <polyline fill="none" stroke="var(--destructive)" stroke-width="2.4"
+          points="58,72.5 108,79.5 158,86.5 208,100.5 258,114.5 304,128.5"/>
+        <circle cx="58" cy="72.5" r="3.8" fill="var(--warning)"/>
+        <text x="58" y="65" text-anchor="middle" font-size="8" font-weight="700" fill="var(--warning)">119.4</text>
+        <circle cx="108" cy="79.5" r="3.5" fill="var(--warning)"/>
+        <circle cx="158" cy="86.5" r="3.5" fill="var(--warning)"/>
+        <circle cx="208" cy="100.5" r="3.8" fill="var(--destructive)"/>
+        <text x="208" y="93" text-anchor="middle" font-size="8" font-weight="700" fill="var(--destructive)">111.4</text>
+        <circle cx="258" cy="114.5" r="3.5" fill="var(--destructive)"/>
+        <circle cx="304" cy="128.5" r="3.8" fill="var(--destructive)"/>
+        <text x="298" y="143" text-anchor="end" font-size="8.5" font-weight="700" fill="var(--destructive)">103.4b (-24b)</text>
+
+        <text x="58" y="173" text-anchor="middle" font-size="8" fill="var(--muted-foreground)">2^16</text>
+        <text x="108" y="173" text-anchor="middle" font-size="8" fill="var(--muted-foreground)">2^20</text>
+        <text x="158" y="173" text-anchor="middle" font-size="8" fill="var(--muted-foreground)">2^24</text>
+        <text x="208" y="173" text-anchor="middle" font-size="8" fill="var(--muted-foreground)">2^32</text>
+        <text x="258" y="173" text-anchor="middle" font-size="8" fill="var(--muted-foreground)">2^40</text>
+        <text x="304" y="173" text-anchor="middle" font-size="8" fill="var(--muted-foreground)">2^48</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Summary Matrix -->
+  <div class="panel">
+    <div class="panel-title">Wave 8 Breakthroughs &amp; Newly Consolidated Sibling Tracks (#3, #7, #8)</div>
+    <div class="panel-sub">245/245 unified CPU tests passing across Waves 1–8 + 8 consolidated sibling packages (3 new tracks running)</div>
+    <table>
+      <thead>
+        <tr><th>Track / Module</th><th>Verified Breakthrough</th><th>Key Quantitative Metric</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Thm 21A / Exp L1</td>
+          <td>Nov 2026 2026/2811 BBBAcc O(1) EtE key commitment</td>
+          <td>20/20 O(1) collisions vs 0/20 CACH</td>
+          <td><span class="pill pill-bad">BROKEN</span></td>
+        </tr>
+        <tr>
+          <td>Thm 21B / Exp L2</td>
+          <td>Nov 2026 Keyber 2026/2766 ML-KEM KeyGen SIFA</td>
+          <td>10/10 exact keys, 0 decaps faults</td>
+          <td><span class="pill pill-bad">1-FAULT BREAK</span></td>
+        </tr>
+        <tr>
+          <td>Thm 22 / Exp M1</td>
+          <td>RFC 10073 SUF-CMA/stripping + BLS12-381 Cheon</td>
+          <td>25/25 vs 0/25 nested; 103.4b @ 2^48</td>
+          <td><span class="pill pill-warn">HYBRID GAP</span></td>
+        </tr>
+        <tr>
+          <td>Track #3 (41 tests)</td>
+          <td>SNOVA Odd-Char Paradox + UOV/MAYO div_wedge_2</td>
+          <td>SNOVA-I 2^95.8; MAYO_2 R2 2^109.2</td>
+          <td><span class="pill pill-ok">CONSOLIDATED</span></td>
+        </tr>
+        <tr>
+          <td>Track #7 (27 tests)</td>
+          <td>Live BabyBear/M31 list explosion &amp; 6-round FS forgery</td>
+          <td>L=2.8e7; 257/257 CA collapse; 2^31x FS</td>
+          <td><span class="pill pill-ok">CONSOLIDATED</span></td>
+        </tr>
+        <tr>
+          <td>Track #8 (22 tests)</td>
+          <td>Live 256b ROS, FROST2 TS-UF-3, BitForge, BKZ-20 HNP</td>
+          <td>ROS 554ms; BitForge 5.4s; HNP b=4 8.4s</td>
+          <td><span class="pill pill-ok">CONSOLIDATED</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

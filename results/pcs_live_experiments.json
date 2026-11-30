@@ -1,0 +1,836 @@
+{
+  "experiment": "pcs_live_cpu_experiments",
+  "exp_3a_fri_folding_distance_and_bad_challenges": {
+    "exhaustive_f257": [
+      {
+        "field": "F257",
+        "rate_label": "1/2",
+        "n_orig": 128,
+        "n_fold": 64,
+        "k_fold": 33,
+        "rho_fold": 0.515625,
+        "johnson_radius": 0.28193,
+        "target_beyond_johnson_delta": 0.375,
+        "capacity_radius": 0.484375,
+        "challenges_tested": 257,
+        "class1_sub_johnson": {
+          "input_rel_distance": 0.1172,
+          "corrupted_pairs_rel": 0.2344,
+          "distance_preserved_fraction": 1.0,
+          "folded_min_rel_dist": 0.2188,
+          "folded_max_rel_dist": 0.2344
+        },
+        "class2_random_far_word": {
+          "udr_bad_challenge_hits": 0,
+          "udr_bad_challenge_rate": 0.0
+        },
+        "class3_adversarial_coset_sumset": {
+          "unfolded_in_udr": false,
+          "u1_distance_lower_bound": 0.4375,
+          "folded_bad_challenge_hits": 257,
+          "folded_bad_challenge_rate": 1.0,
+          "verified_exact_delta_hits": 257
+        }
+      },
+      {
+        "field": "F257",
+        "rate_label": "1/4",
+        "n_orig": 128,
+        "n_fold": 64,
+        "k_fold": 17,
+        "rho_fold": 0.265625,
+        "johnson_radius": 0.484612,
+        "target_beyond_johnson_delta": 0.625,
+        "capacity_radius": 0.734375,
+        "challenges_tested": 257,
+        "class1_sub_johnson": {
+          "input_rel_distance": 0.1797,
+          "corrupted_pairs_rel": 0.2969,
+          "distance_preserved_fraction": 1.0,
+          "folded_min_rel_dist": 0.2812,
+          "folded_max_rel_dist": 0.2969
+        },
+        "class2_random_far_word": {
+          "udr_bad_challenge_hits": 0,
+          "udr_bad_challenge_rate": 0.0
+        },
+        "class3_adversarial_coset_sumset": {
+          "unfolded_in_udr": false,
+          "u1_distance_lower_bound": 0.6875,
+          "folded_bad_challenge_hits": 257,
+          "folded_bad_challenge_rate": 1.0,
+          "verified_exact_delta_hits": 257
+        }
+      },
+      {
+        "field": "F257",
+        "rate_label": "1/8",
+        "n_orig": 128,
+        "n_fold": 64,
+        "k_fold": 9,
+        "rho_fold": 0.140625,
+        "johnson_radius": 0.625,
+        "target_beyond_johnson_delta": 0.75,
+        "capacity_radius": 0.859375,
+        "challenges_tested": 257,
+        "class1_sub_johnson": {
+          "input_rel_distance": 0.2109,
+          "corrupted_pairs_rel": 0.375,
+          "distance_preserved_fraction": 1.0,
+          "folded_min_rel_dist": 0.3594,
+          "folded_max_rel_dist": 0.375
+        },
+        "class2_random_far_word": {
+          "udr_bad_challenge_hits": 0,
+          "udr_bad_challenge_rate": 0.0
+        },
+        "class3_adversarial_coset_sumset": {
+          "unfolded_in_udr": false,
+          "u1_distance_lower_bound": 0.8125,
+          "folded_bad_challenge_hits": 257,
+          "folded_bad_challenge_rate": 1.0,
+          "verified_exact_delta_hits": 257
+        }
+      }
+    ],
+    "large_fields_live": [
+      {
+        "field": "F65537",
+        "p": 65537,
+        "rate_label": "1/2",
+        "rho_fold": 0.515625,
+        "target_beyond_johnson_delta": 0.375,
+        "exact_bad_set_size_E": 3025,
+        "exact_bad_rate_Fp": 0.04615713261211224,
+        "mc_samples": 2000,
+        "mc_hits": 88,
+        "mc_empirical_rate": 0.044,
+        "live_folded_witnesses_verified": 16
+      },
+      {
+        "field": "F65537",
+        "p": 65537,
+        "rate_label": "1/4",
+        "rho_fold": 0.265625,
+        "target_beyond_johnson_delta": 0.625,
+        "exact_bad_set_size_E": 3025,
+        "exact_bad_rate_Fp": 0.04615713261211224,
+        "mc_samples": 2000,
+        "mc_hits": 79,
+        "mc_empirical_rate": 0.0395,
+        "live_folded_witnesses_verified": 16
+      },
+      {
+        "field": "F65537",
+        "p": 65537,
+        "rate_label": "1/8",
+        "rho_fold": 0.140625,
+        "target_beyond_johnson_delta": 0.75,
+        "exact_bad_set_size_E": 1233,
+        "exact_bad_rate_Fp": 0.018813799838259305,
+        "mc_samples": 2000,
+        "mc_hits": 35,
+        "mc_empirical_rate": 0.0175,
+        "live_folded_witnesses_verified": 16
+      },
+      {
+        "field": "BabyBear",
+        "p": 2013265921,
+        "rate_label": "1/2",
+        "rho_fold": 0.515625,
+        "target_beyond_johnson_delta": 0.375,
+        "exact_bad_set_size_E": 3025,
+        "exact_bad_rate_Fp": 1.5025337529666554e-06,
+        "mc_samples": 200,
+        "mc_hits": 0,
+        "mc_empirical_rate": 0.0,
+        "live_folded_witnesses_verified": 16
+      },
+      {
+        "field": "BabyBear",
+        "p": 2013265921,
+        "rate_label": "1/4",
+        "rho_fold": 0.265625,
+        "target_beyond_johnson_delta": 0.625,
+        "exact_bad_set_size_E": 3025,
+        "exact_bad_rate_Fp": 1.5025337529666554e-06,
+        "mc_samples": 200,
+        "mc_hits": 0,
+        "mc_empirical_rate": 0.0,
+        "live_folded_witnesses_verified": 16
+      },
+      {
+        "field": "BabyBear",
+        "p": 2013265921,
+        "rate_label": "1/8",
+        "rho_fold": 0.140625,
+        "target_beyond_johnson_delta": 0.75,
+        "exact_bad_set_size_E": 1233,
+        "exact_bad_rate_Fp": 6.124377247629376e-07,
+        "mc_samples": 200,
+        "mc_hits": 0,
+        "mc_empirical_rate": 0.0,
+        "live_folded_witnesses_verified": 16
+      },
+      {
+        "field": "KoalaBear",
+        "p": 2130706433,
+        "rate_label": "1/2",
+        "rho_fold": 0.515625,
+        "target_beyond_johnson_delta": 0.375,
+        "exact_bad_set_size_E": 3025,
+        "exact_bad_rate_Fp": 1.4197169319758654e-06,
+        "mc_samples": 200,
+        "mc_hits": 0,
+        "mc_empirical_rate": 0.0,
+        "live_folded_witnesses_verified": 16
+      },
+      {
+        "field": "KoalaBear",
+        "p": 2130706433,
+        "rate_label": "1/4",
+        "rho_fold": 0.265625,
+        "target_beyond_johnson_delta": 0.625,
+        "exact_bad_set_size_E": 3025,
+        "exact_bad_rate_Fp": 1.4197169319758654e-06,
+        "mc_samples": 200,
+        "mc_hits": 0,
+        "mc_empirical_rate": 0.0,
+        "live_folded_witnesses_verified": 16
+      },
+      {
+        "field": "KoalaBear",
+        "p": 2130706433,
+        "rate_label": "1/8",
+        "rho_fold": 0.140625,
+        "target_beyond_johnson_delta": 0.75,
+        "exact_bad_set_size_E": 1233,
+        "exact_bad_rate_Fp": 5.786813147524767e-07,
+        "mc_samples": 200,
+        "mc_hits": 0,
+        "mc_empirical_rate": 0.0,
+        "live_folded_witnesses_verified": 16
+      }
+    ]
+  },
+  "exp_3b_fiat_shamir_grinding_forgery": {
+    "chained_sumcheck_k_sweep_f257": [
+      {
+        "p": 257,
+        "num_stages_k": 1,
+        "degree_D": 2,
+        "all_claims_mathematically_false": true,
+        "strict_verifier_accepted": true,
+        "tamper_check_rejected": true,
+        "empirical_total_sha256_hashes": 199,
+        "per_stage_hashes": [
+          199
+        ],
+        "expected_sequential_hashes_avg": 257.0,
+        "naive_product_work_sz_log2": 7.01,
+        "naive_product_work_avg_log2": 8.01,
+        "empirical_grind_work_log2": 7.64,
+        "log2_speedup_vs_naive_sz": -0.63,
+        "log2_speedup_vs_naive_avg": 0.37,
+        "elapsed_ms": 0.32
+      },
+      {
+        "p": 257,
+        "num_stages_k": 2,
+        "degree_D": 2,
+        "all_claims_mathematically_false": true,
+        "strict_verifier_accepted": true,
+        "tamper_check_rejected": true,
+        "empirical_total_sha256_hashes": 122,
+        "per_stage_hashes": [
+          95,
+          27
+        ],
+        "expected_sequential_hashes_avg": 514.0,
+        "naive_product_work_sz_log2": 14.01,
+        "naive_product_work_avg_log2": 16.01,
+        "empirical_grind_work_log2": 6.93,
+        "log2_speedup_vs_naive_sz": 7.08,
+        "log2_speedup_vs_naive_avg": 9.08,
+        "elapsed_ms": 0.19
+      },
+      {
+        "p": 257,
+        "num_stages_k": 3,
+        "degree_D": 2,
+        "all_claims_mathematically_false": true,
+        "strict_verifier_accepted": true,
+        "tamper_check_rejected": true,
+        "empirical_total_sha256_hashes": 320,
+        "per_stage_hashes": [
+          201,
+          17,
+          102
+        ],
+        "expected_sequential_hashes_avg": 771.0,
+        "naive_product_work_sz_log2": 21.02,
+        "naive_product_work_avg_log2": 24.02,
+        "empirical_grind_work_log2": 8.32,
+        "log2_speedup_vs_naive_sz": 12.69,
+        "log2_speedup_vs_naive_avg": 15.69,
+        "elapsed_ms": 0.48
+      },
+      {
+        "p": 257,
+        "num_stages_k": 4,
+        "degree_D": 2,
+        "all_claims_mathematically_false": true,
+        "strict_verifier_accepted": true,
+        "tamper_check_rejected": true,
+        "empirical_total_sha256_hashes": 1940,
+        "per_stage_hashes": [
+          336,
+          31,
+          566,
+          1007
+        ],
+        "expected_sequential_hashes_avg": 1028.0,
+        "naive_product_work_sz_log2": 28.02,
+        "naive_product_work_avg_log2": 32.02,
+        "empirical_grind_work_log2": 10.92,
+        "log2_speedup_vs_naive_sz": 17.1,
+        "log2_speedup_vs_naive_avg": 21.1,
+        "elapsed_ms": 2.88
+      },
+      {
+        "p": 257,
+        "num_stages_k": 5,
+        "degree_D": 2,
+        "all_claims_mathematically_false": true,
+        "strict_verifier_accepted": true,
+        "tamper_check_rejected": true,
+        "empirical_total_sha256_hashes": 1436,
+        "per_stage_hashes": [
+          204,
+          647,
+          231,
+          212,
+          142
+        ],
+        "expected_sequential_hashes_avg": 1285.0,
+        "naive_product_work_sz_log2": 35.03,
+        "naive_product_work_avg_log2": 40.03,
+        "empirical_grind_work_log2": 10.49,
+        "log2_speedup_vs_naive_sz": 24.54,
+        "log2_speedup_vs_naive_avg": 29.54,
+        "elapsed_ms": 2.11
+      },
+      {
+        "p": 257,
+        "num_stages_k": 6,
+        "degree_D": 2,
+        "all_claims_mathematically_false": true,
+        "strict_verifier_accepted": true,
+        "tamper_check_rejected": true,
+        "empirical_total_sha256_hashes": 1667,
+        "per_stage_hashes": [
+          330,
+          154,
+          311,
+          151,
+          629,
+          92
+        ],
+        "expected_sequential_hashes_avg": 1542.0,
+        "naive_product_work_sz_log2": 42.03,
+        "naive_product_work_avg_log2": 48.03,
+        "empirical_grind_work_log2": 10.7,
+        "log2_speedup_vs_naive_sz": 31.33,
+        "log2_speedup_vs_naive_avg": 37.33,
+        "elapsed_ms": 2.44
+      }
+    ],
+    "chained_sumcheck_prime_scaling_k4": [
+      {
+        "p": 101,
+        "num_stages_k": 4,
+        "degree_D": 2,
+        "all_claims_mathematically_false": true,
+        "strict_verifier_accepted": true,
+        "tamper_check_rejected": true,
+        "empirical_total_sha256_hashes": 396,
+        "per_stage_hashes": [
+          114,
+          151,
+          38,
+          93
+        ],
+        "expected_sequential_hashes_avg": 404.0,
+        "naive_product_work_sz_log2": 22.63,
+        "naive_product_work_avg_log2": 26.63,
+        "empirical_grind_work_log2": 8.63,
+        "log2_speedup_vs_naive_sz": 14.0,
+        "log2_speedup_vs_naive_avg": 18.0,
+        "elapsed_ms": 0.57
+      },
+      {
+        "p": 257,
+        "num_stages_k": 4,
+        "degree_D": 2,
+        "all_claims_mathematically_false": true,
+        "strict_verifier_accepted": true,
+        "tamper_check_rejected": true,
+        "empirical_total_sha256_hashes": 930,
+        "per_stage_hashes": [
+          236,
+          80,
+          403,
+          211
+        ],
+        "expected_sequential_hashes_avg": 1028.0,
+        "naive_product_work_sz_log2": 28.02,
+        "naive_product_work_avg_log2": 32.02,
+        "empirical_grind_work_log2": 9.86,
+        "log2_speedup_vs_naive_sz": 18.16,
+        "log2_speedup_vs_naive_avg": 22.16,
+        "elapsed_ms": 1.36
+      },
+      {
+        "p": 1009,
+        "num_stages_k": 4,
+        "degree_D": 2,
+        "all_claims_mathematically_false": true,
+        "strict_verifier_accepted": true,
+        "tamper_check_rejected": true,
+        "empirical_total_sha256_hashes": 6106,
+        "per_stage_hashes": [
+          2042,
+          767,
+          3090,
+          207
+        ],
+        "expected_sequential_hashes_avg": 4036.0,
+        "naive_product_work_sz_log2": 35.91,
+        "naive_product_work_avg_log2": 39.91,
+        "empirical_grind_work_log2": 12.58,
+        "log2_speedup_vs_naive_sz": 23.34,
+        "log2_speedup_vs_naive_avg": 27.34,
+        "elapsed_ms": 9.62
+      },
+      {
+        "p": 4099,
+        "num_stages_k": 4,
+        "degree_D": 2,
+        "all_claims_mathematically_false": true,
+        "strict_verifier_accepted": true,
+        "tamper_check_rejected": true,
+        "empirical_total_sha256_hashes": 13766,
+        "per_stage_hashes": [
+          5265,
+          6915,
+          1149,
+          437
+        ],
+        "expected_sequential_hashes_avg": 16396.0,
+        "naive_product_work_sz_log2": 44.0,
+        "naive_product_work_avg_log2": 48.0,
+        "empirical_grind_work_log2": 13.75,
+        "log2_speedup_vs_naive_sz": 30.26,
+        "log2_speedup_vs_naive_avg": 34.26,
+        "elapsed_ms": 21.79
+      }
+    ],
+    "fri_query_grinding_live_race": {
+      "domain_n": 64,
+      "agreement_size": 24,
+      "delta": 0.625,
+      "query_grinding_trials": [
+        {
+          "q_queries": 4,
+          "agreement_fraction": 0.375,
+          "empirical_sha256_hashes": 14,
+          "theoretical_expected_hashes": 50.6,
+          "ratio_emp_to_theory": 0.277,
+          "elapsed_ms": 0.01
+        },
+        {
+          "q_queries": 6,
+          "agreement_fraction": 0.375,
+          "empirical_sha256_hashes": 308,
+          "theoretical_expected_hashes": 359.6,
+          "ratio_emp_to_theory": 0.857,
+          "elapsed_ms": 0.15
+        },
+        {
+          "q_queries": 8,
+          "agreement_fraction": 0.375,
+          "empirical_sha256_hashes": 6970,
+          "theoretical_expected_hashes": 2557.1,
+          "ratio_emp_to_theory": 2.726,
+          "elapsed_ms": 3.43
+        },
+        {
+          "q_queries": 10,
+          "agreement_fraction": 0.375,
+          "empirical_sha256_hashes": 2453,
+          "theoretical_expected_hashes": 18183.9,
+          "ratio_emp_to_theory": 0.135,
+          "elapsed_ms": 1.21
+        }
+      ]
+    }
+  },
+  "exp_3c_extension_degree_grinding_bounds": {
+    "reference_params": {
+      "log2_domain_n": 22,
+      "log_blowup": 2,
+      "num_rounds": 20,
+      "poly_degree": 4,
+      "johnson_m": 8.0
+    },
+    "extension_degree_matrix": [
+      {
+        "field": "BabyBear",
+        "base_bits": 30.907,
+        "ext_degree": 1,
+        "ext_bits": 30.91,
+        "sz_single_round_classical_bits": 28.91,
+        "sz_multi_round_rbr_classical_bits": 24.58,
+        "sz_multi_round_grover_quantum_bits": 12.29,
+        "johnson_tight_commit_ceiling_N22_bits": 0.0,
+        "johnson_bciks_commit_ceiling_N22_bits": 0.0,
+        "effective_binding_classical_bits": 0.0,
+        "security_tier": "BROKEN_<64b"
+      },
+      {
+        "field": "BabyBear",
+        "base_bits": 30.907,
+        "ext_degree": 2,
+        "ext_bits": 61.81,
+        "sz_single_round_classical_bits": 59.81,
+        "sz_multi_round_rbr_classical_bits": 55.49,
+        "sz_multi_round_grover_quantum_bits": 27.75,
+        "johnson_tight_commit_ceiling_N22_bits": 27.55,
+        "johnson_bciks_commit_ceiling_N22_bits": 0.0,
+        "effective_binding_classical_bits": 27.55,
+        "security_tier": "BROKEN_<64b"
+      },
+      {
+        "field": "BabyBear",
+        "base_bits": 30.907,
+        "ext_degree": 3,
+        "ext_bits": 92.72,
+        "sz_single_round_classical_bits": 90.72,
+        "sz_multi_round_rbr_classical_bits": 86.4,
+        "sz_multi_round_grover_quantum_bits": 43.2,
+        "johnson_tight_commit_ceiling_N22_bits": 58.46,
+        "johnson_bciks_commit_ceiling_N22_bits": 25.28,
+        "effective_binding_classical_bits": 58.46,
+        "security_tier": "BROKEN_<64b"
+      },
+      {
+        "field": "BabyBear",
+        "base_bits": 30.907,
+        "ext_degree": 4,
+        "ext_bits": 123.63,
+        "sz_single_round_classical_bits": 121.63,
+        "sz_multi_round_rbr_classical_bits": 117.31,
+        "sz_multi_round_grover_quantum_bits": 58.65,
+        "johnson_tight_commit_ceiling_N22_bits": 89.37,
+        "johnson_bciks_commit_ceiling_N22_bits": 56.19,
+        "effective_binding_classical_bits": 89.37,
+        "security_tier": "SUB_100b"
+      },
+      {
+        "field": "BabyBear",
+        "base_bits": 30.907,
+        "ext_degree": 5,
+        "ext_bits": 154.53,
+        "sz_single_round_classical_bits": 152.53,
+        "sz_multi_round_rbr_classical_bits": 148.21,
+        "sz_multi_round_grover_quantum_bits": 74.11,
+        "johnson_tight_commit_ceiling_N22_bits": 120.27,
+        "johnson_bciks_commit_ceiling_N22_bits": 87.09,
+        "effective_binding_classical_bits": 120.27,
+        "security_tier": "100b_CLASSICAL"
+      },
+      {
+        "field": "BabyBear",
+        "base_bits": 30.907,
+        "ext_degree": 6,
+        "ext_bits": 185.44,
+        "sz_single_round_classical_bits": 183.44,
+        "sz_multi_round_rbr_classical_bits": 179.12,
+        "sz_multi_round_grover_quantum_bits": 89.56,
+        "johnson_tight_commit_ceiling_N22_bits": 151.18,
+        "johnson_bciks_commit_ceiling_N22_bits": 118.0,
+        "effective_binding_classical_bits": 151.18,
+        "security_tier": "128b_CLASSICAL_ONLY"
+      },
+      {
+        "field": "KoalaBear",
+        "base_bits": 30.989,
+        "ext_degree": 1,
+        "ext_bits": 30.99,
+        "sz_single_round_classical_bits": 28.99,
+        "sz_multi_round_rbr_classical_bits": 24.67,
+        "sz_multi_round_grover_quantum_bits": 12.33,
+        "johnson_tight_commit_ceiling_N22_bits": 0.0,
+        "johnson_bciks_commit_ceiling_N22_bits": 0.0,
+        "effective_binding_classical_bits": 0.0,
+        "security_tier": "BROKEN_<64b"
+      },
+      {
+        "field": "KoalaBear",
+        "base_bits": 30.989,
+        "ext_degree": 2,
+        "ext_bits": 61.98,
+        "sz_single_round_classical_bits": 59.98,
+        "sz_multi_round_rbr_classical_bits": 55.66,
+        "sz_multi_round_grover_quantum_bits": 27.83,
+        "johnson_tight_commit_ceiling_N22_bits": 27.71,
+        "johnson_bciks_commit_ceiling_N22_bits": 0.0,
+        "effective_binding_classical_bits": 27.71,
+        "security_tier": "BROKEN_<64b"
+      },
+      {
+        "field": "KoalaBear",
+        "base_bits": 30.989,
+        "ext_degree": 3,
+        "ext_bits": 92.97,
+        "sz_single_round_classical_bits": 90.97,
+        "sz_multi_round_rbr_classical_bits": 86.64,
+        "sz_multi_round_grover_quantum_bits": 43.32,
+        "johnson_tight_commit_ceiling_N22_bits": 58.7,
+        "johnson_bciks_commit_ceiling_N22_bits": 25.52,
+        "effective_binding_classical_bits": 58.7,
+        "security_tier": "BROKEN_<64b"
+      },
+      {
+        "field": "KoalaBear",
+        "base_bits": 30.989,
+        "ext_degree": 4,
+        "ext_bits": 123.95,
+        "sz_single_round_classical_bits": 121.95,
+        "sz_multi_round_rbr_classical_bits": 117.63,
+        "sz_multi_round_grover_quantum_bits": 58.82,
+        "johnson_tight_commit_ceiling_N22_bits": 89.69,
+        "johnson_bciks_commit_ceiling_N22_bits": 56.51,
+        "effective_binding_classical_bits": 89.69,
+        "security_tier": "SUB_100b"
+      },
+      {
+        "field": "KoalaBear",
+        "base_bits": 30.989,
+        "ext_degree": 5,
+        "ext_bits": 154.94,
+        "sz_single_round_classical_bits": 152.94,
+        "sz_multi_round_rbr_classical_bits": 148.62,
+        "sz_multi_round_grover_quantum_bits": 74.31,
+        "johnson_tight_commit_ceiling_N22_bits": 120.68,
+        "johnson_bciks_commit_ceiling_N22_bits": 87.5,
+        "effective_binding_classical_bits": 120.68,
+        "security_tier": "100b_CLASSICAL"
+      },
+      {
+        "field": "KoalaBear",
+        "base_bits": 30.989,
+        "ext_degree": 6,
+        "ext_bits": 185.93,
+        "sz_single_round_classical_bits": 183.93,
+        "sz_multi_round_rbr_classical_bits": 179.61,
+        "sz_multi_round_grover_quantum_bits": 89.81,
+        "johnson_tight_commit_ceiling_N22_bits": 151.67,
+        "johnson_bciks_commit_ceiling_N22_bits": 118.49,
+        "effective_binding_classical_bits": 151.67,
+        "security_tier": "128b_CLASSICAL_ONLY"
+      },
+      {
+        "field": "Mersenne31",
+        "base_bits": 31.0,
+        "ext_degree": 1,
+        "ext_bits": 31.0,
+        "sz_single_round_classical_bits": 29.0,
+        "sz_multi_round_rbr_classical_bits": 24.68,
+        "sz_multi_round_grover_quantum_bits": 12.34,
+        "johnson_tight_commit_ceiling_N22_bits": 0.0,
+        "johnson_bciks_commit_ceiling_N22_bits": 0.0,
+        "effective_binding_classical_bits": 0.0,
+        "security_tier": "BROKEN_<64b"
+      },
+      {
+        "field": "Mersenne31",
+        "base_bits": 31.0,
+        "ext_degree": 2,
+        "ext_bits": 62.0,
+        "sz_single_round_classical_bits": 60.0,
+        "sz_multi_round_rbr_classical_bits": 55.68,
+        "sz_multi_round_grover_quantum_bits": 27.84,
+        "johnson_tight_commit_ceiling_N22_bits": 27.74,
+        "johnson_bciks_commit_ceiling_N22_bits": 0.0,
+        "effective_binding_classical_bits": 27.74,
+        "security_tier": "BROKEN_<64b"
+      },
+      {
+        "field": "Mersenne31",
+        "base_bits": 31.0,
+        "ext_degree": 3,
+        "ext_bits": 93.0,
+        "sz_single_round_classical_bits": 91.0,
+        "sz_multi_round_rbr_classical_bits": 86.68,
+        "sz_multi_round_grover_quantum_bits": 43.34,
+        "johnson_tight_commit_ceiling_N22_bits": 58.74,
+        "johnson_bciks_commit_ceiling_N22_bits": 25.56,
+        "effective_binding_classical_bits": 58.74,
+        "security_tier": "BROKEN_<64b"
+      },
+      {
+        "field": "Mersenne31",
+        "base_bits": 31.0,
+        "ext_degree": 4,
+        "ext_bits": 124.0,
+        "sz_single_round_classical_bits": 122.0,
+        "sz_multi_round_rbr_classical_bits": 117.68,
+        "sz_multi_round_grover_quantum_bits": 58.84,
+        "johnson_tight_commit_ceiling_N22_bits": 89.74,
+        "johnson_bciks_commit_ceiling_N22_bits": 56.56,
+        "effective_binding_classical_bits": 89.74,
+        "security_tier": "SUB_100b"
+      },
+      {
+        "field": "Mersenne31",
+        "base_bits": 31.0,
+        "ext_degree": 5,
+        "ext_bits": 155.0,
+        "sz_single_round_classical_bits": 153.0,
+        "sz_multi_round_rbr_classical_bits": 148.68,
+        "sz_multi_round_grover_quantum_bits": 74.34,
+        "johnson_tight_commit_ceiling_N22_bits": 120.74,
+        "johnson_bciks_commit_ceiling_N22_bits": 87.56,
+        "effective_binding_classical_bits": 120.74,
+        "security_tier": "100b_CLASSICAL"
+      },
+      {
+        "field": "Mersenne31",
+        "base_bits": 31.0,
+        "ext_degree": 6,
+        "ext_bits": 186.0,
+        "sz_single_round_classical_bits": 184.0,
+        "sz_multi_round_rbr_classical_bits": 179.68,
+        "sz_multi_round_grover_quantum_bits": 89.84,
+        "johnson_tight_commit_ceiling_N22_bits": 151.74,
+        "johnson_bciks_commit_ceiling_N22_bits": 118.56,
+        "effective_binding_classical_bits": 151.74,
+        "security_tier": "128b_CLASSICAL_ONLY"
+      },
+      {
+        "field": "Goldilocks",
+        "base_bits": 64.0,
+        "ext_degree": 1,
+        "ext_bits": 64.0,
+        "sz_single_round_classical_bits": 62.0,
+        "sz_multi_round_rbr_classical_bits": 57.68,
+        "sz_multi_round_grover_quantum_bits": 28.84,
+        "johnson_tight_commit_ceiling_N22_bits": 29.74,
+        "johnson_bciks_commit_ceiling_N22_bits": 0.0,
+        "effective_binding_classical_bits": 29.74,
+        "security_tier": "BROKEN_<64b"
+      },
+      {
+        "field": "Goldilocks",
+        "base_bits": 64.0,
+        "ext_degree": 2,
+        "ext_bits": 128.0,
+        "sz_single_round_classical_bits": 126.0,
+        "sz_multi_round_rbr_classical_bits": 121.68,
+        "sz_multi_round_grover_quantum_bits": 60.84,
+        "johnson_tight_commit_ceiling_N22_bits": 93.74,
+        "johnson_bciks_commit_ceiling_N22_bits": 60.56,
+        "effective_binding_classical_bits": 93.74,
+        "security_tier": "SUB_100b"
+      },
+      {
+        "field": "Goldilocks",
+        "base_bits": 64.0,
+        "ext_degree": 3,
+        "ext_bits": 192.0,
+        "sz_single_round_classical_bits": 190.0,
+        "sz_multi_round_rbr_classical_bits": 185.68,
+        "sz_multi_round_grover_quantum_bits": 92.84,
+        "johnson_tight_commit_ceiling_N22_bits": 157.74,
+        "johnson_bciks_commit_ceiling_N22_bits": 124.56,
+        "effective_binding_classical_bits": 157.74,
+        "security_tier": "128b_CLASSICAL_ONLY"
+      }
+    ],
+    "babybear_trace_size_scaling": [
+      {
+        "log2_domain_n": 16,
+        "ext4_commit_tight_bits": 95.37,
+        "ext4_cpow_for_100b": 5,
+        "ext4_cpow_for_128b": 33,
+        "ext5_commit_tight_bits": 126.27,
+        "ext5_cpow_for_100b": 0,
+        "ext5_cpow_for_128b": 2,
+        "ext6_commit_tight_bits": 157.18,
+        "ext6_cpow_for_100b": 0,
+        "ext6_cpow_for_128b": 0
+      },
+      {
+        "log2_domain_n": 18,
+        "ext4_commit_tight_bits": 93.37,
+        "ext4_cpow_for_100b": 7,
+        "ext4_cpow_for_128b": 35,
+        "ext5_commit_tight_bits": 124.27,
+        "ext5_cpow_for_100b": 0,
+        "ext5_cpow_for_128b": 4,
+        "ext6_commit_tight_bits": 155.18,
+        "ext6_cpow_for_100b": 0,
+        "ext6_cpow_for_128b": 0
+      },
+      {
+        "log2_domain_n": 20,
+        "ext4_commit_tight_bits": 91.37,
+        "ext4_cpow_for_100b": 9,
+        "ext4_cpow_for_128b": 37,
+        "ext5_commit_tight_bits": 122.27,
+        "ext5_cpow_for_100b": 0,
+        "ext5_cpow_for_128b": 6,
+        "ext6_commit_tight_bits": 153.18,
+        "ext6_cpow_for_100b": 0,
+        "ext6_cpow_for_128b": 0
+      },
+      {
+        "log2_domain_n": 22,
+        "ext4_commit_tight_bits": 89.37,
+        "ext4_cpow_for_100b": 11,
+        "ext4_cpow_for_128b": 39,
+        "ext5_commit_tight_bits": 120.27,
+        "ext5_cpow_for_100b": 0,
+        "ext5_cpow_for_128b": 8,
+        "ext6_commit_tight_bits": 151.18,
+        "ext6_cpow_for_100b": 0,
+        "ext6_cpow_for_128b": 0
+      },
+      {
+        "log2_domain_n": 24,
+        "ext4_commit_tight_bits": 87.37,
+        "ext4_cpow_for_100b": 13,
+        "ext4_cpow_for_128b": 41,
+        "ext5_commit_tight_bits": 118.27,
+        "ext5_cpow_for_100b": 0,
+        "ext5_cpow_for_128b": 10,
+        "ext6_commit_tight_bits": 149.18,
+        "ext6_cpow_for_100b": 0,
+        "ext6_cpow_for_128b": 0
+      },
+      {
+        "log2_domain_n": 26,
+        "ext4_commit_tight_bits": 85.37,
+        "ext4_cpow_for_100b": 15,
+        "ext4_cpow_for_128b": 43,
+        "ext5_commit_tight_bits": 116.27,
+        "ext5_cpow_for_100b": 0,
+        "ext5_cpow_for_128b": 12,
+        "ext6_commit_tight_bits": 147.18,
+        "ext6_cpow_for_100b": 0,
+        "ext6_cpow_for_128b": 0
+      }
+    ]
+  }
+}

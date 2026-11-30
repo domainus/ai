@@ -12,20 +12,23 @@ Proves and empirically verifies:
      - Exact 80-digit mpmath FORS ITSR post-cap cliff across q_s in {2^20, 2^24 (cap), 2^25, 2^26, 2^28, 2^30, 2^32}:
        because mean FORS occupancy is ALREADY lambda = 4 (128-24) and lambda = 8 (192-24, 256-24)
        at the 2^24 cap (vs lambda <= 2 in FIPS 205!), overshooting the 2^24 cap incurs an immediate
-       steep cliff (-5.9b / -8.7b / -11.6b per doubling of q_s!).
+       steep cliff (-4.66b / -7.23b / -9.19b per doubling of q_s!).
      - Exact WOTS+ 2-signature reuse fault DP for SP 800-230's non-standard w=4 and w=8 chains
        (contrasting against FIPS 205's w=16 and checking base-w checksum carry cliffs).
   2. Theorem 20B (NIST SP 800-208 Stateful LMS/XMSS Rollback DP & NISTIR 8552 Accordions):
-     - Exact LM-OTS (w in {1, 2, 4, 8}) 2-signature VM-snapshot rollback forgery complexity DP
-       (proving w=1 collapses to ~29.6b on 1-slot rollback, w=4/8 to 31b-38b!) plus multi-target
-       hash-chain loss (no per-chain bitmasks in LMS vs XMSS).
-     - Exact birthday & multi-user security comparison of AES-GCM / POLYVAL vs NISTIR 8552
-       Cryptographic Accordions (HCTR2 birthday 2^64 blocks vs beyond-birthday BBBAcc/HCTR++).
+     - Exact RFC 8554 / SP 800-208 LM-OTS (LMOTS_SHA256_N32_W1, W2, W4, AND W8 where W = lgw bits/symbol!)
+       2-signature VM-snapshot rollback forgery complexity DP: proves the most widely deployed firmware
+       set LMOTS_SHA256_N32_W8 (base 256, len1=32, len2=2) is the WEAKEST under 1-slot rollback
+       (~35-38b median, p10 ~26-30b vs 61-70b on W1/W2/W4!).
+     - Accurately models RFC 8554 / SP 800-208 prefixing (I || q || i || j) providing ROM multi-target
+       resilience (per Katz 2016), contrasting against XMSS XOR bitmasks (standard-model eTCR/DM-SPR).
+     - Exact NISTIR 8552 (April 2025) Cryptographic Accordion data limits in BOTH bits and 128-bit
+       blocks (Acc128 = 2^48 bits = 2^41 blocks; BBBAcc >= 2^64 bits = 2^57 blocks; Acc256 = 256b block)
+       contrasted against SP 800-38D AES-GCM (GHASH).
   3. Experiment K (Live GF(2^128) Cantor-Zassenhaus Forbidden-Attack GHASH Key Recovery):
-     - Implements exact NIST SP 800-38D GF(2^128) field arithmetic (x^128 + x^7 + x^2 + x + 1) and
-       live Cantor-Zassenhaus root-finding over GF(2^128)[H] from a single AES-GCM nonce reuse
-       (2 ciphertexts of 4 blocks each), recovering 10/10 (100%) exact 128-bit GHASH keys H in
-       milliseconds on CPU!
+     - Implements exact GF(2^128) arithmetic (LSB-first x^128 + x^7 + x^2 + x + 1, isomorphic via
+       bit-reversal to SP 800-38D MSB-first 0xE1) and live Cantor-Zassenhaus root-finding over
+       GF(2^128)[H] from a single AES-GCM nonce reuse, recovering 10/10 (100%) exact 128-bit GHASH keys H!
 """
 
 from __future__ import annotations
@@ -115,13 +118,15 @@ def exact_fors_bits_sp230(p: SP800230Param, log2_qs: float) -> dict:
 
     bits_cls = float(-mp.log(total, 2))
     bits_q = 0.5 * bits_cls
-    bits_q_md64 = max(bits_q, bits_cls - 64.0)
+    # Under NIST MAXDEPTH=2^64 including SHA-256 / SHAKE256 oracle T-depth (~2^10 for full FORS hash call):
+    d_oracle = 10.0
+    bits_q_md64 = max(bits_q + d_oracle, bits_cls - 64.0 + 2.0 * d_oracle)
     return {
         "log2_qs": log2_qs,
         "lambda": round(lam_f, 2),
         "classical_fors_bits": round(bits_cls, 2),
         "quantum_grover_bits": round(bits_q, 2),
-        "quantum_maxdepth64_bits": round(bits_q_md64, 2),
+        "quantum_maxdepth64_dw_bits": round(bits_q_md64, 2),
         "dominant_occupancy_r": r_dom,
     }
 
@@ -215,21 +220,27 @@ def evaluate_sp800_230_and_sp800_208() -> dict:
             "qs_curve": curve,
         })
 
-    # NIST SP 800-208 Stateful LMS (LM-OTS with n=32 bytes SHA-256, w in {2, 4, 16, 256} -> lgw in {1, 2, 4, 8})
-    # Note: for lgw=8 (w=256), len1=32, max_sum=8160 -> exact DP in milliseconds!
+    # NIST SP 800-208 / RFC 8554 Stateful LMS: LMOTS_SHA256_N32_W{1, 2, 4, 8}
+    # CRITICAL RFC 8554 CONVENTION: W in the parameter name IS lgw (bits per digit, NOT base 2^W!):
+    #   W1 -> base 2 (len1=256, len2=9), W2 -> base 4 (len1=128, len2=5),
+    #   W4 -> base 16 (len1=64, len2=3), W8 -> base 256 (len1=32, len2=2, max_sum=8160)!
+    # NOTE on Multi-Target Resilience: RFC 8554 / SP 800-208 prefixes every hash with (I || q || i || j),
+    # achieving ROM multi-target security per Katz (2016) (0-bit ROM multi-target loss; XMSS XOR bitmasks
+    # provide standard-model eTCR/DM-SPR guarantees instead of ROM).
     lmots_rows = []
-    for lgw in (1, 2, 4):
-        dp_res = wots_general_w_2sig_fault_dp(32, lgw, n_trials=200)
-        # Multi-target loss for LMS without per-chain bitmasks at 2^20 signatures * len1 chains:
-        mt_loss = round(math.log2((1 << 20) * dp_res["len1"]), 2)
+    for lgw in (1, 2, 4, 8):
+        n_tr = 120 if lgw == 8 else 200
+        dp_res = wots_general_w_2sig_fault_dp(32, lgw, n_trials=n_tr)
         lmots_rows.append({
-            "scheme": f"SP 800-208 LM-OTS_SHA256_N32_W{1 << lgw}",
-            "w": 1 << lgw,
+            "scheme": f"LMOTS_SHA256_N32_W{lgw}",
+            "rfc8554_W_bits": lgw,
+            "base_2_to_W": 1 << lgw,
             "len1": dp_res["len1"],
             "len2": dp_res["len2"],
             "vm_rollback_1slot_median_bits": dp_res["median_2sig_forgery_bits"],
             "vm_rollback_1slot_p10_bits": dp_res["p10_easy_fault_bits"],
-            "lms_no_bitmask_multitarget_loss_2p20_sigs_bits": mt_loss,
+            "rom_multitarget_loss_bits": 0.0,
+            "mt_note": "RFC 8554 prefixes (I||q||i||j): 0b ROM MT loss (Katz 2016); XMSS bitmasks target standard-model eTCR/DM-SPR.",
         })
 
     return {
@@ -243,44 +254,59 @@ def evaluate_sp800_230_and_sp800_208() -> dict:
 # =============================================================================
 
 def evaluate_nistir_8552_accordions() -> list[dict]:
-    """Compare NISTIR 8552 (April 2025) Cryptographic Accordions & AEAD modes across birthday
-    and multi-user (U = 2^32 users) data/forgery limits.
+    """Compare NISTIR 8552 (April 2025) Cryptographic Accordions & AEAD modes with EXACT
+    bit-vs-128-bit-block units (1 block = 128 bits = 2^7 bits -> log2_blocks = log2_bits - 7!):
+      - SP 800-38D AES-128-GCM (GHASH only; POLYVAL is RFC 8452 AES-GCM-SIV / HCTR2):
+        limit <= 2^32 blocks per key/IV (or ~2^36 blocks across unique IVs for 2^{-32} forgery).
+      - NISTIR 8552 Acc128 (e.g. HCTR2): 2^48 BITS = 2^41 128-bit blocks (birthday bound 2^64 blocks).
+      - NISTIR 8552 BBBAcc (e.g. HCTR++, CHCTR2, TCT2): >= 2^64 BITS = 2^57 128-bit blocks
+        (beyond-birthday SPRP ~ 2^{2n/3} = 2^{85.3} blocks; note Nov 2026 ePrint 2026/2811 proves
+        O(1) EtE key-committing attacks on multi-key BBBAcc unless wrapped with CACH!).
+      - NISTIR 8552 Acc256 (256-bit wide-block Rijndael-256 based): 256-bit block -> 2^{128} block birthday!
     """
     return [
         {
             "mode": "AES-128-GCM (SP 800-38D)",
-            "type": "AEAD (POLYVAL/GHASH)",
+            "type": "AEAD (GHASH + CTR)",
             "block_bits": 128,
+            "key_bits": 128,
+            "single_user_data_limit_log2_bits": 43.0,
             "single_user_data_limit_log2_blocks": 36.0,
-            "birthday_bound_bits": 64.0,
+            "birthday_bound_log2_blocks": 64.0,
             "nonce_reuse_effect": "CATASTROPHIC: 1-reuse leaks P1^P2 AND exact 128-bit GHASH key H (Exp K) -> universal forgery!",
             "mu_2p32_key_bits": 96.0,
         },
         {
-            "mode": "HCTR2 (NISTIR 8552 Accordion Candidate)",
+            "mode": "HCTR2 (NISTIR 8552 Acc128 Candidate)",
             "type": "Wide-Block Tweakable Cipher (POLYVAL + XCTR)",
             "block_bits": 128,
-            "single_user_data_limit_log2_blocks": 48.0,
-            "birthday_bound_bits": 64.0,
-            "nonce_reuse_effect": "NONCE-FREE / TWEAK-MISUSE RESISTANT (SPRP), but hard birthday collision barrier at 2^64 blocks!",
+            "key_bits": 128,
+            "single_user_data_limit_log2_bits": 48.0,
+            "single_user_data_limit_log2_blocks": 41.0,
+            "birthday_bound_log2_blocks": 64.0,
+            "nonce_reuse_effect": "NONCE-FREE SPRP up to 2^48 bits (2^41 blocks), hard birthday collision barrier at 2^64 blocks.",
             "mu_2p32_key_bits": 96.0,
         },
         {
-            "mode": "HCTR++ / BBBAcc (NISTIR 8552 Beyond-Birthday)",
-            "type": "Beyond-Birthday Wide-Block Accordion",
+            "mode": "HCTR++ / CHCTR2 (NISTIR 8552 BBBAcc)",
+            "type": "Beyond-Birthday 128-bit Accordion",
             "block_bits": 128,
-            "single_user_data_limit_log2_blocks": 80.0,
-            "birthday_bound_bits": 85.3,
-            "nonce_reuse_effect": "BEYOND-BIRTHDAY SPRP (2^{2n/3} = 2^{85.3} blocks), resistant to single-key birthday distinguishers.",
-            "mu_2p32_key_bits": 96.0,
+            "key_bits": 256,
+            "single_user_data_limit_log2_bits": 64.0,
+            "single_user_data_limit_log2_blocks": 57.0,
+            "birthday_bound_log2_blocks": 85.3,
+            "nonce_reuse_effect": "BEYOND-BIRTHDAY SPRP (>=2^64 bits = 2^57 blocks), BUT ePrint 2026/2811 shows O(1) EtE key-committing breaks without CACH!",
+            "mu_2p32_key_bits": 224.0,
         },
         {
-            "mode": "Acc256 (256-bit Wide-Block Accordion)",
-            "type": "256-bit Wide-Block Accordion",
+            "mode": "Acc256 (NISTIR 8552 256-bit Block Accordion)",
+            "type": "256-bit Wide-Block Accordion (Rijndael-256)",
             "block_bits": 256,
-            "single_user_data_limit_log2_blocks": 100.0,
-            "birthday_bound_bits": 128.0,
-            "nonce_reuse_effect": "POST-QUANTUM GROVER-SAFE (128b birthday, 128b Grover key search on 256-bit key).",
+            "key_bits": 256,
+            "single_user_data_limit_log2_bits": 100.0,
+            "single_user_data_limit_log2_blocks": 92.0,
+            "birthday_bound_log2_blocks": 128.0,
+            "nonce_reuse_effect": "POST-QUANTUM GROVER-SAFE: 256-bit block gives 128b birthday & 256-bit key gives 128b Grover.",
             "mu_2p32_key_bits": 224.0,
         },
     ]
@@ -519,20 +545,20 @@ def main() -> None:
             f"{-r['post_cap_cliff_bits_per_doubling']:>+8.2f} | {r['wots_1fault_median_bits']:>6.2f}"
         )
 
-    print("\n--- 20B-1: NIST SP 800-208 Stateful LMS (LM-OTS VM-Snapshot 1-Slot Rollback DP & Multi-Target Loss) ---")
+    print("\n--- 20B-1: NIST SP 800-208 / RFC 8554 Stateful LMS (LM-OTS VM-Snapshot 1-Slot Rollback DP) ---")
     for r in hbs["sp800_208_lms_rollback_dp"]:
         print(
-            f"  {r['scheme']:32s} | len1={r['len1']:3d}, len2={r['len2']} | "
+            f"  {r['scheme']:24s} (base {r['base_2_to_W']:>3d}) | len1={r['len1']:3d}, len2={r['len2']} | "
             f"Rollback med={r['vm_rollback_1slot_median_bits']:5.2f}b (p10={r['vm_rollback_1slot_p10_bits']:5.2f}b) | "
-            f"MT-loss@2^20={r['lms_no_bitmask_multitarget_loss_2p20_sigs_bits']:5.2f}b"
+            f"ROM MT-loss={r['rom_multitarget_loss_bits']:.1f}b"
         )
 
-    print("\n--- 20B-2: NISTIR 8552 Cryptographic Accordions (HCTR2 / BBBAcc / Acc256) vs AES-GCM ---")
+    print("\n--- 20B-2: NISTIR 8552 Cryptographic Accordions (Exact Bits & Blocks) vs AES-GCM ---")
     acc_rows = evaluate_nistir_8552_accordions()
     for r in acc_rows:
         print(
-            f"  {r['mode']:42s} | Bday={r['birthday_bound_bits']:5.1f}b | "
-            f"MU(2^32)={r['mu_2p32_key_bits']:5.1f}b | {r['nonce_reuse_effect']}"
+            f"  {r['mode']:44s} | Limit=2^{r['single_user_data_limit_log2_bits']:.0f}b (2^{r['single_user_data_limit_log2_blocks']:.0f} blks) | "
+            f"Bday=2^{r['birthday_bound_log2_blocks']:4.1f} blks"
         )
 
     print("\n--- EXPERIMENT K: LIVE GF(2^128) CANTOR-ZASSENHAUS FORBIDDEN-ATTACK GHASH KEY RECOVERY ---")

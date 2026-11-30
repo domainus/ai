@@ -25,7 +25,7 @@
           "lambda": 0.25,
           "classical_fors_bits": 142.05,
           "quantum_grover_bits": 71.03,
-          "quantum_maxdepth64_bits": 78.05,
+          "quantum_maxdepth64_dw_bits": 98.05,
           "dominant_occupancy_r": 2
         },
         {
@@ -33,7 +33,7 @@
           "lambda": 4.0,
           "classical_fors_bits": 128.63,
           "quantum_grover_bits": 64.31,
-          "quantum_maxdepth64_bits": 64.63,
+          "quantum_maxdepth64_dw_bits": 84.63,
           "dominant_occupancy_r": 8
         },
         {
@@ -41,7 +41,7 @@
           "lambda": 8.0,
           "classical_fors_bits": 123.97,
           "quantum_grover_bits": 61.99,
-          "quantum_maxdepth64_bits": 61.99,
+          "quantum_maxdepth64_dw_bits": 79.97,
           "dominant_occupancy_r": 12
         },
         {
@@ -49,7 +49,7 @@
           "lambda": 16.0,
           "classical_fors_bits": 118.85,
           "quantum_grover_bits": 59.43,
-          "quantum_maxdepth64_bits": 59.43,
+          "quantum_maxdepth64_dw_bits": 74.85,
           "dominant_occupancy_r": 21
         },
         {
@@ -57,7 +57,7 @@
           "lambda": 64.0,
           "classical_fors_bits": 107.68,
           "quantum_grover_bits": 53.84,
-          "quantum_maxdepth64_bits": 53.84,
+          "quantum_maxdepth64_dw_bits": 63.84,
           "dominant_occupancy_r": 69
         },
         {
@@ -65,7 +65,7 @@
           "lambda": 256.0,
           "classical_fors_bits": 95.92,
           "quantum_grover_bits": 47.96,
-          "quantum_maxdepth64_bits": 47.96,
+          "quantum_maxdepth64_dw_bits": 57.96,
           "dominant_occupancy_r": 261
         },
         {
@@ -73,7 +73,7 @@
           "lambda": 1024.0,
           "classical_fors_bits": 83.98,
           "quantum_grover_bits": 41.99,
-          "quantum_maxdepth64_bits": 41.99,
+          "quantum_maxdepth64_dw_bits": 51.99,
           "dominant_occupancy_r": 1029
         }
       ]
@@ -103,7 +103,7 @@
           "lambda": 0.5,
           "classical_fors_bits": 214.78,
           "quantum_grover_bits": 107.39,
-          "quantum_maxdepth64_bits": 150.78,
+          "quantum_maxdepth64_dw_bits": 170.78,
           "dominant_occupancy_r": 4
         },
         {
@@ -111,7 +111,7 @@
           "lambda": 8.0,
           "classical_fors_bits": 193.69,
           "quantum_grover_bits": 96.85,
-          "quantum_maxdepth64_bits": 129.69,
+          "quantum_maxdepth64_dw_bits": 149.69,
           "dominant_occupancy_r": 14
         },
         {
@@ -119,7 +119,7 @@
           "lambda": 16.0,
           "classical_fors_bits": 186.46,
           "quantum_grover_bits": 93.23,
-          "quantum_maxdepth64_bits": 122.46,
+          "quantum_maxdepth64_dw_bits": 142.46,
           "dominant_occupancy_r": 23
         },
         {
@@ -127,7 +127,7 @@
           "lambda": 32.0,
           "classical_fors_bits": 178.59,
           "quantum_grover_bits": 89.29,
-          "quantum_maxdepth64_bits": 114.59,
+          "quantum_maxdepth64_dw_bits": 134.59,
           "dominant_occupancy_r": 40
         },
         {
@@ -135,7 +135,7 @@
           "lambda": 128.0,
           "classical_fors_bits": 161.61,
           "quantum_grover_bits": 80.8,
-          "quantum_maxdepth64_bits": 97.61,
+          "quantum_maxdepth64_dw_bits": 117.61,
           "dominant_occupancy_r": 136
         },
         {
@@ -143,7 +143,7 @@
           "lambda": 512.0,
           "classical_fors_bits": 143.9,
           "quantum_grover_bits": 71.95,
-          "quantum_maxdepth64_bits": 79.9,
+          "quantum_maxdepth64_dw_bits": 99.9,
           "dominant_occupancy_r": 520
         },
         {
@@ -151,7 +151,7 @@
           "lambda": 2048.0,
           "classical_fors_bits": 125.98,
           "quantum_grover_bits": 62.99,
-          "quantum_maxdepth64_bits": 62.99,
+          "quantum_maxdepth64_dw_bits": 81.98,
           "dominant_occupancy_r": 2056
         }
       ]
@@ -181,7 +181,7 @@
           "lambda": 0.5,
           "classical_fors_bits": 283.14,
           "quantum_grover_bits": 141.57,
-          "quantum_maxdepth64_bits": 219.14,
+          "quantum_maxdepth64_dw_bits": 239.14,
           "dominant_occupancy_r": 5
         },
         {
@@ -189,7 +189,7 @@
           "lambda": 8.0,
           "classical_fors_bits": 256.84,
           "quantum_grover_bits": 128.42,
-          "quantum_maxdepth64_bits": 192.84,
+          "quantum_maxdepth64_dw_bits": 212.84,
           "dominant_occupancy_r": 16
         },
         {
@@ -197,7 +197,7 @@
           "lambda": 16.0,
           "classical_fors_bits": 247.65,
           "quantum_grover_bits": 123.83,
-          "quantum_maxdepth64_bits": 183.65,
+          "quantum_maxdepth64_dw_bits": 203.65,
           "dominant_occupancy_r": 25
         },
         {
@@ -205,7 +205,7 @@
           "lambda": 32.0,
           "classical_fors_bits": 237.52,
           "quantum_grover_bits": 118.76,
-          "quantum_maxdepth64_bits": 173.52,
+          "quantum_maxdepth64_dw_bits": 193.52,
           "dominant_occupancy_r": 42
         },
         {
@@ -213,7 +213,7 @@
           "lambda": 128.0,
           "classical_fors_bits": 215.29,
           "quantum_grover_bits": 107.65,
-          "quantum_maxdepth64_bits": 151.29,
+          "quantum_maxdepth64_dw_bits": 171.29,
           "dominant_occupancy_r": 139
         },
         {
@@ -221,7 +221,7 @@
           "lambda": 512.0,
           "classical_fors_bits": 191.82,
           "quantum_grover_bits": 95.91,
-          "quantum_maxdepth64_bits": 127.82,
+          "quantum_maxdepth64_dw_bits": 147.82,
           "dominant_occupancy_r": 523
         },
         {
@@ -229,7 +229,7 @@
           "lambda": 2048.0,
           "classical_fors_bits": 167.95,
           "quantum_grover_bits": 83.98,
-          "quantum_maxdepth64_bits": 103.95,
+          "quantum_maxdepth64_dw_bits": 123.95,
           "dominant_occupancy_r": 2059
         }
       ]
@@ -237,68 +237,93 @@
   ],
   "theorem20b_sp800_208_lms_rollback": [
     {
-      "scheme": "SP 800-208 LM-OTS_SHA256_N32_W2",
-      "w": 2,
+      "scheme": "LMOTS_SHA256_N32_W1",
+      "rfc8554_W_bits": 1,
+      "base_2_to_W": 2,
       "len1": 256,
       "len2": 9,
       "vm_rollback_1slot_median_bits": 70.42,
       "vm_rollback_1slot_p10_bits": 61.0,
-      "lms_no_bitmask_multitarget_loss_2p20_sigs_bits": 28.0
+      "rom_multitarget_loss_bits": 0.0,
+      "mt_note": "RFC 8554 prefixes (I||q||i||j): 0b ROM MT loss (Katz 2016); XMSS bitmasks target standard-model eTCR/DM-SPR."
     },
     {
-      "scheme": "SP 800-208 LM-OTS_SHA256_N32_W4",
-      "w": 4,
+      "scheme": "LMOTS_SHA256_N32_W2",
+      "rfc8554_W_bits": 2,
+      "base_2_to_W": 4,
       "len1": 128,
       "len2": 5,
       "vm_rollback_1slot_median_bits": 63.23,
       "vm_rollback_1slot_p10_bits": 54.99,
-      "lms_no_bitmask_multitarget_loss_2p20_sigs_bits": 27.0
+      "rom_multitarget_loss_bits": 0.0,
+      "mt_note": "RFC 8554 prefixes (I||q||i||j): 0b ROM MT loss (Katz 2016); XMSS bitmasks target standard-model eTCR/DM-SPR."
     },
     {
-      "scheme": "SP 800-208 LM-OTS_SHA256_N32_W16",
-      "w": 16,
+      "scheme": "LMOTS_SHA256_N32_W4",
+      "rfc8554_W_bits": 4,
+      "base_2_to_W": 16,
       "len1": 64,
       "len2": 3,
       "vm_rollback_1slot_median_bits": 61.68,
       "vm_rollback_1slot_p10_bits": 36.36,
-      "lms_no_bitmask_multitarget_loss_2p20_sigs_bits": 26.0
+      "rom_multitarget_loss_bits": 0.0,
+      "mt_note": "RFC 8554 prefixes (I||q||i||j): 0b ROM MT loss (Katz 2016); XMSS bitmasks target standard-model eTCR/DM-SPR."
+    },
+    {
+      "scheme": "LMOTS_SHA256_N32_W8",
+      "rfc8554_W_bits": 8,
+      "base_2_to_W": 256,
+      "len1": 32,
+      "len2": 2,
+      "vm_rollback_1slot_median_bits": 37.02,
+      "vm_rollback_1slot_p10_bits": 27.36,
+      "rom_multitarget_loss_bits": 0.0,
+      "mt_note": "RFC 8554 prefixes (I||q||i||j): 0b ROM MT loss (Katz 2016); XMSS bitmasks target standard-model eTCR/DM-SPR."
     }
   ],
   "theorem20b_nistir_8552_accordions": [
     {
       "mode": "AES-128-GCM (SP 800-38D)",
-      "type": "AEAD (POLYVAL/GHASH)",
+      "type": "AEAD (GHASH + CTR)",
       "block_bits": 128,
+      "key_bits": 128,
+      "single_user_data_limit_log2_bits": 43.0,
       "single_user_data_limit_log2_blocks": 36.0,
-      "birthday_bound_bits": 64.0,
+      "birthday_bound_log2_blocks": 64.0,
       "nonce_reuse_effect": "CATASTROPHIC: 1-reuse leaks P1^P2 AND exact 128-bit GHASH key H (Exp K) -> universal forgery!",
       "mu_2p32_key_bits": 96.0
     },
     {
-      "mode": "HCTR2 (NISTIR 8552 Accordion Candidate)",
+      "mode": "HCTR2 (NISTIR 8552 Acc128 Candidate)",
       "type": "Wide-Block Tweakable Cipher (POLYVAL + XCTR)",
       "block_bits": 128,
-      "single_user_data_limit_log2_blocks": 48.0,
-      "birthday_bound_bits": 64.0,
-      "nonce_reuse_effect": "NONCE-FREE / TWEAK-MISUSE RESISTANT (SPRP), but hard birthday collision barrier at 2^64 blocks!",
+      "key_bits": 128,
+      "single_user_data_limit_log2_bits": 48.0,
+      "single_user_data_limit_log2_blocks": 41.0,
+      "birthday_bound_log2_blocks": 64.0,
+      "nonce_reuse_effect": "NONCE-FREE SPRP up to 2^48 bits (2^41 blocks), hard birthday collision barrier at 2^64 blocks.",
       "mu_2p32_key_bits": 96.0
     },
     {
-      "mode": "HCTR++ / BBBAcc (NISTIR 8552 Beyond-Birthday)",
-      "type": "Beyond-Birthday Wide-Block Accordion",
+      "mode": "HCTR++ / CHCTR2 (NISTIR 8552 BBBAcc)",
+      "type": "Beyond-Birthday 128-bit Accordion",
       "block_bits": 128,
-      "single_user_data_limit_log2_blocks": 80.0,
-      "birthday_bound_bits": 85.3,
-      "nonce_reuse_effect": "BEYOND-BIRTHDAY SPRP (2^{2n/3} = 2^{85.3} blocks), resistant to single-key birthday distinguishers.",
-      "mu_2p32_key_bits": 96.0
+      "key_bits": 256,
+      "single_user_data_limit_log2_bits": 64.0,
+      "single_user_data_limit_log2_blocks": 57.0,
+      "birthday_bound_log2_blocks": 85.3,
+      "nonce_reuse_effect": "BEYOND-BIRTHDAY SPRP (>=2^64 bits = 2^57 blocks), BUT ePrint 2026/2811 shows O(1) EtE key-committing breaks without CACH!",
+      "mu_2p32_key_bits": 224.0
     },
     {
-      "mode": "Acc256 (256-bit Wide-Block Accordion)",
-      "type": "256-bit Wide-Block Accordion",
+      "mode": "Acc256 (NISTIR 8552 256-bit Block Accordion)",
+      "type": "256-bit Wide-Block Accordion (Rijndael-256)",
       "block_bits": 256,
-      "single_user_data_limit_log2_blocks": 100.0,
-      "birthday_bound_bits": 128.0,
-      "nonce_reuse_effect": "POST-QUANTUM GROVER-SAFE (128b birthday, 128b Grover key search on 256-bit key).",
+      "key_bits": 256,
+      "single_user_data_limit_log2_bits": 100.0,
+      "single_user_data_limit_log2_blocks": 92.0,
+      "birthday_bound_log2_blocks": 128.0,
+      "nonce_reuse_effect": "POST-QUANTUM GROVER-SAFE: 256-bit block gives 128b birthday & 256-bit key gives 128b Grover.",
       "mu_2p32_key_bits": 224.0
     }
   ],
@@ -307,7 +332,7 @@
     "trials": 10,
     "exact_128bit_H_recoveries": 10,
     "mean_candidate_roots_per_reuse": 2.0,
-    "total_runtime_ms": 1239.5,
-    "ms_per_128bit_key_recovery": 123.95
+    "total_runtime_ms": 1293.1,
+    "ms_per_128bit_key_recovery": 129.31
   }
 }

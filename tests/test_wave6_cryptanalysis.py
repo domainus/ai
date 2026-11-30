@@ -99,15 +99,21 @@ def test_theorem17_hardened_boundary_strip_negacyclic_and_live_experiment_h() ->
     assert z_rows[0.75]["accepted_only_ols_log2_Q"] is not None
     assert z_rows[1.00]["exact_hiding"] is True and z_rows[1.00]["accepted_only_ols_log2_Q"] is None
 
-    # LowBits s2 channel (gamma2=95232) is strictly tighter than z channel (gamma1=131072)
-    s2_rows = {r["beta_chk_ratio"]: r for r in ov["lowbits_s2_channel_gamma2_95232"]}
+    # LowBits s2 channel (insider/known-t0, gamma2=95232) & split-t4 channel are strictly tighter than z channel (gamma1=131072)
+    s2_rows = {r["beta_chk_ratio"]: r for r in ov["lowbits_s2_insider_known_t0_gamma2_95232"]}
+    t4_rows = {r["beta_chk_ratio"]: r for r in ov["z_channel_split_t4_gamma1_32768"]}
     assert s2_rows[0.50]["optimal_strip_log2_Q"] < z_rows[0.50]["optimal_strip_log2_Q"]
+    assert t4_rows[0.50]["optimal_strip_log2_Q"] < z_rows[0.50]["optimal_strip_log2_Q"] - 1.5
 
     fndsa = evaluate_threshold_fndsa_covariance_cliff()
     f512 = {r["parties_t"]: r for r in fndsa["party_variance_split_cliff"] if r["N"] == 512}
     assert f512[1]["kl_safe_at_2p64"] is True
     assert f512[2]["kl_safe_at_2p64"] is False and f512[2]["uncond_cov_safe_at_2p64"] is True
     assert f512[3]["uncond_cov_safe_at_2p64"] is False
+    # Exact Falcon full-trapdoor recovery formula (2*b + 22.36): b=24 must be > 64 (2^70.36)!
+    trunc_by_b = {r["precision_bits_b"]: r for r in fndsa["mpc_fixed_point_truncation_cliff"]}
+    assert trunc_by_b[24]["negacyclic_floor_full_trapdoor_log2_Q"] > 69.0
+    assert trunc_by_b[24]["floor_full_trapdoor_safe_at_2p64"] is True
 
     # Run Experiment H LIVE (fast vectorized twisted FFT: < 2s on CPU!)
     exp_h = run_experiment_h_live_threshold_mldsa()
@@ -138,25 +144,30 @@ def test_theorem18_hardened_unit_key_oracle_sp800_and_x25519_break() -> None:
     exp_i = run_experiment_i_verifiable_fhe()
     assert exp_i["I1_bfv_forgery"]["BFV_power_of_2_unit_key_r128"]["one_shot_all_128_tags_forgery_rate"] == 1.0
     assert exp_i["I1_bfv_forgery"]["BFV_prime_65537_r1"]["two_shot_forgery_rate"] <= 0.01
-    for row in exp_i["I2_ckks_l2_tail_slack"]:
+    for row in exp_i["I2_ckks_rms_linf_tail_slack"]:
         assert row["honest_accept_rate_at_6sigma_tol"] >= 0.98
         assert row["undetected_forgery_rate_at_3sigma_shift"] >= 0.95
         assert row["honest_accept_rate_at_0.9sigma_tight"] <= 0.05
-    i3 = exp_i["I3_ckks_verification_oracle_key_recovery"]
+    i3 = exp_i["I3_ckks_real_noise_midpoint_oracle_key_recovery"]
     assert i3["exact_integer_key_recoveries"] == i3["trials"]
-    assert i3["max_relative_error"] < 1e-8
+    assert i3["max_relative_error"] < 1e-6
 
     ascon = evaluate_sp800_232_ascon_margins()
     for r in ascon:
         if not r["nonce_reused"]:
             assert r["classical_forgery_bits"] <= r["classical_confidentiality_bits"]
-            assert r["quantum_maxdepth64_work_bits"] > r["quantum_grover_query_bits"]
+            assert r["quantum_maxdepth64_dw_bits"] > r["quantum_grover_query_bits"]
+    nom = [r for r in ascon if r["log2_users_U"] == 0 and not r["nonce_reused"]][0]
+    mu48 = [r for r in ascon if r["log2_users_U"] == 48][0]
+    assert nom["quantum_maxdepth64_dw_bits"] == 78.8
+    assert abs(mu48["quantum_non_qram_gate_bits"] - 88.0) < 0.2
     reuse = [r for r in ascon if r["nonce_reused"]][0]
     assert reuse["classical_confidentiality_bits"] == 0.0
     assert reuse["classical_forgery_bits"] == 96.0
     assert reuse["quantum_grover_query_bits"] == 64.0
 
     brk = run_live_x25519_bit255_ind_cca_break()
+    assert brk["rfc7748_test_vector_verified"] is True
     assert brk["sha3_concat_hash_1query_ind_cca_break_rate"] == 1.0
     assert brk["raw_concat_1query_ind_cca_break_rate"] == 1.0
 

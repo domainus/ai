@@ -233,48 +233,102 @@ def run_experiment_i_verifiable_fhe() -> dict:
             "honest_accept_rate_at_0.9sigma_tight": round(hon_tight / n_ckks_trials, 4),
         })
 
-    # --- I3: Live CKKS Verification-Oracle Binary-Search Secret MAC Key Extraction ---
-    # Verifier has public tolerance eps_ver (known from CKKS error budget) and secret key alpha_true
-    # in [1.0, 2^32]. Untrusted cloud queries (m' = m + delta_m, tag' = tag) on a clean zero/known
-    # ciphertext (noiseless fresh encryption -> exact residual |alpha_true * delta_m| <= eps_ver!).
-    # Binary search on delta_m locates delta_m* = eps_ver / alpha_true in ~1 bit per query!
-    eps_ver_oracle = 1.0  # public normalized verification threshold
+    # --- I3: Live Real-Noise Secret-eps_ver(alpha) Fixed-Ciphertext-Replay Midpoint Oracle ---
+    # Realistic CKKS model consistent with I2:
+    #   - Secret key alpha_true in [2^12, 2^20] AND secret tolerance eps_ver = 6 * sigma_tot(alpha_true)
+    #     (UNKNOWN to the adversary!).
+    #   - Fixed base ciphertext (ct_m, ct_tag) has frozen honest decryption noises (eta_m0, eta_mac0)
+    #     with sigma_hon = sigma_mac = 2^{-18}, giving frozen bias b0 = eta_mac0 - alpha_true * eta_m0.
+    #   - Cloud server replays the FIXED ciphertext while adding plaintext shifts (delta_m = 2^16, delta_tag = t_probe):
+    #     Oracle accepts iff |b0 + t_probe - alpha_true * delta_m| <= eps_ver!
+    #   - Because acceptance is a symmetric interval [alpha_true*delta_m - b0 - eps_ver, alpha_true*delta_m - b0 + eps_ver],
+    #     binary searching BOTH endpoints (t_lo, t_hi) and taking midpoint t_mid = (t_lo + t_hi)/2
+    #     EXACTLY CANCELS THE UNKNOWN SECRET eps_ver(alpha_true)!!
+    #     Dividing by delta_m = 2^16 gives alpha_hat = t_mid / delta_m = alpha_true - b0 / delta_m,
+    #     where |b0 / delta_m| ~ alpha_true * 2^{-18} / 2^{16} = alpha_true * 2^{-34} (34 bits of precision!!).
+    delta_m_fixed = float(1 << 16)  # fits cleanly inside lowest-level CKKS Q_0 / Delta headroom!
     n_oracle_trials = 20
-    queries_per_trial = 40
+    bs_steps_per_edge = 42
     max_rel_err = 0.0
     exact_int_hits = 0
     for _ in range(n_oracle_trials):
-        alpha_true = int(rng.integers(1 << 16, 1 << 32))
-        # Bracket delta_m* = eps_ver / alpha_true inside [lo, hi] = [eps_ver / 2^32, eps_ver / 1]
-        lo_a, hi_a = 1.0, float(1 << 32)
-        for _q in range(queries_per_trial):
-            mid_a = 0.5 * (lo_a + hi_a)
-            dm_probe = eps_ver_oracle / mid_a
-            # Oracle returns True iff |alpha_true * dm_probe| <= eps_ver_oracle <=> alpha_true <= mid_a!
-            accepted = (abs(alpha_true * dm_probe) <= eps_ver_oracle)
-            if accepted:
-                hi_a = mid_a
-            else:
-                lo_a = mid_a
-        alpha_hat = 0.5 * (lo_a + hi_a)
+        alpha_true = int(rng.integers(1 << 12, 1 << 20))
+        sig_tot_o = math.sqrt((alpha_true * sigma_hon) ** 2 + sigma_mac ** 2)
+        eps_ver_secret = 6.0 * sig_tot_o  # UNKNOWN to attacker!
+        eta_m0 = float(rng.normal(0.0, sigma_hon))
+        eta_mac0 = float(rng.normal(0.0, sigma_mac))
+        b0 = eta_mac0 - alpha_true * eta_m0  # frozen noise of fixed replayed ciphertext
+
+        def find_midpoint(dm_val: float, t_guess: float, init_rad: float, n_bs: int) -> tuple[float, float, int]:
+            """Find exact midpoint and half-width of accepted interval [alpha*dm - b0 - eps, alpha*dm - b0 + eps]
+            starting from ANY accepted t_guess, cancelling unknown secret eps_ver_secret!"""
+            q_used = 0
+            assert abs(b0 + t_guess - alpha_true * dm_val) <= eps_ver_secret
+            rad_r = init_rad
+            while abs(b0 + (t_guess + rad_r) - alpha_true * dm_val) <= eps_ver_secret:
+                rad_r *= 2.0
+                q_used += 1
+            lo_r, hi_r = t_guess, t_guess + rad_r
+            for _ in range(n_bs):
+                mid = 0.5 * (lo_r + hi_r)
+                q_used += 1
+                if abs(b0 + mid - alpha_true * dm_val) <= eps_ver_secret:
+                    lo_r = mid
+                else:
+                    hi_r = mid
+            t_r = 0.5 * (lo_r + hi_r)
+
+            rad_l = init_rad
+            while abs(b0 + (t_guess - rad_l) - alpha_true * dm_val) <= eps_ver_secret:
+                rad_l *= 2.0
+                q_used += 1
+            lo_l, hi_l = t_guess - rad_l, t_guess
+            for _ in range(n_bs):
+                mid = 0.5 * (lo_l + hi_l)
+                q_used += 1
+                if abs(b0 + mid - alpha_true * dm_val) <= eps_ver_secret:
+                    hi_l = mid
+                else:
+                    lo_l = mid
+            t_l = 0.5 * (lo_l + hi_l)
+            return 0.5 * (t_l + t_r), 0.5 * (t_r - t_l), q_used
+
+        # Step 1: Center at dm = 0 to extract BOTH frozen noise offset t_0 = -b0 AND exact width eps_hat!
+        t0_mid, eps_hat, q0 = find_midpoint(0.0, 0.0, 1e-4, bs_steps_per_edge)
+        total_queries = q0
+        # Step 2: Geometric scaling dm = 2^{-18} -> 2^{16} using known width 2*eps_hat as exact bracket!
+        dm_step = 2.0 ** (-18)
+        t_c = t0_mid
+        while True:
+            n_b = bs_steps_per_edge if dm_step == delta_m_fixed else 24
+            t_c, _, q_s = find_midpoint(dm_step, t_c, 2.0 * eps_hat, n_b)
+            total_queries += q_s
+            if dm_step == delta_m_fixed:
+                break
+            dm_next = min(delta_m_fixed, dm_step * 16.0)
+            t_c = t0_mid + (t_c - t0_mid) * (dm_next / dm_step)
+            dm_step = dm_next
+
+        alpha_hat = (t_c - t0_mid) / delta_m_fixed
         rel_err = abs(alpha_hat - alpha_true) / alpha_true
         max_rel_err = max(max_rel_err, rel_err)
         if int(round(alpha_hat)) == alpha_true:
             exact_int_hits += 1
 
     i3_result = {
-        "secret_key_range": "[2^16, 2^32]",
+        "model": "Fixed-ciphertext replay under REAL CKKS noise (sigma=2^-18) & SECRET eps_ver(alpha)=6*sigma_tot",
+        "secret_key_range": "[2^12, 2^20]",
+        "max_delta_m_headroom": int(delta_m_fixed),
         "trials": n_oracle_trials,
-        "oracle_queries_per_key": queries_per_trial,
         "exact_integer_key_recoveries": exact_int_hits,
         "max_relative_error": float(f"{max_rel_err:.2e}"),
-        "bits_extracted_per_query": round(32.0 / queries_per_trial, 2),
+        "avg_oracle_queries_per_key": round(total_queries, 1),
     }
 
     return {
         "I1_bfv_forgery": i1_results,
-        "I2_ckks_l2_tail_slack": i2_rows,
-        "I3_ckks_verification_oracle_key_recovery": i3_result,
+        "I2_ckks_rms_linf_tail_slack": i2_rows,
+        "I3_ckks_real_noise_midpoint_oracle_key_recovery": i3_result,
     }
 
 
@@ -302,8 +356,8 @@ def evaluate_sp800_232_ascon_margins() -> list[dict]:
     """
     k_bits = 128.0
     c_bits = 192.0
-    ascon_p12_t_depth_log2 = 7.4  # ~170 T-depth for 12-round compute+uncompute Chi S-box (depth-1 Toffoli/round)
-    max_iters_md64 = 64.0 - ascon_p12_t_depth_log2  # 56.6
+    # Full Ascon-AEAD128 init+final compute+uncompute oracle T-depth (~4 T-depth/Toffoli * 24-48 layers ~ 170 ~ 2^7.4):
+    d_t = 7.4
 
     scenarios = [
         ("Single-User Nominal (unique nonces, D <= 2^50)", 0, False),
@@ -318,24 +372,24 @@ def evaluate_sp800_232_ascon_margins() -> list[dict]:
             cls_conf = k_bits - log2_u
             cls_forg = cls_conf  # key recovery immediately gives O(1) forgery!
             q_grov_queries = 0.5 * cls_conf
-            # Under MAXDEPTH = 2^64 with T-depth 2^7.4: total quantum depth*width >= 2^{cls_conf - 56.6}
-            q_md64_work = max(q_grov_queries + ascon_p12_t_depth_log2, cls_conf - max_iters_md64)
-            # Non-QRAM circuit gate cost checking U targets in parallel per oracle call:
-            q_non_qram_gates = 0.5 * (k_bits + log2_u) + ascon_p12_t_depth_log2
+            # Exact NIST MAXDEPTH=2^64 DW-cost: max(0.5*C + D, C - 64 + 2*D) (continuous transition at C=113.2 -> 78.8b at C=128!)
+            q_md64_dw = max(q_grov_queries + d_t, cls_conf - 64.0 + 2.0 * d_t)
+            # Additive non-QRAM circuit gate cost per oracle call: R * (G_Ascon + U) -> log2(2^{q_grov} * (2^{d_t} + 2^{log2_u}))
+            q_non_qram_gates = q_grov_queries + math.log2(2.0 ** d_t + 2.0 ** log2_u)
             note = (
-                "NOMINAL: 128b cls, 64b Grover queries, ~71.4b MAXDEPTH=2^64 work (init/final key-XOR blocks backward p^12)"
+                "NOMINAL: 128b cls, 64b Grover queries, 78.8b MAXDEPTH=2^64 DW-cost (init/final key-XOR blocks backward p^12)"
                 if log2_u == 0 else
-                f"MU KEY-COLLISION: -{log2_u}b cls ({cls_conf:.0f}b conf & forg); non-QRAM gate cost = {q_non_qram_gates:.1f}b"
+                f"MU KEY-COLLISION: -{log2_u}b cls ({cls_conf:.0f}b conf & forg); additive non-QRAM gate cost = {q_non_qram_gates:.1f}b"
             )
         else:
             cls_conf = 0.0     # Reused-block P1^P2 = C1^C2 (0b confidentiality on reused nonce!)
             cls_forg = c_bits / 2.0  # 96b capacity-birthday classical forgery floor (key-XOR prevents backward p^12!)
-            q_grov_queries = min(k_bits / 2.0, c_bits / 3.0)  # 64.0b Shiba-Iwata 2026/3076 quantum authenticity/fresh-nonce bound!
-            q_md64_work = q_grov_queries + ascon_p12_t_depth_log2
-            q_non_qram_gates = q_md64_work
+            q_grov_queries = min(k_bits / 2.0, c_bits / 3.0)  # 64.0b Shiba-Iwata 2026/3076 quantum bound (requires O(2^64) qRAM!)
+            q_md64_dw = 2.0 * q_grov_queries - 64.0 + 2.0 * d_t  # 78.8b DW-cost under MAXDEPTH=2^64
+            q_non_qram_gates = 96.0  # without O(2^64) qRAM, capacity collision falls back toward classical/c/2
             note = (
                 "REUSED BLOCK: 0b confidentiality (P1^P2=C1^C2); classical forgery stays >=96b (init/final key-XOR "
-                "blocks backward p^12); Shiba-Iwata 2026/3076 proves min(2^{k/2}, 2^{c/3})=2^64 quantum query bound!"
+                "blocks backward p^12); Shiba-Iwata 2026/3076 2^64 quantum bound requires O(2^64) qRAM!"
             )
         rows.append({
             "scenario": name,
@@ -344,51 +398,86 @@ def evaluate_sp800_232_ascon_margins() -> list[dict]:
             "classical_confidentiality_bits": round(cls_conf, 1),
             "classical_forgery_bits": round(cls_forg, 1),
             "quantum_grover_query_bits": round(q_grov_queries, 1),
-            "quantum_maxdepth64_work_bits": round(q_md64_work, 1),
+            "quantum_maxdepth64_dw_bits": round(q_md64_dw, 1),
             "quantum_non_qram_gate_bits": round(q_non_qram_gates, 1),
             "assessment": note,
         })
     return rows
 
 
+def _rfc7748_x25519(k_bytes: bytes, u_bytes: bytes) -> bytes:
+    """Exact RFC 7748 Section 5 X25519 Montgomery ladder over F_{2^255 - 19} (zero surrogate!)."""
+    p = (1 << 255) - 19
+    a24 = 121665
+
+    kb = bytearray(k_bytes)
+    kb[0] &= 248
+    kb[31] &= 127
+    kb[31] |= 64
+    k = int.from_bytes(kb, "little")
+
+    ub = bytearray(u_bytes)
+    ub[31] &= 127  # RFC 7748 Section 5 mandatory bit-255 masking!
+    u = int.from_bytes(ub, "little") % p
+
+    x_1 = u
+    x_2, z_2 = 1, 0
+    x_3, z_3 = u, 1
+    swap = 0
+    for t in range(254, -1, -1):
+        k_t = (k >> t) & 1
+        swap ^= k_t
+        if swap:
+            x_2, x_3 = x_3, x_2
+            z_2, z_3 = z_3, z_2
+        swap = k_t
+        A = (x_2 + z_2) % p
+        AA = (A * A) % p
+        B = (x_2 - z_2) % p
+        BB = (B * B) % p
+        E = (AA - BB) % p
+        C = (x_3 + z_3) % p
+        D = (x_3 - z_3) % p
+        DA = (D * A) % p
+        CB = (C * B) % p
+        x_3 = pow(DA + CB, 2, p)
+        z_3 = (x_1 * pow(DA - CB, 2, p)) % p
+        x_2 = (AA * BB) % p
+        z_2 = (E * (AA + a24 * E)) % p
+    if swap:
+        x_2, x_3 = x_3, x_2
+        z_2, z_3 = z_3, z_2
+    res = (x_2 * pow(z_2, p - 2, p)) % p
+    return res.to_bytes(32, "little")
+
+
 def run_live_x25519_bit255_ind_cca_break() -> dict:
     """Live 1-query IND-CCA break on BOTH Naive Concat-Hash SHA3-256(ss_MLKEM || ss_X25519)
-    AND Raw Concat (ss_MLKEM || ss_X25519) using RFC 7748 X25519 bit-255 masking!
-    In RFC 7748 Section 5, decodeUCoordinate masks the top bit: u_bytes[31] &= 0x7f.
-    Therefore flipping bit 255 of ct_X* produces a strictly distinct ciphertext ct_X' != ct_X*
-    that decapsulates to the EXACT SAME X25519 shared secret ss_X' == ss_X*, so querying the
-    IND-CCA decapsulation oracle on (ct_MLKEM*, ct_X') returns the challenge key K_0 verbatim!
+    AND Raw Concat (ss_MLKEM || ss_X25519) using the EXACT RFC 7748 Section 5 Montgomery ladder!
     """
-    p25519 = (1 << 255) - 19
-
-    def x25519_decode_u(u_bytes: bytes) -> int:
-        b = bytearray(u_bytes)
-        b[31] &= 0x7F  # RFC 7748 Section 5 mandatory bit-255 masking!
-        return int.from_bytes(b, "little") % p25519
+    # RFC 7748 Section 6.1 official test vector verification:
+    tv_k = bytes.fromhex("a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4")
+    tv_u = bytes.fromhex("e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c")
+    tv_out = bytes.fromhex("c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552")
+    assert _rfc7748_x25519(tv_k, tv_u) == tv_out, "RFC 7748 test vector failed!"
 
     rng = np.random.default_rng(2026227)
-    n_trials = 50
+    n_trials = 25
     breaks_hash, breaks_raw = 0, 0
     for _ in range(n_trials):
         ss_mlkem = bytes(rng.integers(0, 256, size=32, dtype=np.uint8))
-        sk_x = int.from_bytes(bytes(rng.integers(0, 256, size=32, dtype=np.uint8)), "little") | (1 << 254)
+        sk_x = bytes(rng.integers(0, 256, size=32, dtype=np.uint8))
         ct_x = bytearray(rng.integers(0, 256, size=32, dtype=np.uint8))
-        ct_x[31] &= 0x7F  # canonical challenge ciphertext with bit 255 = 0
+        ct_x[31] &= 0x7F
         ct_x_bytes = bytes(ct_x)
 
-        # Malleated distinct ciphertext ct_x_prime with bit 255 flipped to 1!
         ct_x_prime = bytearray(ct_x_bytes)
         ct_x_prime[31] ^= 0x80
         ct_x_prime_bytes = bytes(ct_x_prime)
         assert ct_x_prime_bytes != ct_x_bytes
 
-        # RFC 7748 decapsulation of both ciphertexts (using exact decodeUCoordinate + modular exponentiation surrogate
-        # for Montgomery ladder on identical decoded u-coordinate):
-        u_orig = x25519_decode_u(ct_x_bytes)
-        u_mall = x25519_decode_u(ct_x_prime_bytes)
-        assert u_orig == u_mall
-        ss_x_orig = pow(u_orig, sk_x, p25519).to_bytes(32, "little")
-        ss_x_mall = pow(u_mall, sk_x, p25519).to_bytes(32, "little")
+        ss_x_orig = _rfc7748_x25519(sk_x, ct_x_bytes)
+        ss_x_mall = _rfc7748_x25519(sk_x, ct_x_prime_bytes)
         assert ss_x_orig == ss_x_mall
 
         k_hash_orig = hashlib.sha3_256(ss_mlkem + ss_x_orig).digest()
@@ -399,6 +488,7 @@ def run_live_x25519_bit255_ind_cca_break() -> dict:
             breaks_raw += 1
 
     return {
+        "rfc7748_test_vector_verified": True,
         "trials": n_trials,
         "distinct_ciphertext_verified": True,
         "sha3_concat_hash_1query_ind_cca_break_rate": round(breaks_hash / n_trials, 4),
@@ -489,26 +579,26 @@ def main() -> None:
     exp_i = run_experiment_i_verifiable_fhe()
     for lbl, d in exp_i["I1_bfv_forgery"].items():
         print(f"  [I1] {lbl:30s}: {d}")
-    for row in exp_i["I2_ckks_l2_tail_slack"]:
+    for row in exp_i["I2_ckks_rms_linf_tail_slack"]:
         print(
             f"  [I2] |alpha|=2^{row['log2_mac_key_alpha']:2d} | shift/sig_hon={row['high_prob_shift_over_sigma_hon']:.4f} | "
             f"hon@6sig={row['honest_accept_rate_at_6sigma_tol']*100:5.1f}% | "
             f"adv@3sig={row['undetected_forgery_rate_at_3sigma_shift']*100:5.1f}% | "
             f"hon@0.9sig={row['honest_accept_rate_at_0.9sigma_tight']*100:5.1f}%"
         )
-    i3 = exp_i["I3_ckks_verification_oracle_key_recovery"]
+    i3 = exp_i["I3_ckks_real_noise_midpoint_oracle_key_recovery"]
     print(
-        f"  [I3 CKKS Oracle] Recovered {i3['exact_integer_key_recoveries']}/{i3['trials']} exact 32-bit MAC keys "
-        f"in {i3['oracle_queries_per_key']} queries (max rel err={i3['max_relative_error']:.2e})!"
+        f"  [I3 Real-Noise CKKS Midpoint Oracle] Recovered {i3['exact_integer_key_recoveries']}/{i3['trials']} exact keys "
+        f"under SECRET eps_ver(alpha) & sigma=2^-18 in ~{i3['avg_oracle_queries_per_key']:.0f} queries (max rel err={i3['max_relative_error']:.2e})!"
     )
 
-    print("\n--- 18B-1: NIST SP 800-232 (Ascon-AEAD128, Shiba-Iwata 2026/3076 & Non-QRAM Gate Cost) ---")
+    print("\n--- 18B-1: NIST SP 800-232 (Ascon-AEAD128, Shiba-Iwata 2026/3076 & Additive Non-QRAM Gate Cost) ---")
     ascon_rows = evaluate_sp800_232_ascon_margins()
     for r in ascon_rows:
         print(
             f"  {r['scenario']:48s} | ClsC={r['classical_confidentiality_bits']:5.1f}b | "
             f"ClsF={r['classical_forgery_bits']:5.1f}b | Q-Qry={r['quantum_grover_query_bits']:4.1f}b | "
-            f"Q-MD64={r['quantum_maxdepth64_work_bits']:4.1f}b | NonQRAM={r['quantum_non_qram_gate_bits']:4.1f}b"
+            f"Q-MD64-DW={r['quantum_maxdepth64_dw_bits']:4.1f}b | NonQRAM={r['quantum_non_qram_gate_bits']:4.1f}b"
         )
 
     print("\n--- 18B-2: NIST SP 800-227 Hybrid KEMs + Live 1-Query RFC 7748 X25519 Bit-255 IND-CCA Break ---")

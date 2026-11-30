@@ -1,0 +1,530 @@
+{
+  "experiment_1a_benhamouda_ros_256bit": [
+    {
+      "curve": "secp256k1",
+      "group_order_bits": 256,
+      "concurrent_sessions_ell": 256,
+      "forgery_verified": true,
+      "target_msg_never_signed_by_honest": true,
+      "ros_linear_identity_exact": true,
+      "hamming_weight_bits": 133,
+      "elapsed_ms": 553.95,
+      "R_star_x_hex": "0x3c88f93a321e7616...",
+      "z_star_hex": "0x36ad7090f8ff3fed..."
+    },
+    {
+      "curve": "P-256",
+      "group_order_bits": 256,
+      "concurrent_sessions_ell": 256,
+      "forgery_verified": true,
+      "target_msg_never_signed_by_honest": true,
+      "ros_linear_identity_exact": true,
+      "hamming_weight_bits": 131,
+      "elapsed_ms": 666.13,
+      "R_star_x_hex": "0xa893d874e628f0ac...",
+      "z_star_hex": "0x95dba65eb8543ac3..."
+    }
+  ],
+  "experiment_1b_wagner_ktree_live": [
+    {
+      "b_bits": 16,
+      "k": 2,
+      "tree_depth_a": 1,
+      "leaf_list_size": 410,
+      "level_avg_sizes": [
+        410,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 1369,
+      "empirical_log2_ops": 10.419,
+      "theoretical_wagner_log2_ops": 9.0,
+      "ratio_emp_to_theo": 2.674,
+      "elapsed_ms": 0.25
+    },
+    {
+      "b_bits": 20,
+      "k": 2,
+      "tree_depth_a": 1,
+      "leaf_list_size": 1639,
+      "level_avg_sizes": [
+        1639,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 5740,
+      "empirical_log2_ops": 12.487,
+      "theoretical_wagner_log2_ops": 11.0,
+      "ratio_emp_to_theo": 2.803,
+      "elapsed_ms": 1.02
+    },
+    {
+      "b_bits": 24,
+      "k": 2,
+      "tree_depth_a": 1,
+      "leaf_list_size": 6554,
+      "level_avg_sizes": [
+        6554,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 20545,
+      "empirical_log2_ops": 14.326,
+      "theoretical_wagner_log2_ops": 13.0,
+      "ratio_emp_to_theo": 2.508,
+      "elapsed_ms": 4.4
+    },
+    {
+      "b_bits": 18,
+      "k": 4,
+      "tree_depth_a": 2,
+      "leaf_list_size": 103,
+      "level_avg_sizes": [
+        103,
+        159,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 1298,
+      "empirical_log2_ops": 10.342,
+      "theoretical_wagner_log2_ops": 8.0,
+      "ratio_emp_to_theo": 5.07,
+      "elapsed_ms": 0.15
+    },
+    {
+      "b_bits": 24,
+      "k": 4,
+      "tree_depth_a": 2,
+      "leaf_list_size": 410,
+      "level_avg_sizes": [
+        410,
+        669,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 5282,
+      "empirical_log2_ops": 12.367,
+      "theoretical_wagner_log2_ops": 10.0,
+      "ratio_emp_to_theo": 5.158,
+      "elapsed_ms": 0.66
+    },
+    {
+      "b_bits": 30,
+      "k": 4,
+      "tree_depth_a": 2,
+      "leaf_list_size": 1639,
+      "level_avg_sizes": [
+        1639,
+        2649,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 21735,
+      "empirical_log2_ops": 14.408,
+      "theoretical_wagner_log2_ops": 12.0,
+      "ratio_emp_to_theo": 5.306,
+      "elapsed_ms": 3.4
+    },
+    {
+      "b_bits": 20,
+      "k": 8,
+      "tree_depth_a": 3,
+      "leaf_list_size": 52,
+      "level_avg_sizes": [
+        52,
+        86,
+        104,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 1726,
+      "empirical_log2_ops": 10.753,
+      "theoretical_wagner_log2_ops": 8.0,
+      "ratio_emp_to_theo": 6.742,
+      "elapsed_ms": 0.19
+    },
+    {
+      "b_bits": 28,
+      "k": 8,
+      "tree_depth_a": 3,
+      "leaf_list_size": 205,
+      "level_avg_sizes": [
+        205,
+        333,
+        410,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 6819,
+      "empirical_log2_ops": 12.735,
+      "theoretical_wagner_log2_ops": 10.0,
+      "ratio_emp_to_theo": 6.659,
+      "elapsed_ms": 18.91
+    },
+    {
+      "b_bits": 36,
+      "k": 8,
+      "tree_depth_a": 3,
+      "leaf_list_size": 820,
+      "level_avg_sizes": [
+        820,
+        1294,
+        1640,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 27100,
+      "empirical_log2_ops": 14.726,
+      "theoretical_wagner_log2_ops": 12.0,
+      "ratio_emp_to_theo": 6.616,
+      "elapsed_ms": 4.8
+    },
+    {
+      "b_bits": 25,
+      "k": 16,
+      "tree_depth_a": 4,
+      "leaf_list_size": 52,
+      "level_avg_sizes": [
+        52,
+        86,
+        104,
+        104,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 3876,
+      "empirical_log2_ops": 11.92,
+      "theoretical_wagner_log2_ops": 9.0,
+      "ratio_emp_to_theo": 7.57,
+      "elapsed_ms": 0.43
+    },
+    {
+      "b_bits": 35,
+      "k": 16,
+      "tree_depth_a": 4,
+      "leaf_list_size": 205,
+      "level_avg_sizes": [
+        205,
+        319,
+        410,
+        410,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 14983,
+      "empirical_log2_ops": 13.871,
+      "theoretical_wagner_log2_ops": 11.0,
+      "ratio_emp_to_theo": 7.316,
+      "elapsed_ms": 2.22
+    },
+    {
+      "b_bits": 40,
+      "k": 16,
+      "tree_depth_a": 4,
+      "leaf_list_size": 410,
+      "level_avg_sizes": [
+        410,
+        661,
+        820,
+        820,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 30278,
+      "empirical_log2_ops": 14.886,
+      "theoretical_wagner_log2_ops": 12.0,
+      "ratio_emp_to_theo": 7.392,
+      "elapsed_ms": 5.02
+    },
+    {
+      "b_bits": 50,
+      "k": 16,
+      "tree_depth_a": 4,
+      "leaf_list_size": 1639,
+      "level_avg_sizes": [
+        1639,
+        2645,
+        3278,
+        3278,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 120976,
+      "empirical_log2_ops": 16.884,
+      "theoretical_wagner_log2_ops": 14.0,
+      "ratio_emp_to_theo": 7.384,
+      "elapsed_ms": 25.85
+    },
+    {
+      "b_bits": 60,
+      "k": 16,
+      "tree_depth_a": 4,
+      "leaf_list_size": 6554,
+      "level_avg_sizes": [
+        6554,
+        10470,
+        13108,
+        13108,
+        1
+      ],
+      "found": true,
+      "verified": true,
+      "empirical_ops": 482642,
+      "empirical_log2_ops": 18.881,
+      "theoretical_wagner_log2_ops": 16.0,
+      "ratio_emp_to_theo": 7.365,
+      "elapsed_ms": 146.4
+    }
+  ],
+  "experiment_1b_256bit_frontier": [
+    {
+      "concurrent_sessions_ell": 1,
+      "naive_2round_log2_ops": 128.0,
+      "frost2_musig2_log2_ops": 128.0,
+      "regime": "Generic DL (Pollard-rho)"
+    },
+    {
+      "concurrent_sessions_ell": 2,
+      "naive_2round_log2_ops": 128.0,
+      "frost2_musig2_log2_ops": 128.0,
+      "regime": "Generic DL dominates"
+    },
+    {
+      "concurrent_sessions_ell": 4,
+      "naive_2round_log2_ops": 87.33,
+      "frost2_musig2_log2_ops": 128.0,
+      "regime": "Wagner k-tree (sub-exponential)"
+    },
+    {
+      "concurrent_sessions_ell": 8,
+      "naive_2round_log2_ops": 67.0,
+      "frost2_musig2_log2_ops": 128.0,
+      "regime": "Wagner k-tree (sub-exponential)"
+    },
+    {
+      "concurrent_sessions_ell": 16,
+      "naive_2round_log2_ops": 55.2,
+      "frost2_musig2_log2_ops": 128.0,
+      "regime": "Wagner k-tree (sub-exponential)"
+    },
+    {
+      "concurrent_sessions_ell": 32,
+      "naive_2round_log2_ops": 47.67,
+      "frost2_musig2_log2_ops": 128.0,
+      "regime": "Wagner k-tree (sub-exponential)"
+    },
+    {
+      "concurrent_sessions_ell": 64,
+      "naive_2round_log2_ops": 42.57,
+      "frost2_musig2_log2_ops": 128.0,
+      "regime": "Wagner k-tree (sub-exponential)"
+    },
+    {
+      "concurrent_sessions_ell": 128,
+      "naive_2round_log2_ops": 39.0,
+      "frost2_musig2_log2_ops": 128.0,
+      "regime": "Wagner k-tree (sub-exponential)"
+    },
+    {
+      "concurrent_sessions_ell": 255,
+      "naive_2round_log2_ops": 39.0,
+      "frost2_musig2_log2_ops": 128.0,
+      "regime": "Wagner k-tree (sub-exponential)"
+    },
+    {
+      "concurrent_sessions_ell": 256,
+      "naive_2round_log2_ops": 16.0,
+      "frost2_musig2_log2_ops": 128.0,
+      "regime": "Benhamouda-ROS (polynomial-time break)"
+    },
+    {
+      "concurrent_sessions_ell": 512,
+      "naive_2round_log2_ops": 18.0,
+      "frost2_musig2_log2_ops": 128.0,
+      "regime": "Benhamouda-ROS (polynomial-time break)"
+    }
+  ],
+  "experiment_1c_binding_factor_defenses": [
+    {
+      "curve": "secp256k1",
+      "schemes": {
+        "frost1_rfc9591": {
+          "honest_sign_verified": true,
+          "aggregate_R_scalar_muls": 2,
+          "ros_trials": 5,
+          "ros_forgeries_succeeded": 0,
+          "nonzero_binding_drift_trials": 5,
+          "binding_defense_holds": true
+        },
+        "frost2": {
+          "honest_sign_verified": true,
+          "aggregate_R_scalar_muls": 1,
+          "ros_trials": 5,
+          "ros_forgeries_succeeded": 0,
+          "nonzero_binding_drift_trials": 5,
+          "binding_defense_holds": true
+        },
+        "frost2_plus": {
+          "honest_sign_verified": true,
+          "aggregate_R_scalar_muls": 1,
+          "ros_trials": 5,
+          "ros_forgeries_succeeded": 0,
+          "nonzero_binding_drift_trials": 5,
+          "binding_defense_holds": true
+        },
+        "musig2_bip327": {
+          "honest_sign_verified": true,
+          "aggregate_R_scalar_muls": 1,
+          "ros_trials": 5,
+          "ros_forgeries_succeeded": 0,
+          "nonzero_binding_drift_trials": 5,
+          "binding_defense_holds": true
+        }
+      }
+    },
+    {
+      "curve": "P-256",
+      "schemes": {
+        "frost1_rfc9591": {
+          "honest_sign_verified": true,
+          "aggregate_R_scalar_muls": 2,
+          "ros_trials": 5,
+          "ros_forgeries_succeeded": 0,
+          "nonzero_binding_drift_trials": 5,
+          "binding_defense_holds": true
+        },
+        "frost2": {
+          "honest_sign_verified": true,
+          "aggregate_R_scalar_muls": 1,
+          "ros_trials": 5,
+          "ros_forgeries_succeeded": 0,
+          "nonzero_binding_drift_trials": 5,
+          "binding_defense_holds": true
+        },
+        "frost2_plus": {
+          "honest_sign_verified": true,
+          "aggregate_R_scalar_muls": 1,
+          "ros_trials": 5,
+          "ros_forgeries_succeeded": 0,
+          "nonzero_binding_drift_trials": 5,
+          "binding_defense_holds": true
+        },
+        "musig2_bip327": {
+          "honest_sign_verified": true,
+          "aggregate_R_scalar_muls": 1,
+          "ros_trials": 5,
+          "ros_forgeries_succeeded": 0,
+          "nonzero_binding_drift_trials": 5,
+          "binding_defense_holds": true
+        }
+      }
+    }
+  ],
+  "experiment_1d_frost2_vs_frost2plus_tssuf": [
+    {
+      "curve": "secp256k1",
+      "setup": {
+        "t": 2,
+        "n": 3,
+        "honest": [
+          1,
+          2
+        ],
+        "offline_honest": 2,
+        "corrupt": [
+          3
+        ],
+        "authorized_signing_set": [
+          1,
+          2
+        ]
+      },
+      "alpha_ratio_mod_q_hex": "0x3fffffffffffffff...",
+      "frost2_shared_rho": {
+        "security_level": "TS-SUF-2 (vulnerable to TS-UF-3 rogue-token Lagrange rescaling)",
+        "ts_uf3_rogue_token_forgery_valid": true,
+        "violates_ts_suf2": false,
+        "violates_ts_uf3": true,
+        "aggregate_R_scalar_muls": 1
+      },
+      "frost1_rfc9591_per_signer_rho": {
+        "security_level": "TS-SUF-3 / TS-SUF-4 (under authenticated channels)",
+        "ts_uf3_rogue_token_forgery_valid": false,
+        "algebraic_obstruction_residual_exact": true,
+        "rho1_neq_rho2": true,
+        "aggregate_R_scalar_muls": 2
+      },
+      "frost2_plus_authenticated_tokens": {
+        "security_level": "TS-SUF-4 (Wang et al., arXiv:2610.02805)",
+        "honest_token_verified": true,
+        "forged_rogue_token_rejected": true,
+        "ts_uf3_rogue_token_forgery_valid": false,
+        "aggregate_R_scalar_muls": 1
+      },
+      "frost2_agghash_split_list": {
+        "B1_neq_B2": true,
+        "identical_R_and_rho": true,
+        "split_list_forgery_valid": true
+      }
+    },
+    {
+      "curve": "P-256",
+      "setup": {
+        "t": 2,
+        "n": 3,
+        "honest": [
+          1,
+          2
+        ],
+        "offline_honest": 2,
+        "corrupt": [
+          3
+        ],
+        "authorized_signing_set": [
+          1,
+          2
+        ]
+      },
+      "alpha_ratio_mod_q_hex": "0x3fffffffc0000000...",
+      "frost2_shared_rho": {
+        "security_level": "TS-SUF-2 (vulnerable to TS-UF-3 rogue-token Lagrange rescaling)",
+        "ts_uf3_rogue_token_forgery_valid": true,
+        "violates_ts_suf2": false,
+        "violates_ts_uf3": true,
+        "aggregate_R_scalar_muls": 1
+      },
+      "frost1_rfc9591_per_signer_rho": {
+        "security_level": "TS-SUF-3 / TS-SUF-4 (under authenticated channels)",
+        "ts_uf3_rogue_token_forgery_valid": false,
+        "algebraic_obstruction_residual_exact": true,
+        "rho1_neq_rho2": true,
+        "aggregate_R_scalar_muls": 2
+      },
+      "frost2_plus_authenticated_tokens": {
+        "security_level": "TS-SUF-4 (Wang et al., arXiv:2610.02805)",
+        "honest_token_verified": true,
+        "forged_rogue_token_rejected": true,
+        "ts_uf3_rogue_token_forgery_valid": false,
+        "aggregate_R_scalar_muls": 1
+      },
+      "frost2_agghash_split_list": {
+        "B1_neq_B2": true,
+        "identical_R_and_rho": true,
+        "split_list_forgery_valid": true
+      }
+    }
+  ]
+}

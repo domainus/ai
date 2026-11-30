@@ -1,0 +1,127 @@
+{
+  "experiment": "pcs_adversarial_audit_and_sympy_verification",
+  "sympy_symbolic_proofs_count": 6,
+  "sympy_all_passed": true,
+  "sympy_proofs": {
+    "sympy_1_johnson_cauchy_schwarz": {
+      "passed": true,
+      "L_bound_formula": "(-delta - rho + 1)/(delta**2 - 2*delta - rho + 1)",
+      "denominator_factorization": "(-delta - sqrt(rho) + 1)*(-delta + sqrt(rho) + 1)",
+      "limit_at_johnson_rho_quarter": "oo"
+    },
+    "sympy_2_coset_vanishing_cancellation": {
+      "passed": true,
+      "checks": {
+        "r=2": {
+          "cancelled_degree": 2,
+          "resulting_degree_in_Y": 1,
+          "leading_coeff": "b1 + b2"
+        },
+        "r=3": {
+          "cancelled_degree": 3,
+          "resulting_degree_in_Y": 2,
+          "leading_coeff": "b1 + b2 + b3"
+        },
+        "r=4": {
+          "cancelled_degree": 4,
+          "resulting_degree_in_Y": 3,
+          "leading_coeff": "b1 + b2 + b3 + b4"
+        }
+      }
+    },
+    "sympy_3_coset_sumset_ca_cancellation": {
+      "passed": true,
+      "checks": {
+        "r=3": {
+          "Y^(r-1)_coeff": "alpha + c1 + c2 + c3",
+          "bad_alpha_solution": "-c1 - c2 - c3",
+          "resulting_degree_in_Y": 1
+        },
+        "r=4": {
+          "Y^(r-1)_coeff": "alpha + c1 + c2 + c3 + c4",
+          "bad_alpha_solution": "-c1 - c2 - c3 - c4",
+          "resulting_degree_in_Y": 2
+        },
+        "r=5": {
+          "Y^(r-1)_coeff": "alpha + c1 + c2 + c3 + c4 + c5",
+          "bad_alpha_solution": "-c1 - c2 - c3 - c4 - c5",
+          "resulting_degree_in_Y": 3
+        }
+      }
+    },
+    "sympy_4_fri_2to1_folding_identity": {
+      "passed": true,
+      "folded_simplified": "alpha*u1(X**2) + u0(X**2)"
+    },
+    "sympy_5_query_repricing_and_udr_cap": {
+      "passed": true,
+      "capacity_to_johnson_ratio": 2,
+      "udr_limit_rho_to_zero_bits_per_query": 1
+    },
+    "sympy_6_fiat_shamir_grinding_speedup": {
+      "passed": true,
+      "speedup_formula": "eps**(1 - k)/k",
+      "d_dk_log_speedup": "-log(eps) - 1/k"
+    }
+  },
+  "adversarial_audits_count": 8,
+  "adversarial_audits_all_passed": true,
+  "adversarial_audits": {
+    "audit_1_subfield_trap_honesty": {
+      "passed": true,
+      "babybear_E_size_s16_r6": 3025,
+      "log2_bad_prob_Fp4": -112.065,
+      "theoretical_subfield_ceiling_log2": -92.72,
+      "verdict": "Base-field coset sumsets are strictly trapped inside F_p (<= p^-3 ~ 2^-92.7 over BabyBear F_{p^4}); they disprove polynomial-in-1/eta conjectures and flood F_p (100% in F_257), but do NOT by themselves give an instant F_{p^4} break."
+    },
+    "audit_2_unfolded_distance_genuineness": {
+      "passed": true,
+      "unfolded_is_codeword": false,
+      "unfolded_in_udr": false,
+      "u1_max_possible_agreement_points": 20,
+      "required_agreement_points_rm": 24
+    },
+    "audit_3_johnson_boundary_consistency": {
+      "passed": true,
+      "L_bound_at_J_minus_0.05": 5.672,
+      "L_bound_at_0.6875": "inf",
+      "constructed_L_babybear_at_0.6875": 4368
+    },
+    "audit_4_bciks_vs_tight_commit_sensitivity": {
+      "passed": true,
+      "sp1_turbo_bciks_commit_m8_bits": 56.51,
+      "sp1_turbo_tight_commit_m8_bits": 89.69,
+      "both_below_100b_without_commit_pow": true,
+      "ext_degree_needed_128b_zero_cpow": 6,
+      "ext_degree_needed_128b_16b_cpow": 5
+    },
+    "audit_5_forged_sumcheck_strict_verification": {
+      "passed": true,
+      "empirical_hashes": 1108,
+      "log2_speedup_vs_naive_sz": 17.91,
+      "strict_verifier_accepted_false_statement": true,
+      "single_coeff_tamper_rejected": true
+    },
+    "audit_6_rom_vs_krs_concrete_hash_separation": {
+      "passed": true,
+      "rom_rbr_babybear_ext4_bits": 117.31,
+      "rom_rbr_babybear_ext5_bits": 148.21,
+      "krs_concrete_hash_mitigation": "Increasing extension degree defeats ROM grinding (ext4->ext5 clears 128b), but KRS (CRYPTO 2025) adaptive circuit-correlation attacks on GKR require hash-circuit domain separation / commitment-first salted Fiat-Shamir."
+    },
+    "audit_7_m31_circle_group_exactness": {
+      "passed": true,
+      "circle_generator": [
+        1717986917,
+        1288490189
+      ],
+      "verified_order_2_31": true,
+      "m31_list_explosion_L": 4368
+    },
+    "audit_8_pow_prover_wall_calibration": {
+      "passed": true,
+      "min_pow_bits_needed_if_q_fixed_100b": 50,
+      "prover_days_at_1_ghash_per_sec": 13.03,
+      "verdict": "PoW-only restoration is completely infeasible across all 14 deployed configs; query/blowup repricing is mandatory."
+    }
+  }
+}

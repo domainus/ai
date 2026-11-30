@@ -1,0 +1,69 @@
+{
+  "symbolic_proofs": {
+    "bbbacc_o1_hash_key_solution_KH2": "(K_H1*X_R1 + V1 - V2)/X_R2",
+    "keyber_shifted_threshold_margin": "-delta_e0*r_i + q/4",
+    "all_symbolic_identities_verified": true
+  },
+  "experiment_l1_bbbacc_o1_key_commitment": {
+    "trials": 20,
+    "o1_multikey_ete_collisions": 20,
+    "o1_multikey_collision_rate": 1.0,
+    "cach_key_committing_collisions": 0,
+    "cach_collision_rate": 0.0,
+    "field_operations_per_collision": 2
+  },
+  "theorem21b_keyber_mlkem_filtering": [
+    {
+      "scheme": "ML-KEM-512",
+      "k": 2,
+      "eta1": 3,
+      "nominal_noise_std": 48.61,
+      "nominal_dfr_log2": -139.0,
+      "single_keygen_fault_delta_e0": 700.0,
+      "remaining_threshold_at_r0_eq_1": 132.25,
+      "effective_z_score": 2.72,
+      "filtered_decapsulation_failure_rate": 0.00326,
+      "min_fault_needed_at_extreme_r": 233.3,
+      "local_filter_rate_extreme_r": 0.0156,
+      "subsequent_physical_faults_needed": 0
+    },
+    {
+      "scheme": "ML-KEM-768",
+      "k": 3,
+      "eta1": 2,
+      "nominal_noise_std": 45.77,
+      "nominal_dfr_log2": -165.1,
+      "single_keygen_fault_delta_e0": 700.0,
+      "remaining_threshold_at_r0_eq_1": 132.25,
+      "effective_z_score": 2.89,
+      "filtered_decapsulation_failure_rate": 0.00193,
+      "min_fault_needed_at_extreme_r": 350.0,
+      "local_filter_rate_extreme_r": 0.0625,
+      "subsequent_physical_faults_needed": 0
+    },
+    {
+      "scheme": "ML-KEM-1024",
+      "k": 4,
+      "eta1": 2,
+      "nominal_noise_std": 44.0,
+      "nominal_dfr_log2": -175.1,
+      "single_keygen_fault_delta_e0": 700.0,
+      "remaining_threshold_at_r0_eq_1": 132.25,
+      "effective_z_score": 3.01,
+      "filtered_decapsulation_failure_rate": 0.00132,
+      "min_fault_needed_at_extreme_r": 350.0,
+      "local_filter_rate_extreme_r": 0.0625,
+      "subsequent_physical_faults_needed": 0
+    }
+  ],
+  "experiment_l2_live_keyber_sifa": {
+    "ring": "Z_3329[X]/(X^32 + 1)",
+    "single_keygen_fault_delta_e0": 415,
+    "decapsulation_faults_used": 0,
+    "keys_tested": 10,
+    "filtered_honest_decaps_queries_per_key": 4000,
+    "mean_filtered_failure_rate": 0.477,
+    "exact_full_32coeff_key_recoveries": 10,
+    "coordinate_accuracy": 1.0
+  }
+}
