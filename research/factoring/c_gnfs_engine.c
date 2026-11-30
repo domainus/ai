@@ -46,6 +46,13 @@ static inline uint32_t barrett_mod_s64(int64_t val, uint32_t p, uint64_t mu) {
     return (uint32_t)r;
 }
 
+static inline uint32_t barrett_mod_u64(uint64_t u, uint32_t p, uint64_t mu) {
+    uint64_t q = (uint64_t)(((__uint128_t)u * (__uint128_t)mu) >> 64);
+    uint64_t r = u - q * (uint64_t)p;
+    if (r >= (uint64_t)p) r -= (uint64_t)p;
+    return (uint32_t)r;
+}
+
 #ifdef __AVX2__
 /* 8-wide Bernstein-Yang safegcd directly computing rh = (negB * inv(Ap)) mod p for odd p < 2^23 */
 static inline void avx2_safegcd_rh8(
@@ -2763,7 +2770,15 @@ static int side_init(
         uint64_t mult;
         uint64_t lp1_cap;
         int lp2_bits;
-        if (B_eff >= 1050000ULL) {
+        if (B_eff >= 2400000ULL) {
+            mult = 16ULL;
+            lp1_cap = 48000000ULL;
+            lp2_bits = 52;
+        } else if (B_eff >= 1900000ULL) {
+            mult = 20ULL;
+            lp1_cap = 40000000ULL;
+            lp2_bits = 51;
+        } else if (B_eff >= 1050000ULL) {
             mult = 25ULL;
             lp1_cap = 28000000ULL;
             lp2_bits = 50;
@@ -3387,48 +3402,96 @@ static int trial_divide_side_bucket_phase_a(
         return 1;
     }
 
-    /* Tier 1 (skip_cut <= p < W): zero-division Granlund-Montgomery congruence filter */
-    uint32_t ux = (uint32_t)x;
-    uint32_t ujr = (uint32_t)jr;
-    uint32_t uR = (uint32_t)R_ROWS;
-    uint32_t uj = (uint32_t)j;
+    /* Tier 1 (skip_cut <= p < W): zero-division Granlund-Montgomery OR zero-modinv Barrett fast-TD */
     uint64_t b_bound = (uint64_t)side->B_bound;
-    for (int i = 0; i < split_idx; ++i) {
-        if (in_u64) {
-            if (rem64 == 1ULL) { *rem64_out = 1ULL; return 1; }
-            uint32_t p = sp_p[i];
-            if (rem64 > b_bound && rem64 < (uint64_t)p * (uint64_t)p) {
-                *rem64_out = rem64;
-                return (rem64 <= side->lp1_bound) ? 1 : 0;
+    if (rhop != NULL) {
+        uint32_t ux = (uint32_t)x;
+        uint32_t ujr = (uint32_t)jr;
+        uint32_t uR = (uint32_t)R_ROWS;
+        uint32_t uj = (uint32_t)j;
+        for (int i = 0; i < split_idx; ++i) {
+            if (in_u64) {
+                if (rem64 == 1ULL) { *rem64_out = 1ULL; return 1; }
+                uint32_t p = sp_p[i];
+                if (rem64 > b_bound && rem64 < (uint64_t)p * (uint64_t)p) {
+                    *rem64_out = rem64;
+                    return (rem64 <= side->lp1_bound) ? 1 : 0;
+                }
+                int32_t rh = rhop[i];
+                if (rh >= 0) {
+                    uint32_t u = ux + uR * p - (uint32_t)off_reg_start[i] - ujr * (uint32_t)rh;
+                    if ((uint32_t)(u * sp_inv[i]) > sp_maxq[i]) continue;
+                } else if (rh == -3) {
+                    if ((uint32_t)(uj * sp_inv[i]) > sp_maxq[i]) continue;
+                } else if (rh != -2) {
+                    continue;
+                }
+                if (rem64 % (uint64_t)p == 0ULL) {
+                    int cnt = 0;
+                    do { rem64 /= (uint64_t)p; ++cnt; } while (rem64 % (uint64_t)p == 0ULL);
+                    if (cnt & 1) {
+                        if (append_col(col_buf, n_cols, col_cap, sp_col[i]) != 0) return -1;
+                    }
+                }
+            } else {
+                uint32_t p = sp_p[i];
+                int32_t rh = rhop[i];
+                if (rh >= 0) {
+                    uint32_t u = ux + uR * p - (uint32_t)off_reg_start[i] - ujr * (uint32_t)rh;
+                    if ((uint32_t)(u * sp_inv[i]) > sp_maxq[i]) continue;
+                } else if (rh == -3) {
+                    if ((uint32_t)(uj * sp_inv[i]) > sp_maxq[i]) continue;
+                } else if (rh != -2) {
+                    continue;
+                }
+                if (td_strip_prime(&in_u64, &in_128, &rem64, &mag128, val_z, p, sp_col[i], col_buf, n_cols, col_cap) != 0) return -1;
             }
-            int32_t rh = rhop[i];
-            if (rh >= 0) {
-                uint32_t u = ux + uR * p - (uint32_t)off_reg_start[i] - ujr * (uint32_t)rh;
-                if ((uint32_t)(u * sp_inv[i]) > sp_maxq[i]) continue;
-            } else if (rh == -3) {
-                if ((uint32_t)(uj * sp_inv[i]) > sp_maxq[i]) continue;
-            } else if (rh != -2) {
-                continue;
-            }
-            if (rem64 % (uint64_t)p == 0ULL) {
+        }
+    } else {
+        const uint32_t *sp_r = side->sieve_r;
+        const uint64_t *sp_mu = side->sieve_mu64;
+        int64_t bb_abs = (b < 0) ? -b : b;
+        int safe_ab = ((uint64_t)bb_abs < (1ULL << 46) && (uint64_t)aa < (1ULL << 61));
+        for (int i = 0; i < split_idx; ++i) {
+            if (in_u64) {
+                if (rem64 == 1ULL) { *rem64_out = 1ULL; return 1; }
+                uint32_t p = sp_p[i];
+                if (rem64 > b_bound && rem64 < (uint64_t)p * (uint64_t)p) {
+                    *rem64_out = rem64;
+                    return (rem64 <= side->lp1_bound) ? 1 : 0;
+                }
+                uint64_t mu = sp_mu[i];
+                if (barrett_mod_u64(rem64, p, mu) != 0U) continue;
+                uint32_t r = sp_r[i];
+                if (r == p) {
+                    if (barrett_mod_s64(b, p, mu) != 0U) continue;
+                } else if (safe_ab) {
+                    if (barrett_mod_s64(a - (int64_t)r * b, p, mu) != 0U) continue;
+                } else {
+                    uint32_t am = barrett_mod_s64(a, p, mu);
+                    uint32_t bm = barrett_mod_s64(b, p, mu);
+                    if (am != (uint32_t)(((uint64_t)r * (uint64_t)bm) % (uint64_t)p)) continue;
+                }
                 int cnt = 0;
                 do { rem64 /= (uint64_t)p; ++cnt; } while (rem64 % (uint64_t)p == 0ULL);
                 if (cnt & 1) {
                     if (append_col(col_buf, n_cols, col_cap, sp_col[i]) != 0) return -1;
                 }
+            } else {
+                uint32_t p = sp_p[i];
+                uint32_t r = sp_r[i];
+                uint64_t mu = sp_mu[i];
+                if (r == p) {
+                    if (barrett_mod_s64(b, p, mu) != 0U) continue;
+                } else if (safe_ab) {
+                    if (barrett_mod_s64(a - (int64_t)r * b, p, mu) != 0U) continue;
+                } else {
+                    uint32_t am = barrett_mod_s64(a, p, mu);
+                    uint32_t bm = barrett_mod_s64(b, p, mu);
+                    if (am != (uint32_t)(((uint64_t)r * (uint64_t)bm) % (uint64_t)p)) continue;
+                }
+                if (td_strip_prime(&in_u64, &in_128, &rem64, &mag128, val_z, p, sp_col[i], col_buf, n_cols, col_cap) != 0) return -1;
             }
-        } else {
-            uint32_t p = sp_p[i];
-            int32_t rh = rhop[i];
-            if (rh >= 0) {
-                uint32_t u = ux + uR * p - (uint32_t)off_reg_start[i] - ujr * (uint32_t)rh;
-                if ((uint32_t)(u * sp_inv[i]) > sp_maxq[i]) continue;
-            } else if (rh == -3) {
-                if ((uint32_t)(uj * sp_inv[i]) > sp_maxq[i]) continue;
-            } else if (rh != -2) {
-                continue;
-            }
-            if (td_strip_prime(&in_u64, &in_128, &rem64, &mag128, val_z, p, sp_col[i], col_buf, n_cols, col_cap) != 0) return -1;
         }
     }
 
@@ -5583,8 +5646,8 @@ static int gnfs_filter_and_solve(
         }
         filt_drain_singletons(n_cols, cols, c_act, rdeg, rxor, s_queue, &sq_head, &sq_tail);
 
-        int max_wt_cap = (n_rows > 650000) ? 360 : ((n_rows > 350000) ? 340 : ((n_rows > 120000) ? 300 : ((n_rows > 60000) ? 260 : ((n_rows > 12000) ? 220 : 120))));
-        int max_outer = (n_rows > 650000) ? 20 : ((n_rows > 350000) ? 18 : 14);
+        int max_wt_cap = (n_rows > 1200000) ? 380 : ((n_rows > 650000) ? 360 : ((n_rows > 350000) ? 340 : ((n_rows > 120000) ? 300 : ((n_rows > 60000) ? 260 : ((n_rows > 12000) ? 220 : 120)))));
+        int max_outer = (n_rows > 1200000) ? 22 : ((n_rows > 650000) ? 20 : ((n_rows > 350000) ? 18 : 14));
         for (int outer = 0; outer < max_outer && !alloc_err; ++outer) {
             int progress = 0;
 
@@ -5692,11 +5755,11 @@ static int gnfs_filter_and_solve(
 
             if (m_act <= 2500) break;
             double avg_wt = (n_act > 0) ? ((double)tot_nnz / (double)n_act) : 999.0;
-            double avg_wt_cap = (m_act > 650000) ? 148.0 : ((m_act > 350000) ? 140.0 : 125.0);
+            double avg_wt_cap = (m_act > 1200000) ? 156.0 : ((m_act > 650000) ? 148.0 : ((m_act > 350000) ? 140.0 : 125.0));
             if (avg_wt >= avg_wt_cap) break;
 
             /* Pass C: Fill-in-ordered bounded weight-3..7 Cavallar merges */
-            int max_target_w = (m_act > 350000 && avg_wt < 142.0 && outer >= 3) ? 7
+            int max_target_w = ((m_act > 1200000 && avg_wt < 150.0 && outer >= 3) || (m_act > 350000 && avg_wt < 142.0 && outer >= 3)) ? 7
                              : ((m_act > 140000 && avg_wt < 120.0 && outer >= 4) ? 7
                              : ((m_act > 80000 && avg_wt < 115.0 && outer >= 3) ? 6
                              : ((m_act > 40000 && avg_wt < 105.0 && outer >= 2) ? 5
@@ -6339,19 +6402,22 @@ static void gnfs_process_one_gpu_sq(
 ) {
     if (p_begin >= p_end) return;
 
-    double tp_a = do_profile ? omp_get_wtime() : 0.0;
-    int dummy_alw0 = 0, dummy_dv0 = 0, dummy_alw1 = 0, dummy_dv1 = 0;
-    gnfs_sq_setup_tier1(
-        side0, split_idx0, sq_d->u0, sq_d->v0, sq_d->u1, sq_d->v1, I_q,
-        wk->rho0, wk->off0, wk->t1_alw0, &dummy_alw0, wk->t1_divj0, &dummy_dv0
-    );
-    gnfs_sq_setup_tier1(
-        side1, split_idx1, sq_d->u0, sq_d->v0, sq_d->u1, sq_d->v1, I_q,
-        wk->rho1, wk->off1, wk->t1_alw1, &dummy_alw1, wk->t1_divj1, &dummy_dv1
-    );
-    if (do_profile) {
-        wk->loc_sq_setup += (omp_get_wtime() - tp_a) * 1000.0;
-        wk->loc_sq_cnt++;
+    int use_t1_rho = ((p_end - p_begin) > 12);
+    if (use_t1_rho) {
+        double tp_a = do_profile ? omp_get_wtime() : 0.0;
+        int dummy_alw0 = 0, dummy_dv0 = 0, dummy_alw1 = 0, dummy_dv1 = 0;
+        gnfs_sq_setup_tier1(
+            side0, split_idx0, sq_d->u0, sq_d->v0, sq_d->u1, sq_d->v1, I_q,
+            wk->rho0, wk->off0, wk->t1_alw0, &dummy_alw0, wk->t1_divj0, &dummy_dv0
+        );
+        gnfs_sq_setup_tier1(
+            side1, split_idx1, sq_d->u0, sq_d->v0, sq_d->u1, sq_d->v1, I_q,
+            wk->rho1, wk->off1, wk->t1_alw1, &dummy_alw1, wk->t1_divj1, &dummy_dv1
+        );
+        if (do_profile) {
+            wk->loc_sq_setup += (omp_get_wtime() - tp_a) * 1000.0;
+            wk->loc_sq_cnt++;
+        }
     }
 
     uint32_t mbase = (uint32_t)s * 8U;
@@ -6391,7 +6457,7 @@ static void gnfs_process_one_gpu_sq(
         double td_t0 = do_profile ? omp_get_wtime() : 0.0;
         int p0 = trial_divide_side_bucket_phase_a(
             side0, 0, a, b, j, (int32_t)x, (int32_t)(j - 1), (int32_t)J_q,
-            wk->rho0, wk->off0, 0ULL, 0ULL,
+            use_t1_rho ? wk->rho0 : NULL, use_t1_rho ? wk->off0 : NULL, 0ULL, 0ULL,
             split_idx0, bucket_end0, alw0, n_alw0, divj0, n_divj0,
             sv->hits0, (int)sv->cnt0, (int)sv->ovf0,
             wk->val0, wk->t1, wk->t2, use_2lp, &wk->td_cols, &n_c_tot, &wk->td_cap, lps0, &n_lp0, &full0, &rem0
@@ -6406,7 +6472,7 @@ static void gnfs_process_one_gpu_sq(
 
         int p1 = trial_divide_side_bucket_phase_a(
             side1, (int)my_sq->field_id, a, b, j, (int32_t)x, (int32_t)(j - 1), (int32_t)J_q,
-            wk->rho1, wk->off1, my_sq->q, my_sq->r_q,
+            use_t1_rho ? wk->rho1 : NULL, use_t1_rho ? wk->off1 : NULL, my_sq->q, my_sq->r_q,
             split_idx1, bucket_end1, alw1, n_alw1, divj1, n_divj1,
             sv->hits1, (int)sv->cnt1, (int)sv->ovf1,
             wk->val1, wk->t1, wk->t2, use_2lp, &wk->td_cols, &n_c_tot, &wk->td_cap, lps1, &n_lp1, &full1, &rem1
@@ -6633,14 +6699,14 @@ static int run_gnfs_core(
     GNFSSqGen sqg;
     memset(&sqg, 0, sizeof(sqg));
     if (use_special_q) {
-        int cap_sq = (B1 >= 1050000) ? 15000000 : ((B1 >= 860000) ? 6000000 : ((B1 >= 740000) ? 5242880 : ((B1 >= 600000) ? 2621440 : ((B1 >= 520000) ? 1400000 : ((B1 >= 450000) ? 800000 : 524288)))));
+        int cap_sq = (B1 >= 2400000) ? 24000000 : ((B1 >= 1050000) ? 15000000 : ((B1 >= 860000) ? 6000000 : ((B1 >= 740000) ? 5242880 : ((B1 >= 600000) ? 2621440 : ((B1 >= 520000) ? 1400000 : ((B1 >= 450000) ? 800000 : 524288))))));
         sq_list = (SQItem *)malloc((size_t)GNFS_SQ_BUF_CAP * sizeof(SQItem));
         if (!sq_list) {
             side_clear(&side0); side_clear(&side1); if (has_field2) side_clear(&side2);
             return -1;
         }
-        uint64_t q_max = (uint64_t)B1 * ((B1 >= 1050000) ? 260ULL : ((B1 >= 860000) ? 140ULL : ((B1 >= 740000) ? 120ULL : ((B1 >= 600000) ? 80ULL : ((B1 >= 520000) ? 48ULL : 40ULL))))) + 200000ULL;
-        uint64_t q_cap = (B1 >= 1050000) ? 360000000ULL : ((B1 >= 860000) ? 140000000ULL : ((B1 >= 740000) ? 100000000ULL : ((B1 >= 600000) ? 60000000ULL : ((B1 >= 520000) ? 30000000ULL : ((B1 >= 450000) ? 18000000ULL : ((B1 >= 350000) ? 14000000ULL : 10000000ULL))))));
+        uint64_t q_max = (uint64_t)B1 * ((B1 >= 2400000) ? 280ULL : ((B1 >= 1050000) ? 260ULL : ((B1 >= 860000) ? 140ULL : ((B1 >= 740000) ? 120ULL : ((B1 >= 600000) ? 80ULL : ((B1 >= 520000) ? 48ULL : 40ULL)))))) + 200000ULL;
+        uint64_t q_cap = (B1 >= 2400000) ? 600000000ULL : ((B1 >= 1050000) ? 360000000ULL : ((B1 >= 860000) ? 140000000ULL : ((B1 >= 740000) ? 100000000ULL : ((B1 >= 600000) ? 60000000ULL : ((B1 >= 520000) ? 30000000ULL : ((B1 >= 450000) ? 18000000ULL : ((B1 >= 350000) ? 14000000ULL : 10000000ULL)))))));
         if (q_max > q_cap) q_max = q_cap;
         if (gnfs_sqgen_init(&sqg, B1, q_max, cap_sq, has_field2, thr, &side1, &side2) != 0) {
             free(sq_list);
@@ -6656,6 +6722,7 @@ static int run_gnfs_core(
     double prof_sq_setup_ms = 0.0, prof_norm_ms = 0.0, prof_t1_ms = 0.0, prof_t2_ms = 0.0;
     double prof_scan_ms = 0.0, prof_td0_ms = 0.0, prof_td1_ms = 0.0, prof_cofac_ms = 0.0;
     double prof_filter_ms = 0.0, prof_gpu_sync_ms = 0.0, prof_gpu_sort_ms = 0.0, prof_gpu_launch_ms = 0.0, prof_gpu_omp_ms = 0.0;
+    double prof_gpu_k_setup_ms = 0.0, prof_gpu_k_sieve_ms = 0.0, prof_gpu_k_f0_ms = 0.0, prof_gpu_k_f1_ms = 0.0;
     double prof_commit_ms = 0.0, prof_peel_ms = 0.0;
     int prof_peel_cnt = 0;
     long long prof_sq_done = 0, prof_surv = 0, prof_pass0 = 0, prof_pass1 = 0;
@@ -6669,7 +6736,7 @@ static int run_gnfs_core(
     GHashMap64 seen_ab, lp_map;
     memset(&seen_ab, 0, sizeof(seen_ab));
     memset(&lp_map, 0, sizeof(lp_map));
-    size_t init_hm = (n_fixed_rows >= 60000) ? (1ULL << 20) : ((n_fixed_rows >= 12000) ? (1ULL << 18) : 32768ULL);
+    size_t init_hm = (n_fixed_rows >= 250000) ? (1ULL << 21) : ((n_fixed_rows >= 60000) ? (1ULL << 20) : ((n_fixed_rows >= 12000) ? (1ULL << 18) : 32768ULL));
     if (!rels || !rel_lps || !rel_nlp || ghashmap_init(&seen_ab, init_hm) != 0 || ghashmap_init(&lp_map, init_hm) != 0) {
         free(rels); free(rel_lps); free(rel_nlp); lp_peel_scratch_free(&peel_scratch);
         ghashmap_free(&seen_ab); ghashmap_free(&lp_map); gnfs_sqgen_clear(&sqg); free(sq_list);
@@ -6722,7 +6789,9 @@ static int run_gnfs_core(
 
     if (use_special_q && use_2lp) {
         double extra_f = 0.0;
-        if (B1 >= 1050000) {
+        if (B1 >= 2400000) {
+            extra_f = 21.5;
+        } else if (B1 >= 1050000) {
             extra_f = 18.5;
         } else if (B1 >= 860000) {
             extra_f = 15.0;
@@ -6820,18 +6889,20 @@ static int run_gnfs_core(
                       gpu_bucket_end0 <= 262144 && gpu_bucket_end1 <= 262144 &&
                       gnfs_gpu_available_c());
     GNFSGpuCtx *gpu_ctx = NULL;
+    GNFSGpuSideInput gsi0, gsi1;
+    int req_bsq = (B1 < 50000) ? 16 : ((B1 < 220000) ? 64 : 128);
+    int alloc_bsq = req_bsq;
     GNFSTdWork *gpu_wks = NULL;
     uint32_t *gpu_surv_perm = NULL;
     int32_t *gpu_sq_off = NULL, *gpu_sq_cnt = NULL;
     if (gpu_active) {
-        GNFSGpuSideInput gsi0, gsi1;
         gnfs_fill_gpu_side_input(&gsi0, &side0, fudge0, W, gpu_split_idx0, gpu_bucket_end0, use_2lp);
         gnfs_fill_gpu_side_input(&gsi1, &side1, fudge1, W, gpu_split_idx1, gpu_bucket_end1, use_2lp);
-        int req_bsq = (B1 < 50000) ? 16 : ((B1 < 220000) ? 64 : 128);
         gpu_ctx = gnfs_gpu_create_ctx(req_bsq, W, I_q, J_q, logW, &gsi0, &gsi1, do_profile);
         if (!gpu_ctx) {
             gpu_active = 0;
         } else {
+            alloc_bsq = gpu_ctx->B_sq;
             gpu_wks = (GNFSTdWork *)calloc((size_t)thr, sizeof(GNFSTdWork));
             gpu_surv_perm = (uint32_t *)malloc((size_t)GPU_MAX_HOST_SURV * sizeof(uint32_t));
             gpu_sq_off = (int32_t *)malloc((size_t)(gpu_ctx->B_sq + 1) * sizeof(int32_t));
@@ -6935,7 +7006,7 @@ static int run_gnfs_core(
 
                         double t_gomp0 = do_profile ? omp_get_wtime() : 0.0;
                         const GNFSGpuStreamSlot *sl = &gpu_ctx->slots[cur];
-                        int gpu_thr = (n_surv < 32U) ? 1 : thr;
+                        int gpu_thr = (n_surv < 32U) ? 1 : ((thr > 8) ? 8 : thr);
                         if (gpu_thr < 1) gpu_thr = 1;
                         #pragma omp parallel num_threads(gpu_thr) if(gpu_thr > 1)
                         {
@@ -7735,6 +7806,16 @@ static int run_gnfs_core(
         col_ptr[n_act_rels] = (int32_t)wpos;
         free(lp_remap);
 
+        /* Reclaim sieve VRAM before GPU Block Lanczos so large >=1M-row solves use full GPU memory */
+        if (gpu_ctx) {
+            prof_gpu_k_setup_ms += gpu_ctx->k_setup_ms;
+            prof_gpu_k_sieve_ms += gpu_ctx->k_sieve_ms;
+            prof_gpu_k_f0_ms += gpu_ctx->k_filt0_ms;
+            prof_gpu_k_f1_ms += gpu_ctx->k_filt1_ms;
+            gnfs_gpu_destroy_ctx(gpu_ctx);
+            gpu_ctx = NULL;
+        }
+
         GF2Stats gst;
         memset(&gst, 0, sizeof(gst));
         int m_filt = tot_rows, n_filt = n_act_rels, n_m_filt = 0;
@@ -7915,15 +7996,19 @@ static int run_gnfs_core(
             prev_check_rels = n_rels;
             prev_check_ce = cur_excess;
             next_check_rels = n_rels + 64;
+            if (gpu_active && !gpu_ctx) {
+                gpu_ctx = gnfs_gpu_create_ctx(alloc_bsq, W, I_q, J_q, logW, &gsi0, &gsi1, do_profile);
+                if (!gpu_ctx) gpu_active = 0;
+            }
         }
     }
 
     double t_end = omp_get_wtime();
     if (do_profile) {
-        double ks = gpu_ctx ? gpu_ctx->k_setup_ms : 0.0;
-        double kv = gpu_ctx ? gpu_ctx->k_sieve_ms : 0.0;
-        double kf0 = gpu_ctx ? gpu_ctx->k_filt0_ms : 0.0;
-        double kf1 = gpu_ctx ? gpu_ctx->k_filt1_ms : 0.0;
+        double ks = prof_gpu_k_setup_ms + (gpu_ctx ? gpu_ctx->k_setup_ms : 0.0);
+        double kv = prof_gpu_k_sieve_ms + (gpu_ctx ? gpu_ctx->k_sieve_ms : 0.0);
+        double kf0 = prof_gpu_k_f0_ms + (gpu_ctx ? gpu_ctx->k_filt0_ms : 0.0);
+        double kf1 = prof_gpu_k_f1_ms + (gpu_ctx ? gpu_ctx->k_filt1_ms : 0.0);
         fprintf(
             stderr,
             "[GNFS_PROFILE] thr=%d sq=%lld rels=%d(f=%lld,1=%lld,2=%lld) mat=%dx%d ex=%d lp=%d | "

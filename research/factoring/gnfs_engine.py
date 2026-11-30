@@ -1294,6 +1294,7 @@ def _select_gnfs_params(bits: int, mode: str) -> tuple[int, int, int, int]:
                 352: (520000, 780000, 2048, 768),
                 368: (620000, 980000, 2048, 1024),
                 384: (1150000, 1800000, 2048, 1024),
+                400: (2000000, 3200000, 2048, 1024),
             }
     elif mode in ("evolved_13_sq_1lp", "evolved_13_sq_2lp", "mnfs_v2"):
         table = {

@@ -1700,7 +1700,7 @@ static inline GNFSGpuCtx *gnfs_gpu_create_ctx(
                ? (side0->bk_e - side0->split_idx) : (side1->bk_e - side1->split_idx);
     int wide_t1 = (side0->split_idx >= 1200 && side1->split_idx >= 1200);
     int32_t cap_bkt = wide_t1
-        ? ((max_t2 <= 4000) ? 3072 : ((max_t2 <= 15000) ? 5120 : ((max_t2 <= 45000) ? 6144 : 7680)))
+        ? ((max_t2 <= 4000) ? 3072 : ((max_t2 <= 15000) ? 5120 : ((max_t2 <= 45000) ? 6144 : ((max_t2 <= 150000) ? 7680 : 8192))))
         : ((max_t2 <= 2000) ? 2048 : ((max_t2 <= 10000) ? 4096 : ((max_t2 <= 45000) ? 8192 : 10240)));
 
     size_t vram_free = 0, vram_tot = 0;

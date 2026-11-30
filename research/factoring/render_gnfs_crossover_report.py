@@ -1,4 +1,4 @@
-"""Generate self-contained T3-themed HTML/SVG visual report for GNFS v10 Wide-T1 GPU Sieve, Kronecker Sqrt, Flat LP Peel &amp; 116-Digit Frontier."""
+"""Generate self-contained T3-themed HTML/SVG visual report for GNFS v11 Zero-Modinv Fast-TD, VRAM-Reclaimed Lanczos, 121-Digit Frontier &amp; RSA-2048 Extrapolation."""
 
 from __future__ import annotations
 
@@ -387,7 +387,7 @@ def _build_stage_breakdown_svg(xover: dict[str, Any]) -> str:
 
     lines.append(
         f'<text x="{pad_l + pw / 2:.1f}" y="{H - 4}" text-anchor="middle" '
-        f'fill="var(--muted-foreground)" font-size="8.0">GNFS v10 (1,4) Stage Time Share Across Modulus Bits</text>'
+        f'fill="var(--muted-foreground)" font-size="8.0">GNFS v11 (1,4) Stage Time Share Across Modulus Bits</text>'
     )
     lines.append("</svg>")
     return "\n".join(lines)
@@ -561,6 +561,101 @@ def _build_poly_ladder_svg(poly_ladder: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _fmt_extrap_ln_sec(ln_sec: float) -> str:
+    """Format log(seconds) cleanly from minutes/hours/days to scientific GPU-years."""
+    yr_s = 31557600.0
+    if ln_sec < math.log(3600.0):
+        return f"~{math.exp(ln_sec) / 60.0:.1f}m"
+    if ln_sec < math.log(86400.0):
+        return f"~{math.exp(ln_sec) / 3600.0:.1f}h"
+    if ln_sec < math.log(yr_s):
+        return f"~{math.exp(ln_sec) / 86400.0:.1f}d"
+    log10_yr = (ln_sec - math.log(yr_s)) / math.log(10.0)
+    if log10_yr < 3.0:
+        yr = 10.0 ** log10_yr
+        return f"~{yr:.1f} GPU-yr" if yr < 10.0 else f"~{yr:.0f} GPU-yr"
+    exp_i = int(math.floor(log10_yr))
+    mant = 10.0 ** (log10_yr - exp_i)
+    return f"~{mant:.1f}&times;10<sup>{exp_i}</sup> GPU-yr"
+
+
+def _build_rsa2048_extrapolation_card(xover: dict[str, Any]) -> str:
+    """Build honest L_N[1/3] scaling extrapolation from verified GPU solves up to RSA-2048."""
+    gpu_rows = [
+        r for r in xover["solvers"].get("gnfs_kleinjung_14_sq_gpu", [])
+        if int(r["bits"]) >= 256 and float(r.get("solve_rate", 0.0)) > 0.0 and float(r.get("wall_ms", 0.0)) > 0.0
+    ]
+    if len(gpu_rows) < 2:
+        return ""
+
+    def l3(bits: int) -> float:
+        ln_n = float(bits) * math.log(2.0)
+        return (ln_n ** (1.0 / 3.0)) * (math.log(ln_n) ** (2.0 / 3.0))
+
+    xs = [l3(int(r["bits"])) for r in gpu_rows]
+    ys = [math.log(float(r["wall_ms"]) / 1000.0) for r in gpu_rows]
+    mx = sum(xs) / len(xs)
+    my = sum(ys) / len(ys)
+    den = sum((x - mx) ** 2 for x in xs)
+    c_emp = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / max(1e-12, den)
+    a_emp = my - c_emp * mx
+    ss_tot = sum((y - my) ** 2 for y in ys)
+    ss_res = sum((y - (a_emp + c_emp * x)) ** 2 for x, y in zip(xs, ys))
+    r2_emp = 1.0 - (ss_res / ss_tot) if ss_tot > 1e-12 else 1.0
+
+    anchor = gpu_rows[-1]
+    anchor_b = int(anchor["bits"])
+    anchor_l3 = l3(anchor_b)
+    anchor_ln_s = math.log(float(anchor["wall_ms"]) / 1000.0)
+    c_theory = (64.0 / 9.0) ** (1.0 / 3.0)
+
+    targets: list[tuple[int, str, str]] = [
+        (anchor_b, "Verified GPU Frontier", "Solved live (0 ovf); fits 18b FB encoding &amp; 16 GB VRAM"),
+        (416, "Single-GPU Wall", "Exceeds 18b 262,144 FB bucket encoding; ~45-60m / >6 GB host RAM"),
+        (512, "DRAM/VRAM Spill", "~1 GPU-day compute idealized; ~10M+ sparse matrix spills 16 GB VRAM/DRAM"),
+        (768, "Cluster Frontier", "Hundreds of millions of rows; multi-TB distributed linear algebra"),
+        (1024, "Academic Ceiling", "Petabyte-class sparse matrix; ~10<sup>4</sup> GPU-years compute"),
+        (2048, "RSA-2048 Classical Wall", "~2<sup>112</sup> GNFS ops &amp; exabyte-scale linear algebra (infeasible classically)"),
+    ]
+    row_html: list[str] = []
+    for tb, tag, wall_note in targets:
+        dec = len(str((1 << tb) - 1))
+        tl3 = l3(tb)
+        emp_ln_s = a_emp + c_emp * tl3
+        th_ln_s = anchor_ln_s + c_theory * (tl3 - anchor_l3)
+        if tb == anchor_b:
+            emp_cell = f"<strong>{_esc(_fmt_ms(float(anchor['wall_ms'])))}</strong> (actual)"
+            th_cell = f"{_esc(_fmt_ms(float(anchor['wall_ms'])))} (anchor)"
+            style = " style='color:var(--success);font-weight:700'"
+        else:
+            emp_cell = _fmt_extrap_ln_sec(emp_ln_s)
+            th_cell = _fmt_extrap_ln_sec(th_ln_s)
+            style = " style='color:var(--warning)'" if tb == 2048 else ""
+        row_html.append(
+            f"<tr>"
+            f"<td class='mono'{style}><strong>{tb}b</strong> ({dec}d) &middot; {_esc(tag)}</td>"
+            f"<td class='mono'>{tl3:.2f}</td>"
+            f"<td class='mono'>{emp_cell}</td>"
+            f"<td class='mono'>{th_cell}</td>"
+            f"<td>{wall_note}</td>"
+            f"</tr>"
+        )
+
+    min_fit_b = int(gpu_rows[0]["bits"])
+    return (
+        "<div class='card'>\n"
+        f"  <div class='card-title'>Single-RTX-5080 L_N[1/3] Scaling Extrapolation to RSA-2048 ({min_fit_b}b&ndash;{anchor_b}b &rarr; 2048b)</div>\n"
+        f"  <div class='card-sub'>Empirical OLS fit on verified RTX 5080 solves ({min_fit_b}b&ndash;{anchor_b}b): "
+        f"<code>ln(s) = {a_emp:.2f} + {c_emp:.3f}&middot;L[1/3]</code> (R&sup2;={r2_emp:.4f}) vs asymptotic GNFS constant "
+        f"<code>c = (64/9)<sup>1/3</sup> = {c_theory:.3f}</code> anchored at {anchor_b}b.</div>\n"
+        "  <table>\n"
+        "    <thead><tr><th>Modulus &amp; Regime</th><th>L_N[1/3] exp</th><th>Empirical Fit (1x RTX 5080)</th><th>Asymptotic c=1.923 (1x RTX 5080)</th><th>Dominant Hardware / Memory Wall</th></tr></thead>\n"
+        f"    <tbody>{''.join(row_html)}</tbody>\n"
+        "  </table>\n"
+        "</div>\n"
+    )
+
+
 def build_html(data: dict[str, Any]) -> str:
     sqrt_ab = data["sqrt_ablation"]
     poly_ladder = data["poly_ladder"]
@@ -682,6 +777,7 @@ def build_html(data: dict[str, Any]) -> str:
     b4c_ref = ca.get("baseline_4c0abf2_ref") or {}
     b3b_ref = ca.get("baseline_3b72e45_ref") or {}
     babb_ref = ca.get("baseline_abb7bea_ref") or {}
+    b2f85_ref = ca.get("baseline_2f85ca0_ref") or {}
     b39_272 = (b39_ref.get("wall_ms_by_bits") or {}).get("272")
     b2f_272 = (b2f_ref.get("wall_ms_by_bits") or {}).get("272")
     b2f_280 = (b2f_ref.get("wall_ms_by_bits") or {}).get("280")
@@ -693,6 +789,8 @@ def build_html(data: dict[str, Any]) -> str:
     b4c_wall = b4c_ref.get("wall_ms_by_bits") or {}
     b3b_wall = b3b_ref.get("wall_ms_by_bits") or {}
     babb_wall = babb_ref.get("wall_ms_by_bits") or {}
+    b2f85_wall = b2f85_ref.get("wall_ms_by_bits") or {}
+    g_400 = gpu_by_b.get(400)
     sieve_opt_note = ""
     if k_272 and b39_272 and k_272.get("solve_rate", 0.0) > 0.0:
         sp272_39 = float(b39_272) / max(1.0, float(k_272["wall_ms"]))
@@ -742,13 +840,19 @@ def build_html(data: dict[str, Any]) -> str:
             sv368_cmp = f", sieve {_fmt_ms(float(sieve368_b))} &rarr; {_fmt_ms(float(g_368['t_sieve_ms']))}" if sieve368_b else ""
             g_parts.append(f"<strong>368b (111d)</strong> {_fmt_ms(float(g_368['wall_ms']))} ({sp368}{sv368_cmp})")
         if g_384 and g_384.get("solve_rate", 0.0) > 0.0:
+            base384 = b2f85_wall.get("384")
+            cmp384 = f" (vs <code>2f85ca0</code> {_fmt_ms(float(base384))})" if base384 else ""
             g_parts.append(
-                f"<strong>384b (116d)</strong> {_fmt_ms(float(g_384['wall_ms']))} ({int(g_384['n_rels']):,} rels, {g_384['m_act']//1000}k&times;{g_384['n_act']//1000}k mat, deg-{int(g_384.get('poly_degree', 5))})"
+                f"<strong>384b (116d)</strong> {_fmt_ms(float(g_384['wall_ms']))}{cmp384} ({int(g_384['n_rels']):,} rels, {g_384['m_act']//1000}k&times;{g_384['n_act']//1000}k mat)"
+            )
+        if g_400 and g_400.get("solve_rate", 0.0) > 0.0:
+            g_parts.append(
+                f"<strong>400b (121d)</strong> {_fmt_ms(float(g_400['wall_ms']))} ({int(g_400['n_rels']):,} rels, {g_400['m_act']//1000}k&times;{g_400['n_act']//1000}k mat, deg-{int(g_400.get('poly_degree', 5))})"
             )
         detail_g = "; ".join(g_parts) if g_parts else f"{top_gpu['bits']}b in {_fmt_ms(float(top_gpu['wall_ms']))}"
         gpu_opt_note = (
-            f"<li><strong>GNFS v10 RTX 5080 Wide-T1 (<code>sp=16384</code>) + Subwarp Filter + Cliff-Free 384b Calibration:</strong> "
-            f"Expanded GPU Tier-1 sieve split to <code>16384</code> with a <code>p &ge; W</code> fast path, 4-lane subwarp <code>kernel_filter_side0</code> + 32-lane warp <code>kernel_filter_side1</code>, 2-slot pre-queued async pipeline, slope-aware flat <code>LPPeelScratch</code> LP peeling, and <code>1150k/1800k</code> Special-Q cliff-free 384b calibration: {detail_g}.</li>"
+            f"<li><strong>GNFS v11 RTX 5080 Zero-<code>modinv</code> Fast-TD + VRAM-Reclaimed Lanczos + <code>&gt;1.2M</code> Cavallar:</strong> "
+            f"Replaced Tier-1 modular inverses with <code>__uint128_t</code> Barrett lattice-stride updates, capped GPU OMP workers at 8 physical cores to avoid SMT barrier stalls, freed GPU sieve VRAM prior to Block Lanczos, and scaled <code>cap_bkt=8192</code> / <code>48M</code> LPs through 400b: {detail_g}.</li>"
         )
     poly_me_note = ""
     if "kleinjung_15" in top_poly and "murphy_e" in top_poly["kleinjung_14"] and "murphy_e" in top_poly["kleinjung_15"]:
@@ -758,7 +862,7 @@ def build_html(data: dict[str, Any]) -> str:
         l1_top = int(top_poly["kleinjung_14"].get("l1", 1))
         me_cmp = f"leads ({me4 / max(1e-30, me5):.2f}x)" if me4 >= me5 else f"crosses over to deg-5 ({me5 / max(1e-30, me4):.2f}x E)"
         poly_me_note = (
-            f"<li><strong>Bin-smoothed Murphy-&Epsilon; + deeper 368b&ndash;384b Pool A3 &amp; deg-5 rotation (160b&ndash;{top_poly_bits}b):</strong> "
+            f"<li><strong>Bin-smoothed Murphy-&Epsilon; + deeper 368b&ndash;{top_poly_bits}b Pool A3 &amp; deg-5 rotation (160b&ndash;{top_poly_bits}b):</strong> "
             f"Tangent-regularized <code>hypot(V, c_bin&middot;dV/d&theta;)</code> quadrature eliminates root-node spikes, paired with <code>ad_max=2^25</code>, <code>B_DELTA=2M</code>, and deg-5 <code>w&isin;[-32..32]</code> top-5 rotation for &ge;368b. "
             f"At {top_poly_bits}b, non-monic deg-4 (<code>l1={l1_top:,}</code>: {k_top:.1f}b norm, Murphy-&Epsilon; {me4:.2e}) {me_cmp} "
             f"(<code>kleinjung_15</code>: {k5_top:.1f}b norm, Murphy-&Epsilon; {me5:.2e}; <code>kleinjung_auto</code> selects deg-{a_top_deg}).</li>"
@@ -796,11 +900,12 @@ def build_html(data: dict[str, Any]) -> str:
         if (g_352 and sqrt352_b)
         else ""
     )
+    extrap_card = _build_rsa2048_extrapolation_card(xover)
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>GNFS v10: Wide-T1 GPU Sieve, Kronecker Sqrt, Flat LP Peel &amp; {top_gpu_d}-Digit Frontier</title>
+<title>GNFS v11: Zero-Modinv Fast-TD, VRAM-Reclaimed Lanczos &amp; {top_gpu_d}-Digit Frontier</title>
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
@@ -850,7 +955,7 @@ def build_html(data: dict[str, Any]) -> str:
       <div class="kpi-sub">{_esc(_fmt_ms(base_sqrt_ms))} &rarr; {_esc(_fmt_ms(new_sqrt_160_ms))} real dep</div>
     </div>
     <div class="kpi">
-      <div class="kpi-lbl">Peak GNFS v10 Solved</div>
+      <div class="kpi-lbl">Peak GNFS v11 Solved</div>
       <div class="kpi-val" style="color:var(--chart-2)">{_esc(peak_lbl)}</div>
       <div class="kpi-sub">{peak_sub}</div>
     </div>
@@ -867,7 +972,7 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">SIQS Turbo v2 vs GNFS v10 CPU &amp; RTX 5080 Scaling ({min_xb}b&ndash;{max_xb}b)</div>
+    <div class="card-title">SIQS Turbo v2 vs GNFS v11 CPU &amp; RTX 5080 Scaling ({min_xb}b&ndash;{max_xb}b)</div>
     <div class="card-sub">Left: Verified wall-clock times (log10 ms) on identical balanced semiprimes. Right: GNFS CPU &amp; RTX 5080 / SIQS Turbo v2 {(f"runtime ratios below 1.0x parity from {ca['live_crossover_bits']}b onward." if ca.get('live_crossover_bits') is not None else "runtime ratios closing toward parity.")}</div>
     <div class="grid-2">
       <div>{svg_xover}</div>
@@ -876,7 +981,7 @@ def build_html(data: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <div class="card-title">GNFS v10 CPU Stage Breakdown &amp; Parallel Algebraic Square-Root Ablation</div>
+    <div class="card-title">GNFS v11 CPU Stage Breakdown &amp; Parallel Algebraic Square-Root Ablation</div>
     <div class="card-sub">Left: Sieve, Block Lanczos, Rational+Hensel Sqrt, and Setup+Poly time share. Right: Signed binary product tree fix vs buggy 580caf6 leaf-mod and Montgomery ideal-LLL.</div>
     <div class="grid-2">
       <div>{svg_stages}</div>
@@ -904,6 +1009,7 @@ def build_html(data: dict[str, Any]) -> str:
       <li><strong>Empirical crossover achieved:</strong> <code>apex_siqs_turbo</code> ({_esc(siqs_fv)}) vs <code>gnfs_kleinjung_14_sq</code> ({_esc(k14_fv)}); {_esc(cross_lbl)}, L-notation cross ~{(f"{l_cross:.0f}b" if l_cross else "—")} (log-linear &ge;192b ~{(f"{ll_cross:.0f}b" if ll_cross else "—")}).</li>
     </ul>
   </div>
+  {extrap_card}
 </div>
 </body>
 </html>
