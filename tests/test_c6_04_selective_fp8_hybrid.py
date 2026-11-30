@@ -86,8 +86,8 @@ from research.quant_ptq import selective_nvfp4_blackwell as sel  # noqa: E402
 CANONICAL_RESULT = ROOT / "results" / "cycle6_c6_04_selective_fp8_hybrid.json"
 # The canonical result and its producer commit. ``None`` only in the producer commit itself, before the canonical run
 # (the result file does not exist there); the result commit pins both.
-CANONICAL_SHA256 = None
-CANONICAL_PRODUCER = None
+CANONICAL_SHA256 = "681f3fdb9e495247d350f4fb66284f97f3c031a2aa1512ed7614e6b4e27a32e6"
+CANONICAL_PRODUCER = "8dfb27673e07cdec162562794d27a2a474d691ab"
 C6_03_SCHEDULES_SHA256 = "17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216"
 
 
