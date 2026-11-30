@@ -1,0 +1,218 @@
+{
+  "hqc_isd_unbounded_ram": [
+    {
+      "name": "HQC-128",
+      "nist_level": 1,
+      "aes_target_bits": 143,
+      "n": 17669,
+      "w": 66,
+      "prange_no_doom_bits": 156.75,
+      "prange_doom_bits": 146.46,
+      "dumer_doom_bits": 138.16,
+      "dumer_params": {
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 38,
+        "mem_log2": 28.1
+      },
+      "bjmm2_doom_bits": 138.16,
+      "bjmm2_params": {
+        "mode": "dumer_fallback",
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 38,
+        "mem_log2": 28.1
+      },
+      "split_weight_bonus_bits": -0.008,
+      "margin_above_aes_target_bits": -4.84
+    },
+    {
+      "name": "HQC-192",
+      "nist_level": 3,
+      "aes_target_bits": 207,
+      "n": 35851,
+      "w": 100,
+      "prange_no_doom_bits": 226.74,
+      "prange_doom_bits": 215.53,
+      "dumer_doom_bits": 205.9,
+      "dumer_params": {
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 42,
+        "mem_log2": 30.2
+      },
+      "bjmm2_doom_bits": 205.9,
+      "bjmm2_params": {
+        "mode": "dumer_fallback",
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 42,
+        "mem_log2": 30.2
+      },
+      "split_weight_bonus_bits": -0.006,
+      "margin_above_aes_target_bits": -1.1
+    },
+    {
+      "name": "HQC-256",
+      "nist_level": 5,
+      "aes_target_bits": 272,
+      "n": 57637,
+      "w": 131,
+      "prange_no_doom_bits": 290.08,
+      "prange_doom_bits": 278.24,
+      "dumer_doom_bits": 267.66,
+      "dumer_params": {
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 42,
+        "mem_log2": 31.6
+      },
+      "bjmm2_doom_bits": 267.66,
+      "bjmm2_params": {
+        "mode": "dumer_fallback",
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 42,
+        "mem_log2": 31.6
+      },
+      "split_weight_bonus_bits": -0.005,
+      "margin_above_aes_target_bits": -4.34
+    }
+  ],
+  "hqc_isd_ram64": [
+    {
+      "name": "HQC-128",
+      "nist_level": 1,
+      "aes_target_bits": 143,
+      "n": 17669,
+      "w": 66,
+      "prange_no_doom_bits": 156.75,
+      "prange_doom_bits": 146.46,
+      "dumer_doom_bits": 138.16,
+      "dumer_params": {
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 38,
+        "mem_log2": 28.1
+      },
+      "bjmm2_doom_bits": 138.16,
+      "bjmm2_params": {
+        "mode": "dumer_fallback",
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 38,
+        "mem_log2": 28.1
+      },
+      "split_weight_bonus_bits": -0.008,
+      "margin_above_aes_target_bits": -4.84
+    },
+    {
+      "name": "HQC-192",
+      "nist_level": 3,
+      "aes_target_bits": 207,
+      "n": 35851,
+      "w": 100,
+      "prange_no_doom_bits": 226.74,
+      "prange_doom_bits": 215.53,
+      "dumer_doom_bits": 205.9,
+      "dumer_params": {
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 42,
+        "mem_log2": 30.2
+      },
+      "bjmm2_doom_bits": 205.9,
+      "bjmm2_params": {
+        "mode": "dumer_fallback",
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 42,
+        "mem_log2": 30.2
+      },
+      "split_weight_bonus_bits": -0.006,
+      "margin_above_aes_target_bits": -1.1
+    },
+    {
+      "name": "HQC-256",
+      "nist_level": 5,
+      "aes_target_bits": 272,
+      "n": 57637,
+      "w": 131,
+      "prange_no_doom_bits": 290.08,
+      "prange_doom_bits": 278.24,
+      "dumer_doom_bits": 267.66,
+      "dumer_params": {
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 42,
+        "mem_log2": 31.6
+      },
+      "bjmm2_doom_bits": 267.66,
+      "bjmm2_params": {
+        "mode": "dumer_fallback",
+        "p": 4,
+        "p1": 3,
+        "p2": 1,
+        "l": 42,
+        "mem_log2": 31.6
+      },
+      "split_weight_bonus_bits": -0.005,
+      "margin_above_aes_target_bits": -4.34
+    }
+  ],
+  "hqc_dfr_sensitivity": [
+    {
+      "name": "HQC-128",
+      "target_log2_dfr": -143,
+      "nominal": {
+        "p_coord_base": 0.339788,
+        "p_coord_eff": 0.339788,
+        "p_rm_log2": -10.14,
+        "log2_dfr": -122.38
+      },
+      "plus_5pct_p": -70.55,
+      "plus_10pct_p": -27.0,
+      "plus_20pct_p": 0.0,
+      "dfr_bits_lost_per_1pct_error_boost": 9.54
+    },
+    {
+      "name": "HQC-192",
+      "target_log2_dfr": -192,
+      "nominal": {
+        "p_coord_base": 0.361804,
+        "p_coord_eff": 0.361804,
+        "p_rm_log2": -13.67,
+        "log2_dfr": -185.99
+      },
+      "plus_5pct_p": -104.98,
+      "plus_10pct_p": -37.48,
+      "plus_20pct_p": 0.0,
+      "dfr_bits_lost_per_1pct_error_boost": 14.85
+    },
+    {
+      "name": "HQC-256",
+      "target_log2_dfr": -256,
+      "nominal": {
+        "p_coord_base": 0.372489,
+        "p_coord_eff": 0.372489,
+        "p_rm_log2": -10.77,
+        "log2_dfr": -243.98
+      },
+      "plus_5pct_p": -110.79,
+      "plus_10pct_p": -12.51,
+      "plus_20pct_p": 0.0,
+      "dfr_bits_lost_per_1pct_error_boost": 23.15
+    }
+  ]
+}
