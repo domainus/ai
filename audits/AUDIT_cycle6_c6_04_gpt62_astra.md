@@ -1,5 +1,540 @@
 # C6-04 independent RTX 5080 audit
 
+**FAIL — HOLD RETAINED** · 2026-11-30 · GPT-6.2 Astra · bazzite, RTX 5080, sm_120
+
+The canonical result reproduced. Promotion of the reusable FP8 layer still fails the atomic-load gate. A public PyTorch pre-hook that reports an error can leave rejected checkpoint weights live. A failing subclass setter can also leave the destination weight with invalid strides. Both failures occurred on this GPU. The complete 2026-11-29 v1 report follows the v2 re-check.
+
+## Post-Remediation v2 Live RTX 5080 Re-Check
+
+### Findings that retain the hold
+
+1. **HIGH · A rejected checkpoint changes live inference.** A load pre-hook added a diagnostic to PyTorch’s `error_msgs`. The hook neither wrote a tensor nor changed the layer. PyTorch raised the requested exception, but `FP8Linear._load_from_state_dict` had already committed the checkpoint. With `assign=False`, the destination kept its pointer and its previously captured graph changed from **+1 to −1**. With `assign=True`, the layer acquired another pointer and eager inference returned **−1**, while the held graph still returned **+1**. Both strict settings reproduced both outcomes on a static-to-dynamic migration. A diagnostic-only hook on an exact-schema dynamic load also reproduced both assignment failures. At producer lines 685, 726 and 742, the layer calls the hooks, checks only its own computed key lists and proceeds to commit. **Release condition:** respect a rejection newly reported by this layer’s pre-hook before changing its state. Check both assignment settings, old graph replay, eager output and pointers. Keep successful key migrations working.
+2. **MEDIUM · Failed extra-state rollback leaves a live weight transposed.** A subclass setter called `self.weight_bytes.t_()` and raised `ValueError`. Under the default copy load, the original tensor object and pointer survived, but its stride changed from `(64, 1)` to `(1, 64)`. The layer then failed `buffers_valid()`. The assignment control preserved the destination layout. The snapshot at line 780 saves byte spans. The restore at line 817 copies bytes and restores registrations and gradient flags, but does not restore the tensor’s view metadata. **Release condition:** preserve the destination’s shape, strides and storage binding across this failure, or isolate the setter’s changes before it can alter a live tensor. Check the actual layer after the exception.
+
+### Closure against the seven v1 entries
+
+| v1 finding | v2 result on sm_120 |
+|---|---|
+| HIGH · Unaligned GEMM weights | Closed. In all three modes, offset-one weights failed the metadata check before a GEMM. Assignment refused the incoming buffer. A copy load rebuilt aligned storage and restored bit-exact output. |
+| HIGH · Rejected state loads change live weights | **Open for hook rejection and extra-state rollback.** Ordinary strict cross-mode schema mismatches preserved values, pointers and graph replay for both assignment settings. Non-strict loads consumed shared keys and returned the incompatibilities. The two cases above still violate layer-local failure atomicity. |
+| HIGH · Lazy negative views | Closed. Quantizer codes, scales and forward outputs matched materialized negative inputs in all modes. The static quantizer also matched with a logically positive scale backed by a lazy negative view. |
+| HIGH · GPTQ and CUPTI provenance | Closed. Canonical validation rejected a forged seed-2 digest, a deleted profile, a negative raw count and a false kernel kind. All 18 weight digests matched C6-03. |
+| MEDIUM · Norm, calibration and split-read mutations | Closed. The validator rejected a negative relative L2 norm, empty calibration and matching falsified final test-read counts in both ledger copies. |
+| MEDIUM · Assigned layouts, aliased scales and missing buffers | Closed for the reported inputs. Transposed assigned bytes were rejected. Reload separated overlapping writable scales, restored their respective values and kept the surviving CUDA placement when bytes were missing. Dtype and device round trips preserved FP32 scales, byte weights and output. |
+| LOW · Guard order, shadowed scale and empty K | Closed. A damaged layer rejected a noncontiguous 3-D input before a copying reshape. Both dynamic modes rejected and repaired a plain-attribute scale shadow. Empty-K outputs and quantizer scales matched the reference. |
+
+The CUDA checks also passed six subclass rollback cases covering inference buffers, expanded views, assignment and incoming inference parameters’ gradient flags. Four threads on four streams made 64 calls per mode. All **192** matched their reference outputs. Each mode recorded zero host synchronizations and zero device-to-host copies in the profiled forward region. The successful cases and the two failures above use ordinary module entry points.
+
+### Provenance and external evidence
+
+| Item | Measured identity |
+|---|---|
+| Result commit | `1c8ab9a5e37ae3158effb7769e85164ddb332dd5` |
+| Immediate parent and recorded producer | `f36cb609f914939111aaa673a45cc855ec9b71fd` |
+| Producer code SHA-256, rebuilt from 24 Git blobs | `d86c66907b3a82805fbd72a07f4454b4f463a5e74c8ac95438c9feb4dd0ee000` |
+| Canonical JSON, 6,763,265 bytes | `64270f0f7da2cf1484929ecf557869caa8b49d5215127b533e447af7b2565c16` |
+| Pinned C6-03 JSON, one of ten verified inputs | `d40bd8951808d29e7a0f042072e1d04d2b032f5aeac40a324e20fb6264721458` |
+| Access log, 3 lines, 789 bytes, before and after audit | `591b040aecd202b662face6a941419f8af87167f4663a62c421137b9fb3547da` |
+| Access-log prefix, 2 lines, 526 bytes | `aea9b74824d26f08ab274079458561811a0598c4f5ffe05465374abe7a639f66` |
+| Aborted transcript, 1,866 lines, 170,696 bytes | `4f4266a6ee1807096d5d20a4aee4af47c4fe861f267e1ef1d325567d74f478fe` |
+| Canonical transcript, 5,227 lines, 482,332 bytes | `ee491cf28edcde2cb5791cfdd7cf82707abd71042a0b1c526154b6ba106bc332` |
+| Verified external claims SHA-256 | `de7f3298f890fec8d12a83dea210fc38ed2eb71645e6af60cf8344f54cf6828c` |
+
+Commit #2 changed only the result JSON and its focused test. It pinned the producer and result hash. Three calls in the log-prefix test now direct each preset to an explicitly absent temporary checkpoint directory. The prefix, malformed-log, incomplete-evidence and missing-transcript assertions remain in place. A separate release test reads the real log and checkpoints. All ten input digests matched both the working files and their producer Git blobs.
+
+The third receipt matches run `cf9824a7974f9375`, its producer, `fp8_rowwise_dyn`, and schedules SHA-256 `17be51c04acd2c72489d0fee73f097897c316a4b3ec3ab2dacfe81043f6e6216`. The explicit external report verified all six authoritative checkpoints, the test-access log, the superseded result blob and the aborted transcript. `external_evidence_complete` returned true. A forged claims hash and reusing the report after changing the opening timestamp each returned false. A pair of scratch symlink aliases failed the distinct-path check. Hardlink aliases failed the distinct-inode check. Separate in-memory mutations of idle samples, telemetry, part duration and Part C checkpoint seed were rejected.
+
+**Run chronology (MST).** The aborted PID 615596 produced 920 paired profiler start/stop records, from Nov 29 06:38:16 to 08:38:02. Its log has one freeze and no result write. The canonical result started Nov 29 23:32:29, unlocked scoring Nov 30 00:54:29, and ended at 02:04:56 after 9,147.447 s. PID 1323855 produced 2,598 paired profiler records in timestamp order, one launch header, one freeze and one write. Its log includes eight Part A shapes, six val and six test units, and three Part C sessions. The known launches did not overlap. The retained logs cannot exclude a separate unlogged process. All five canonical preflight samples showed 0% utilization and 2,189 MiB. Start, post-B and end telemetry are ordered within the run. The recorded parts total 9,146.545 s.
+
+The scoring ledger reconstructs to 756 validation scores before freeze and 402 subsequent test scores. Logical train/val/test reads were 1/1/0 at freeze and 1/1/1 at completion. The historical driver also verified and mapped shards before scoring. The v1 result and aborted attempt had already exposed test scores for these checkpoints. Removing everything except unit identity, method keys and validation NLLs from the selector input reproduced the selection record. The independent audit replays mapped only train and validation from the real data directory.
+
+### Independent reconstruction and live replays
+
+The calculations below read the raw JSON files without importing the benchmark driver. GPU event means, quartiles, medians, extrema, means and wall-clock summaries matched. The Williams orders were complete and balanced for both position and ordered predecessor.
+
+**Part A.** Eight methods ran in two 8-round squares for each of eight shapes. The reconstructed geometric-mean GPU speedups over BF16 were 1.309591× rowwise dynamic FP8, 1.485918× tensor dynamic and 1.570313× tensor static. The isolated tensor and rowwise GEMMs gave 1.800804× and 1.502551×. The two NVFP4 controls gave 2.056244× and 2.261001×. The BF16 control was 1.000000×. All 24 archived quantizer checks passed. Live quantization on the same eight shapes matched the reference code and scale bits in all 24 cases.
+
+Independent full-name classification found 16 distinct kernel names across 1,280 profiled replays. Raw launches totaled 800 FP8 GEMM, 480 FP8 quantization, 160 FP8 amax, 320 FP4 GEMM, 320 NVFP4 quantization, 160 NVFP4 amax, 160 BF16 GEMM and 80 device-to-device copies. No L2 flush kernel appeared. The producer flushes and synchronizes before opening each replay’s CUPTI session, then compares each fixed graph’s full kernel-name/count map before aggregation. The stored JSON retains the aggregates. Source inspection, the session-boundary tests and the live replay supply the per-session check.
+
+The live 16×4096×4096 spot replay started after five 1% utilization samples at 2,189 MiB with only the desktop baseline on the GPU. It reproduced every kernel name, count and kind for all eight methods, and all 11 bitwise checks passed. Live GPU medians (IQR), in µs, were BF16 **45.97 (0.56)**, rowwise FP8 **34.68 (0.28)**, tensor dynamic **31.64 (0.59)**, tensor static **30.88 (0.48)**, isolated tensor **31.19 (1.04)**, isolated rowwise **34.37 (0.27)**, NVFP4 **26.78 (0.09)** and NVFP4 static global scale **25.92 (0.32)**. These are graph replay latencies for one input shape. Profiling ran separately from timing.
+
+**Part B.** No mode reached the 95% validation retention target on both models. The declared rule selected rowwise dynamic FP8 because it had the highest minimum retention across models. The archived test figures below were recomputed from per-seed rows.
+
+| Model | Ranked validation retention | Ranked test retention | All-selective test retention | Live seed-1 hardware / emulation val NLL |
+|---|---:|---:|---:|---|
+| 50m | 87.7885% | 89.3953% | 88.9844% | 5.3641342846024065 / 5.3641615474925315 |
+| 120m | 88.2856% | 88.4624% | 88.2671% | 4.6248953675370075 / 4.62466786816297 |
+
+All **224** three-seed paired contrasts reproduced, including the three raw differences, mean, sample SD, SE, paired t, two-sided p, 95% CI, all eight sign assignments, and both Holm adjustments within each 28-test family. The primary test families had 1 and 8 Holm-adjusted paired-t results below .05 on 50m and 120m. The minimum exact sign-flip p was .25. All **396/396** C6-03 BF16 and BF16-tier NLLs matched exactly (maximum difference 0.0), as did **18/18** effective-weight digests and **6/6** static global scale ranges. The largest archived hardware/emulation difference was **0.00022749937403787612 nats**. The grid contained 4,824 FP8 GEMMs and 36,768 FP4 GEMMs across its per-row probes. Unintended fallback, emulated-module and other-module counts were all zero.
+
+Each live seed-1 replay scored all **2,001,920 validation tokens** for `had_b16_gptq@top_12_val@fp8_rowwise_dyn` and exactly matched the archived hardware NLL, emulation NLL, all three family weight digests and the complete kernel-count map. Both maps contained 12 FP8 GEMMs and 48 FP4 GEMMs. The 290 launches classified as other are supporting GPU operations in the full forward. The module census separately contained zero other modules.
+
+**Part C.** Each model supplied one balanced 66-method square. All 198 method medians and IQRs matched the raw event means. Zero methods crossed the 0.05 relative-IQR threshold or had five stall rounds. Maximum relative IQR was **0.00953836495828604**. A five-round injected stall with consistently recomputed derived fields produced a visible stall flag, as designed.
+
+| Model | BF16 A / A repeat (ms) | Relative A/A gap | Same-schedule FP8 speedups | Range of median ratios |
+|---|---:|---:|---:|---:|
+| 50m | 14.56830 / 14.56729 | 0.0069% | 28/28 | 1.0046–1.0371× |
+| 120m | 12.79518 / 12.79912 | 0.0308% | 28/28 | 1.0070–1.0619× |
+| w2048_6l | 17.59281 / 17.62412 | 0.1780% | 28/28 | 1.0298–1.2205× |
+
+All 56 trained-model matched comparisons had higher mean test NLL under FP8. Both 13-member strict frontiers matched the archived lists in exact order. Of the old BF16-hybrid frontier points, FP8 hybrids strictly dominated 1/6 on 50m and 5/9 on 120m. Both `fp8_dominates_c6_03_hybrid_frontier` values are false. Eight adjacent frontier pairs on 50m and two on 120m were unresolved by the reported IQR/SE rule. The wide model supplied latency only. These frontiers use seed-1 timing and three-seed mean NLL.
+
+Strict frontier members in order of increasing median latency
+
+| Rank | 50m | 120m |
+|---:|---|---|
+| 1 | `had_b16_gptq_static@uniform` | `had_b16_gptq_static@uniform` |
+| 2 | `had_b16_gptq_static@top_2_val@fp8_rowwise_dyn` | `had_b16_gptq_static@top_2_val@fp8_rowwise_dyn` |
+| 3 | `had_b16_gptq_static@top_2_val` | `had_b16_gptq_static@top_2_val` |
+| 4 | `had_b16_gptq_static@top_4_val@fp8_rowwise_dyn` | `had_b16_gptq_static@top_4_val@fp8_rowwise_dyn` |
+| 5 | `had_b16_gptq_static@top_6_val@fp8_rowwise_dyn` | `had_b16_gptq_static@top_6_val@fp8_rowwise_dyn` |
+| 6 | `had_b16_gptq_static@top_4_val` | `had_b16_gptq_static@first_last_blocks_bf16@fp8_rowwise_dyn` |
+| 7 | `had_b16_gptq_static@first_last_blocks_bf16@fp8_rowwise_dyn` | `had_b16_gptq_static@top_12_val@fp8_rowwise_dyn` |
+| 8 | `had_b16_gptq_static@top_6_val` | `had_b16_gptq@top_12_val@fp8_rowwise_dyn` |
+| 9 | `had_b16_gptq_static@top_12_val@fp8_rowwise_dyn` | `had_b16_gptq_static@top_12_val` |
+| 10 | `had_b16_gptq@top_12_val@fp8_rowwise_dyn` | `all_fp8@fp8_tensor_static` |
+| 11 | `had_b16_gptq_static@top_12_val` | `all_fp8@fp8_tensor_dyn` |
+| 12 | `had_b16_gptq@top_12_val` | `all_fp8@fp8_rowwise_dyn` |
+| 13 | `bf16_compiled` | `bf16_compiled` |
+
+### Test execution and reproduction
+
+The unstaged clone passed 501 tests and skipped the checkout-local external-evidence test. That test uses driver defaults even when the explicit release-test environment variables are set. After staging private copies of the two receipts and six checkpoint files, the full suite returned **502 passed, 0 failed, 0 skipped** in 242.35 s, with two PyTorch warnings. Canonical CLI validation passed. An independent CLI synthetic shakedown ran against generated shards under private scratch and passed CLI validation (run `fb4ac9367c88a283`, 30 module probes, no failures). All GPU work ran serially on driver 615.78.08. Five final samples showed 0% utilization and 2,189 MiB with no audit process on the GPU.
+
+These commands reproduce the checks in a fresh checkout on bazzite. The only copy of the two retained receipts needed by default-path tests is inside the disposable clone. The release test and explicit verifier still use the authoritative paths. The hook script prints the observed post-exception state so the same command can check the fix.
+
+```bash
+set -eu
+umask 077
+task_tmp=$(mktemp -d "$HOME/tmp/pi-c604-audit.XXXXXX")
+trap 'cd "$HOME"; test ! -d "$task_tmp" || rm -r -- "$task_tmp"' EXIT
+export TMPDIR="$task_tmp" TMP="$task_tmp" TEMP="$task_tmp"
+export PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1
+export TORCHINDUCTOR_CACHE_DIR="$task_tmp/inductor" TRITON_CACHE_DIR="$task_tmp/triton"
+export XDG_CACHE_HOME="$task_tmp/cache" CUDA_CACHE_PATH="$task_tmp/cuda" TORCH_EXTENSIONS_DIR="$task_tmp/extensions"
+export C6_04_RETAINED_ARTIFACTS=/var/home/ryan/.t3/worktrees/ai/t3-4e36c92c-d4727c495bad7fad/artifacts
+export C6_04_CHECKPOINT_ROOT=/home/ryan/Documents/projects/ai/artifacts
+P=/home/ryan/Documents/projects/ai/.venv/bin/python
+driver=research/quant_ptq/bench_c6_04_selective_fp8_hybrid.py
+result=results/cycle6_c6_04_selective_fp8_hybrid.json
+audit=audits/AUDIT_cycle6_c6_04_gpt62_astra.md
+git -c http.userAgent='OpenAI File Downloader, XaiImageApiFetch/1.0' clone --no-checkout https://github.com/domainus/ai.git "$task_tmp/repo"
+cd "$task_tmp/repo"
+git switch --detach 1c8ab9a5e37ae3158effb7769e85164ddb332dd5
+test "$(git rev-parse HEAD~1)" = f36cb609f914939111aaa673a45cc855ec9b71fd
+git diff --name-only HEAD~1 HEAD
+git show "origin/exp/c6-04-audit-v2-astra:$audit" >"$task_tmp/audit.md"
+sha256sum "$result" "$C6_04_RETAINED_ARTIFACTS"/c6_04_{canonical_55b784a.log,canonical_v2_run.log,test_access_log.jsonl}
+
+"$P" - "$task_tmp" "$result" <<'PY'
+import json, os, re, subprocess, sys
+from pathlib import Path
+tmp = Path(sys.argv[1])
+j = json.loads(Path(sys.argv[2]).read_bytes())
+for u in j["units"]:
+    d = Path(j["protocol"]["presets"][u["preset"]]["checkpoint_dir"])
+    d.mkdir(parents=True, exist_ok=True)
+    f = u["training"]["checkpoint_file"]
+    subprocess.run(["cp", "--reflink=auto", "--", Path(os.environ["C6_04_CHECKPOINT_ROOT"]) / d.name / f, d / f], check=True)
+for f in ("c6_04_canonical_55b784a.log", "c6_04_test_access_log.jsonl"):
+    subprocess.run(["cp", "--reflink=auto", "--", Path(os.environ["C6_04_RETAINED_ARTIFACTS"]) / f, Path("artifacts") / f], check=True)
+for name, code in re.findall(r'<summary>(\w+\.py)</summary>\n\n```python\n(.*?)\n```', (tmp / "audit.md").read_text(), re.S):
+    if name == "reconstruct.py":
+        code = code.replace("ded3730:", j["meta"]["git_sha"] + ":")
+    (tmp / name).write_text(code + "\n")
+PY
+
+/home/ryan/Documents/projects/ai/.venv/bin/pytest -q -p no:cacheprovider tests/test_c6_04_selective_fp8_hybrid.py
+"$P" "$driver" --validate "$result"
+"$P" "$task_tmp/reconstruct.py"
+"$P" "$task_tmp/crosscheck_v2.py" "$C6_04_RETAINED_ARTIFACTS"
+for probe in external_v2 negatives_v2 claims shapes guards_v2 lifecycle_v2 hooks_v2 replay_v2; do
+    "$P" "$task_tmp/$probe.py"
+done
+"$P" "$driver" --synthetic-shakedown --output "$task_tmp/independent.json"
+"$P" "$driver" --validate "$task_tmp/independent.json"
+wc -lc "$C6_04_RETAINED_ARTIFACTS/c6_04_test_access_log.jsonl"
+sha256sum "$C6_04_RETAINED_ARTIFACTS/c6_04_test_access_log.jsonl"
+```
+
+<details>
+<summary>hooks_v2.py</summary>
+
+```python
+import itertools
+import torch
+from research.quant_ptq import fp8_blackwell as f
+from research.quant_ptq import bench_c6_04_selective_fp8_hybrid as b
+
+def veto(module, state, prefix, meta, strict, missing, unexpected, errors):
+    errors.append("checkpoint version rejected")
+    # Migrate the old static checkpoint's shared weights into the dynamic schema.
+    state.pop(prefix + "input_scale", None)
+
+w = torch.eye(64, device="cuda")
+x = torch.ones(17, 64, device="cuda")
+for strict, assign in itertools.product([True, False], repeat=2):
+    dst = f.FP8Linear.from_weight(w, f.TENSOR_DYN)
+    src = f.FP8Linear.from_weight(-w, f.TENSOR_STATIC, torch.tensor(0.1, device="cuda"))
+    dst(x)
+    out = {}
+    replay = b.e2e.capture(lambda: out.update(y=dst(x)))
+    replay()
+    before = out["y"][0,0].item()
+    held = dst.weight_bytes  # retain the old allocation through graph replay
+    dst.register_load_state_dict_pre_hook(veto)
+    try:
+        dst.load_state_dict(src.state_dict(), strict=strict, assign=assign)
+    except RuntimeError as error:
+        assert "checkpoint version rejected" in str(error)
+    else:
+        raise AssertionError("pre-hook veto was ignored")
+    replay()
+    print("veto", strict, assign, "sameptr", held.data_ptr()==dst.weight_bytes.data_ptr(),
+          "before", before, "graph", out["y"][0,0].item(), "eager", dst(x)[0,0].item())
+
+# A diagnostic-only hook on an exact-schema load.
+for assign in (False, True):
+    dst=f.FP8Linear.from_weight(w, f.TENSOR_DYN)
+    src=f.FP8Linear.from_weight(-w,f.TENSOR_DYN)
+    held=dst.weight_bytes
+    dst.register_load_state_dict_pre_hook(lambda *args: args[-1].append("calibration version mismatch"))
+    try: dst.load_state_dict(src.state_dict(), assign=assign)
+    except RuntimeError as e: assert "calibration version mismatch" in str(e)
+    else: raise AssertionError("missing veto")
+    print('plain veto',assign,'sameptr',held.data_ptr()==dst.weight_bytes.data_ptr(),'eager',dst(x)[0,0].item())
+
+class Extra(f.FP8Linear):
+    def get_extra_state(self):
+        return "format A"
+    def set_extra_state(self, state):
+        self.weight_bytes.t_()
+        raise ValueError("unknown orientation")
+
+for assign in (False,True):
+    dst=Extra.from_weight(w, f.TENSOR_DYN)
+    src=Extra.from_weight(-w,f.TENSOR_DYN)
+    before=dst.weight_bytes.stride()
+    pointer=dst.weight_bytes.data_ptr()
+    try: dst.load_state_dict(src.state_dict(), assign=assign)
+    except ValueError as e: assert "unknown orientation" in str(e)
+    else: raise AssertionError("missing orientation error")
+    print('extra transpose',assign,before,dst.weight_bytes.stride(),'sameptr',dst.weight_bytes.data_ptr()==pointer,
+          'valid',dst.buffers_valid(), 'source_valid',src.buffers_valid())
+```
+
+</details>
+
+<details>
+<summary>guards_v2.py</summary>
+
+```python
+import torch
+from research.quant_ptq import fp8_blackwell as f
+from research.quant_ptq import bench_c6_04_selective_fp8_hybrid as b
+
+def refused(fn, error):
+    try: fn()
+    except error: return
+    raise AssertionError('expected rejection')
+
+def eq(a,b):
+    return torch.equal(a.view(torch.uint8).reshape(-1),b.view(torch.uint8).reshape(-1)) if a.ndim and b.ndim else torch.equal(a,b)
+
+x=torch.randn(17,64,device='cuda'); w=torch.eye(64,device='cuda')
+for mode in f.MODES:
+    scale=torch.tensor(.125,device='cuda') if mode==f.TENSOR_STATIC else None
+    layer=f.FP8Linear.from_weight(w,mode,scale)
+    want=layer(x)
+    good={k:v.clone() for k,v in layer.state_dict().items()}
+    raw=torch.empty(w.numel()+1,dtype=torch.uint8,device='cuda')
+    offset=raw[1:].view(64,64).copy_(good['weight_bytes'])
+    assert offset.data_ptr()%16==1 and offset.storage_offset()==1
+    for bad in (offset,good['weight_bytes'].t()):
+        ptr=layer.weight_bytes.data_ptr()
+        refused(lambda:layer.load_state_dict({**good,'weight_bytes':bad},assign=True),ValueError)
+        assert layer.weight_bytes.data_ptr()==ptr and eq(layer(x),want)
+    layer._buffers['weight_bytes']=offset
+    assert not layer.buffers_valid()
+    refused(lambda:layer(x),RuntimeError)
+    layer.load_state_dict(good)
+    assert layer.weight_bytes.data_ptr()%16==0 and eq(want,layer(x))
+    codes,scales=f.quantize_activation(torch._neg_view(x),mode,torch._neg_view(-scale) if scale is not None else None)
+    ref,refsc=f.quantize_activation_ref(-x,mode,scale)
+    assert eq(codes,ref) and eq(scales,refsc) and eq(layer(torch._neg_view(x)),layer(-x))
+    layer._buffers['weight_bytes']=None
+    layer.load_state_dict({k:v.cpu() for k,v in good.items()})
+    assert layer.weight_bytes.is_cuda and eq(layer(x),want)
+    if scale is not None:
+        layer._buffers['input_scale']=layer.weight_scale
+        assert not layer.buffers_valid()
+        layer.load_state_dict(good)
+        assert layer.buffers_valid() and eq(layer.input_scale,good['input_scale']) and eq(layer.weight_scale,good['weight_scale'])
+    else:
+        layer.__dict__['input_scale']=.1
+        assert not layer.buffers_valid()
+        layer.load_state_dict(good)
+        assert 'input_scale' not in layer.__dict__
+    layer.cpu().half().cuda().bfloat16()
+    assert layer.weight_bytes.dtype==torch.uint8 and layer.weight_scale.dtype==torch.float32 and eq(want,layer(x))
+    z=x[:,:0].contiguous()
+    a,s=f.quantize_activation(z,mode,scale); ar,sr=f.quantize_activation_ref(z,mode,scale)
+    assert eq(a,ar) and eq(s,sr)
+    empty=f.FP8Linear(torch.empty(64,0,device='cuda',dtype=torch.uint8),good['weight_scale'],mode=mode,input_scale=scale)
+    assert eq(empty(z),torch.zeros(17,64,device='cuda',dtype=torch.bfloat16))
+    print(mode,'offset, assignment, repair, negative views, missing bytes, scale registration, conversion, empty-K passed')
+```
+
+</details>
+
+<details>
+<summary>lifecycle_v2.py</summary>
+
+```python
+import itertools, runpy, threading
+from concurrent.futures import ThreadPoolExecutor
+import torch
+from research.quant_ptq import fp8_blackwell as f
+from research.quant_ptq import bench_c6_04_selective_fp8_hybrid as b
+
+t=runpy.run_path('tests/test_c6_04_selective_fp8_hybrid.py')
+with torch.device('cuda'):
+    for assign, inside in itertools.product((False,True),repeat=2):
+        t['test_cpu_failed_set_extra_state_rolls_back_expand_and_inference_buffers'](assign,inside)
+    for inside in (False,True):
+        t['test_cpu_failed_set_extra_state_rolls_back_incoming_inference_parameter'](inside)
+print('extra_state CUDA 6/6 passed',flush=True)
+for mode in f.MODES:
+    w=torch.eye(64,device='cuda')
+    x=torch.randn(17,64,device='cuda')
+    m=f.FP8Linear.from_weight(w,mode,torch.tensor(.1,device='cuda') if mode==f.TENSOR_STATIC else None)
+    xx=[x,x*.7,x*1.3,-x]; want=[m(z) for z in xx]; torch.cuda.synchronize()
+    streams=[torch.cuda.Stream() for _ in xx]; barrier=threading.Barrier(4)
+    def worker(i):
+        with torch.cuda.stream(streams[i]):
+            barrier.wait()
+            ys=[m(xx[i]) for _ in range(16)]
+            streams[i].synchronize()
+            return all(torch.equal(y,want[i]) for y in ys)
+    with ThreadPoolExecutor(4) as pool: assert all(pool.map(worker,range(4)))
+    print(mode,'64 threaded calls',b._sync_free(lambda:m(x)),flush=True)
+```
+
+</details>
+
+<details>
+<summary>negatives_v2.py</summary>
+
+```python
+import copy,json
+from research.quant_ptq import bench_c6_04_selective_fp8_hybrid as b
+j=json.loads(b.CANONICAL_OUTPUT.read_bytes()); b.validate_results(j,canonical=True)
+def changes(p):
+    u=p['units'][1]; a=p['part_a']['shapes'][0]; mode='fp8_rowwise_dyn'
+    profile=a['kernel_profile'][mode]
+    gemm=next(v for v in profile.values() if v['kind']=='fp8_gemm')
+    yield 'forged GPTQ',next(iter(u['candidates'].values())),'effective_weights_sha256','0'*64
+    yield 'profile erased',a,'kernel_profile',{}
+    yield 'negative raw count',gemm,'count',-50000
+    yield 'wrong kernel role',gemm,'kind','gemm'
+    yield 'negative L2',a['errors'][mode],'rel_l2_vs_fp32_emulation',-1.
+    yield 'empty calibration',p,'calibration',{}
+    yield 'idle',p['meta']['idle_gpu_check']['samples'][2],'utilization_pct',99.
+    yield 'telemetry out of range',p['meta']['gpu_telemetry']['end'],'utilization.gpu',110.
+    yield 'duration exceeds total',p['meta']['part_seconds'],'part_b_val',p['meta']['total_seconds']+1
+    yield 'timed weights wrong seed',p['part_c']['models']['50m']['weights'],'seed',2
+p=copy.deepcopy(j)
+for label,obj,key,new in changes(p):
+    old=obj[key];obj[key]=new
+    try:b.validate_results(p,canonical=True)
+    except ValueError as e: print(label,'REJECT',str(e)[:150])
+    else:raise AssertionError(label)
+    finally:obj[key]=old
+for l in (p['summary']['scoring_ledger'],p['scoring_ledger']): l['split_reads_end']['test']=-111
+try:b.validate_results(p,canonical=True)
+except ValueError as e: print('forged matching ledger copies REJECT',e)
+else: raise AssertionError('split ledger')
+```
+
+</details>
+
+<details>
+<summary>external_v2.py</summary>
+
+```python
+from pathlib import Path
+import copy, hashlib, json, os
+from research.quant_ptq import bench_c6_04_selective_fp8_hybrid as b
+j=json.loads(b.CANONICAL_OUTPUT.read_bytes())
+r=Path(os.environ['C6_04_RETAINED_ARTIFACTS']); c=Path(os.environ['C6_04_CHECKPOINT_ROOT'])
+dirs={k:c/Path(v['checkpoint_dir']).name for k,v in j['protocol']['presets'].items()}
+kwargs=dict(log_path=r/'c6_04_test_access_log.jsonl',checkpoint_dirs=dirs,transcript_path=r/'c6_04_canonical_55b784a.log')
+report=b.verify_external_evidence(j,**kwargs)
+assert b.external_evidence_complete(report,j)
+print('external',report,flush=True)
+assert not b.external_evidence_complete({**report,'claims_sha256':'f'*64},j)
+alt=copy.deepcopy(j); alt['data']['test_access']['this_opening']['timestamp']=j['meta']['timestamp_start']
+assert not b.external_evidence_complete(report,alt)
+print('altered claim and stale report refused')
+for kind in ('symlink','hardlink'):
+    p=Path(os.environ['TMPDIR'])/kind; p.mkdir()
+    names=[p/u['training']['checkpoint_file'] for u in j['units'] if u['preset']=='50m']
+    names[0].touch()
+    if kind=='symlink': names[1].symlink_to(names[0])
+    else: names[1].hardlink_to(names[0])
+    try: b.verify_external_evidence(j,**{**kwargs,'checkpoint_dirs':{**dirs,'50m':p}})
+    except ValueError as e: print(kind,str(e));assert 'distinct' in str(e)
+    else: raise AssertionError(kind)
+for u in j['units']:
+    p=dirs[u['preset']]/u['training']['checkpoint_file']
+    with p.open('rb') as f: d=hashlib.file_digest(f,'sha256').hexdigest()
+    assert d==u['training']['checkpoint_file_sha256']
+    print(u['preset'],u['seed'],d)
+```
+
+</details>
+
+<details>
+<summary>crosscheck_v2.py</summary>
+
+```python
+from collections import Counter
+from pathlib import Path
+import hashlib,json,statistics as st,subprocess,sys,re
+j,old=[json.loads(next(Path('results').glob('*c6_'+k+'*.json')).read_bytes()) for k in ('04','03')]
+def digest(data): return hashlib.sha256(data).hexdigest()
+h=hashlib.sha256()
+for m in j['meta']['code_modules']:
+    path=m.replace('.','/')+'.py'
+    blob=subprocess.check_output(['git','show',j['meta']['git_sha']+':'+path])
+    assert blob==Path(path).read_bytes()
+    h.update(m.encode()+b'\0'+blob)
+assert h.hexdigest()==j['meta']['code_sha256']=='d86c66907b3a82805fbd72a07f4454b4f463a5e74c8ac95438c9feb4dd0ee000'
+print('code modules',len(j['meta']['code_modules']),h.hexdigest())
+kinds={'_fp8_amax_kernel':'fp8_amax','_fp8_row_kernel':'fp8_quant','_fp8_tensor_kernel':'fp8_quant',
+       '_quant_kernel':'quant','_amax_kernel':'amax','Memcpy DtoD (Device -> Device)':'memcpy'}
+profiles=Counter(); names=set()
+for a in j['part_a']['shapes']:
+    assert len(a['williams_orders'])==16 and all(a['checks'].values())
+    for method,entries in a['kernel_profile'].items():
+        per=Counter()
+        for n,v in entries.items():
+            if n in kinds: k=kinds[n]
+            elif 'block_scaled' in n and 'e2m1' in n: k='fp4_gemm'
+            elif n.startswith('nvjet_sm120_qq') or ('cutlass' in n and 'e4m3' in n): k='fp8_gemm'
+            else: assert 'gemm' in n and 'bf16' in n;k='gemm'
+            assert k==v['kind'] and type(v['count']) is int and v['count']>0 and v['count']%20==0 and v['us']>0
+            per[k]+=v['count']//20;profiles[k]+=v['count'];names.add(n)
+        assert dict(per)==a['kernel_kinds'][method]
+print('Part A full-name classes',len(names),profiles)
+for u in j['units']:
+    v=next(v for v in old['units'] if (v['preset'],v['seed'])==(u['preset'],u['seed']))
+    assert u['static_global_scale_range']==v['static_global_scale_range']
+for split in ('val','test'):
+    total=sum(sum(row.get(split+'_nll') is not None for row in u['grid'])+len(u['emulation'][split])+
+              sum(split in u[k] for k in ('bf16','bf16_compiled')) for u in j['units'])
+    assert total==j['scoring_ledger'][split+'_scorings'];print(split,total)
+l=j['scoring_ledger'];assert l['split_reads_at_freeze']=={'train':1,'val':1,'test':0} and l['split_reads_end']=={'train':1,'val':1,'test':1}
+assert l['test_scored_only_after_freeze'] and l['val_scorings']==l['frozen_after_val_scorings']
+for m,c in j['part_c']['models'].items():
+    assert len(c['williams_orders'])==len(c['timing'])==66
+    ms={k:st.median(st.mean(r) for r in v['gpu']['event_samples_ms']) for k,v in c['timing'].items()}
+    mode='@fp8_rowwise_dyn'
+    hybrids={k:k[:-len(mode)] for k in ms if k.endswith(mode) and '@' in k[:-len(mode)]}
+    gains=[ms[v]/ms[k] for k,v in hybrids.items()]
+    print('matched latency',m,len(gains),sum(v>1 for v in gains),min(gains),max(gains))
+    if m not in j['pareto']: continue
+    us=[u for u in j['units'] if u['preset']==m]
+    nll={k:st.mean(next(r['test_nll'] for r in u['grid'] if r['key']==k) for u in us) for k in ms if k not in ('bf16_compiled','bf16_graph','bf16_graph_repeat')}
+    for k,field in [('bf16_compiled','bf16_compiled'),('bf16_graph','bf16')]: nll[k]=st.mean(u[field]['test']['nll'] for u in us)
+    def dominates(a,b): return ms[a]<=ms[b] and nll[a]<=nll[b] and (ms[a]<ms[b] or nll[a]<nll[b])
+    oldkeys=[k for k in nll if 'fp8' not in k]
+    oldfront=[k for k in sorted(oldkeys,key=ms.get) if not any(dominates(kk,k) for kk in oldkeys)]
+    assert oldfront==j['pareto'][m]['frontier_c6_03_set']
+    dominated={k:[f for f in sorted(hybrids,key=ms.get) if dominates(f,k)] for k in oldfront if '@' in k and not k.endswith('@uniform')}
+    assert dominated==j['pareto'][m]['c6_03_hybrid_frontier_points_dominated_by_fp8']
+    assert all(dominated.values())==j['pareto'][m]['fp8_dominates_c6_03_hybrid_frontier']==False
+    print('FP8 dominates old hybrid frontier points',m,sum(bool(v) for v in dominated.values()),len(dominated))
+root=Path(sys.argv[1]);times=[]
+for fn in ('c6_04_canonical_55b784a.log','c6_04_canonical_v2_run.log'):
+    log=(root/fn).read_text(); ev=re.findall(r'^USDT:([\d-]+ [\d:]+) (\d+):(\d+) .*profiler_(start|stop)$',log,re.M)
+    assert ev and len({e[1] for e in ev})==1 and [e[0] for e in ev]==sorted(e[0] for e in ev)
+    assert [e[3] for e in ev]==['start','stop']*(len(ev)//2)
+    assert log.count('[c6-04] git ')==1
+    print(fn,len(ev)//2,'paired sessions',ev[0],ev[-1], 'freezes',log.count('primary FP8 mode frozen'), 'writes',log.count('\nwrote '))
+    times.append((ev[0][0],ev[-1][0]))
+assert times[0][1]<times[1][0]
+```
+
+</details>
+
+<details>
+<summary>replay_v2.py</summary>
+
+```python
+import json
+from pathlib import Path
+import torch
+from research.quant_ptq import bench_c6_04_selective_fp8_hybrid as b
+
+root = Path('/home/ryan/Documents/projects/ai')
+j = json.loads(b.CANONICAL_OUTPUT.read_text())
+p = j['protocol']
+device = torch.device('cuda')
+b.c503.set_numerics()
+idle = b.c603.idle_gpu_check(device,p['idle_gpu'])
+print('idle',idle,flush=True)
+assert idle['idle'] and max(v['utilization_pct'] for v in idle['samples']) < 10
+b.rq.prime_cupti(device)
+flush = torch.empty(4 * torch.cuda.get_device_properties(0).L2_cache_size, device=device, dtype=torch.uint8)
+a = b.part_a_shape(device, 16, 4096, 4096, p['timing'], 2, flush, 1, print)
+print("A", a['kernel_kinds'], "checks", all(a['checks'].values()), flush=True)
+arch=j['part_a']['shapes'][0]
+assert a['checks']==arch['checks'] and a['kernel_kinds']==arch['kernel_kinds']
+names=lambda a: {k:{n:(v['count'],v['kind']) for n,v in d.items()} for k,d in a['kernel_profile'].items()}
+assert names(a)==names(arch)
+print('live gpu median/iqr us', {k:[v['gpu'][f]*1000 for f in ('median_ms','iqr_ms')] for k,v in a['cuda_graph'].items()},flush=True)
+del flush
+shards = b.c603.c502.Shards(root / b.DATA_REPO_PATH, verify=False, expected=b.q.EXPECTED_SHA256)
+splits = b.c4.SplitLedger(shards.open('train', 'val'))
+study = b.Study(p, splits, device, print, j['schedules'])
+cell = ('had_b16_gptq','top_12_val','fp8_rowwise_dyn')
+key = b.cell_key(*cell)
+for u in j['units']:
+    if u['seed'] != 1:
+        continue
+    name = u['preset']
+    training = u['training']
+    path = root / p['presets'][name]['checkpoint_dir'] / training['checkpoint_file']
+    unit = b.Unit(name, 1, b.PRESETS[name], training, path, b.c6_03_unit(name, 1))
+    probe = study.probe(unit.config)
+    hyb = study._start(unit, 'val')
+    study._score(unit, hyb, cell, 'val', probe)
+    study._emulate(unit, hyb, cell, 'val')
+    row = unit.rows[key]
+    old = next(r for r in u['grid'] if r['key'] == key)
+    e = unit.rec['emulation']['val'][0]
+    other = next(r for r in u['emulation']['val'] if r['key'] == key)
+    print(name, 'tokens',row['val_tokens'],'bf16',unit.rec['bf16']['val']['nll'],'hw',row['val_nll'],
+          'emu',e['emulated_nll'],'diff',e['abs_diff'],'kernels',row['kernels'],'matches',
+          row['val_nll'] == old['val_nll'], e['emulated_nll'] == other['emulated_nll'],
+          row['kernels'] == old['kernels'], 'weights', [c['matches_c6_03'] for c in unit.rec['candidates'].values()], flush=True)
+    assert row['val_tokens']==2001920 and row['val_nll']==old['val_nll'] and e['emulated_nll']==other['emulated_nll'] and row['kernels']==old['kernels']
+    assert all(v['effective_weights_sha256']==u['candidates'][k]['effective_weights_sha256'] for k,v in unit.rec['candidates'].items())
+    print('digests',name,{k:v['effective_weights_sha256'] for k,v in unit.rec['candidates'].items()},flush=True)
+    assert shards.opened==['train','val']
+    del hyb, unit
+    torch.cuda.empty_cache()
+```
+
+</details>
+
+---
+
+## Historical v1 audit, reproduced verbatim
+
+# C6-04 independent RTX 5080 audit
+
 **FAIL — Hold Promotion** · 2026-11-29 · GPT-6.2 Astra · bazzite, RTX 5080, sm_120
 
 The pinned experiment supports its scientific conclusion. Selective rowwise FP8 kept **89.40%** of the ranked BF16 gain on 50m and **88.46%** on 120m. All 28 same-schedule FP8 hybrids per trained model ran faster and had higher mean test NLL. Both tiers still contribute points to the frontier. Two live checkpoint replays matched the stored NLLs and kernel counts exactly.
