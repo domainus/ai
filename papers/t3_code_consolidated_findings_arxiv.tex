@@ -12,7 +12,11 @@
 \usepackage{multirow}
 \usepackage{enumitem}
 \usepackage{xcolor}
+\usepackage{xurl}
 \usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\emergencystretch=2em
+\renewcommand{\_}{\textunderscore\allowbreak}
 
 \newtheorem{theorem}{Theorem}
 \newtheorem{proposition}{Proposition}
@@ -29,7 +33,7 @@
 \newcommand{\fnorm}[1]{\norm{#1}_{\mathrm{F}}}
 \newcommand{\opnorm}[1]{\norm{#1}_{2}}
 \newcommand{\fl}{\mathrm{fl}}
-\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\code}[1]{{\small\texttt{#1}}}
 \newcommand{\CBD}{\mathrm{CBD}}
 \newcommand{\FP}{\mathrm{FP}}
 \newcommand{\TP}{\mathrm{TP}}
@@ -148,13 +152,16 @@ $4096\times 1024$ (10 blk, tall) & FP16 / BF16 & --- & 1.140$\times$ / 1.167$\ti
 
 \subsection{Exact \code{sm\_120} Tensor-Core MMA Arithmetic and Native Chunked SYRK (\code{C5-01})}
 
-Investigating a $15.6\%$ downward Gram-diagonal deficit at $K = 2^{25}$ (\code{C4-03} Part~C, causing $52/654$ spectral ceiling violations), we reverse-engineered and bit-exact verified the RTX~5080 (\code{sm\_120}) MMA instruction \code{mma.sync.aligned.m16n8k16.row.col.f32.\{f16,bf16\}.\{f16,bf16\}.f32}:
+Investigating a $15.6\%$ downward Gram-diagonal deficit at $K = 2^{25}$ (\code{C4-03} Part~C, causing $52/654$ spectral ceiling violations), we reverse-engineered and bit-exact verified the RTX~5080 (\code{sm\_120}) MMA instruction \code{mma.sync.\allowbreak aligned.\allowbreak m16n8k16.\allowbreak row.col.\allowbreak f32.\{f16,bf16\}.\{f16,bf16\}.f32}:
 
 \begin{proposition}[Exact RTX~5080 \code{sm\_120} \code{m16n8k16} FP32-Accumulating MMA Rule]
 \label{prop:sm120}
 Let $e(x) = \max(\lfloor \log_2 |x|\rfloor, e_{\min})$ be the unnormalized field exponent ($e_{\min} = -14$ for FP16, $-126$ for BF16/FP32). For finite operands of $D = C + \sum_{k=0}^{15} a_k b_k$:
 \begin{enumerate}[leftmargin=1.4em,itemsep=1pt]
-  \item Every product $p_k = a_k b_k$ is computed exactly; the alignment exponent over nonzero terms uses unnormalized field exponents with a hardware floor of $-133$: $E = \max\!\bigl(-133, e(C), \max_{a_k b_k \neq 0}(e(a_k) + e(b_k))\bigr)$.
+  \item Every product $p_k = a_k b_k$ is computed exactly; the alignment exponent over nonzero terms uses unnormalized field exponents with a hardware floor of $-133$:
+  \[
+    E = \max\!\bigl(-133,\, e(C),\, \max_{a_k b_k \neq 0}(e(a_k) + e(b_k))\bigr).
+  \]
   \item All $17$ addends ($C, p_0, \dots, p_{15}$) are truncated toward zero (RTZ) to multiples of $2^{E-25}$ (24 significand + 2 guard bits, no sticky bit) and summed exactly in a single wide adder (permutation-invariant).
   \item The exact sum is truncated toward zero to FP32 (exact zero encodes as $+0$, including negative underflow); NaN, $\infty\cdot 0$, or $\infty - \infty$ produces canonical \code{0x7fffffff}.
 \end{enumerate}
@@ -246,7 +253,7 @@ Model & Method / Schedule & BF16 Layers & Test NLL & Test $\Delta\mathrm{NLL}$ &
 \label{sec:factoring}
 % ==============================================================================
 
-\noindent\textit{Source threads: \code{Polynomial-Time Integer Factorization} (branch \code{research/polynomial-prime-factoring}, 14 commits through \code{81b4e094}, $168/168$ factoring tests passing; turn~67 running) and \code{RSA-2048 Factoring Feasibility} (\code{reports/rsa-2048-factoring-feasibility.md}).}
+\noindent\textit{Source threads: \code{Polynomial-Time Integer Factorization} (branch \code{research/\allowbreak polynomial-\allowbreak prime-\allowbreak factoring}, 14 commits through \code{81b4e094}, $168/168$ factoring tests passing; turn~67 running) and \code{RSA-2048 Factoring Feasibility} (\code{reports/\allowbreak rsa-2048-\allowbreak factoring-\allowbreak feasibility.md}).}
 
 \subsection{GNFS v12 Engine Architecture and 160b--416b Empirical Crossover}
 
@@ -284,7 +291,7 @@ As documented in Table~\ref{tab:gnfs_crossover}, GNFS v12 improved 384-bit wall 
 
 \subsection{Primary-Source RSA-2048 Audit and Cat-Qubit Exponential-Cliff Sensitivity}
 
-Our companion literature and resource-accounting audit (\code{reports/rsa-2048-factoring-feasibility.md}, literature cutoff Nov 2026) confirms that \textbf{no public result demonstrates general-purpose factoring of a properly generated RSA-2048 modulus}: classical public records reached RSA-260 (862b, Sep~3, 2026) and RSA-896 (896b, Sep~19, 2026) via GPU-ported CADO-NFS~\cite{boudot2020rsa250}, leaving a 1,152-bit ($>10^{10}\times$) classical gap. On the quantum side, fault-tolerant RSA-2048 estimates fell from $20\text{M}$ physical qubits (Gidney--Eker{\aa} 2021~\cite{gidney2021rsa2048}) to $897{,}864$ planar surface-code qubits (Gidney 2025~\cite{gidney2025million}), $94{,}000$--$102{,}000$ qLDPC/neutral-atom qubits (2026), and $22{,}593$ biased-noise cat qubits in $3.14$ expected days (Pappalardo et al.\ Oct 2026~\cite{pappalardo2026cat}), alongside sub-billion-Toffoli logical RNS compilations (Nov 2026).
+Our companion literature and resource-accounting audit (\code{reports/\allowbreak rsa-2048-\allowbreak factoring-\allowbreak feasibility.md}, literature cutoff Nov 2026) confirms that \textbf{no public result demonstrates general-purpose factoring of a properly generated RSA-2048 modulus}: classical public records reached RSA-260 (862b, Sep~3, 2026) and RSA-896 (896b, Sep~19, 2026) via GPU-ported CADO-NFS~\cite{boudot2020rsa250}, leaving a 1,152-bit ($>10^{10}\times$) classical gap. On the quantum side, fault-tolerant RSA-2048 estimates fell from $20\text{M}$ physical qubits (Gidney--Eker{\aa} 2021~\cite{gidney2021rsa2048}) to $897{,}864$ planar surface-code qubits (Gidney 2025~\cite{gidney2025million}), $94{,}000$--$102{,}000$ qLDPC/neutral-atom qubits (2026), and $22{,}593$ biased-noise cat qubits in $3.14$ expected days (Pappalardo et al.\ Oct 2026~\cite{pappalardo2026cat}), alongside sub-billion-Toffoli logical RNS compilations (Nov 2026).
 
 Reconstructing the exact bit-flip shot-survival accounting of Pappalardo et al.~\cite{pappalardo2026cat}---where the base LDPC-cat layout corrects phase flips only, yielding per-shot exposure $Q_{\mathrm{sec}}(t_{\mathrm{cyc}}) = 22{,}593 \cdot t_{\mathrm{shot}}(t_{\mathrm{cyc}}) = 6.377\times 10^8\,\text{qubit-s}$ at $t_{\mathrm{cyc}} = 1\,\mu\text{s}$ and survival $S \approx \exp(-Q_{\mathrm{sec}} / (2 T_{\mathrm{bf}}))$---reveals a razor-sharp operational cliff (Table~\ref{tab:cat_cliff}): at the current idle experimental record ($T_{\mathrm{bf}} = 44\,\text{min}$), $S \approx 10^{-52{,}450}$; achieving a $\le 7$-day expected run at $t_{\mathrm{cyc}}=1\,\mu\text{s}$ requires active-gate $T_{\mathrm{bf}} \ge 12.6\,\text{yr}$ ($95.9\,\text{yr}$ for the $10\%$ shot-loss budget), and doubling $t_{\mathrm{cyc}}$ to $2\,\mu\text{s}$ jumps the 1-week threshold by $\mathbf{14.6\times}$ to $184.0\,\text{yr}$. Adding a distance-3 outer bit-flip code doubles physical qubits to $\sim 44{,}850$ while relaxing $T_{\mathrm{bf}}$ to $\sim 1.3\,\text{h}$.
 
@@ -314,7 +321,7 @@ Active $T_{\mathrm{bf}}$ & Per-Shot $S$ ($1\,\mu\text{s}$) & $\E[T]$ ($1\,\mu\te
 \label{sec:cryptanalysis}
 % ==============================================================================
 
-\noindent\textit{Source threads: \code{Claude's Cryptanalysis Advance} (\code{research/cryptoanalysis-advance} at \code{502e3d5}, $245$ verified CPU tests across 9 consolidated packages) plus three newly completed unpushed sibling branches (\code{research/pqc-physical-sifa-qruov} \code{4f844738}, \code{research/pq-protocols-spqr-mls-composite} \code{b6983460}, \code{research/symmetric-accordions-rijndael256-q2} \code{b8e87ec9}) and three active Wave 9/10 threads.}
+\noindent\textit{Source threads: \code{Claude's Cryptanalysis Advance} (\code{research/\allowbreak cryptoanalysis-\allowbreak advance} at \code{502e3d5}, $245$ verified CPU tests across 9 consolidated packages) plus three newly completed sibling branches (\code{research/\allowbreak pqc-physical-\allowbreak sifa-qruov} \code{4f844738}, \code{research/\allowbreak pq-protocols-\allowbreak spqr-mls-composite} \code{b6983460}, \code{research/\allowbreak symmetric-accordions-\allowbreak rijndael256-q2} \code{b8e87ec9}) and three active Wave 9/10 threads.}
 
 All cryptanalytic code in this program is strictly defensive/theoretical (exact finite-field arithmetic, symbolic SymPy proofs, MILP/SAT bounds, and synthetic toy-dimension empirical demonstrations on CPU). Table~\ref{tab:crypto_atlas} summarizes the principal computer-verified weak-point discoveries across all 12 completed packages.
 
@@ -323,7 +330,7 @@ All cryptanalytic code in this program is strictly defensive/theoretical (exact 
 \caption{Master atlas of verified cryptanalytic findings across Waves 1--8 and 11 completed sibling tracks in \code{domainus/ai} (\code{reports/UNIFIED\_CRYPTANALYSIS\_MONOGRAPH.md} and sibling reports).}
 \label{tab:crypto_atlas}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}llp{5.5cm}p{5.5cm}@{}}
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{5.8cm}@{}}
 \toprule
 Package / Branch & Target Ecosystem & Structural Weak Point / Mechanism & Verified Quantitative Finding \\
 \midrule
@@ -337,9 +344,9 @@ Package / Branch & Target Ecosystem & Structural Weak Point / Mechanism & Verifi
 \code{mpcith\_voleith} (21 tests) & NIST R3 FAEST~v3.0, SDitH~R3, MQOM~v3.0 & Concrete forgery, \code{-cipherpow}, correlated-GGM, and single-bit $\F_{256}$ PIOP faults & Live $\F_{256}$ single-bit PIOP fault suite and concrete soundness margins across all three Round~3 MPCitH/VOLEitH schemes. \\
 \code{pcs\_proximity\_fiat\_shamir} (27 tests) & FRI, STIR, WHIR, 14 zkVM configs & Post-Crites--Stewart (\code{2025/2046}) beyond-Johnson RS counterexamples \& KRS grinding & Constructive beyond-Johnson counterexamples, 14-config zkVM soundness repricing, and live SHA-256 state-restoration forgeries. \\
 \code{nist\_mpts\_threshold} (22 tests) & NIST IR 8214C: FROST2/+, MuSig2, DKLs23, CGGMP21 & Live 256-bit ROS/Wagner, \code{FROST2} malleability, \code{DKLs23} (\code{2026/929}), BitForge, HNP & Live 256-bit ROS/Wagner, \code{FROST2} vs.\ \code{FROST2+} malleability, and 256-bit \code{BKZ-20+BDD} HNP key recovery. \\
-\code{pqc\_sifa\_qruov} (12 tests, unpushed) & FIPS 203/204/206 \& R3 QR-UOV & Keyber (\code{2026/2766}) 1-fault ML-KEM KeyGen SIFA; Asiacrypt 2026 BP-PCO; QR-UOV & $100\%$ exact \code{(s,e)} recovery on $\mathcal{R}_{32}/\mathcal{R}_{64}$ ($0\%$ secondary flips); proves pre-NTT fault requirement (NTT RMS $709.3$) and $2.3$--$5.2\times$ burst autocorrelation penalty; $\Theta((1/2-\epsilon)^{-2})$ BP-PCO scaling. \\
-\code{pq\_protocols} (unpushed) & Signal SPQR, PQ-MLS ETK, RFC 10073, PQ-HPKE & Cauchy-RS erasure-code healing dilation; ETK (\code{2025/229}); parallel composite stripping; MAL-BIND & SPQR cuts header bloat $23.75\times$ but dilates PCS healing $27.5\times$ ($55$ chunks / $108$ msgs; $82.27$ mid-epoch); live 256-bit \code{secp256k1} RFC~10073 SUF-CMA malleability vs.\ nested Silithium/Mothma. \\
-\code{symmetric\_accordions} (21 tests, unpushed) & NISTIR 8552 Accordions, Rijndael-256, RFC 10032 AEGIS, Q1/Q2 Simon & Bit-vs-block unit trap; \code{2026/2811} $O(1)$ multi-key EtE collapse vs.\ \code{CACH}; Distributed Simon & Catches $n^2 = 16{,}384\times$ \code{HCTR2} advantage miscalculation ($2^{-45.38}$ vs.\ $2^{-31.38}$); live $\F_{2^{128}}$ $O(1)$ BBBAcc key-commitment collisions vs.\ \code{CACH}; exact FWHT Q1/Q2 Simon simulation. \\
+\code{pqc\_sifa\_qruov} (12 tests) & FIPS 203/204/206 \& R3 QR-UOV & Keyber (\code{2026/2766}) 1-fault ML-KEM KeyGen SIFA; Asiacrypt 2026 BP-PCO; QR-UOV & $100\%$ exact \code{(s,e)} recovery on $\mathcal{R}_{32}/\mathcal{R}_{64}$ ($0\%$ secondary flips); proves pre-NTT fault requirement (NTT RMS $709.3$) and $2.3$--$5.2\times$ burst autocorrelation penalty; $\Theta((1/2-\epsilon)^{-2})$ BP-PCO scaling. \\
+\code{pq\_protocols} & Signal SPQR, PQ-MLS ETK, RFC 10073, PQ-HPKE & Cauchy-RS erasure-code healing dilation; ETK (\code{2025/229}); parallel composite stripping; MAL-BIND & SPQR cuts header bloat $23.75\times$ but dilates PCS healing $27.5\times$ ($55$ chunks / $108$ msgs; $82.27$ mid-epoch); live 256-bit \code{secp256k1} RFC~10073 SUF-CMA malleability vs.\ nested Silithium/Mothma. \\
+\code{symmetric\_accordions} (21 tests) & NISTIR 8552 Accordions, Rijndael-256, RFC 10032 AEGIS, Q1/Q2 Simon & Bit-vs-block unit trap; \code{2026/2811} $O(1)$ multi-key EtE collapse vs.\ \code{CACH}; Distributed Simon & Catches $n^2 = 16{,}384\times$ \code{HCTR2} advantage miscalculation ($2^{-45.38}$ vs.\ $2^{-31.38}$); live $\F_{2^{128}}$ $O(1)$ BBBAcc key-commitment collisions vs.\ \code{CACH}; exact FWHT Q1/Q2 Simon simulation. \\
 \bottomrule
 \end{tabular}%
 }

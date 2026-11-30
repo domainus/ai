@@ -6,9 +6,11 @@ This directory contains the formal arXiv-formatted LaTeX preprint consolidating 
 
 | File | Description |
 |---|---|
+| [`t3_code_consolidated_findings_arxiv.pdf`](t3_code_consolidated_findings_arxiv.pdf) | Compiled arXiv-formatted PDF of the consolidated technical monograph (built via `tectonic 0.17.0`). |
 | [`t3_code_consolidated_findings_arxiv.tex`](t3_code_consolidated_findings_arxiv.tex) | Self-contained arXiv-formatted LaTeX preprint (`11pt`, `a4paper`, `article`, inline `thebibliography`, `\resizebox`-guarded tables) covering all six verified T3 Code research programs, raw-artifact tables, falsified hypotheses, caveats, and cryptographic provenance. |
 | [`t3_code_consolidated_findings_arxiv.bib`](t3_code_consolidated_findings_arxiv.bib) | Companion BibTeX bibliography of all primary references, standards, and IACR ePrints cited in the monograph. |
-| [`../research/dual_lwe_dsp_eprint/paper/main.tex`](../research/dual_lwe_dsp_eprint/paper/main.tex) | Standalone LLNCS-formatted IACR ePrint manuscript on finite-$q$ additive-energy moments, unconditional $\mathrm{DSP}_\beta$ geometric localization, and exact FIPS 203/204 failure & platykurtic tails. |
+| [`dual_lwe_dsp_eprint.pdf`](dual_lwe_dsp_eprint.pdf) | Compiled LLNCS IACR ePrint PDF on finite-$q$ additive-energy moments, unconditional $\mathrm{DSP}_\beta$ geometric localization, and exact FIPS 203/204 failure & platykurtic tails (mirror of [`../research/dual_lwe_dsp_eprint/paper/main.pdf`](../research/dual_lwe_dsp_eprint/paper/main.pdf)). |
+| [`../research/dual_lwe_dsp_eprint/paper/main.tex`](../research/dual_lwe_dsp_eprint/paper/main.tex) | LaTeX source for the standalone LLNCS IACR ePrint manuscript. |
 
 ## Building the PDF (TeX Live / Overleaf / arXiv)
 
