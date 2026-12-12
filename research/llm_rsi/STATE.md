@@ -1561,3 +1561,24 @@ to invented data showed that the order of correct proposals could
 change a comparison while preserving all first-128 totals. Bind the
 export digest to the reader and rederive every supplementary file
 before retirement. No change to the primary tests.
+
+### All registered GPU fits reproduced · 2026-12-12 20:09 UTC
+
+[Training stdout](phase2/trial1/fit-stdout.txt) ·
+[CPU audit](phase2/trial1/audit-stdout.txt) ·
+[producer lock](phase2/trial1/producer.json).
+Each of the 16 fresh fits on Bazzite matched a clean second
+process, including all 312 file digests per seed. The first
+and second processes took 600.18 and 598.62 seconds on average.
+Both sets together took 19,294 seconds including process starts.
+Primary training archives hold 190,434,676,821 bytes outside Git.
+
+The CPU replay verified 720 updates of 16 optimizer steps each,
+3,440,640 recursive proposals, 26,416 weight spectra and zero
+overlap of unordered problem keys between public roles. Each
+seed used 3,499–3,540 distinct query keys in 3,840 draws. Maximum
+absolute token log-probability discrepancy was below 4e−15.
+Across all seeds, excluding clean repeats, initial training cost
+360,280,101,809,553,408 nominal model FLOPs and the nine arms
+cost 56,293,765,907,742,720. These checks concern the implementation
+and compute. The trial is still blind.
