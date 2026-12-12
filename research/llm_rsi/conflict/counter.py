@@ -6,11 +6,12 @@ import json
 
 H = Q(31, 32), Q(3, 4)
 L = Q(1, 32), Q(1, 40)
+CHANNELS = {2: (H, L), 8: ((Q(1), Q(5, 8)), (Q(199, 1000), Q(1, 8)))}
 
 
 def step(p, switch, n=2):
     t = f = Q()
-    high, low = (H, L) if n == 2 else ((Q(1), Q(5, 8)), (Q(199, 1000), Q(1, 8)))
+    high, low = CHANNELS[n]
     for head, tail in ((high, low), (low, high)):
         if not switch:
             tail = head
@@ -38,8 +39,9 @@ def mean(switch, n=2):
 
 
 def reversal():
-    if not H[0] > L[0] or not H[1] > L[1] or not H[0]-H[1] > L[0]-L[1] or not H[0]*L[1] > L[0]*H[1]:
-        raise ArithmeticError("one-step optimality lost")
+    for (a, f), (b, h) in CHANNELS.values():
+        if not (a > b and f > h and a-f > b-h and a*h > b*f):
+            raise ArithmeticError("one-step optimality lost")
     x, y = mean(True), mean(False)
     if not Q(351, 10**6) < y-x < Q(352, 10**6):
         raise ArithmeticError("no strict reversal")

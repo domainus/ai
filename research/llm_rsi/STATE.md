@@ -518,3 +518,16 @@ gaps passed. Thirty-four observed width-64 gaps exceeded .10 in
 absolute value. Independent review reproduced the evidence,
 selection, transfer and all 95 tests. The [ninth ladder](cadence/results/receipt.json)
 is retired with 1,952 journaled batches. No promotion.
+
+The [Cycle 10 preflight](conflict/REVIEW.md) replicated the
+certificate and all 20 interval endpoints from the fixed program.
+Independent Gemini review reproduced both grids and the two
+finite-horizon reversals. Two GPT 6.3 reviews challenged the
+producer and examiner with synthetic faults. New checks rebuild
+the integer lottery without the sampler, reject imprecise
+intervals and decide the mixture boundary by exact arithmetic
+on saved path probabilities. The 4…7 first reversal window is
+a consequence of the model for every panel, so it is retained
+as an implementation check. Rejections contribute no fitted
+count or target. Their contexts can affect body KL. Fourteen
+Cycle 10 tests and two path-decomposition tests passed.

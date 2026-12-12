@@ -45,6 +45,10 @@ def enclose(grid, pair, batch, visits=6):
     if not (type(grid) is int and 8 <= grid <= 65536 and UNITS % grid == 0
             and 1 <= visits <= 6 and 1 <= batch <= 23):
         raise ValueError("invalid grid, horizon or batch")
+    if len(pair) != 2 or any(row.dtype != np.int64 or row.shape != (2, grid+1)
+                             or row.min() < 0 or row.max() > UNITS
+                             or row.sum(axis=0).max() > UNITS for row in pair):
+        raise ValueError("invalid subprobability coins")
     x = np.arange(grid+1, dtype=np.int64)
     value = np.stack((x*(UNITS//grid), UNITS-x*(UNITS//grid),
                       UNITS*(8*x < grid), UNITS*(8*x >= grid)))

@@ -132,6 +132,9 @@ def test_inclusive_discontinuous_event_against_full_tree():
                 assert pair[0] <= finite.UNITS*value <= pair[1]
     with pytest.raises(ValueError):
         finite.enclose(90, None, 2)
+    coins[1][:, 0] = finite.UNITS
+    with pytest.raises(ValueError, match="subprobability"):
+        finite.enclose(256, coins, 2)
 
 
 def test_committed_rounded_intervals_and_margins():

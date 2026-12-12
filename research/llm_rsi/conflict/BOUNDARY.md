@@ -139,15 +139,19 @@ and applying the binomial theorem to the remaining n−j factors.
 The following argument uses the time convention pₜ immediately
 **before** visit t. Only the one-slate probabilities enter.
 Take a fixed route or a predictable perturbation of the route law
-at total variation distance at most ηₜ from a fixed one, with
+at total variation distance at most a deterministic ηₜ from a fixed one, with
 ηₜ→0, Σ ηₜ/t<∞ uniformly over histories. The route law retains
 the per-position marginals. Each slate has independent fresh
 route randomness conditional on past visits. Assume finite width,
 positive marginal true and false pass rates, 0<p₁<1 and g'(p)<0
-on the closed unit interval for the fixed law. Keep c constant,
+on the closed unit interval for the fixed law. Keep c>0 constant,
 and Bₜ predictable between two fixed positive multiples of
 t^(λ−1), λ≥1. The adaptive arm meets this condition on the
-aggregated binary input law with ηₜ≤1/(4t). The assumption does
+aggregated binary input law with ηₜ≤1/(4t). Other inputs in this
+arm have conditionally independent draws given past visits and
+the public allocation. Restricting one input to majority draws
+keeps the same conditional kernels for the others, so only that
+input contributes to the likelihood ratio below. The assumption does
 not cover unrestricted co-evolution or common randomness between
 slates.
 
