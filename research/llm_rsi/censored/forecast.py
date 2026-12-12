@@ -53,7 +53,7 @@ def simulate(arm, b, count, stream):
         coins.append(noise["coin"].reshape(count, b))
         source = initial if arm == "static" else path[-1]
     return dict(ids=ids.astype(np.uint8), masks=np.stack(masks, 1), coins=np.stack(coins, 1),
-                path=np.stack(path, 1))
+                timeline=np.stack(path, 1))
 
 
 def hit64(p):
@@ -65,7 +65,7 @@ def hit64(p):
 
 def outcomes(batch, b, arm):
     """Decode the packed sets and replay each integer product without observe or factors."""
-    ids, masks, coins, path = (batch[key] for key in ("ids", "masks", "coins", "path"))
+    ids, masks, coins, path = (batch[key] for key in ("ids", "masks", "coins", "timeline"))
     n = len(ids)
     if not (ids.dtype == masks.dtype == coins.dtype == np.uint8 and path.dtype == np.int64
             and ids.shape == (n,) and np.isin(ids, cohort(b)).all()

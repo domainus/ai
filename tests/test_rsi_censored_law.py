@@ -107,13 +107,16 @@ def test_incomplete_information_is_not_ignorable():
     assert a/(a+2*b) == Q(35, 86)
 
 
-def test_ledger_independent_forecast_reconstruction():
+def test_forecast_reconstruction(tmp_path):
     for arm, width in product(f.FORECAST, (22, 23)):
         batch = f.simulate(arm, width, 12, np.random.default_rng(76))
-        values = f.outcomes(batch, width, arm)
+        filename = tmp_path/f"{arm}_{width}.npz"
+        f.save(filename, **batch)
+        with np.load(filename, allow_pickle=False) as raw:
+            values = f.outcomes(raw, width, arm)
         assert all(0 <= x <= 1 for x in values.values())
         if arm == "stranded":
             assert values["complete"] == 0
-        batch["path"][0, 1, 2] += 1
+        batch["timeline"][0, 1, 2] += 1
         with pytest.raises(ArithmeticError):
             f.outcomes(batch, width, arm)
