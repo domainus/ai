@@ -1,6 +1,6 @@
 # LLM recursive self-improvement
 
-**Cycle 0 · registered, no outcome yet** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 1 · theory under review, no neural outcome yet** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
@@ -25,6 +25,16 @@ and append-only. No test prompt or label has been generated. No claim is VERIFIE
   Existing project Python 3.12.13, torch 2.15.0 (CPU and MPS), NumPy 2.5.5,
   SymPy 1.14.0, pytest 9.2.0. Use deterministic single-thread FP32 CPU workers.
   T3 reported Bazzite reachable. No remote job, hardware assertion or speed claim.
-- Next steps are an exact finite-search certificate, public rehearsal, independent
-  audits, freeze of every arm and checkpoint, then one logged blind opening.
-  Any protocol correction must precede opening and leave a ledger entry.
+
+## Current evidence
+
+- [Analysis](THEORY.md) and [certificate](certificate.py) isolate the
+  fixed-verifier interior equilibrium in (0.47598046,0.47598047) and the
+  adaptive basin threshold at d₀=1/4 in (0.85289934,0.85289935). From the
+  deterministic low equilibrium, a prefix of three capped rounds, followed
+  by unlimited ranking, reaches the high basin. Two do not. This is a
+  homogeneous population prediction. It does not describe neural accuracy.
+- The first independent mathematical check reproduced the fixed roots and
+  identified the second adaptive basin. It flagged the privileged oracle
+  and zero-exposure extrapolation for clarification before unsealing.
+  No final review or promotion. Public rehearsal and model implementation next.
