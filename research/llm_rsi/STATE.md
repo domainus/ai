@@ -1100,3 +1100,15 @@ replayed 169,344 routing groups apiece. The synthetic
 discovery gate failed. No test result was used. The 21
 focused tests also check a four-label case where the favorite
 is too light for the information optimum to apply.
+
+## Cycle 16 training
+
+Two fresh processes from `6f41b85` matched on all 4,688
+[training files](censored/results/training.json) per replica.
+Each produced 9,676,800 ten-token programs over 16 seeds,
+16 arms and six visits. All 278 RSI tests passed. The
+uniform log-odds screen reached 32.835 rounded up. The
+prewritten three-tilt screen reached 31.927, still above 30.
+Three public checkpoints lacked certificates. No ladder
+access occurred. Keep the original model, receipts, pairing,
+cutoffs and gates while checking tighter enclosures.
