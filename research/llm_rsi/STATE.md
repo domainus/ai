@@ -233,3 +233,13 @@ The [Cycle 5 training record](exploration/results/training.json) binds
 816 checkpoint slots and 2,480 files. All deterministic outputs matched
 a second process run. All 14 public tests passed, including a synthetic
 81-row-per-seed exam and a tampered-coin regression.
+
+## Cycle 6 registration
+
+[Finite-batch collapse and neural projection](hazard/CYCLE6.md)
+was registered while Cycle 5 was scoring. With the harmonic KL
+schedule β=t/10 the conjectured safe width ends at 64. Even on
+the safe side, a rare row can remain unlearned for a very long
+time. The next study will test a one-time exploration pulse and an
+empirical projection written into the Transformer's output logits.
+No prior holdout data are used in this study.
