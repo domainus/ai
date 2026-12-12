@@ -726,3 +726,12 @@ amount of presentation randomization. An exploratory scalar
 pilot selected the starting lead. The confirmatory statistical
 forecasts use separate streams. This plan predates the twelfth
 opening.
+
+The [timing theorem draft](temporal/TIMING.md) gives a low-excursion
+test for an exogenous sequence of fresh grades and treats the
+two borderline logarithmic cases. A paired-grade construction
+and adaptive batch-size example delimit the guarantee. The
+[exact checks](temporal/certificate.json) include the four
+probabilities for the forward and reversed grade paths.
+The forecast simulator and five tests are committed before
+the registered simulation. Independent review is in progress.
