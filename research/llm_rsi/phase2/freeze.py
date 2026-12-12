@@ -7,7 +7,7 @@ import subprocess
 
 from . import dryrun, protocol as p, scored
 from .custody import (HERE, RECEIPTS, STORE, TRIAL, archive, code_index, committed, fit_record,
-                      local_runtime, read, require, verify_code, worker_sources)
+                      key_metadata, local_runtime, read, require, verify_code, worker_sources)
 from .runtime import sha, write
 
 
@@ -68,6 +68,7 @@ def rehearsal(root, receipt):
 
 
 def local_screen():
+    key_metadata(STORE/"private/challenge")
     require(shutil.disk_usage(STORE).free >= 48 << 30, "local disk")
     for path in (TRIAL/"access.jsonl", TRIAL/"transport.txt", STORE/"exam", STORE/"blind",
                  STORE/"blind-repeat", STORE/"execute", STORE/"reference", STORE/"analyze",

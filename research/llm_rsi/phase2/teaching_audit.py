@@ -3,7 +3,7 @@
 import numpy as np
 
 from . import design as d
-from . import examiner, protocol as p
+from . import examiner, protocol as p, public
 from .custody import archive, read, require
 from .runtime import sha
 
@@ -59,7 +59,8 @@ def inspect(row, target, arm, g):
         fp = int(admitted.sum())-tp
         fn = int(y.sum())-tp
         counts[key] = (int(take.sum()), int(ok.sum()), int((ok & good).sum()),
-                       int((ok & ~good).sum()), int(y.sum()), tp, fp, fn, y.size-tp-fp-fn)
+                       int((ok & ~good).sum()), int(y.sum()), y.size, int(y.any(1).sum()),
+                       int(good[take].sum()), tp, fp, fn, y.size-tp-fp-fn)
     return truth, counts
 
 
@@ -79,11 +80,15 @@ def verify(root, seed, freeze):
             require(all(sha(source/name) == bound["members"][name] for name in (a, b)),
                     "changed public source")
             with np.load(source/a, allow_pickle=False) as row, np.load(source/b, allow_pickle=False) as target:
+                require(public.partition(row["queries"], "query").all()
+                        and row["hot"].dtype == bool
+                        and row["hot"].sum() == d.exploration(arm, int(visit)), "query assignment")
                 truth, counts = inspect(row, target, arm, int(visit))
             require(np.array_equal(labels[k], truth), "changed training truth")
             for key, numbers in counts.items():
                 item = report["visits"][k][key]
-                table = tuple(item[c] for c in ("groups", "passed", "correct", "wrong", "hits"))
+                table = tuple(item[c] for c in ("groups", "passed", "correct", "wrong", "hits",
+                                                "candidates", "solvable", "returned"))
                 matrix = tuple(item["raw_guard"][c] for c in ("tp", "fp", "fn", "tn"))
                 require(table+matrix == numbers, "falsified public counts")
     return digest

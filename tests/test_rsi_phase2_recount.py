@@ -240,3 +240,8 @@ def test_timing_counts_require_correct_visit_and_direction():
     table[0, 1] = table[0, 0]
     with pytest.raises(ValueError, match="teaching schedule"):
         recount.teachers(table)
+
+
+def test_independently_rounded_noise_limits_agree_exactly():
+    for count in (2, 8, 32, 128):
+        assert gates.radius(count) == recount.noise_radius(count)

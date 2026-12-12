@@ -45,3 +45,26 @@ def test_independent_inference_receipts():
     for bad in (lines[:-1], lines+lines[:1], [lines[0].replace("31013101", "01234567")]+lines[1:]):
         with pytest.raises(ValueError):
             custody.inference_receipts(bad)
+
+
+def test_only_file_metadata_checked_before_reservation(tmp_path, monkeypatch):
+    path = tmp_path/"opaque"
+    path.write_bytes(b"x"*32)
+    path.chmod(0o600)
+    tmp_path.chmod(0o700)
+    with monkeypatch.context() as guard:
+        guard.setattr(type(path), "open", lambda *a, **kw: pytest.fail("read secret file"))
+        custody.key_metadata(path)
+    path.chmod(0o644)
+    with pytest.raises(ValueError):
+        custody.key_metadata(path)
+    path.chmod(0o600)
+    alias = tmp_path/"link"
+    alias.symlink_to(path)
+    with pytest.raises(ValueError):
+        custody.key_metadata(alias)
+    path.write_bytes(b"x"*31)
+    with pytest.raises(ValueError):
+        custody.key_metadata(path)
+    with pytest.raises(FileNotFoundError):
+        custody.key_metadata(tmp_path/"absent")

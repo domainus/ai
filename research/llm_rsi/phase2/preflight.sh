@@ -3,8 +3,8 @@
 set -euo pipefail
 umask 077
 : "${RSI_ROOT:?named evidence directory}" "${TMPDIR:?private scratch}"
-[[ "$(hostname -s)" == bazzite && "$(stat -c %a "$TMPDIR")" == 700 && "$PWD" == "$TMPDIR" ]]
-[[ "$RSI_ROOT" == "$HOME/Documents/projects/ai/research/llm_rsi/artifacts/phase2" ]]
+[[ "$(hostname -s)" == bazzite && "$(stat -c %a "$TMPDIR")" == 700 && "$PWD" == "$TMPDIR" ]] || exit 1
+[[ "$RSI_ROOT" == "$HOME/Documents/projects/ai/research/llm_rsi/artifacts/phase2" ]] || exit 1
 export PYTHONPATH="$PWD"
 python -B -u - "$RSI_ROOT/trial1" "$TMPDIR" <<'PY'
 import json

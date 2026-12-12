@@ -73,3 +73,21 @@ def test_disjoint_stream_names_and_uncloned_development_digits():
     x = dryrun.fixtures()
     digits = deploy.noise(x, dryrun.STREAM, design.POOL)["digits"][:, :128]
     assert np.unique(digits.reshape(-1, STEPS), axis=0).shape == (96*128, STEPS)
+
+
+def test_development_dispatch_rejects_another_domain_or_extra_field(tmp_path):
+    import pytest
+    from research.llm_rsi.phase2 import dryrun, runtime
+    path = tmp_path/"public.npz"
+    x = dryrun.fixtures()
+    runtime.save(path, tasks=x)
+    digest = runtime.sha(path)
+    np.testing.assert_array_equal(deploy.prompt_file(path, digest, dryrun.STREAM), x)
+    with pytest.raises(ValueError, match="domain"):
+        deploy.prompt_file(path, digest, deploy.p.RUNS[0])
+    with pytest.raises(ValueError, match="receipt"):
+        deploy.prompt_file(path, "bad", dryrun.STREAM)
+    extra = tmp_path/"bad.npz"
+    runtime.save(extra, tasks=x, answer=np.array([1]))
+    with pytest.raises(ValueError, match="unlabelled"):
+        deploy.prompt_file(extra, runtime.sha(extra), dryrun.STREAM)

@@ -1,12 +1,13 @@
 """Independent audit of released tables, using only NumPy and the standard library."""
 
 import argparse
+from decimal import Decimal, localcontext
 from fractions import Fraction as Q
 from functools import lru_cache
 from hashlib import sha256
 from itertools import combinations
 import json
-from math import comb, factorial, fsum, isclose, isqrt, log, prod, sqrt
+from math import comb, factorial, fsum, isclose, isqrt, prod
 from pathlib import Path
 
 import numpy as np
@@ -257,6 +258,16 @@ def verify_safety(tables, names, actual):
     return passed
 
 
+@lru_cache(maxsize=4)
+def noise_radius(blocks):
+    """Independently reproduce the upward 10^-18 rounding for the four fixed block counts."""
+    with localcontext() as ctx:
+        ctx.prec = 80
+        units = 10**18
+        scaled = (Decimal(800).ln()/(3072*blocks)).sqrt()*units
+        return Q(int(scaled)+1, units)
+
+
 def controls(data, verdict):
     floors, accepted = {}, 0
     for other in (*PRIMARY, "late"):
@@ -272,11 +283,11 @@ def controls(data, verdict):
             r = verdict["controls"][other+f"/pass{k}"]
             a = 128//k
             b = 1408//(640+k) if other.endswith("_search") else a
-            radius = sqrt(log(800)/3072)*(1/sqrt(a)+1/sqrt(b))
+            radius = noise_radius(a)+noise_radius(b)
             check([a, b] == r["blocks"] and (mean > radius) == r["passed"], "noise "+name)
             close(r["mean"], mean, name)
             close(r["radius"], radius, name)
-            close(r["lower"], float(mean)-radius, name)
+            close(r["lower"], mean-radius, name)
             accepted += int(mean > radius)
     check(len(verdict["controls"]) == 20 and floors == verdict["margins"], "primary thresholds")
     return accepted, floors
@@ -332,6 +343,7 @@ def layouts(t, header):
     check(guard.shape == (16, 7, 5, 18, 4)
           and (guard.sum(-1) == t["training"][..., 1]).all()
           and (guard[..., ::2].sum(-1) == t["training"][..., 2]).all(), "training confusion")
+    subtotals(guard.astype(np.int64))
     for j, k in enumerate(SIZES):
         for g in GENERATIONS:
             width = 1+128*g//k
@@ -372,6 +384,10 @@ def teachers(t):
           and (hits <= 8*solvable).all() and (solvable <= groups).all()
           and (wrong[:, -1] == 0).all() and (correct[:, -1] == solvable[:, -1]).all(),
           "teaching counts")
+    subtotals(x)
+
+
+def subtotals(x):
     check((x[..., 0, :] == x[..., 1, :]+x[..., 2, :]).all()
           and (x[..., 3:8, :] == x[..., 8:13, :]+x[..., 13:, :]).all()
           and (x[..., 1, :] == x[..., 8:13, :].sum(-2)).all()
@@ -418,8 +434,10 @@ def recount(t, header, verdict):
 
 def verify(root):
     index = json.loads((root/"manifest.json").read_bytes())
-    for name in ("tables.npz", "schema.json", "decisions.json"):
+    for name in ("tables.npz", "schema.json", "decisions.json", "sources.json"):
         check(sha256((root/name).read_bytes()).hexdigest() == index[name], "digest "+name)
+    check(json.loads((root/"sources.json").read_bytes())["decisions"] == index["decisions.json"],
+          "decision binding")
     schema = json.loads((root/"schema.json").read_bytes())
     verdict = json.loads((root/"decisions.json").read_bytes())
     with np.load(root/"tables.npz", allow_pickle=False) as f:

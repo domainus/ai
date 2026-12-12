@@ -15,6 +15,8 @@ from .runtime import amp, configure, environment, manifest, restore, rng, save, 
 from .syntax import PAD, STEPS
 from .views import JUDGES, opinions, rotations
 
+DEVELOPMENT = 2902
+
 
 def panels():
     yield "initial", f"policy_{p.STEPS}.npz"
@@ -137,25 +139,33 @@ def infer(tasks, source, seed, dest, bound, prompts):
     print("inference", seed, sha(dest/"manifest.json"), torch.cuda.max_memory_reserved(), flush=True)
 
 
+def prompt_file(path, digest, seed):
+    if sha(path) != digest:
+        raise ValueError("prompt receipt")
+    with np.load(path, allow_pickle=False) as data:
+        if data.files != ["tasks"]:
+            raise ValueError("only unlabelled tasks")
+        tasks = data["tasks"]
+    large = 1 if seed == DEVELOPMENT else p.LARGE
+    if (tasks.shape != (d.HOLDOUT, 9) or tasks.dtype != np.int16
+            or not ((tasks[:, 1:] > 10).sum(1) == large).all()):
+        raise ValueError("prompt layout or wrong evaluation domain")
+    return tasks
+
+
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("source", type=Path)
     cli.add_argument("dest", type=Path)
-    cli.add_argument("seed", type=int, choices=p.RUNS)
+    cli.add_argument("seed", type=int, choices=(*p.RUNS, DEVELOPMENT))
     cli.add_argument("bound")
     cli.add_argument("prompts", type=Path)
     cli.add_argument("digest")
     args = cli.parse_args()
     configure("cuda")
-    if (torch.cuda.get_device_name() != "NVIDIA GeForce RTX 5080"
-            or sha(args.prompts) != args.digest):
+    if torch.cuda.get_device_name() != "NVIDIA GeForce RTX 5080":
         raise ValueError("deployment identity")
-    with np.load(args.prompts, allow_pickle=False) as data:
-        if data.files != ["tasks"]:
-            raise ValueError("only unlabelled tasks")
-        tasks = data["tasks"]
-    if tasks.shape != (d.HOLDOUT, 9) or tasks.dtype != np.int16:
-        raise ValueError("prompt layout")
+    tasks = prompt_file(args.prompts, args.digest, args.seed)
     infer(tasks, args.source, args.seed, args.dest, args.bound, args.digest)
 
 

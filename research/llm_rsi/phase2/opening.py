@@ -11,8 +11,8 @@ import numpy as np
 from . import design as d
 from . import examiner, journal, teaching_audit
 from . import protocol as p
-from .custody import (HERE, STORE, TRIAL, committed, deployment, fit_record, inference_receipts,
-                      read, require, validate_lock)
+from .custody import (HERE, STORE, TRIAL, archive, committed, deployment, fit_record, inference_receipts,
+                      key_metadata, read, require, validate_lock)
 from .deploy import panels
 from .runtime import save, sha, write
 
@@ -87,7 +87,8 @@ def issue(freeze):
     teaching = {str(s): teaching_audit.verify(STORE, s, freeze) for s in p.RUNS}
     commitment = read(TRIAL/"commitment.json")
     dest = STORE/"exam"
-    reserve_directory(dest)
+    key_metadata(STORE/"private/challenge")
+    require(not os.path.lexists(dest), "spent exam")
     path = dest/"prompts.npz"
 
     def realize():
@@ -115,6 +116,7 @@ def issue(freeze):
         return dict(ticket=sha(ticket), teaching=teaching)
 
     with enter("issue") as book:
+        reserve_directory(dest)
         digest = book.call("construct", commitment, realize)["prompts"]
         book.call("difficulty", dict(prompts=digest), describe)
         signed = book.call("issue", dict(prompts=digest, passes=2, models=len(BATCHES)), authorize)
@@ -173,12 +175,21 @@ def execute_batch(book, root, stage, tasks, seed, label, source_sha):
     return book.call(name, details, perform)
 
 
+def precheck(root, source):
+    """Hash all inputs before consuming a grader or analysis stage."""
+    require(shutil.disk_usage(root).free >= 4 << 30, "local scratch margin")
+    names = {"noise.npz", "config.json", *(name+".npz" for name, _ in panels())}
+    for seed in p.RUNS:
+        require(archive(root/f"blind/{seed}", names) == source[str(seed)], "changed inference")
+
+
 def execute(stage):
     require(stage in ("execute", "reference"), "grader stage")
     with enter(stage) as book:
-        reserve_directory(STORE/stage)
         tasks = prompts(STORE, completed(book, "construct")["prompts"])
         raw = completed(book, "accept")
+        precheck(STORE, raw)
+        reserve_directory(STORE/stage)
         total = 0
         for seed in p.RUNS:
             index = STORE/f"blind/{seed}/manifest.json"

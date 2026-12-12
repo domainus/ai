@@ -197,9 +197,6 @@ def pressure(t, schema):
 
 def summarize(root):
     summary = recount.verify(root)
-    index = json.loads((root/"manifest.json").read_bytes())
-    if sha256((root/"sources.json").read_bytes()).hexdigest() != index["sources.json"]:
-        raise ValueError("source index")
     schema = json.loads((root/"schema.json").read_bytes())
     with np.load(root/"tables.npz", allow_pickle=False) as f:
         data = dict(f)

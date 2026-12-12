@@ -1,6 +1,8 @@
 """Local provenance checks. The training and inference processes never import this module."""
 
 import json
+import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -28,6 +30,16 @@ def require(test, message):
 
 def read(path):
     return json.loads(path.read_bytes())
+
+
+def key_metadata(path):
+    """Preflight file metadata only. The sole reader is the reserved constructor."""
+    parent, info = path.parent.lstat(), path.lstat()
+    require(stat.S_ISDIR(parent.st_mode) and stat.S_ISREG(info.st_mode)
+            and info.st_size == 32 and info.st_nlink == 1
+            and parent.st_uid == info.st_uid == os.getuid() and (info.st_mode & 0o400)
+            and not ((parent.st_mode | info.st_mode) & 0o077)
+            and os.access(path, os.R_OK), "key file metadata")
 
 
 def archive(root, expected):
@@ -159,6 +171,7 @@ def inference_receipts(lines):
             continue
         _, tag, mode, seed, digest, peak = line.split()
         require(tag in ("primary", "repeat") and mode == "inference" and len(digest) == 64
+                and set(digest) <= set("0123456789abcdef")
                 and int(peak) > 0 and (tag, seed) not in captures, "invalid worker receipt")
         captures[tag, seed] = digest
     require(set(captures) == {(tag, str(i)) for tag in ("primary", "repeat") for i in p.RUNS},
@@ -176,6 +189,12 @@ def deployment(root, seed, freeze, prompts):
     require(roster["early_1.npz"] == roster["recent_1.npz"] == roster["frozen_1.npz"],
             "equal policies produced different traces")
     require(sha(root/f"blind-repeat/{seed}.json") == digest, "different inference passes")
+    for tag in ("primary", "repeat"):
+        log = root/f"blind-logs/{seed}.{tag}"
+        lines = [s.split() for s in log.read_text().splitlines() if s.startswith("inference ")]
+        require(len(lines) == 1 and len(lines[0]) == 4
+                and lines[0][:3] == ["inference", str(seed), digest] and int(lines[0][3]) > 0
+                and (log.parent/(log.name+".err")).is_file(), "GPU log membership")
     env = {**read(TRIAL/"producer.json")["runtime"], "sources": freeze["worker"]}
     record = dict(seed=seed, training=freeze["seeds"][str(seed)]["training"], prompts=prompts,
                   design=d.config(), runtime=env)

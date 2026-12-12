@@ -42,3 +42,22 @@ def test_existing_execution_marker_survives_journal_rollback(tmp_path):
     # Even if a tracked file was restored, the grading directory is outside the Git tree.
     with pytest.raises(FileExistsError):
         opening.reserve_directory(stage)
+
+
+def test_complete_precheck_rejects_damage_at_last_seed(tmp_path, monkeypatch):
+    from research.llm_rsi.phase2.runtime import manifest, write
+    monkeypatch.setattr(protocol, "RUNS", (3101, 3116))
+    monkeypatch.setattr(opening, "panels", lambda: [("initial", "x")])
+    sources = {}
+    for seed in protocol.RUNS:
+        folder = tmp_path/f"blind/{seed}"
+        folder.mkdir(parents=True)
+        for name in ("initial.npz", "noise.npz", "config.json"):
+            (folder/name).write_bytes(b"test")
+        write(folder/"manifest.json", manifest(folder))
+        sources[str(seed)] = sha(folder/"manifest.json")
+    opening.precheck(tmp_path, sources)
+    (folder/"initial.npz").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="changed"):
+        opening.precheck(tmp_path, sources)
+    assert not (tmp_path/"execute").exists()

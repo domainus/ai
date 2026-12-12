@@ -1505,3 +1505,14 @@ paired hit positions for retests, and training guard confusion matrices.
 The overview reports error rates with their denominators and separates
 between-seed averages from pooled proportions. The lower-density half
 within each arity is descriptive. No new confirmatory contrasts.
+
+### Pre-opening custody review
+
+[Independent dispatch review](phase2/AUDIT.md) at `1657f1d`.
+Use the same inference CLI on development and exam inputs. Separate
+warnings, require one matching receipt, and check secret file
+metadata without reading the content. Prehash all 16 deployments
+before the first local grade and all grade archives before analysis.
+Recheck every teaching count. Native-display pressure during late
+visits remains a separate diagnostic from the rotated service veto.
+The registration and trainer are unchanged.

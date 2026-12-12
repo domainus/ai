@@ -238,3 +238,65 @@ the slates. In rank and perfect arms these counts describe what the
 guard would do on those draws. Actual teaching uses the declared
 arm. Neither split calibration errors nor training guard counts
 introduce a new decision rule.
+
+## Dispatch and accounting challenge to `1657f1d`
+
+Gemini 4 Neon (provider-reported High) independently reproduced
+the budget, exact count formulas, hypergeometric recurrence and
+split forecasts. Over 500 simulated forecast trials the largest
+reported discrepancy was $3.47\cdot10^{-15}$. The findings led
+to these changes before the development GPU rehearsal.
+
+* A warning on process teardown could become the inference receipt
+  if stdout and stderr were merged and the last line was trusted.
+  Both launchers now use the same CLI, keep stderr separately and
+  require exactly one matching line with the right seed, digest
+  of the actual manifest and a positive memory count. Both log files
+  must arrive. [Shell tests](../../../tests/test_rsi_phase2_transport.py)
+  inject late stdout and stderr and reject duplicate receipts.
+* Missing, unreadable or truncated local entropy could consume the
+  reservation before the constructor read anything. Check metadata
+  without opening the file during preflight and immediately before
+  issue. Its content and hash stay inside the logged constructor.
+  Move the exclusive exam directory creation under the journal
+  lock. Rehash all deployments before each grader and analysis
+  stage. Validate all grade digests and spectra before analysis.
+  Sync the enclosing directory of each exclusive stage marker.
+  File loss, unexpected termination, corruption or a key mismatch
+  after reservation can still invalidate a run. Never repeat an
+  opened stage to improve an outcome.
+* The independent teaching audit covered all decision counts but
+  omitted the any-solution and first-attempt fallback totals. It now
+  checks every count and confusion entry in each slice. The frozen
+  CPU audit already checked the exact query assignment and hot group
+  positions. Repeat role and schedule count checks locally. Require
+  all training confusion subtotals during recount. Repeat the panel
+  reconstruction in retirement verification.
+* Continuous safety aggregates use the same array means within
+  seeds and math.fsum over seeds in both implementations. A warning
+  about different summation orders did not apply to that code path.
+  The independent noise-radius comparison did use an unrounded
+  floating value at the decision threshold. It now uses 80-digit
+  decimal logarithms and the same upward rounding unit as the
+  rational certificate. Test exact equality at all four block counts.
+
+The review also limits interpretation. The rotated .70 exam guard
+describes a specified service. The late cold visits of early use
+native .70. Report native risks and actual training contamination
+alongside rotated risk. A passing safety average would not clear
+every seed, class, display or visit of the other arms. Examine the
+conditional sensitivity bands even where they are not vetoes.
+Supervised controls use the same step count and twice the batch
+size. They do not test a separately optimized 32-step schedule.
+Frozen service uses temperature one. A higher temperature might
+help or hurt. Hot proposals combine temperature with presentation,
+so timing includes recency and cannot identify separate causes.
+Search budgets apply to one scored 96-task service. Nominal FLOP
+parity does not imply wall time, energy or label parity.
+
+The duplicate-receipt tests initially failed on local Bash 3.2.57.
+In a direct probe, a failed double-bracket condition under errexit
+still ran the following command. Bazzite's Bash 5.3.15 stopped as
+expected, including the check used by the locked training script.
+Add explicit exits to the staged inference and preflight guards.
+The locked producer and its running processes remain unchanged.

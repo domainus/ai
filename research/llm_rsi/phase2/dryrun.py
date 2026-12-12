@@ -9,11 +9,11 @@ import numpy as np
 from . import design, examiner, journal, opening, protocol as p, public, scored
 from .custody import (HERE, STORE, TRIAL, archive, deployment, fit_record, read, require,
                       weight_ranks, worker_sources)
-from .deploy import panels
+from .deploy import DEVELOPMENT, panels
 from .runtime import rng, save, sha, write
 
 DRY = STORE/"development"
-STREAM = 2902
+STREAM = DEVELOPMENT
 TRAINED = p.RUNS[0]
 LABELS = tuple(k for k, _ in panels())
 SCHEDULE = tuple(f"{op}/{STREAM}/{k}" for op in ("execute", "reference") for k in LABELS)
@@ -52,9 +52,6 @@ def validate(root=DRY):
     dry = dict(seeds={str(STREAM): seed}, worker=worker_sources())
     binding = sha(root/"prompts.npz")
     digest = deployment(root, STREAM, dry, binding)
-    for tag in ("primary", "repeat"):
-        tail = (root/f"blind-logs/{STREAM}.{tag}").read_text().splitlines()[-1].split()
-        require(tail[:3] == ["inference", str(STREAM), digest], "public GPU rerun")
     return tasks, seed, binding, digest
 
 

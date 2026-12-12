@@ -10,7 +10,7 @@ from . import gates, measure, order, pressure, protocol as p, sensitivity
 from .custody import (STORE, TRIAL, archive, read, require, validate_lock, weight_ranks)
 from .deploy import noise, panels
 from .journal import fingerprint
-from .opening import SCHEDULE, completed, enter, prompts
+from .opening import SCHEDULE, completed, enter, precheck, prompts, reserve_directory
 from .runtime import manifest, save, sha, write
 from .views import probabilities
 
@@ -127,7 +127,8 @@ def from_training(root, seed, training):
     for arm in d.RECURSIVE:
         for g in p.HISTORY:
             b = visits[f"{arm}/{g}"]
-            for field in ("groups", "passed", "correct", "wrong", "hits", "candidates"):
+            for field in ("groups", "passed", "correct", "wrong", "hits", "candidates",
+                          "solvable", "returned"):
                 require(b["all"][field] == b["cold"][field]+b["hot"][field]
                         == sum(b[f"arity{n}"][field] for n in d.ARITIES), "teaching subtotals")
             require(b["hot"]["groups"] == d.exploration(arm, g)
@@ -171,9 +172,17 @@ def run(stage):
     grader = "execute" if stage == "analyze" else "reference"
     output = STORE/stage
     with enter(stage) as book:
-        output.mkdir(parents=True, exist_ok=False)
         tasks = prompts(STORE, completed(book, "construct")["prompts"])
         source = completed(book, "accept")
+        precheck(STORE, source)
+        spectra = {}
+        for seed in p.RUNS:
+            row = freeze["seeds"][str(seed)]
+            spectra[seed] = weight_ranks(STORE, row["spectra"], row["training"], seed)
+            for label, _ in panels():
+                digest = completed(book, f"{grader}/{seed}/{label}")["sha256"]
+                require(sha(STORE/f"{grader}/{seed}/{label}.npz") == digest, "changed grade")
+        reserve_directory(output)
         indexed = {}
         for seed in p.RUNS:
             raw, graded = STORE/f"blind/{seed}", STORE/f"{grader}/{seed}"
@@ -186,7 +195,7 @@ def run(stage):
                 require(details["source"] == raw_index[label+".npz"], "graded different outputs")
                 grades[label] = dict(array=details["array"], sha256=completed(book, name)["sha256"])
             row = freeze["seeds"][str(seed)]
-            weights = weight_ranks(STORE, row["spectra"], row["training"], seed)
+            weights = spectra[seed]
 
             def perform():
                 digest = analyze(seed, tasks, raw, graded, output/str(seed), raw_index, grades, weights)

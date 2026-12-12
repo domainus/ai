@@ -133,6 +133,10 @@ def evidence(source):
     require(read(PUBLIC/"sources.json") == source and sha(PUBLIC/"decisions.json") == source["decisions"]
             and read(PUBLIC/"schema.json") == json.loads(json.dumps(extract.schema())), "source record")
     require(committed(TRIAL/"review.md").strip(), "missing audit record")
+    with np.load(PUBLIC/"tables.npz", allow_pickle=False) as f:
+        tables = dict(f)
+    for j in range(len(extract.CELLS)):
+        panel_check.check(tables, j)
     return dict(results=manifest_hash, audit=sha(TRIAL/"review.md"), decision=recount.verify(PUBLIC))
 
 
