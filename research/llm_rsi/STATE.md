@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycle 10 negative · Cycle 11 forecasts locked** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 11 negative · Cycle 12 scalar forecasts reproduced** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first ten ladders are retired. No mechanism is VERIFIED.
+and append-only. The first eleven ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -668,3 +668,21 @@ once. The largest distance from a forecast interval was .000751
 rounded up against a joint tolerance .0053473. Two fresh processes
 produced identical summaries and packed decisions over 134,217,728
 draws. This is a finite check of the scalar sampler.
+
+## Cycle 11 result · negative
+
+[Prefix order](ordering/REPORT.md) passed 26/100 corrected
+comparisons. Only the first update's pass@64 and coverage met
+the adjacent tests. Under identical final pressure slates,
+prefix gained 38 correct first passes and lost seven vs block.
+All 20 public forecasts and 42 held-out calibration comparisons
+survived. The separate fold limit remains a model prediction.
+The prefix endpoint reached sampled pass@64 .22981 vs block
+.11283, H first .29784 and full supervision .89288. Coverage
+regressed at length ten. None of the four strict adjacent
+crossings remained covered continuously through visit six.
+Independent review reproduced the decisions on archived data.
+Use valid taught examples for first-pass precision. Three valid
+prefix contexts on all-rejected slates contributed only KL.
+The [receipt](ordering/results/receipt.json) and 2,144 logged
+scores retire this ladder.
