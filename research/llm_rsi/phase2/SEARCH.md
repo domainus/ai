@@ -82,9 +82,10 @@ strictly falls exactly when $a<f$. A mixture of inputs
 requires averaging **after** applying the powers. At $p=0$,
 an admission-gap cap $\delta$ through width $N$ is equivalent
 to $f\le1-(1-\delta)^{1/N}$. This extremal test differs
-from both a pooled gap and the event of *any* false
-admission anywhere in a slate. That event has probability
-$1-[1-(1-p)f]^N$, including cases with a true winner.
+from a pooled gap. At $p=0$ the gap equals the probability
+of *any* false admission in a slate. In general that event
+has probability $1-[1-(1-p)f]^N$, including cases with
+a true winner.
 None of these powers applies to a slate sharing current
 randomness. Repeating the same graded proposal $N$ times
 leaves $Q_N=p$.

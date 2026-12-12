@@ -1,15 +1,20 @@
 """Selection under three dependent votes. All predictions condition on a fixed policy."""
 
+from fractions import Fraction
 from itertools import combinations
+from numbers import Rational
 from math import comb
 
 import numpy as np
 
 
 def triple_interval(singles, pairs):
-    """Pair order 01, 02, 12. Accept exact rationals for the certificates."""
-    a, b, c = singles
-    ab, ac, bc = pairs
+    """Pair order 01, 02, 12. Require exact moments, e.g. Fraction(count, total)."""
+    singles, pairs = tuple(singles), tuple(pairs)
+    if not all(isinstance(x, Rational) for x in (*singles, *pairs)):
+        raise TypeError("provide exact joint moments")
+    a, b, c = map(Fraction, singles)
+    ab, ac, bc = map(Fraction, pairs)
     low = max(0, ab+ac-a, ab+bc-b, ac+bc-c)
     high = min(ab, ac, bc, 1-a-b-c+ab+ac+bc)
     if low > high:
@@ -19,8 +24,11 @@ def triple_interval(singles, pairs):
 
 def admission(singles, pairs, partial, unanimous=1):
     """Sharp interval when <2 passes are rejected, 2 and 3 have fixed coins."""
+    if not isinstance(partial, Rational) or not isinstance(unanimous, Rational):
+        raise TypeError("provide exact coins")
     if not 0 <= partial <= unanimous <= 1:
         raise ValueError("guard coins")
+    pairs = tuple(pairs)
     ends = triple_interval(singles, pairs)
     a, b = [partial*sum(pairs)+(unanimous-3*partial)*t for t in ends]
     return min(a, b), max(a, b)
@@ -72,7 +80,8 @@ def rank_estimate(valid, scores, width):
             or not np.isfinite(scores).all() or not 1 <= width <= valid.shape[1]):
         raise ValueError("ranked slates")
     m = valid.shape[1]
-    order = np.argsort(-scores, axis=1, kind="stable")
+    # Reverse both the input and the sort to preserve first ties without negating unsigned scores.
+    order = (m-1)-np.argsort(scores[:, ::-1], axis=1, kind="stable")[:, ::-1]
     weight = np.array([comb(m-j-1, width-1)/comb(m, width) for j in range(m)])
     return tuple(np.take_along_axis(a, order, 1) @ weight for a in (scores, valid))
 

@@ -59,6 +59,7 @@ def recount(tasks, z, logits, digits, lp):
 def audit(root, expected):
     members = verify(root, expected)
     keys, ops, errors, draws, batches = [], np.zeros(4, np.int64), [], 0, 0
+    config = json.loads((root/'config.json').read_bytes())
     for name in sorted(members):
         worked = "examples_" in name
         demo = name.startswith("dev_")
@@ -69,7 +70,11 @@ def audit(root, expected):
             if not (public.development(x) == demo).all():
                 raise ValueError("wrong support")
             if demo:
-                x = np.repeat(x, 64, axis=0)
+                if 'draws' in config:
+                    keys.append(public.key(x))
+                    batches += 1
+                    ops += np.bincount(z[(z >= ADD) & (z < PAD)]-ADD, minlength=4)
+                x = np.repeat(x, config.get('draws', 64), axis=0)
             truth = public.grade(x, z)
             if worked:
                 batches += 1

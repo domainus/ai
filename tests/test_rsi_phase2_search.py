@@ -94,3 +94,18 @@ def test_early_stopping_gradient_and_search_increment():
                     w *= mass
                 total += w*next((g for _, g in seq if g), 0)
             assert total == p*(1-p)*(a-f)*sum(r**j for j in range(n))
+
+
+@pytest.mark.parametrize("dtype, low", [(np.uint8, 0), (np.int8, -128), (np.bool_, 0)])
+def test_first_max_respects_integer_extremes_and_ties(dtype, low):
+    s = np.array([[low, 1, 1]], dtype=dtype)
+    score, valid = rank_estimate(np.array([[False, True, False]]), s, 3)
+    assert score.item() == valid.item() == 1
+
+
+def test_exact_vote_moments_required():
+    a, b = Q(2, 3), Q(1, 3)
+    assert triple_interval((1, a, a), (a, a, b)) == (b, b)
+    with pytest.raises(TypeError):
+        triple_interval((1, float(a), float(a)), (float(a), float(a), float(b)))
+    assert admission(iter([Q(1, 2)]*3), iter([Q(1, 4)]*3), Q(1, 3)) == (Q(1, 4),)*2
