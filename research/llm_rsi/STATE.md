@@ -835,3 +835,25 @@ the forecast correct first mass is .33182 for quota and .24159
 for unit weights at lead 120. At lead 75 it is .65595 and
 .75147. The preregistration asks whether this reversal transfers
 to unseen programs, with a separate possible loss at 64 draws.
+
+## Cycle 14 preflight
+
+Three mathematical skeptics and a Gemini 4 Neon proof review
+found no refutation under the [stated information model](parity/BOUNDARY.md).
+The grader sees previous weights and cannot see the current
+ones when choosing signs. A separate Philox replay of 327,680
+paths matched the forecast within .007782. Independent scoring
+review reproduced all twelve allocation laws. See the
+[review and limitations](parity/REVIEW.md).
+
+A common sampler mutation could hide zeroed continuations in
+the previous public replay. The new checker reconstructs all
+nine suffix tokens independently. Replaying [both earlier
+training sets](diagnostics/suffix12to13.json) checked 136,857,600
+continuation tokens with no action differences and maximum log
+or entropy discrepancy below 3.56×10⁻¹⁵. This public-data check
+made no interpreter calls. The new tests also reject coupled
+panel coins and unsafe alias log odds. All 17 allocation tests
+passed. The 15-arm disposable training fixture replayed
+561,600 ten-token proposals over six visits and all optimizer
+steps. No fourteenth opening.

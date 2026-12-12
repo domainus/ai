@@ -29,8 +29,11 @@ of slot $j$ has expectation at least $3/4$ if correct, at
 most $d_n\in[0,9/16]$ otherwise. A sign is $+1$ for a pass and
 $-1$ for a rejection. The deterministic sequence $d_n$ may have
 arbitrary jumps. No constraints relate the signs of different
-slots except these conditional means. The grader may use past
-realizations.
+slots except these conditional means. The grader may use all past signs
+and realized weights. Only current and future weight draws
+are private at grading time. The zero-minimum construction
+uses feedback from past scores. This proof makes no necessity
+claim about access to past weights at the critical rate.
 
 After all signs are fixed the learner independently draws a
 fresh weight vector $W$ from a fixed law on
@@ -421,9 +424,10 @@ are finite. This gives the series in (1) almost surely.
 For $A_n=c\log n+O(1)$, $c>0$, the deficits are bounded when
 $\eta c\ge1$. When $\eta c<1$ they grow at least linearly in
 $D$ in all sufficiently late bins. At equality feedback
-really changes this test. Suppose the sign vectors are
-independent across visits with the stipulated means, so the
-weighted increments are independent. Finiteness of the series
+really changes this test. Suppose the sign kernels ignore
+past grades and weights, with fresh independent draws across
+visits at the stipulated means. Then the weighted increments
+are independent. Finiteness of the series
 is then a tail event. It is independent of each finite prefix,
 hence of itself by monotone approximation. A positive chance
 would imply probability one.
