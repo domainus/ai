@@ -228,3 +228,8 @@ adaptation and vanishing weighted contamination on successive blocks.
 These are population results only. [Independent review](exploration/REVIEW.md)
 confirmed the brackets, exposed a shared-switch counterexample and led
 to replay of all public grade draws before freeze. No neural result yet.
+
+The [Cycle 5 training record](exploration/results/training.json) binds
+816 checkpoint slots and 2,480 files. All deterministic outputs matched
+a second process run. All 14 public tests passed, including a synthetic
+81-row-per-seed exam and a tampered-coin regression.
