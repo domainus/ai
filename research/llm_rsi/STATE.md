@@ -988,3 +988,13 @@ On saved probabilities the first ranking change is between
 46 and 47 attempts. Removing one seed can change the conclusion
 at 64. The later two crossings are mathematical properties of
 the saved low-mass tail far outside the observed sample budget.
+
+## Cycle 15 training
+
+Two fresh CPU processes from `b7c3c11` matched on all 4,688
+training files per replica. Each covered 16 seeds by 16 arms
+by six visits and generated 9,676,800 ten-token proposals.
+The [receipt](conditional/results/training.json) binds the
+source, configurations and training files. The largest logit
+range bound was 48.705 rounded up, with maximum alias log odds
+below 26.414. Training finished before any fifteenth test access.
