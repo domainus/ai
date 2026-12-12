@@ -474,3 +474,23 @@ every prefix. It predicts two sharp changes of limit, inverse
 logarithmic decay at their boundaries and a separate reversal
 under search on held-out neural samples. The study has a new
 commitment and precedes the ninth opening.
+
+## Cycle 10 pre-draw result
+
+[The coupling calculation](conflict/BOUNDARY.md) shows that one
+shared verifier and alternating settings respectively minimize
+and maximize expected next mass in the stated two-setting model.
+At fixed per-position error rates and width eight, changing the
+sharing fraction yields two boundaries at 1/2 and 6555965/7030976.
+The strict batch exception allows permanent failure even under
+the one-step optimum. [Exact counterexamples](conflict/counter.py)
+reverse the expected ranking over six and eight visits.
+
+[The 20 pre-draw intervals](conflict/forecast.json) predict mean
+correct mass near .2018 with alternation, .1868 with fresh choices
+and .1131 with sharing after six visits. One interval on the first
+grid missed the .002 precision target. Doubling the grid before
+any draws brought all widths below .001248. The first independent
+review motivated separate checks of the integer event and the
+mean of nonlinear acceptance. Six tests passed. No neural
+Cycle 10 outcome is implied by this calculation.
