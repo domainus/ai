@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycle 16 negative · Cycle 17 locked · Cycle 18 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 17 negative · Cycle 18 cancelled** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first sixteen ladders are retired. No mechanism is VERIFIED.
+and append-only. The first seventeen ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -1330,3 +1330,17 @@ committed, but the registration said “before any real
 training”. Record this as a veto. Keep the registered
 trial and its separate empirical gates. Use substitute
 operators for integration before future forecast locks.
+
+## Cycle 17 retired · direct results before independent recount
+
+The two [examiner replicas](permutation/results/receipt.json)
+agreed across all 3,872 logged batches. Local verification
+rechecked all 2,576 retained files and reproduced the
+[summary](permutation/results/summary.json). Shield passed
+13/30 adjacent and 77/115 endpoint tests. Its analytic
+advantage in first-action probability on the ungraded input
+was .39860 over separate, .14890 over joint and .06937 over
+confirm. The last comparison had nine positive seeds against
+ten required. The three whole-program floors passed. Four
+seeds had zero designated valid warm draws. No promotion.
+The independent post-retirement review is pending.
