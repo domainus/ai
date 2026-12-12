@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycle 15 negative · Cycle 16 diagnostic locked · Cycle 17 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 16 negative · Cycle 17 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first fifteen ladders are retired. No mechanism is VERIFIED.
+and append-only. The first sixteen ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -1193,3 +1193,31 @@ Both the original and revised kernels reproduced all
 No forecast value changed. The original record is in
 `735808f`. A separate synthetic 14-arm, two-visit run
 reconstructed 172,800 ten-token rollouts and all gradients.
+
+## Cycle 16 retired · censored evidence helps, fixed proposals beat recursion
+
+[The diagnostic exam](censored/REPORT.md) matched across two
+scoring replicas. The pre-opening rejection stands. Of the
+three flagged checkpoints, Frozen seed 1511 actually exceeded
+the pair limit. All 15 exceptions were in active rollouts and
+all 15 draws matched 80-digit replay. The journal binds the
+independent reference scoring batches. The examiner ran a
+local simulator before those calls to generate noisy grades.
+
+Spread passed 85/125 Holm tests. Sampled pass@64 rose
+.03845 → .78468, with three significant adjacent increases.
+The last three failed. Of 1,008 pairs, 311 passed the warm rank
+certificate at the endpoint. Only one passed the preceding
+checkpoint's bound after visit two. All three whole-program
+forecasts passed in 16/16 seeds. Yet Static reached .85223
+and full supervision .93016. Against Static the analytic
+pass@64 difference splits into +.003155 at the first position
+and −.063172 later, averaging both orders. This is a
+post-retirement decomposition. All deployment expectation
+guards passed. Six empirical gaps exceeded .10.
+
+An independent GPT 6.3 Astra audit reproduced the hashes of
+7,017 retained files, numerical exceptions, outcome tests,
+forecasts and pressure checks. No promotion. The next
+preregistered trial asks whether evidence from seven graded
+rows can transfer to the eighth under a permutation constraint.

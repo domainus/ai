@@ -39,7 +39,7 @@ svg{width:100%;height:205px;display:block;overflow:visible;font-size:11px}
 <table aria-label="Strict crossings per generation and Holm-adjusted growth tests">
 <thead id="cols"></thead><tbody id="rows"></tbody>
 </table>
-<p>Wins count the candidate’s significant gains across five measures per update after the full Holm correction. Each cycle used a separate test set. Select a cycle to compare its training runs.</p>
+<p>Wins count the candidate’s significant gains across five measures per update after the full Holm correction. Each cycle used a separate test set. Cycle 16 is diagnostic only. It failed the numerical preflight. Select a cycle to compare runs.</p>
 <div id="head"><h2 id="title"></h2><select id="peer" aria-label="Comparison arm"></select><select id="metric" aria-label="Measure">
 <option>pass@1</option><option>pass@4</option><option>pass@16</option><option selected>pass@64</option><option>coverage</option>
 </select></div>
@@ -62,7 +62,7 @@ const buttons=[...document.querySelectorAll("button")];
 function draw(){
  const data=rows[active],metric=by("metric").value,N=data.steps.length;
  buttons.forEach((b,i)=>b.setAttribute("aria-pressed",i===active));
- by("title").textContent="Cycle "+data.n+" · "+data.name;
+ by("title").textContent="Cycle "+data.n+" · "+data.name+(data.n===16?" (diagnostic)":"");
  const w=by("plot").clientWidth,l=39,r=w-9,t=10,h=167;
  const x=i=>l+(r-l)*i/N,y=v=>t+h*(1-v);
  const text=(x,y,s,a="middle")=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" fill="var(--muted-foreground)">'+s+'</text>';
