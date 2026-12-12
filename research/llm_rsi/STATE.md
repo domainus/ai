@@ -820,3 +820,11 @@ effect can reverse with initial lead. The registration fixes
 both leads, the competing pass@64 loss hypothesis, 120 Holm
 tests and a separate 15 versus 16 grade diagnostic. The new
 commitment and contrasts precede the thirteenth opening.
+
+The first [allocation proof](parity/BOUNDARY.md) and
+[certificate](parity/certificate.json) are available for
+adversarial review. At zero minimum the proposed threshold for
+logarithmic cumulative bias includes equality under feedback.
+At positive minimum the two critical timing coefficients are
+strict. Five finite tests passed. These are mathematical
+predictions awaiting written proof review and finite testing.
