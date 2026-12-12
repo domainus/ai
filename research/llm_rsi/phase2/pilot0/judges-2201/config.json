@@ -1,0 +1,47 @@
+{
+  "base": "0dec168d5c9f1013ba0f0fa0b38134aedd6927cf55460f857a3d0d60dd038aeb",
+  "batch": 256,
+  "dev": "c44f89b4df68293d3e690191c47fa6348960e89946c202b0292ed82c82f30000",
+  "peak": 0.0002,
+  "run": 2201,
+  "runtime": {
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device": "cuda",
+    "gpu": "NVIDIA GeForce RTX 5080",
+    "numpy": "2.5.5",
+    "python": "3.13.12",
+    "sources": {
+      "__init__.py": "b77248ba0c02660af45c900f5de8edbbe1fd25b712d9943bbe074dc238873132",
+      "model.py": "c02bd4297fd01d7e1bd7706322891195fd74871470ec8069e41009e9c4414afd",
+      "pilot.py": "f38b2f75c2ef41b86dfed4aabbfc62843b815ceb800c1c8f4f1ed75ff83feec8",
+      "public.py": "61fa9e8cba5f9264a21754a3927d2c19881fa111c0aa557ba5c093635c553e4b",
+      "runtime.py": "dd6ea0785c772324a9f1a20119064babd623c97b99134b015d1b7a70b1eb663f",
+      "syntax.py": "db14f2877032447d84b2597b7b9e17194dcd61435f305a61a9f1e54580739163",
+      "teach.py": "a32e3575f41a905f64eed118c1f0fada35a509e83b6c8f91f3f607622fc89746",
+      "views.py": "c636df8d803690bdf4e0080529b60ae1c3faf515658463f43999b0299bf752d0"
+    },
+    "torch": "2.14.1+cu130"
+  },
+  "shapes": [
+    {
+      "heads": 12,
+      "layers": 2,
+      "outputs": 4,
+      "width": 768
+    },
+    {
+      "heads": 12,
+      "layers": 3,
+      "outputs": 4,
+      "width": 768
+    },
+    {
+      "heads": 12,
+      "layers": 3,
+      "outputs": 4,
+      "width": 768
+    }
+  ],
+  "steps": 4096
+}
