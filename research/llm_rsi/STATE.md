@@ -660,3 +660,11 @@ rounded up, conditional on reliable individual signs and frozen
 within-batch proposals. The two-type walk predicts that the chance
 of losing a lead by draw 1,024 exceeds .947 even though the
 chance of leading then exceeds .975. These are pretrial predictions.
+
+The [public scalar trial](signed/trial.json) at `59d26fb` passed
+all nine forecast checks. At draw 1,024, 127,884 of 131,072
+trajectories led and 124,182 had already lost a lead at least
+once. The largest distance from a forecast interval was .000751
+rounded up against a joint tolerance .0053473. Two fresh processes
+produced identical summaries and packed decisions over 134,217,728
+draws. This is a finite check of the scalar sampler.
