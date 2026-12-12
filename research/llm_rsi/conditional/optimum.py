@@ -12,13 +12,19 @@ def adjacent(x):
 
 
 def phi(x, h):
+    if type(h) is not int or h < 2:
+        raise ValueError("cap must be at least two")
+
     def square(y):
         return sum(k*k*p for k, p in adjacent(y))
-    return (square(Q(x))+(h-1)*square(Q(x, h-1)))/h
+    return (square(Q(x))+(h-1)*square(Q(x)/(h-1)))/h
 
 
 def inverse(v, h):
     """Invert the piecewise linear cost, including integer rounding."""
+    v = Q(v)
+    if v < 0:
+        raise ValueError("negative variance")
     low, high = 0, 1
     while phi(high, h) < v:
         low, high = high, 2*high
@@ -49,6 +55,7 @@ def frontier(b, h, v):
 def totals(b, h, v, k):
     """A distribution of attainable minority and majority weight totals."""
     check(b, h, v)
+    v = Q(v)
     if type(k) is not int or not 0 <= k <= b//2:
         raise ValueError("invalid minority count")
     ell = b-k

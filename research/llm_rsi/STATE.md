@@ -936,3 +936,32 @@ first-decision hit rate in 64 tries falls from .80363 to
 ticket interval was checked against the rational law for group
 sizes zero through 184. Eight tests passed. The forecasts
 precede the fifteenth neural training and opening.
+
+## Cycle 15 preflight
+
+The [independent reviews](conditional/REVIEW.md) found no
+counterexample to the four conditional-credit statements
+under the written assumptions. We clarified the random clock,
+filtration and supporting-line arguments. The counterexample
+at batch four shows that replacing the pointwise total
+variance limit with a balanced-average limit lowers reliable
+cost from five to four. The separate Philox simulation
+repeated 720,896 paths. All 88 observations were within
+.010438 of the registered simulation.
+
+Keep the preregistration unchanged. **The two-sided calibration
+bands force at least seven more failures below one percent
+on 560 public inputs for down than up**, even though the
+larger tail prediction itself is advisory. This was identified
+before training. Do not characterize that calibration pass as
+a safety improvement.
+
+The six-visit disposable fixture replayed 604,800 proposals.
+The first attempt identified a missing random-stream import.
+Independent review found that repeated probability columns
+could mask truncation. The revised tests reject the truncated
+arrays and require the original forecast archive at training
+and freeze. A [retrospective check](diagnostics/tapes12to14.json)
+found every expected shape and type across 26,016 arrays in
+3,360 digest-checked public training files from Cycles 12–14.
+No fifteenth ladder access.

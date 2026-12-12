@@ -1,6 +1,7 @@
 """Pressure-test the integer law and public forecasts on disposable streams."""
 
 from fractions import Fraction as Q
+from math import ceil, floor
 
 import numpy as np
 import pytest
@@ -8,6 +9,7 @@ import pytest
 from research.llm_rsi.conditional import credit, forecast, law
 from research.llm_rsi.parity.lottery import weights
 from research.llm_rsi.policy import rng
+from research.llm_rsi.records import load
 
 
 def test_every_exact_ticket_cut():
@@ -58,3 +60,14 @@ def test_probability_cut_and_all_arms():
         f["score"][0, 0] += 1
         with pytest.raises(ArithmeticError):
             forecast.outcomes(f, 176, arm)
+
+
+def test_locked_bands_force_some_tail_damage():
+    cells = load(forecast.HERE/"forecast.json")["cells"]
+    affected = []
+    for b in (176, 184):
+        down, up = (cells[f"{rule}_{b}"] for rule in ("down", "up"))
+        n = down["size"]
+        tol = forecast.tolerance(n)
+        affected.append((ceil(n*(down["tail"]-tol)), floor(n*(up["tail"]+tol))))
+    assert affected == [(84, 83), (92, 86)]

@@ -192,7 +192,10 @@ is attained even against laws with negative counts.
 
 For $b>e$ take the line through any segment of the upper hull
 containing $\mu b$. It has nonpositive slope and dominates
-the nonnegative grid. Here $H_{t_*}(e)>0$. If both contacts
+the nonnegative grid. Here $r>0$ and $H_{t_*}(e)>0$. Positive
+values are strictly decreasing on that grid since $t_*\le0$.
+A horizontal segment would have to join two zeros and could
+therefore not dominate the value at $e$. If both contacts
 are positive in value, they are consecutive grid counts by
 strict concavity of $R+t_*s-s^2$. The extended secant dominates
 that quadratic at all remaining grid points, and is positive
@@ -204,6 +207,28 @@ Thus the same nonincreasing line upper bounds the expected
 cost for every $E s\ge\mu b$. For $b=e=1$ the only reliable
 law allowed by the hypothesis has $s=b$ and the formula is
 immediate. This proves the claim.
+
+### Why the pointwise budget matters
+
+The average-budget extension of Theorem 2 does not carry
+over unchanged. If total variance is bounded only in expectation
+under every balanced law, a permutation-invariant rule may
+charge up to $v+u s$ per sign pattern for some $|u|\le v/b$.
+This follows from the same two-point argument used for
+protection, applied to the negative variance. Conversely any
+such line suffices. Thus a pair of slopes $u,t$ is feasible
+precisely when $|u|\le v/b$ and $R+t s\le M_{v+u s}(|s|)$
+at every count. Mixing with unit weights attains the necessary
+second moment while staying below the variance line.
+
+For $b=4,h=2,v=4,R=16,\mu=3/4$, Theorem 3 gives $t_*=-1$
+and cost 5. The average budget permits $u=-1,t=-2$.
+In order of signed counts $-4,-2,0,2,4$ the available second
+moments are $24,20,16,46/3,16$. They accommodate the targets
+$24,20,16,12,16$ including the unit floors. The worst cost
+drops to 4, attained by mass $1/4$ at zero and $3/4$ at four.
+The line $4(4-s)$ bounds the added cost everywhere, proving
+optimality with the matching reliable lower bound.
 
 The trial below uses the sign-symmetric floor to compare
 directions at equal first and second moments. It does not

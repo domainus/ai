@@ -48,7 +48,9 @@ kernels on every list and grade pattern before giving the grader
 its choice. Even on these homogeneous lists the higher moments
 may change with the scores. Assume the information model at every
 history, including any grader state used for conditioning.
-There is no foresight of the current private coins.
+There is no foresight of the current private coins. Histories
+are finite lists of past outcomes, with any additional state
+in a standard Borel space so the conditional laws below exist.
 
 Call a probability law $\nu$ on sign vectors **balanced**
 when every slot has mean zero. Individual vectors in its support
@@ -262,7 +264,10 @@ $$ \sum_{n\ge0}e^{-\eta U_n}<\infty. \tag{5} $$
 The auxiliary walk need not be a legal grade process on a
 forced homogeneous list. Its first two conditional moments,
 bounded integer increments and the pathwise implication (5)
-are what we will use.
+are what we will use. Here $E_-$ also conditions on past
+auxiliary outcomes. They are generated from past data and
+independent randomness and are never fed into the original
+kernels. Thus the original conditional laws remain unchanged.
 
 ### Positive minimum
 
@@ -309,14 +314,18 @@ $B_t\le-(w_t+1/w_t)\sqrt t$ and $w_t=O(\sqrt{\log\log t})$
 almost surely. Work on the intersection of this probability-one
 event and failure. Eventually for each such $t$ the clock
 reaches $\lfloor t-t^{3/4}\rfloor$ by $N=\lceil t/R\rceil$,
-since $A_N=a_t$. At the first such visit $n$ we have
+since $A_N=a_t$ and even with the path-dependent constant
+the error is $O(t^{2/3})=o(t^{3/4})$ on these active times.
+At the first such visit $n$ we have
 $A_n\le a_t$. From the target walk time to $T_n$ the walk
 stays in the same exit interval. Its change there is at most
 $2H$. From the target to $t$ the walk change is $O(t^{7/16})$
 almost surely by the bounded increment estimate with tail
 $2\exp(-c_0t^{1/8})$ for a constant $c_0>0$. Both errors
 and $D_n$ are $o(\sqrt t/w_t)$. Thus $U_n<0$ infinitely often,
-contradicting (5). No conditional independence of the failure
+contradicting (5). Each fixed $T_n$ is finite almost surely
+by the geometric exit bound, so the selected indices tend to
+infinity. No conditional independence of the failure
 event and the clock is assumed.
 
 ### Zero minimum
@@ -360,6 +369,9 @@ converges the [upper crossing argument](../parity/BOUNDARY.md#transfer-of-crossi
 then gives $U_n\ge n^{1/4}$ eventually and (5). The proof
 uses only this two-sided clock bound, the rounding estimate
 and nondecreasing deterministic $A_n$ with bounded increments.
+Use the increment estimate on the probability-one intersection
+for every positive integer window multiplier. This covers any
+finite random constant in the clock error.
 
 For $R=0$, under $\nu$ the increment vanishes almost surely.
 Thus this mixture gives a quiet law with variance at most
@@ -400,9 +412,8 @@ The result is minimax over admissible graders. It only uses
 the conditional credit law on homogeneous wrong lists to
 state the boundary. Unequal transient performance on mixed
 lists is fully compatible with it. Multiple correct types without
-score pooling,
-a cap chosen adaptively by the grader, and permanently hidden
-past scores require care. In particular the theorem allows
+score pooling, a cap chosen adaptively by the grader, and permanently
+hidden past scores require care. In particular the theorem allows
 changes on mixed lists and does **not** allow arbitrary changes
 of the homogeneous second moments. The transfer to training
 applies to the projected first decision with exact softmax

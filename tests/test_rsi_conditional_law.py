@@ -65,3 +65,41 @@ def test_cancellation_and_unattainable_floor():
         optimum.frontier(0, 8, 0)
     with pytest.raises(ValueError):
         optimum.totals(5, 4, 1, 3)
+
+
+def test_asymmetric_budget_counterexample_and_guards():
+    assert optimum.reliable(4, 2, 4, 16) == (-1, 5)
+    grid = range(-4, 5, 2)
+    maxima = [optimum.frontier(4, 2, 4-s)[abs(s)] for s in grid]
+    assert maxima == [24, 20, 16, Q(46, 3), 16]
+    for s, m in zip(grid, maxima, strict=True):
+        target = max(s*s, 16-2*s)
+        assert target <= m and target-s*s <= 4*(4-s)
+    assert optimum.totals(6, 3, .5, 1) == optimum.totals(6, 3, Q(1, 2), 1)
+    assert optimum.inverse(optimum.phi(.5, 3), 3) == Q(1, 2)
+    with pytest.raises(ValueError):
+        optimum.phi(1, 1)
+    with pytest.raises(ValueError):
+        optimum.inverse(-1, 3)
+
+
+def test_mixed_list_potential_with_more_than_two_rivals():
+    base = Q(65, 64)
+    for q in (3, 4, 7, 12):
+        for b in (1, 3, 8):
+            h = 2*b
+            for v in (list(range(1, q+1)), [11]+[1]*(q-1), [2]*q):
+                total = sum(v)
+                p = [Q(k, total+1) for k in v]
+                u = [Q(k, total) for k in v]
+                gain = sum(x**b*y*(1-y) for x, y in zip(p, u))
+                assert gain >= (1-max(p)-b*Q(1, total+1))/q**b
+                for delta in ([h]+[0]*(q-1), [-b, b]+[0]*(q-2), [-1, 0, 1]+[0]*(q-3)):
+                    if sum(map(abs, delta)) > h:
+                        continue
+                    ratio = sum(k*base**d for k, d in zip(u, delta))**total
+                    ratio /= base**sum(k*d for k, d in zip(v, delta))
+                    var = sum(u[i]*u[j]*(delta[i]-delta[j])**2 for i, j in combinations(range(q), 2))
+                    # For L >= 1, log L >= 2(L-1)/(L+1) by differentiation.
+                    assert ratio >= 1
+                    assert 2*(ratio-1)/(ratio+1)/total >= var/(2*65**2*base**(2*h))
