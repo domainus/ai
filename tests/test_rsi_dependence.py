@@ -79,3 +79,39 @@ def test_certificate_and_counterexamples_are_reproducible():
     record = json.loads(Path(moments.__file__).with_name("certificate.json").read_text())
     data = {**moments.certificate(), "counterexamples": fragility.counterexamples()}
     assert record == json.loads(json.dumps(data))
+
+
+def test_token_and_program_projections_with_unequal_prefixes():
+    from math import prod
+
+    from research.llm_rsi.dependence.prefix import program, project_prefixes
+    from research.llm_rsi.law import Channel
+
+    v = Channel(0, F(3, 4), 0, F(1, 4))
+    example = project_prefixes([F(1, 2)]*2, 2, v)
+    assert example["program"] == F(55, 142)
+    assert example["token"] == F(1197, 3124)
+    for t in ((F(1, 5),), (F(1), F(1, 10), F(1)), (F(1, 3), F(4, 5), F(3, 4))):
+        for n in (1, 2, 8):
+            for alpha in (F(0), F(10, 13), F(1)):
+                for beta in (F(0), F(1, 2), F(7)):
+                    rows = []
+                    for flag in (False, True):
+                        step = project_prefixes(t, n, v, alpha=alpha, beta=beta, abstain=flag)
+                        p = prod(t)
+                        assert step["program"] == program(p, n, v, alpha, beta, flag)
+                        if "fraction" in step:
+                            lam = float(step["fraction"])
+                            lower = float(p)*(1-lam+lam*float(step["ratio"])**(1/len(t)))**len(t)
+                            assert lower <= float(step["token"])+1e-12
+                        if sum(x < 1 for x in t) == 1:
+                            assert step["program"] == step["token"]
+                        rows.append(step["token"])
+                    assert (rows[0] < rows[1]) == (alpha > 0)
+
+
+def test_empirical_projection_reversals():
+    prior, beta = F(1, 2), F(1, 2)
+    win, loss = ((truth+beta*prior)/(1+beta) for truth in (1, 0))
+    assert win**2 == F(25, 36) > prior**2
+    assert win*loss == F(5, 36) > beta*prior**2/(1+beta) == F(1, 12)
