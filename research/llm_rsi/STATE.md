@@ -146,3 +146,11 @@ fresh. The next question is which guarantees survive knowing only
 marginals and a bound on pairwise correlation. Cycle 3 remains fixed
 to its original copy-all law. The [scoring review](admission/REVIEW.md)
 and all 15 new public tests are complete before training.
+
+The [independent Cycle 2 audit](finite/REVIEW.md) reconstructed every
+corrected decision. The [Cycle 3 training record](admission/results/training.json)
+binds 816 checkpoint slots and 2,480 files with a matching second run.
+The [moment analysis](dependence/BOUNDARY.md) replaces the all-copy
+assumption by a bound on each conditional pair correlation. It gives
+candidate sharp call budgets of 99 at zero and 195 at 0.5%. Independent
+review is underway.

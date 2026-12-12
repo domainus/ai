@@ -47,3 +47,17 @@ Outside it use only p≤1. The fixed-m eventual convergence claim is
 therefore highly sensitive to batch growth, even with unchanged α, β,
 verifier feedback and search width. This is a population example. It
 does not apply this bound to the neural experiment.
+
+## Independent check of the retired neural evidence
+
+GPT 6.3 Astra reconstructed all 300 Holm decisions, the 16 seedwise
+trajectories, selected winners, adaptive histories, deployment and
+training budgets, coverage, entropy and gate failures. All agree.
+It matched 5,840 training files, 2,464 evaluation files and 3,872 score
+receipts across 16,902,144 proposal paths per replica. There were
+1,936 checkpoint slots and 1,584 distinct checkpoint hashes. Exact
+prefixes are deliberately shared. A 36-microsecond inversion in two
+cross-worker timestamps is consistent with calling the clock before
+taking the log lock. Use append order and per-seed schedules for the
+transcript. The checker read saved arrays only and never reopened the
+oracle. The two complete runs came from the registered producer.
