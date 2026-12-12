@@ -178,7 +178,7 @@ were .92306 for aliases, .85777 for collision diversity,
 .99825 for weight rank, .95244 for activation rank,
 .90319 for entropy and at least one for valid uniqueness.
 All denominators were defined. The conditional probability
-of at least one zero warm denominator was .47990 under
+of at least one zero warm denominator was .47989 under
 independent sampling from the stored warm masses.
 
 ## The failed numerical screen and its consequences
@@ -221,7 +221,11 @@ routing and exact-integer work are separately accounted.
 An independent GPT 6.3 Astra auditor reproduced all 7,017
 file hashes including 22 forecast archives, paired decisions,
 forecasts, pressure checks, numerical screen and retention
-ratios. The journal binds the independent reference calls.
+ratios. A second GPT 6.3 Astra auditor independently reproduced
+the path and retry comparisons, all 241,920 sampled draws
+at binary64 precision, and the 15 exceptional draws at 105
+decimal digits. The auditor caught double rounding of the
+zero-denominator risk in the initial report. The journal binds the independent reference calls.
 In the examiner a local deterministic simulator evaluates
 validity to generate noisy grades before the logged reference
 call. The existing journal does not separately record this
