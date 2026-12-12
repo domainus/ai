@@ -1035,3 +1035,19 @@ The proof now distinguishes that case. The integer code
 converts fixed-width scalars before multiplication. Seven
 synthetic tests passed, including the overflow counterexample.
 These are conditional model results awaiting the finite tests.
+
+## Cycle 16 forecasts
+
+[The locked simulation](censored/FORECAST.md) reproduced
+720,896 six-visit paths across eleven mechanisms and two
+group counts. The first attempt failed on an archive keyword
+collision before writing files. All 22 archives and the
+canonical JSON now match byte for byte across fresh processes.
+Console rows can appear in another order after sorting JSON.
+
+For spread, using every cell gives forecast mean correct
+first mass .76456 versus .48172 for skipping rejections.
+The unchanging evidence in stranded still gives .98792 mean
+first-decision hit probability at 64. Static gives .78714
+mean first mass, above the candidate. These are public
+forecasts with no observation of held-out programs.
