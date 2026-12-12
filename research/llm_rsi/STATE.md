@@ -706,3 +706,23 @@ reproduced all 16 per-seed manifests across 1,248 updates and
 the pair log odds bound was 22.778 and the minimum projected
 alias mass was .150925 rounded down. Protocol digests include
 277 records. The twelfth exam remains sealed.
+
+The [twelfth lock](signed/results/freeze.json) binds the scalar
+replay, preflight and 277 sources and protocol records. The
+reconstruction checked 7,603,200 ten-token proposals and all
+64,064 optimization steps including warm-up, with analytic
+logit-derivative checks. The lock precedes any exam access.
+
+## Cycle 13 registration
+
+[Timing of verification](temporal/CYCLE13.md) asks how fast
+a persistent preference for a wrong answer must fade to prevent
+it from eliminating all alternatives. It predicts a strict
+second-order threshold, an explicit criterion for irregular
+error rates, and a six-visit counterpoint to asymptotic safety.
+The projected students start with a favored extrapolation.
+The main comparison changes only the timing of a fixed expected
+amount of presentation randomization. An exploratory scalar
+pilot selected the starting lead. The confirmatory statistical
+forecasts use separate streams. This plan predates the twelfth
+opening.
