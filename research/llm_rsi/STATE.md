@@ -627,3 +627,9 @@ The [sampling audit](diagnostics/rechecked5to10.json) linked
 ladders. No recorded verdict changed. These extra checks read no
 new prompt or truth labels from an interpreter. The [comparison
 tool](diagnostics/frontier.py) now includes the tenth ladder.
+
+The eleventh [training manifest](ordering/results/training.json)
+binds two matching 16-seed runs at `9de8978`, with 1,056 updates
+and 1,072 checkpoints. The maximum logit span bound was 25.712
+rounded up and the maximum pair log odds bound 14.429. The
+minimum projected alias mass was .14659. No exam was used.
