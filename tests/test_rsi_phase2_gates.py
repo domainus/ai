@@ -8,7 +8,8 @@ from research.llm_rsi.phase2 import gates, protocol as p
 
 def feasible():
     results, safety, teaching = {}, {}, {}
-    ranks = tuple(f"matrix{i}" for i in range(43))
+    ranks = tuple("weight/"+k for k in gates.model_matrices(8, 12))
+    ranks += tuple(f"activation/block{i}" for i in range(8))
     for seed in p.RUNS:
         case = {"pressure": {key: .25 for key in p.PRESSURE}}
         for g in range(6):
@@ -60,3 +61,13 @@ def test_exact_decision_points_and_noise_allowance():
     for blocks in (1, 2, 8, 32, 128):
         value = sqrt(log(800)/(2*16*96*blocks))
         assert abs(float(gates.radius(blocks))-value) < 2e-17
+
+
+def test_veto_names_cannot_replace_existing_checks():
+    results, safety, teaching, ranks = feasible()
+    for k in ("kl", "rung5", "retain_initial", "unknown"):
+        with pytest.raises(ValueError, match="membership"):
+            gates.guards(safety, teaching, (k, *ranks[1:]))
+    teaching[3105][2] = (True, 2)
+    with pytest.raises(ValueError, match="totals"):
+        gates.guards(safety, teaching, ranks)

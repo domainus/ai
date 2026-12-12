@@ -6,9 +6,9 @@ from hashlib import sha256
 import numpy as np
 
 from . import design as d
-from . import examiner, journal
+from . import examiner, journal, teaching_audit
 from . import protocol as p
-from .custody import (HERE, STORE, TRIAL, archive, deployment, fit_record, read, require,
+from .custody import (HERE, STORE, TRIAL, deployment, fit_record, read, require,
                       verify_code)
 from .deploy import panels
 from .runtime import save, sha, write
@@ -61,6 +61,7 @@ def issue(freeze):
     lock = read(TRIAL/"producer.json")
     for s in p.RUNS:
         require(fit_record(STORE, s, lock) == freeze["seeds"][str(s)], "producer evidence")
+    teaching = {str(s): teaching_audit.verify(STORE, s, freeze) for s in p.RUNS}
     commitment = read(TRIAL/"commitment.json")
     dest = STORE/"exam"
     dest.mkdir(mode=0o700)
@@ -88,7 +89,7 @@ def issue(freeze):
         write(ticket, dict(prompts=digest, runtime=runtime, binding=sha(TRIAL/"freeze.json"),
                            runner=sha(HERE/"blind.sh"),
                            weights={s: r["training"] for s, r in freeze["seeds"].items()}))
-        return dict(ticket=sha(ticket))
+        return dict(ticket=sha(ticket), teaching=teaching)
 
     with enter("issue") as book:
         digest = book.call("construct", commitment, realize)["prompts"]
@@ -106,8 +107,7 @@ def accept(freeze):
                 "descriptors")
         require(sha(STORE/"exam/prompts.npz") == task_hash, "prompt binding")
         results = {str(s): deployment(STORE, s, freeze, task_hash) for s in p.RUNS}
-        results["public"] = {str(s): archive(STORE/f"public-assessment/{s}", {"report.json", "labels.npz"})
-                             for s in p.RUNS}
+        results["public"] = completed(book, "issue")["teaching"]
         book.call("accept", dict(total=len(BATCHES), passes=2), lambda: results)
     print("inference locked", book.head)
 

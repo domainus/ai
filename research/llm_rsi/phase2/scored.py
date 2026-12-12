@@ -135,8 +135,8 @@ def run(stage):
     require(stage in ("analyze", "recheck"), "analysis stage")
     grader = "execute" if stage == "analyze" else "reference"
     output = STORE/stage
-    output.mkdir(parents=True, exist_ok=False)
     with enter(stage) as book:
+        output.mkdir(parents=True, exist_ok=False)
         tasks = prompts(STORE, completed(book, "construct")["prompts"])
         source = completed(book, "accept")
         indexed = {}

@@ -2,12 +2,12 @@
 
 import argparse
 import json
-from pathlib import Path
 
 import numpy as np
 
 from . import design as d
 from . import protocol as p
+from .custody import verify_code, TRIAL
 from . import public
 from .pressure import guard
 from .runtime import manifest, save, sha, write
@@ -83,5 +83,6 @@ if __name__ == "__main__":
     cli.add_argument("root", type=Path)
     cli.add_argument("seed", type=int, choices=p.RUNS)
     args = cli.parse_args()
-    record = Path(__file__).parent/"trial1/freeze.json"
-    run(args.root, args.root/f"public-assessment/{args.seed}", args.seed, json.loads(record.read_bytes()))
+    lock = json.loads((TRIAL/"freeze.json").read_bytes())
+    verify_code(lock)
+    run(args.root, args.root/f"public-assessment/{args.seed}", args.seed, lock)

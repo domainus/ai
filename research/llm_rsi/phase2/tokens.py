@@ -70,12 +70,22 @@ def verify(tasks, programs, raw, *, digits=None, lp=None, prior=None):
     if (kl < -1e-10).any():
         raise ArithmeticError("negative KL")
     scale = 2*n[:, 0]-1
-    return dict(logp=likelihood, other=reference if prior is not None else likelihood.copy(),
+    return dict(logp=likelihood, other=reference if prior is not None else None,
                 entropy=entropy.mean(1)/scale, kl=kl.mean(1)/scale, maxerr=maxerr)
 
 
 def mixture(current, base, valid, valid0):
     """Bounded change in valid mass using both proposals. No self-normalization."""
+    shape = current["logp"].shape
+    if (valid.dtype != bool or valid0.dtype != bool or valid.shape != valid0.shape
+            or len(shape) != 2 or valid.shape != shape or base["logp"].shape != shape):
+        raise ValueError("incompatible paired bridge")
+    if current is base and np.array_equal(valid, valid0):
+        return np.zeros(len(valid))
+    for side in (current, base):
+        if (side["other"] is None or side["other"].shape != shape
+                or not np.isfinite(side["other"]).all() or not np.isfinite(side["logp"]).all()):
+            raise ValueError("missing or invalid cross-evaluation")
     return (valid*np.tanh((current["logp"]-current["other"])/2)
             +valid0*np.tanh((base["other"]-base["logp"])/2)).mean(1)
 

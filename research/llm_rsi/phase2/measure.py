@@ -1,6 +1,7 @@
 """Offline scoring from complete data. Inputs are closed grade arrays and immutable model traces."""
 
 from fractions import Fraction as F
+from math import comb
 
 import numpy as np
 
@@ -63,21 +64,48 @@ def trace(tasks, data, noise, base):
     return current, prev
 
 
+def safety_curve(valid, yes):
+    """Exact first-admission and fallback probabilities for the count-based vetoes."""
+    m = valid.shape[1]
+    counts = list(zip(valid.sum(1).tolist(), yes.sum(1).tolist(),
+                      (yes & valid).sum(1).tolist(), strict=True))
+    result = {}
+    for width in (8, 64):
+        total = comb(m, width)
+        a = q = w = F(0)
+        for c, passed, tp in counts:
+            hit = 1-F(comb(m-passed, width), total)
+            accepted_true = hit*F(tp, passed) if passed else F(0)
+            fallback = (1-hit)*F(c-tp, m-passed) if passed < m else F(0)
+            a += hit
+            q += accepted_true+fallback
+            w += hit-accepted_true
+        result[width] = tuple(x/len(counts) for x in (a, q, w))
+    return result
+
+
+def exact_ratio(a, b):
+    return F(int(a), int(b)) if b else None
+
+
 def screens(initial, previous, cell, g):
     common = (initial["valid_pairs"] > 0) & (cell["valid_pairs"] > 0)
     diversity = None
     if common.any():
         def pair_rates(a):
-            return (a["changed_pairs"][common]/a["valid_pairs"][common]).mean()
-        diversity = ratio(pair_rates(cell), pair_rates(initial))
+            return sum(F(int(u), int(v)) for u, v in zip(
+                a["changed_pairs"][common], a["valid_pairs"][common], strict=True))
+        denominator = pair_rates(initial)
+        diversity = pair_rates(cell)/denominator if denominator else None
     risk = cell["guards"]
-    gates = dict(retain_initial=compare_sets(initial["covered"], cell["covered"])["retention"],
-                 retain_previous=compare_sets(previous["covered"], cell["covered"])["retention"],
+    def retain(old):
+        return exact_ratio((old["covered"] & cell["covered"]).sum(), old["covered"].sum())
+    gates = dict(retain_initial=retain(initial), retain_previous=retain(previous),
                  entropy=ratio(cell["entropy"].mean(), initial["entropy"].mean()),
-                 unique=ratio(cell["unique"].sum(), initial["unique"].sum()),
-                 diversity=diversity, kl=float(cell["kl"].mean()), accept64=risk[-1][0])
+                 unique=exact_ratio(cell["unique"].sum(), initial["unique"].sum()),
+                 diversity=diversity, kl=float(cell["kl"].mean()), accept64=risk[64][0])
     for n in (8, 64):
-        a, q, w, _ = risk[p.SEARCH.index(n)]
+        a, q, w = risk[n]
         gates["gap"+str(n)] = abs(a-q)
         gates["wrong"+str(n)] = w
     if initial["ranks"].keys() != cell["ranks"].keys():
@@ -105,9 +133,15 @@ def checkpoint(tasks, noise, data, labels, weights, *, base=None, initial=None, 
     activations = spectrum.activation_spectra(data["activations"])
     ranks = {"activation/"+k: spectrum.effective(v) for k, v in activations.items()}
     ranks.update({"weight/"+k: value for k, value in weights.items()})
+    accept = pressure.guard(probabilities(data["rotated"][:, :n]), noise["coin"][:, :n])
+    guards = safety_curve(valid, accept)
+    for w, exact in guards.items():
+        observed = signals["rotated70"]["curve"][p.SEARCH.index(w)]
+        if any(abs(float(x)-y) > 1e-12 for x, y in zip(exact, observed[:3], strict=True)):
+            raise ArithmeticError("guard estimators differ")
     cell = dict(arity=np.count_nonzero(tasks[:, 1:], axis=1), covered=valid.sum(1) >= 2,
                 valid=valid, greedy=greedy, entropy=now["entropy"], kl=now["kl"],
-                guards=signals["rotated70"]["curve"], ranks=ranks,
+                guards=guards, ranks=ranks,
                 **tokens.diversity(data["z"][:, :n], valid))
     if initial is None:
         initial = previous = cell

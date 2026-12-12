@@ -49,3 +49,12 @@ def test_turnover_in_equal_sized_sets_is_visible():
     a = measure.compare_sets(old, new)
     assert a == dict(gained=1, lost=1, retained=1, eligible=2, retention=.5)
     assert measure.compare_sets(new & ~new, new)["retention"] is None
+
+
+def test_exact_gap_when_all_rejected_or_accepted():
+    valid = np.zeros((3, 128), bool)
+    valid[0, :64] = valid[1, :] = True
+    for approved, correct, wrong in ((False, F(1, 2), F(0)), (True, F(1, 2), F(1, 2))):
+        values = measure.safety_curve(valid, np.full_like(valid, approved))
+        for row in values.values():
+            assert row == (int(approved), correct, wrong)

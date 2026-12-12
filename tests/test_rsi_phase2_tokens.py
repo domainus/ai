@@ -60,3 +60,12 @@ def test_valid_conditional_diversity_denominators():
     assert a["unique"].tolist() == [2, 0, 1]
     assert a["valid_pairs"].tolist() == [6, 0, 0]
     assert a["changed_pairs"].tolist() == [4, 0, 0]
+
+
+def test_likelihood_bridge_requires_both_directions():
+    valid = np.array([[True, True, False]])
+    current = dict(logp=np.log([[.44, .01, .55]]), other=np.log([[.25, .25, .5]]))
+    base = dict(logp=current["other"], other=None)
+    with pytest.raises(ValueError, match="cross-evaluation"):
+        tokens.mixture(current, base, valid, valid)
+    assert (tokens.mixture(base, base, valid, valid) == 0.).all()
