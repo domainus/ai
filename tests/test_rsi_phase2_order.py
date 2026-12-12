@@ -91,3 +91,21 @@ def test_duplicate_paths_count_once_and_changing_base_rank_costs_mass():
     assert order.certify(3, paths, current, prior) == effect
     prior[2, 1, 1] = -100
     assert order.certify(3, paths, current, prior) is None
+
+
+def test_global_duplicate_prefix_includes_wrong_and_counterfactual_paths():
+    paths = np.array([[[0, 1, 8, 2, 8]+[12]*10, [0, 2, 8, 1, 9]+[12]*10]], np.uint8)
+    z0, z1 = paths[:, :1], paths[:, 1:]
+    scores = np.zeros((1, 1, 15, 12), np.float32)
+    other = scores.copy()
+    batches = [(z0, scores), (z1, other)]
+    n = np.array([3])
+    other[0, 0, 1, 0] = 2  # Already consumed.
+    other[0, 0, 1, 9] = 3  # Stack depth one.
+    other[0, 0, 2, 8] = 4  # Different prefixes.
+    assert order.stable(n, batches).all()
+    other[0, 0, 1, 2] = 1
+    assert not order.stable(n, batches).any()
+    other.fill(0)
+    other[0, 0, 0, 2] = -2
+    assert not order.stable(n, batches).any()

@@ -57,6 +57,7 @@ def analyze(seed, tasks, raw, graded, dest, raw_index, grade_index, weights):
     del expected
     first, initial, previous = None, None, None
     decisions, safety, reports, evidence, bounds = {}, {}, {}, {}, {}
+    available = {}
     for label, _ in panels():
         name = label+".npz"
         row = unpack(raw/name, raw_index[name])
@@ -71,7 +72,11 @@ def analyze(seed, tasks, raw, graded, dest, raw_index, grade_index, weights):
             save(dest/"services.npz", **counts)
             reports["search"] = service
             initial, first = cell, {k: row[k][:, :d.DECISIONS].copy() for k in ("raw", "z", "lp")}
+            reference = order.own(row)
         else:
+            reference.append((row["z"], row["prior"]))
+            traces = order.own(row)+[(first["z"], row["reverse"])]
+            available[key] = order.stable(cell["arity"], traces)
             arm, g = label.split("_")
             if arm == d.CANDIDATE:
                 safety[int(g)] = measure.screens(initial, previous, cell, int(g))
@@ -82,6 +87,11 @@ def analyze(seed, tasks, raw, graded, dest, raw_index, grade_index, weights):
         previous = initial if label.endswith("_5") else cell
     require(len(safety) == len(p.HISTORY) and len(reports) == len(p.STUDY)*len(p.HISTORY)+2,
             "analysis roster")
+    available["initial"] = order.stable(initial["arity"], reference)
+    for key, cells in bounds.items():
+        for j in np.flatnonzero(~(available[key] & available["initial"])):
+            cells[j] = None
+        reports[key]["consistent_prefixes"] = int(available[key].sum())
     write(dest/"rates.json", serialize(decisions))
     write(dest/"checks.json", serialize(safety))
     write(dest/"detail.json", reports)

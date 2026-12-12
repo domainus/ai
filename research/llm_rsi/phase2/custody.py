@@ -171,6 +171,8 @@ def deployment(root, seed, freeze, prompts):
     path = root/"blind"/str(seed)
     files = {"config.json", "noise.npz"} | {f"{name}.npz" for name, _ in panels()}
     digest = archive(path, files)
+    roster = read(path/"manifest.json")
+    require(roster["early_1.npz"] == roster["recent_1.npz"], "equal policies produced different traces")
     require(sha(root/f"blind-repeat/{seed}.json") == digest, "different inference passes")
     env = {**read(TRIAL/"producer.json")["runtime"], "sources": freeze["worker"]}
     record = dict(seed=seed, training=freeze["seeds"][str(seed)]["training"], prompts=prompts,

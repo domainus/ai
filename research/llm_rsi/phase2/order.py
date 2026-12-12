@@ -175,3 +175,33 @@ def report(arity, valid, data):
             raise ArithmeticError("a model must be compatible with its own order")
         out.append(item)
     return out
+
+
+def stable(arity, batches):
+    """Check legal logits on all traces, including wrong, greedy and counterfactual paths."""
+    ok = np.ones(len(arity), bool)
+    for i, n in enumerate(arity.tolist()):
+        steps = 2*n-1
+        paths = np.concatenate([z[i, :, :steps] for z, _ in batches])
+        scores = np.concatenate([r[i, :, :steps] for _, r in batches])
+        # Equal prefixes are contiguous after lexical sorting. Test adjacent pairs only,
+        # up to and including the first disagreement in the *chosen* actions.
+        perm = np.lexsort(paths.T[::-1])
+        paths = paths[perm]
+        scores = scores[perm]
+        same = np.ones((len(paths)-1, steps), dtype=bool)
+        same[:, 1:] = np.logical_and.accumulate(paths[1:, :-1] == paths[:-1, :-1], axis=1)
+        different = (scores[1:] != scores[:-1]) & same[:, :, None]
+        if not different.any():
+            continue
+        for row, j, a in zip(*np.nonzero(different), strict=True):
+            prefix = paths[row, :j]
+            if ((a < n and a not in prefix)
+                    or (a >= SLOTS and 2*np.count_nonzero(prefix < SLOTS)-j >= 2)):
+                ok[i] = False
+                break
+    return ok
+
+
+def own(data):
+    return [(data["z"], data["raw"]), (data["greedy"][:, None], data["greedy_logits"][:, None])]

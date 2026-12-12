@@ -159,9 +159,16 @@ Record lower and upper bounds, distinct programs, total observed
 mass and minimum compatible cost for each seed, prompt and checkpoint.
 Use initial logits on the very same prefixes for the order.
 The initial checkpoint must have zero certified positive deficits.
-If duplicate prefixes have inconsistent logits, mark the affected
-diagnostic unavailable. Never replace the model, program, prompt
-or gate. All primary decisions remain as registered.
+Require equal legal logits at repeated live prefixes across all
+draws for the same prompt and policy, including incorrect, greedy
+and cross-evaluated paths. Sort paths lexicographically. Each prefix
+occupies one contiguous run, so it suffices to check adjacent pairs
+through the decision at first disagreement. Disagreement for the
+base makes the whole prompt unavailable for that seed. For any other
+checkpoint mark its own diagnostic unavailable. The first early
+and no-replay checkpoints have the same weights and must yield
+byte-identical traces. Never replace the model, program, prompt or
+gate. All primary decisions remain as registered.
 
 Before opening, predict **limited evidence beyond token order**.
 At update 5, fewer than one in ten prompt-seed cells of the early
