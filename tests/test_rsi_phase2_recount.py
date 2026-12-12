@@ -54,6 +54,7 @@ def fixture():
                                                                     dict.fromkeys(p.RUNS, teach),
                                                                     extract.RANKS))
     t.update(task_arity=cell["arity"], initial_score=broadcast(prob.mean(2), False),
+             packed=broadcast(np.packbits(valid, axis=-1)),
              initial_valid=broadcast(valid, False), rank=broadcast(np.array(list(ranks.values()))),
              service=np.zeros((16, 5, 4, 32, 5, 96), np.uint16), training=training)
     return t, json.loads(json.dumps(extract.schema())), json.loads(json.dumps(verdict))
@@ -67,6 +68,10 @@ def test_external_table_recount_and_changed_verdict():
     verdict["holm"]["C/step1/pass4"]["raw"] = 0.
     with pytest.raises(ValueError, match="step1/pass4"):
         recount.recount(t, schema, verdict)
+    t["packed"] = t["packed"].copy()
+    t["packed"][15, 1, 3, 0] ^= 1
+    with pytest.raises(ValueError, match="draw count"):
+        recount.layouts(t, schema)
 
 
 def test_order_clipping_and_exact_unavailable_status():

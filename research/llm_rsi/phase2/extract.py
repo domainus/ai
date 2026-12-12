@@ -62,6 +62,7 @@ def seed_arrays(folder, assessment):
             data[key] = np.stack([f[f"{cell}/{key}"] for cell in CELLS])
         data["initial_score"] = f["initial/rank_score"]
         data["initial_valid"] = f["initial/valid"]
+        data["packed"] = np.packbits(np.stack([f[f"{cell}/valid"] for cell in CELLS]), axis=-1)
         for key in ("atoms", "admitted"):
             raw = np.stack([[f[f"{cell}/{view}_{key}"] for view in VIEWS] for cell in CELLS])
             require(np.all(raw <= d.DECISIONS), "vote counts")

@@ -1477,3 +1477,14 @@ now return exactly zero. The [audit trail](phase2/AUDIT.md) also
 records the CLI import fix, durable stage directories and committed
 transport binding. The independent [recount](phase2/recount.py) uses
 NumPy and the standard library. No training input or protocol changed.
+
+### Independent retests
+
+The [turnover supplement](phase2/TURNOVER.md) separates two sources
+of loss on a second attempt set. An unchanged model can miss a task
+on a fresh retest. A change of weights can also alter task success.
+Estimate both using disjoint indices from the registered draws.
+Forecast positive contributions at pass@64 from retention against
+the no-replay arm and new solves against the initial model. The
+supplement has its own simultaneous conditional intervals and no
+effect on eligibility. Specified during fitting, before the exam.

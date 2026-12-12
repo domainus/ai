@@ -305,6 +305,11 @@ def layouts(t, header):
     for key in ("rank", "entropy", "kl", "initial_score"):
         check(t[key].dtype.kind == "f" and np.isfinite(t[key]).all(), key)
     c = t["solutions"].astype(int)
+    check(t["packed"].shape == (16, 46, 96, 16) and t["packed"].dtype == np.uint8,
+          "paired draws")
+    hits = np.unpackbits(t["packed"], axis=-1)
+    check(np.array_equal(hits.sum(-1), c) and np.array_equal(hits[:, 0], t["initial_valid"]),
+          "draw count mismatch")
     check(t["atoms"].shape == (16, 46, 4, 96, 4, 8)
           and t["admitted"].shape == (16, 46, 4, 96, 4)
           and t["rank"].shape == (16, 46, 43) and t["greedy"].dtype == bool
