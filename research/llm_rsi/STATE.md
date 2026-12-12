@@ -216,3 +216,15 @@ gap checks passed. Sample gaps exceeded ten points in 29/96 cells
 at width 64. The width-65 conditional failure prediction passed.
 Independent review reconstructed the 7,870,464 saved trajectories
 and checked both replicas' schedules in the single access log.
+
+## Cycle 5 before training
+
+[Exact analysis](exploration/BOUNDARY.md) gives a conflict between the
+99% first-exposure target and 99.9% limiting accuracy for any constant
+exploration rate with nine proposals or fewer. Ten suffice in this
+population model. With changing verification, a positive uniform margin
+and the stated free-row assumptions, convergence requires enough total
+adaptation and vanishing weighted contamination on successive blocks.
+These are population results only. [Independent review](exploration/REVIEW.md)
+confirmed the brackets, exposed a shared-switch counterexample and led
+to replay of all public grade draws before freeze. No neural result yet.
