@@ -70,3 +70,27 @@ def test_vote_report_degenerate():
     r = report_votes(v, np.array([False, False, True]))
     assert r["false_positive"]["correlation"] == [-1, None, None]
     assert r["false_negative"]["errors"] == [1, 1, 1]
+
+
+def test_perfect_feedback_can_reduce_every_retry_budget():
+    # Odds on train are 1, then 2. On a second input the same step halves them.
+    p, q = Q(1, 2), Q(1, 3)
+    for k in (1, 4, 16, 64):
+        assert 1-(1-q)**k < 1-(1-p)**k < 1-q**k
+
+
+def test_early_stopping_gradient_and_search_increment():
+    for p, a, f in product([Q(1, 5), Q(1, 2), Q(3, 4)], repeat=3):
+        r = 1-p*a-(1-p)*f
+        for n in range(1, 5):
+            _, valid, _ = binary_law(p, a, f, n)
+            _, nxt, _ = binary_law(p, a, f, n+1)
+            assert nxt-valid == p*(1-p)*(a-f)*r**(n-1)
+            cells = ((p*a, 1-p), ((1-p)*f, -p), (r, 0))
+            total = Q(0)
+            for seq in product(cells, repeat=n):
+                w = Q(1)
+                for mass, _ in seq:
+                    w *= mass
+                total += w*next((g for _, g in seq if g), 0)
+            assert total == p*(1-p)*(a-f)*sum(r**j for j in range(n))
