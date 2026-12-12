@@ -8,7 +8,7 @@ import numpy as np
 from . import design as d
 from . import examiner, journal
 from . import protocol as p
-from .custody import (HERE, STORE, TRIAL, deployment, fit_record, read, require,
+from .custody import (HERE, STORE, TRIAL, archive, deployment, fit_record, read, require,
                       verify_code)
 from .deploy import panels
 from .runtime import save, sha, write
@@ -106,6 +106,8 @@ def accept(freeze):
                 "descriptors")
         require(sha(STORE/"exam/prompts.npz") == task_hash, "prompt binding")
         results = {str(s): deployment(STORE, s, freeze, task_hash) for s in p.RUNS}
+        results["public"] = {str(s): archive(STORE/f"public-assessment/{s}", {"report.json", "labels.npz"})
+                             for s in p.RUNS}
         book.call("accept", dict(total=len(BATCHES), passes=2), lambda: results)
     print("inference locked", book.head)
 
