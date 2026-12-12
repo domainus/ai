@@ -99,6 +99,10 @@ is at most $-c/(2(1+M+B)^2)$.
 Stop on the first return to $M\le K$ after any deterministic time.
 The stopped process is a nonnegative supermartingale and converges
 to a finite limit almost surely by the [upcrossing argument](../aliases/TIERS.md).
+Here a predictable holding of zero or one has nonpositive
+expected gain, so the same bound on the expected number of
+upcrossings applies. Fatou's inequality rules out a positive
+probability of an infinite limit.
 The expected sum of pre-stop drift costs is bounded by the finite
 initial expectation by telescoping. On no return, bounded $V$
 forces bounded $M$, and those costs diverge, a contradiction.
@@ -143,7 +147,7 @@ low levels almost surely, by reflection as shown below. In either
 case its proposal probability would be at most one half infinitely
 often, precluding drawing it exclusively forever. To see this without
 conditioning on a random last deviation, fix a deterministic starting
-draw and require success at the first $r$ subsequent low-probability
+visit and require success at the first $r$ subsequent low-probability
 batch starts. The probability all exist and succeed is at most
 $2^{-r}$. Take a countable union over starts. For a positive
 winner the strong law on its stack, fixed remaining scores and the

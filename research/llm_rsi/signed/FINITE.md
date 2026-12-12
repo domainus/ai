@@ -106,6 +106,31 @@ rates or unbounded time. All registered integer inequalities
 are tested on the realized scores independently of the numerical
 fit tolerance.
 
+### Why the presentation must be fresh
+
+Keep every single-query marginal, but reuse one uniform shift
+for the entire first batch. Conditional on a pass on a specified
+wrong residue, a repeat passes with probability
+$(25^2+7)/(32(25+7))=79/128$. The independent rate is $1/8$.
+For the gap against that residue, each initial proposal is
+informative with probability $1/4$. Conditional on a fixed shift
+and an informative proposal its up probability is
+$(60-f)/64$, with $f$ the false pass numerator over 32. Write
+$P(f)$ for the probability of a gap below three in 176 proposals.
+Conditioning on the informative count $K$ gives
+
+$ P(f)=\sum_{k=0}^{176}\Pr(K=k)
+  \sum_{j:\,2j-k<3}\binom{k}{j}
+  \left(\frac{60-f}{64}\right)^j
+  \left(\frac{4+f}{64}\right)^{k-j}. $
+
+With independent shifts this is $P(4)=0.000000132466$ rounded up.
+With a shared shift it is $[P(25)+7P(1)]/8=0.05039934$ to
+eight decimals. A single pair at one visit then exceeds the
+entire six-visit risk budget. The [exact test](../../../tests/test_rsi_signed_law.py)
+checks both values. This counterexample concerns within-batch
+dependence. It does not require a change in marginal accuracy.
+
 ## A critical row can lead and still lose a lead
 
 With two types, uniform start and $\eta=\log2$, let $z$ be the
@@ -150,7 +175,9 @@ At a given prompt let $p$ be the whole-program success probability,
 $h$ the probability of a wrong program with the favored first
 semantic residue. Compute $h$ as mass assigned to that residue at
 position one minus $p$ if the correct first residue matches, with
-no subtraction otherwise. The favored residue comes from the warm
+no subtraction otherwise. This uses that all valid programs for a
+given input have the same first semantic residue, even though
+they can use either surface alias. The favored residue comes from the warm
 model's first logits alone, with ties broken by smallest index.
 Using the examiner's already scored valid path is sufficient.
 At shift probability $\rho$, one proposal has true-pass mass

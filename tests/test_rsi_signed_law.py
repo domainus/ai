@@ -148,3 +148,22 @@ def test_bound_rounding_and_committed_values():
                 sum(Q(comb(k, j)*7**j, 8**k) for j in range(min(k+1, (k+floor+1)//2)))
                 for k in range(size+1))
         assert 0 < p <= Q(row["risk_units"], bound.SCALE)
+
+
+def first_miss(false_points, batch=176, barrier=3):
+    # With probability 1/4 we drew truth or this rival. Conditional on such a draw,
+    # the up probability is (28 + 32 - false_points)/64.
+    up = 60-false_points
+    return Q(sum(comb(batch, k)*192**(batch-k)*
+                 sum(comb(k, j)*up**j*(64-up)**(k-j)
+                     for j in range(min(k+1, (k+barrier+1)//2)))
+                 for k in range(batch+1)), 256**batch)
+
+
+def test_shared_shift_breaks_the_certificate_despite_equal_marginals():
+    assert Q(25+7, 8*32) == Q(1, 8)
+    assert Q(25**2+7, 32*(25+7)) == Q(79, 128)
+    independent = first_miss(4)
+    shared = (first_miss(25)+7*first_miss(1))/8
+    assert independent < Q(1, 10**6)
+    assert Q(5, 100) < shared < Q(6, 100)

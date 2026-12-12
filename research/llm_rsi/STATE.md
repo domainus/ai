@@ -686,3 +686,15 @@ Use valid taught examples for first-pass precision. Three valid
 prefix contexts on all-rejected slates contributed only KL.
 The [receipt](ordering/results/receipt.json) and 2,144 logged
 scores retire this ladder.
+
+## Cycle 12 preflight
+
+The [review](signed/REVIEW.md) covers exact ticket tails, all
+credit rules, a direct loss and derivative check during refits,
+raw vote decoding, rational seed-win decisions and rounded
+perfect search. Independent GPT 6.3 Astra and Gemini 4 Neon
+reviews also checked the proofs and certificates. The
+[shared-shift counterexample](signed/FINITE.md) changes a
+first-visit miss probability from 1.325×10⁻⁷ to .050399
+without changing any one-query marginal. All 19 tests pass.
+No neural outcomes were used to choose the settings.

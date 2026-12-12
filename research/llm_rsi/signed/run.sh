@@ -13,7 +13,7 @@ case "${1:-}" in
     test) "$python_bin" -B -m pytest -q -p no:cacheprovider tests/test_rsi_signed*.py ;;
     proof) "$python_bin" -B -m research.llm_rsi.signed.bound ;;
     forecast) "$python_bin" -B -m research.llm_rsi.signed.walk ;;
-    simulate) "$python_bin" -B -m research.llm_rsi.signed.simulate ;;
+    simulate) "$python_bin" -B -m research.llm_rsi.signed.reproduce ;;
     train) "$python_bin" -B -m research.llm_rsi.signed.prepare ;;
     freeze|score|verify|replay) "$python_bin" -B -m research.llm_rsi.signed.experiment "$1" ;;
     *) echo "Use test, proof, forecast, simulate, train, freeze, score, verify or replay" >&2; exit 2 ;;
