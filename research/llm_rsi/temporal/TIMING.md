@@ -107,6 +107,12 @@ force the pair on every draw and keep the same history-based
 batch rule. It agrees on the event of no further background
 draws. A countable union over boundaries thus suffices. This
 avoids changing the law by conditioning on eventual exclusion.
+A fixed visit number has a random absolute draw index. Condition
+also on that index and the history at the boundary. Every continuation
+uses the exogenous tail starting at the next draw, independently
+of the fresh proposal and grading coins. At each visit there are
+only finitely many such indices. Bounds holding almost surely for
+every fixed start apply by integration over the past.
 
 ## 2. Why two types cannot both keep returning
 
@@ -143,7 +149,15 @@ returns above $-L$ at infinitely many boundaries without an
 eventual run, the conditional probabilities of eventual true
 victory would stay bounded away from zero along this subsequence.
 This contradicts convergence to the event indicator by the
-[bounded martingale argument](../aliases/TIERS.md). Thus off
+[bounded martingale argument](../aliases/TIERS.md). In detail,
+the bounded conditional probabilities $Z_t$ converge by upcrossings.
+For the event $A$ of eventual true victory,
+$E[(Z_\infty-\mathbf1_A)\mathbf1_E]=0$ by bounded convergence
+for every finite-history event $E$. The events admitting this
+identity are closed under monotone limits, so it extends from
+the union of the finite-history fields to the generated field.
+Take the positive and negative sets of the difference there.
+Thus $Z_\infty=\mathbf1_A$ almost surely. Off
 true victory, $D\to-\infty$ almost surely, including between
 boundaries.
 
@@ -162,6 +176,11 @@ their orientations are independent fair bits. Generate each
 forced block from independent within-subinterval uniforms and
 its orientation. Hold the within-subinterval uniforms and
 the auxiliary randomness fixed when changing an orientation.
+Use independent arrays of uniforms for the conditional type/grade
+resolution and for any randomized choice of batch size. Both are
+independent of the gap uniforms. After the finite coupled prefix,
+the next unused gap uniform is independent of the joint past of
+the two histories even when their batch boundaries disagree.
 
 For two distinct comparable orientation vectors on finitely many
 blocks, couple all remaining randomness. They first differ by
@@ -323,9 +342,9 @@ has conditional second moment $4/(K+1)$. Also
 $E[1/(K+1)]\le4/(n-m+1)$ by integrating the binomial generating
 function $(3/4+x/4)^{n-m}$ from zero to one. Replacing the
 added fair bit by the actual omitted bit increases probabilities
-by at most a constant in either direction, since its two
+by at most a factor of four in either direction, since its two
 probabilities are at least $1/8$. Cauchy–Schwarz, then averaging
-over $s$, gives the claimed bound after summing over the $m$
+over $s$, gives the claimed bound with $C=16$ after summing over the $m$
 bits.
 
 The later block indicator, conditioned on history through
@@ -356,9 +375,13 @@ $b_n=\max(1,A_n/\sqrt n)$.
 
 $$ \sum_{n\ge1}\frac{b_n}{n}\exp(-b_n^2/2)<\infty. $$
 
-No smoothness of $f_n$ is needed. Nonnegativity of the means
-matters for the proof. The earlier dyadic criterion still
-applies when the means have both signs.
+No smoothness of $f_n$ is needed. A finite prefix with either
+sign is harmless. By Section 3 changing finitely many signs
+alters the forced scores by a bounded amount. In the series a
+bounded change to $A_n$ changes $b_n$ by $O(n^{-1/2})$ and
+$b_n^2$ by $O(1)$, as $A_n=O(n)$. Replace such a prefix by
+fair signs before applying this theorem. For infinitely many
+negative means the earlier dyadic criterion still applies.
 
 ### Coupling on blocks
 
@@ -511,6 +534,23 @@ a bounded change. This shows why specifying the limiting
 false pass rate, or even its leading critical coefficient,
 is insufficient.
 
+### A sparse failure when signs change
+
+Let $N=2^k$. On the $N$ draws from $N+1$ through $2N$ take
+$m=k\lceil\sqrt N\rceil$ means $+1/2$, then $N-2m$ zeros,
+then $m$ means $-1/2$. Start this recipe only once $2m\le N$,
+using fair signs before that. At every boundary $A_N=0$.
+Moreover the entire independent sum $U_N$ has a symmetric
+distribution because the nonzero means can be paired with
+their negatives. Thus $p_k\ge1/2$ and wrong monopoly is
+impossible by Theorem 1. Yet the integral test of Theorem 2
+would give the opposite answer. The two ramps cost at most
+$2m/N=O(k2^{-k/2})$ in the test series. On the plateau
+$b_n\ge k/\sqrt8$ and $x e^{-x^2/2}$ decreases past one,
+so the remaining cost is $O(k e^{-k^2/16})$. Both are
+summable. Even a nonnegative **cumulative** drift cannot
+replace the per-draw hypothesis.
+
 ## 6. Same budget, different time scales
 
 Let a fixed preferred residue be wrong. A presentation shift is
@@ -550,7 +590,12 @@ If the partial sums of $d_j$ are bounded above, then eventually
 only true proposals are drawn, almost surely. The result also
 applies to predictable batch-level bounds whose realized
 cumulative sum at batch ends is almost surely bounded above,
-without a common deterministic bound on that sum.
+without a common deterministic bound on that sum. In this
+version a predictable upper bound on expected aggregate
+increment can always be capped at $B$, since the increment
+is at most $B$. A valid upper bound is also at least $-B$.
+This preserves the bounded-above sum and gives a deterministic
+overshoot allowance of $2B$.
 
 If the conditional bounds hold **also after each earlier grade
 reveal**, and $d_j$ is exogenous, the following sharper minimax
@@ -613,7 +658,8 @@ many rivals. The other scores are bounded below, so
 $V\to+\infty$. But each queried sign changes $V$ by its
 value for a wrong type and by its negative for truth.
 Its conditional expected increment is at most $d_j$ in both
-cases. Subtracting the cumulative bounds from $V$ thus
+cases. The lower restriction $d_j\ge-3/4$ is used here for a
+true proposal. Subtracting the cumulative bounds from $V$ thus
 gives a supermartingale at batch boundaries with bounded
 increments. It cannot go to plus infinity with positive
 probability. Indeed, stop at its first crossing below $-m$.

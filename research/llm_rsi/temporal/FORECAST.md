@@ -91,6 +91,17 @@ introduces a factor bounded by $(1-2^{-52})^{-32768}$. The
 power-of-two averaging is exact scaling. The combined absolute
 error budget $10^{-8}$ is conservative.
 
+For the training comparison, draw each first residue by refining
+integer tickets until its exact CDF cell is determined. The
+analysis reads each final target from its exact integer numerator
+and denominator divided once in binary64. It averages 288 such
+targets per statistic, with relative rounding error bounded by
+$(1-2^{-52})^{-289}-1$. This and the simulation errors above
+together stay below the same $10^{-8}$ budget. The actual batch
+allocation alternates 22 and 23 slates from input ID 24 through
+63, giving 176 and 184 draws with the same parity split as the
+simulation. The audit reconstructs that allocation every visit.
+
 ### Tests
 
 For a random variable in $[0,1]$ the second derivative of its

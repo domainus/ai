@@ -777,4 +777,23 @@ bounds, bound all six retention measures at 928 candidate and
 warm checkpoints to raw data and confirmed 2,144 perfect-verifier
 pressure predictions. The maximum absolute difference from
 direct pass probability was below 7×10⁻¹⁶. No earlier outcome
-changed. No retired model, verifier, ladder or score was rerun.
+changed. This used no new model inference, prompt construction or interpreter calls.
+
+## Cycle 13 preflight
+
+The [timing proof](temporal/TIMING.md) has undergone independent
+review. It now includes a symmetric sparse example showing that
+nonnegative cumulative drift cannot replace nonnegative increments.
+Under the absolute draw-index assumptions the leading threshold
+is strict at 1 and the second-order threshold strict at 3/2.
+Neither applies to arbitrary within-batch dependence. A separate
+Philox simulator reproduced the 32 public forecasts to within
+.00573 on 432,000 paths.
+
+The [audit protocol](temporal/REVIEW.md) includes independent
+vote reconstruction, spectral and retention checks, a correction
+for near-tied rank bounds, a stable perfect-judge stress formula
+and exact CDF tickets. All 17 timing tests pass. A disposable
+public run of all 13 arms for six visits replayed 475,200
+ten-token proposals and every optimizer step. The maximum fitting
+discrepancy was below 9.1×10⁻⁸. No thirteenth exam access.

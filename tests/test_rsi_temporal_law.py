@@ -94,3 +94,28 @@ def test_finite_forecast_roundoff_and_sufficient_counts():
             x["score"][0, 0] += 1
             with np.testing.assert_raises(ArithmeticError):
                 forecast.outcomes(x, size)
+
+
+def test_error_budgets_and_zero_mean_endpoints():
+    from math import isqrt
+    # Both the rounded simulation and the exact-ticket experiment report binary64 means.
+    eps = Q(1, 2**52)
+    # (1-eps)^n >= 1-n*eps, so its inverse is at most 1/(1-n*eps).
+    rounding = sum(1/(1-n*eps)-1 for n in (32772, 289))
+    assert rounding+Q(8*1105, forecast.UNIT) < Q(1, 10**8)
+    assert forecast.POWER.min() > 0
+    for k in range(1, 16):
+        n = 2**k
+        m = k*(isqrt(n-1)+1)
+        if 2*m <= n:
+            assert m*m >= k*k*n
+    # Pairing signs with opposite biases makes the endpoint symmetric.
+    plus = [Q(1, 4), Q(3, 4)]
+    minus = plus[::-1]
+    law_at_end = [Q(1)]
+    for count in range(1, 8):
+        for coins in (plus,)*count+([Q(1, 2)]*2,)*(9-count)+(minus,)*count:
+            a, b = coins
+            law_at_end = [a*x+b*y for x, y in zip(law_at_end+[0], [0]+law_at_end, strict=True)]
+        assert law_at_end == law_at_end[::-1] and sum(law_at_end) == 1
+        assert sum(law_at_end[:(len(law_at_end)+1)//2]) >= Q(1, 2)
