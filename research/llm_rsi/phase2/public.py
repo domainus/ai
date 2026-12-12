@@ -32,7 +32,7 @@ def key(tasks):
     mask = np.zeros(len(tasks), np.int64)
     for j, c in enumerate(CARDS):
         mask |= (tasks[:, 1:] == c).any(1).astype(np.int64) << j
-    return mask*1024 + tasks[:, 0]
+    return mask*1024 + tasks[:, 0].astype(np.int64)
 
 
 def development(tasks):
@@ -76,7 +76,7 @@ def grade(tasks, programs):
         data[rows[push], height[push]] = tasks[rows[push], index[push]+1]
         height += push.astype(int)-reduce
     valid &= (height == 1) & (used == (1 << n)-1)
-    diff = data[:, 0]-tasks[:, 0]
+    diff = data[:, 0]-tasks[:, 0].astype(np.int64)
     return np.select((~valid, diff < 0, diff > 0), (ILLEGAL, BELOW, ABOVE), EXACT).astype(np.uint8)
 
 

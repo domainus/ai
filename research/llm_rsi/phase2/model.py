@@ -1,7 +1,7 @@
 """Causal policy and learned judges. No evaluator, arithmetic features or solution tables."""
 
 from dataclasses import dataclass
-from math import sqrt
+from math import isfinite, sqrt
 
 import torch
 from torch import nn
@@ -140,7 +140,8 @@ def judge_loss(net, tasks, programs, labels):
 @torch.no_grad()
 def draw(net, tasks, digits, temperature=1.0):
     """Inverse CDF with recorded external digits. The full causal prefix is billed per draw."""
-    if digits.shape != (len(tasks), STEPS) or digits.dtype != torch.float64 or temperature <= 0:
+    if (digits.shape != (len(tasks), STEPS) or digits.dtype != torch.float64
+            or not isfinite(temperature) or temperature <= 0 or not ((digits >= 0) & (digits < 1)).all()):
         raise ValueError("uniform variates and temperature")
     n = sizes(tasks)
     cards = torch.arange(SLOTS, device=tasks.device)

@@ -19,15 +19,21 @@ ARITIES = (3, 4, 5, 6, 7, 8)
 
 
 def fixed_dev(stream, per_cell=16):
+    if type(per_cell) is not int or not 1 <= per_cell <= 149:
+        raise ValueError("at most 149 distinct public development keys in the smallest cell")
     chunks = []
     for n in ARITIES:
         for large in (0, 1):
             found = {}
-            while len(found) < per_cell:
+            for _ in range(512):
                 x, _ = public.worked(stream, 1024, n, large)
                 x = x[public.development(x)]
                 for k, t in zip(public.key(x), x, strict=True):
                     found.setdefault(int(k), t)
+                if len(found) >= per_cell:
+                    break
+            else:
+                raise RuntimeError(f"exhausted arity {n}, large {large}, found {len(found)}")
             chunks.extend(list(found.values())[:per_cell])
     return np.stack(chunks)
 

@@ -1,6 +1,7 @@
 """Deterministic runtime and non-pickled checkpoint transport for the GPU study."""
 
 from contextlib import nullcontext
+from dataclasses import asdict, astuple
 from hashlib import sha256
 import json
 import os
@@ -66,21 +67,34 @@ def sha(path):
 def save(path, **values):
     for name, x in values.items():
         a = np.asarray(x)
-        if a.dtype.kind not in "ibuIf" or (a.dtype.kind == "f" and not np.isfinite(a).all()):
+        if a.dtype.kind not in "ibuf" or (a.dtype.kind == "f" and not np.isfinite(a).all()):
             raise ValueError(f"non-numeric or nonfinite field {name}")
     with path.open("xb") as fp:
         np.savez(fp, **values)
 
 
 def save_model(path, net):
-    save(path, **{k: p.detach().cpu().numpy() for k, p in net.state_dict().items()})
+    save(path, __shape__=np.array(astuple(net.shape), dtype=np.int64),
+         **{k: p.detach().cpu().numpy() for k, p in net.state_dict().items()})
     return sha(path)
 
 
-def restore(path, shape, device):
+def restore(path, shape, device, *, pilot=False):
     net = Transformer(shape)
     with np.load(path, allow_pickle=False) as f:
-        state = {k: torch.from_numpy(f[k]) for k in f.files}
+        if "__shape__" in f.files:
+            if not np.array_equal(f["__shape__"], astuple(shape)):
+                raise ValueError("architecture mismatch")
+        elif pilot:
+            # The first public pilot predated embedded geometry.
+            config = path.parent/"config.json"
+            contents = json.loads((path.parent/"manifest.json").read_bytes())
+            if (contents[config.name] != sha(config) or contents[path.name] != sha(path)
+                    or json.loads(config.read_bytes())["shape"] != asdict(shape)):
+                raise ValueError("unbound pilot architecture")
+        else:
+            raise ValueError("checkpoint needs architecture")
+        state = {k: torch.from_numpy(f[k]) for k in f.files if k != "__shape__"}
     for k, v in net.state_dict().items():
         if state[k].dtype != v.dtype or not torch.isfinite(state[k]).all():
             raise ValueError("invalid checkpoint")
