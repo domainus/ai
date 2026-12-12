@@ -31,3 +31,24 @@ This gave .3760905466081978298 before rounding.
 The arithmetic and small synthetic checks are separate
 from neural evidence. None of these reviews can establish
 a whole-program result.
+
+## Forecast audit at `511938c`
+
+An independent GPT 6.3 Astra check enumerated all 8,184
+eligible observed cells over supports and truths by exact
+fractions. It confirmed the shared scale, conditional ratios
+and .28770309 simultaneous tolerance rounded up.
+
+The public replay checks the file manifest if present, so it
+also supports reconstruction on a clean checkout. The
+producer separately enforces presence, exact membership and
+a second reproduction in fresh processes before trial
+training. The independent likelihood reduction consumes
+row-sorted input. Its forecast partition verifies the row
+sequence against every slot in order. The actual training
+decoder checks physical ordering before reducing factors.
+An extra hand-built test covers nonidentity labels, a tie
+and unequal call totals. Forecast arms have independent
+initial orders. Only the trial makes paired inferences.
+The [timing note](FORECAST.md) records an early public smoke
+test outside that launcher.

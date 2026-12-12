@@ -131,3 +131,16 @@ def test_update_respects_strides():
     after = evidence.update("triple", 1, w, q, a, scores)[0]
     assert (after != 1).any()
     assert np.array_equal(evidence.update("triple", 1, np.asfortranarray(w), q, a, scores)[0], after)
+
+
+def test_nonidentity_readout_and_unequal_calls():
+    truth = np.array([[3, 2, 1, 0, 4, 5, 6, 7], [7, 6, 5, 4, 3, 2, 1, 0]], np.uint8)
+    base = np.full((2, 8, 8), 1 << 25, np.int64)
+    post = base*36
+    post[0, 0, [0, 3]] += np.array([-1, 1])*(1 << 25)*18
+    post[1, 2, [0, 5]] += np.array([-1, 1])*(1 << 25)*18
+    counts = np.array([[500, 250, 1000], [100, 300, 4000]])
+    x, y = forecast.measurements(base, post, truth, counts)
+    assert x[3] == 1 and y[3] == 0
+    assert np.allclose(x, [1/8, 1/8, 3/16, 1, 1-(13/16)**64, .5, .25, 1000/8640])
+    assert np.allclose(y, [1/8+1/112, 1/8, 1/8, 0, 1-(7/8)**64, .025, .075, 4000/8640])

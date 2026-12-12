@@ -1313,3 +1313,20 @@ counterfactual test initially failed with a truth-dependent
 random digit range. Common-denominator sampling now
 satisfies that test. All 31 width tests pass. The formal
 forecast, trial and independent audits remain necessary.
+
+## Cycle 18 forecasts reproduced · promotion closed on timing
+
+[Predictions and limitation](width/FORECAST.md). Independent
+reconstruction and two forecast processes matched all 352
+archives for 45,056 six-visit synthetic paths. Switch
+predicts .62015 missing mass and Pair .42929. The projected
+64-draw hit rates differ by only about .00025. These are
+first-action predictions only.
+
+A public three-visit smoke test with unregistered seed
+88811 began during the forecast sequence. No test inputs
+or registered seeds were used. The simulator was already
+committed, but the registration said “before any real
+training”. Record this as a veto. Keep the registered
+trial and its separate empirical gates. Use substitute
+operators for integration before future forecast locks.
