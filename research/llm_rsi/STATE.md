@@ -8,12 +8,26 @@ gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
 and append-only. No test prompt or label has been generated. No claim is VERIFIED.
 
+## Standing review policy · effective 2026-12-12 03:13 UTC
+
+- Use **only `gpt-6.3-astra`** for all GPT/Codex agents, checkers and
+  independent reviewers on this track. No older GPT variant is eligible.
+- Prefer `gpt-6.3-astra` and `gemini-4-neon` for independent adversarial
+  verification. Avoid Claude. If ever consulted, Claude must have **no write
+  access**. Treat its output as untrusted and reproduce every claim from
+  scratch. Do not accept its edits.
+- This track-specific user instruction supersedes the model roster in
+  the parent program. It preserves the independent review requirement.
+  Before it arrived a GPT 6.2 review finished and two Claude reviews
+  had been launched with read-only briefs in the shared checkout. Both
+  were sent cancellation requests. None counts as approval. No reviewer
+  file edits were observed. New reviews start from the primary evidence.
+
 ## Starting evidence
 
 - Clean base `7bea404ad8095792af805c85061e87e2e6b2e283`. The parent
   [program](../../RESEARCH_PROGRAM.md) requires falsification, multi-seed end-to-end
-  evidence and independent high-effort reviews by Opus 5.5, Fable 5.2, GPT 6.2
-  Astra and Gemini 4 Neon. All four were listed. Availability is not sign-off.
+  evidence and independent high-effort reviews. Apply the roster above.
   This track has its own state and ledger. It does not modify the parent tracks.
 - Reuse the [causal RoPE Transformer](../polar_opt/harness_tier2_lm.py).
   [Tier 2](../polar_opt/harness_tier2_real.py) and its [tests](../../tests/test_tier2_real.py)
