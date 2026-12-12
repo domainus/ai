@@ -61,7 +61,7 @@ def choose(arm, logits, coin, truth=None):
 def accepted(row):
     index = np.flatnonzero(row["winner"] >= 0)
     chosen = d.WIDTH*index+row["winner"][index]
-    return row["queries"][index], row["z"][chosen]
+    return row["queries"][index], row["z"][chosen], index
 
 
 def expand(count, pool, stream):
@@ -87,18 +87,28 @@ def curriculum(arm, run, g, bank, past, approved=None):
         if (len(past) != g-1 or any(len(x) != d.ANCHORS or len(z) != d.ANCHORS for x, z in past)
                 or approved is None or len(approved[0]) != len(approved[1]) or len(approved[0]) > d.GROUPS):
             raise ValueError("invalid historical or approved targets")
-        count = len(approved[0])
-        take = d.HISTORY if past and arm != "recent" else 0
-        old = rng("replay", run, g).permutation((g-1)*d.ANCHORS)[:take]
-        fresh = d.EXAMPLES-count-take
-        which = np.concatenate((expand(fresh, current, rng("targets", run, g)),
-                                limit+old, g*limit+np.arange(count)))
-        source = np.concatenate((np.zeros(fresh), -(old//limit+1), np.full(count, g))).astype(np.int16)
+        orig = approved[2]
+        count = len(orig)
+        if (orig.shape != (len(approved[0]),) or orig.dtype.kind != "i" or (orig < 0).any()
+                or (orig >= d.GROUPS).any() or (np.diff(orig) <= 0).any()):
+            raise ValueError("invalid approved group indices")
+        # Three fixed copies, then one fallback per group and 256 fixed replay slots.
+        reserve = d.EXAMPLES-d.GROUPS-d.HISTORY
+        which = np.concatenate((np.tile(current, reserve//limit),
+                                rng("targets", run, g).permutation(current)))
+        source = np.zeros(d.EXAMPLES, np.int16)
+        which[reserve+orig] = g*limit+np.arange(count)
+        source[reserve+orig] = g
+        if past and arm != "recent":
+            old = rng("replay", run, g).permutation((g-1)*d.ANCHORS)[:d.HISTORY]
+            which[-d.HISTORY:] = limit+old
+            source[-d.HISTORY:] = -(old//limit+1)
         tasks = np.concatenate((tasks, *(x for x, _ in past), approved[0]))
         labels = np.concatenate((labels, *(z for _, z in past), approved[1]))
     order = rng("order", run, g).permutation(len(which))
     x, z = tasks[which[order]], labels[which[order]]
-    delta = rng("augment", run, g).integers(0, (x[:, 1:] > 0).sum(1))
+    # 840 is divisible by each arity. Other groups cannot shift a replay slot's random stream.
+    delta = rng("augment", run, g).integers(840, size=len(x)) % (x[:, 1:] > 0).sum(1)
     view, code = shift(x, z, delta)
     check_programs(view, code)
     return dict(tasks=view, z=code, source=source[order], index=which[order], rotation=delta)

@@ -43,7 +43,7 @@ def test_replay_provenance_and_limited_labels():
     assert public.partition(q, "query").all() and public.partition(x, "anchor").all()
     replay = None
     for arm in d.ARMS:
-        winners = None if arm in d.SFT else (x[:7], z[:7])
+        winners = None if arm in d.SFT else (x[:7], z[:7], np.arange(7))
         data = loop.curriculum(arm, 12401, 3, (x, z) if arm == "sft" else short, past, winners)
         check_programs(data["tasks"], data["z"])
         src = data["source"]
@@ -62,7 +62,7 @@ def test_replay_provenance_and_limited_labels():
     with pytest.raises(ValueError):
         loop.curriculum("early", 12401, 3, (x, z), past)
     for n in (0, 1, 768):
-        data = loop.curriculum("early", 12401, 1, short, [], (x[:n], z[:n]))
+        data = loop.curriculum("early", 12401, 1, short, [], (x[:n], z[:n], np.arange(n)))
         assert (data["source"] == 1).sum() == n
         assert (data["source"] == 0).sum() == d.EXAMPLES-n
 
@@ -94,3 +94,19 @@ def test_role_immutable_across_sources():
         sets.append(keys)
     with pytest.raises(ValueError):
         public.problems(rng("bad"), 32, role="query", dev=True)
+
+
+def test_identical_replay_slots_even_when_approval_changes():
+    x, z = public.problems(rng("paired"), d.ANCHORS, role="anchor")
+    past = [public.problems(rng("earlier", g), d.ANCHORS, role="anchor") for g in (1, 2)]
+    base = loop.curriculum("early", 2901, 3, (x, z), past, (x[:0], z[:0], np.arange(0)))
+    slots = base["source"] < 0
+    for n in (1, 255, 768):
+        other = loop.curriculum("late", 2901, 3, (x, z), past, (x[:n], z[:n], np.arange(n)))
+        np.testing.assert_array_equal(slots, other["source"] < 0)
+        for key in ("index", "tasks", "z", "rotation", "source"):
+            np.testing.assert_array_equal(base[key][slots], other[key][slots])
+        recent = loop.curriculum("recent", 2901, 3, (x, z), past, (x[:n], z[:n], np.arange(n)))
+        for key in ("index", "tasks", "z", "rotation", "source"):
+            np.testing.assert_array_equal(other[key][~slots], recent[key][~slots])
+        assert (recent["source"][slots] == 0).all()
