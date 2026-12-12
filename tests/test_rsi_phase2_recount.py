@@ -7,7 +7,7 @@ import json
 import numpy as np
 import pytest
 
-from research.llm_rsi.phase2 import (extract, gates, measure, pressure, protocol as p, recount,
+from research.llm_rsi.phase2 import (dryrun, extract, gates, measure, pressure, protocol as p, recount,
                                      release, retry, sensitivity, views)
 
 
@@ -44,11 +44,10 @@ def fixture():
                                          "greedy", "entropy", "kl")}
     for field in ("atoms", "admitted"):
         t[field] = broadcast(np.stack([counts[f"{view}_{field}"] for view in extract.VIEWS]))
-    training = np.zeros((16, 7, 5, 18, 8), np.uint16)
-    training[:, :, :, 0] = [768, 6144, 9, 4, 3, 2, 1, 3]
-    training[:, -1, :, 0, 4:] = [4, 4, 0, 4]
-    for j in (1, 3, 8):
-        training[:, :, :, j] = training[:, :, :, 0]
+    training = np.stack([extract.teacher(dryrun.empty_teaching())]*16)
+    for g in range(5):
+        j = 1 if g > 2 else 2
+        training[:, 0, g, (0, 3, j, 3+5*j), 2:] = [9, 4, 3, 2, 1, 3]
     verdict["sensitivity"] = dict(noise=sensitivity.noise(dict.fromkeys(p.RUNS, rates)),
                                   masked={}, seeds=sensitivity.seeds(dict.fromkeys(p.RUNS, safety),
                                                                     dict.fromkeys(p.RUNS, teach),
@@ -155,3 +154,30 @@ def test_constant_margin_and_bad_evidence_are_detected():
     t["training"][0, 0, 0, 0, 6] = 0
     with pytest.raises(ValueError, match="teaching counts"):
         recount.layouts(t, schema)
+
+
+def test_scalar_label_order_checked_even_when_every_count_matches(tmp_path):
+    seed = dryrun.STREAM
+    path = tmp_path/str(seed)
+    path.mkdir()
+    data = {"packed": np.zeros((1, 46, 96, 16), np.uint8),
+            "greedy": np.zeros((1, 46, 96), bool)}
+    for j, cell in enumerate(extract.CELLS):
+        labels = np.full((96, 1409 if j == 0 else 129), 3, dtype=np.uint8)
+        labels[0, 0] = 0
+        labels[1, -1] = 0
+        np.savez(path/(cell.replace("/", "_")+".npz"), labels=labels)
+    data["packed"][0, :, 0, 0] = 128
+    data["greedy"][0, :, 1] = True
+    release.pairing(tmp_path, data, (seed,))
+    data["packed"][0, 5, 0, 0] = 64
+    with pytest.raises(ValueError, match="draw order early/5"):
+        release.pairing(tmp_path, data, (seed,))
+
+
+def test_timing_counts_require_correct_visit_and_direction():
+    table = np.stack([extract.teacher(dryrun.empty_teaching())]*16)
+    recount.teachers(table)
+    table[0, 1] = table[0, 0]
+    with pytest.raises(ValueError, match="teaching schedule"):
+        recount.teachers(table)

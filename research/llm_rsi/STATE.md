@@ -1488,3 +1488,11 @@ Forecast positive contributions at pass@64 from retention against
 the no-replay arm and new solves against the initial model. The
 supplement has its own simultaneous conditional intervals and no
 effect on eligibility. Specified during fitting, before the exam.
+
+The [retest audit](phase2/AUDIT.md) found that moving one valid
+draw while preserving the hit count can change both conclusions.
+The release now verifies all packed hits directly against the
+second interpreter. The forecast cannot resolve a contribution
+smaller than 1.005 percentage points even without negative
+disagreements. A cloned-stream counterexample limits the
+conditional guarantee to independent seed-task cells.

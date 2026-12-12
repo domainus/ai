@@ -161,3 +161,46 @@ The full-size public inference rehearsal covers one seed, two GPU
 processes, two interpreters and two analyses. Family and archive
 checks also use invented multi-seed count fixtures. Neither is a
 successful execution of the future 16-seed one-shot exam.
+
+## Independent retest challenge to `0f07dcf`
+
+GPT-6.3-Astra reproduced 13,035 small patterns and 12,016
+full-size count cases. It also checked 1,008 exponential moments
+and the signs of the rational log errors. A separate count of
+disjoint misses starts from arbitrary first and second sets that
+miss. Exclude every shared position by inclusion and exclusion.
+For overlap size $j$ in the intersection of the miss sets, this
+adds $(-1)^j\binom{m-a-b+c}j\binom{m-a-j}{k-j}
+\binom{m-b-j}{k-j}$ to the numerator. The review identified two
+important failure cases outside the intended measurement contract.
+
+* Counts do not certify index pairing. If each of two models has one
+  hit out of 128 at the same position, disjoint 64-sets cannot both
+  hit. Move one success by one index. Now the first set includes the
+  first hit and excludes the second with probability
+  $(64/128)(64/127)=32/127$. A count-only check misses the change.
+  The [release](release.py) now compares every packed position and
+  greedy result with the separate scalar grade archive. Its replay
+  repeats this check. The public tables alone cannot establish
+  provenance without the trusted manifest and raw commitments.
+* The conditional intervals need independent randomness across
+  seed-task cells. In half of all cells let initial and early be
+  always right and recent always wrong. In the other half let recent
+  be always wrong and replicate a single pair of independent initial
+  and early streams across all cells. Set their common per-attempt
+  accuracy to $1-2^{-1/64}$. True new contribution relative to initial
+  is zero. With probability $(1/4)(3/4)=3/16$ all 128 initial
+  attempts in the replicated rows miss and at least one early draw
+  hits. The apparent new contribution is at least .25 with no negative
+  disagreements. Apparent retention versus recent is .5. Both lower
+  bounds are positive. This example violates independence.
+  [Deployment](deploy.py) draws separate variates in each cell and
+  shares them only between policies. Stream names and absence of
+  cloned rows on development inputs are tested. These are wiring
+  checks. They cannot prove random independence of a fixed generator.
+
+The development rehearsal now also exercises packaging and recount
+in memory. It repeats **one** development analysis in the 16 slots
+and supplies invented all-miss teaching counts. The fixture must
+fail safety. Only a digest of array names, shapes and types survives.
+No fixture verdict or estimate enters trial evidence.

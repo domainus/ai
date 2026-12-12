@@ -152,12 +152,16 @@ def decide(root, dest, indexed, freeze, public):
         require(names == matrices, "matrix roster drift")
         tag, teaching[seed] = from_training(root, seed, freeze["seeds"][str(seed)]["training"])
         require(public[str(seed)] == tag, "changed public assessment")
+    write(dest/"decisions.json", family_report(results, safety, teaching, matrices))
+    return sha(dest/"decisions.json")
+
+
+def family_report(results, safety, teaching, matrices):
     verdict = gates.decide(results, safety, teaching, matrices)
     verdict["sensitivity"] = dict(noise=sensitivity.noise(results),
                                   masked=sensitivity.alternative_holm(verdict["holm"]),
                                   seeds=sensitivity.seeds(safety, teaching, matrices))
-    write(dest/"decisions.json", verdict)
-    return sha(dest/"decisions.json")
+    return verdict
 
 
 def run(stage):

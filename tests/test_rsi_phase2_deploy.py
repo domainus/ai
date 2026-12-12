@@ -60,3 +60,16 @@ def test_two_way_prefix_replay_and_greedy(monkeypatch):
     prefix = np.pad(agree[:, :, :-1], ((0, 0), (0, 0), (1, 0)), constant_values=True)
     np.testing.assert_array_equal(changed["reverse"][prefix], changed["raw"][prefix])
     np.testing.assert_array_equal(changed["prior"][prefix], same["raw"][prefix])
+
+
+def test_disjoint_stream_names_and_uncloned_development_digits():
+    from research.llm_rsi.phase2 import dryrun, protocol, runtime
+    keys = [(tag, s) for s in (*protocol.RUNS, dryrun.STREAM)
+            for tag in ("exam-digits", "exam-coin", "exam-views")]
+    keys += [("serving-permutations", s, g, k) for s in (*protocol.RUNS, dryrun.STREAM)
+             for g in protocol.HISTORY for k in protocol.K]
+    assert len(set(runtime.seed(*key) for key in keys)) == len(keys)
+    # Only generate the rehearsal stream. This checks wiring and shape, not PRNG quality.
+    x = dryrun.fixtures()
+    digits = deploy.noise(x, dryrun.STREAM, design.POOL)["digits"][:, :128]
+    assert np.unique(digits.reshape(-1, STEPS), axis=0).shape == (96*128, STEPS)

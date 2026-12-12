@@ -55,6 +55,7 @@ def rehearsal(root, receipt):
             and receipt["training"] == fit["training"] and receipt["prompts"] == prompts
             and receipt["tasks"] == len(tasks) == 96 and receipt["labels"] == len(grades) == 46
             and receipt["difficulty"] == sha(root/"difficulty.json")
+            and receipt["fixture_layout"] == dryrun.package(root)
             and receipt["inference"] == raw and receipt["grade_head"] == head
             and receipt["programs"] == sum(g["outcomes"] for g in grades.values()) == 692544,
             "development rehearsal")

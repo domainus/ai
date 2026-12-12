@@ -87,6 +87,12 @@ def seed_arrays(folder, assessment):
 def collect(root, difficulty):
     seeds = [seed_arrays(root/f"analyze/{seed}", read(root/f"public-assessment/{seed}/report.json"))
              for seed in p.RUNS]
+    return combine(seeds, difficulty)
+
+
+def combine(seeds, difficulty):
+    require(len(seeds) == len(p.RUNS) and all(s.keys() == seeds[0].keys() for s in seeds),
+            "different seed arrays")
     result = {k: np.stack([x[k] for x in seeds]) for k in seeds[0]}
     require([r["row"] for r in difficulty] == list(range(d.HOLDOUT)), "difficulty order")
     for k in ("arity", "solutions", "programs", "depth"):

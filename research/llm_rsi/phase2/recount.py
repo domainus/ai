@@ -342,6 +342,11 @@ def teachers(t):
     check(t.shape == (16, 7, 5, 18, 8), "teacher layout")
     x = t.astype(int)
     groups, candidates, hits, solvable, passed, correct, wrong, returned = np.moveaxis(x, -1, 0)
+    schedule = np.array([768, 768, 384, 0, 0])
+    hot = np.tile(schedule, (7, 1))
+    hot[1] = schedule[::-1]
+    check((groups[..., 2] == hot).all() and (passed[:, 4] == groups[:, 4]).all()
+          and (groups[..., 3:8] == groups[:, :1, :, 3:8]).all(), "teaching schedule")
     check((groups[..., 0] == 768).all() and (candidates == 8*groups).all()
           and (passed <= groups).all() and (passed == correct+wrong).all()
           and (correct <= returned).all() and (returned <= solvable).all()

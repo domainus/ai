@@ -93,9 +93,24 @@ def emit(root, sources, tables, decisions):
     return archive(root, FILES), summary
 
 
+def pairing(grades, data, seeds=p.RUNS):
+    """Compare indices with the closed scalar pass. Row totals cannot certify pairing."""
+    expected = (len(seeds), len(extract.CELLS), 96)
+    require(data["packed"].shape == (*expected, 16) and data["greedy"].shape == expected,
+            "retest layout")
+    for i, seed in enumerate(seeds):
+        for j, cell in enumerate(extract.CELLS):
+            with np.load(grades/str(seed)/(cell.replace("/", "_")+".npz"), allow_pickle=False) as f:
+                y = f["labels"]
+            require(y.shape == (96, 1409 if j == 0 else 129)
+                    and np.array_equal(np.unpackbits(data["packed"][i, j], axis=1), y[:, :128] == 0)
+                    and np.array_equal(data["greedy"][i, j], y[:, -1] == 0), "draw order "+cell)
+
+
 def release(recheck):
     source, difficulty = inputs(read(TRIAL/"freeze.json"))
     data = extract.collect(STORE, difficulty)
+    pairing(STORE/"reference", data)
     decision = (STORE/"analyze/decisions.json").read_bytes()
     if recheck:
         original = archive(PUBLIC, FILES)

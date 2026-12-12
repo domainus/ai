@@ -117,3 +117,11 @@ def test_registered_secondary_conjunction():
     assert len(result["visits"]) == 20 and len(result["effects"]) == 48
     assert result["effects"]["recent/5/retained/pass64"]["blocks"] == 1536
     assert result["effects"]["initial/new/pass64"]["mean"] == .5
+
+
+def test_favorable_resolution_at_64_tries():
+    low, high = F(10050, 10**6), F(10051, 10**6)
+    assert not t.interval(low, low, 1536)["positive"]
+    assert t.interval(high, high, 1536)["positive"]
+    assert not t.interval(F(37369, 10**6), F(1, 10), 1536)["positive"]
+    assert t.interval(F(37370, 10**6), F(1, 10), 1536)["positive"]

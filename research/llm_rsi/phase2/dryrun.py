@@ -1,10 +1,12 @@
 """End-to-end public rehearsal, with development-only inputs and sampling stream."""
 
 import argparse
+import json
+from hashlib import sha256
 
 import numpy as np
 
-from . import examiner, journal, opening, protocol as p, public, scored
+from . import design, examiner, journal, opening, protocol as p, public, scored
 from .custody import (HERE, STORE, TRIAL, archive, deployment, fit_record, read, require,
                       weight_ranks, worker_sources)
 from .deploy import panels
@@ -81,6 +83,47 @@ def receipts(root, binding):
     return grades, head
 
 
+def empty_teaching():
+    """An invented all-miss fixture. Only rank must pick an incorrect answer."""
+    from . import extract
+    cases = {}
+    for arm in design.RECURSIVE:
+        for g in p.HISTORY:
+            hot = design.exploration(arm, g)
+            groups = dict(all=768, arity4=768, cold=768-hot, cold4=768-hot, hot=hot, hot4=hot)
+            cases[f"{arm}/{g}"] = {}
+            for key in extract.SLICES:
+                count = groups.get(key, 0)
+                wrong = count if arm == "rank" else 0
+                cases[f"{arm}/{g}"][key] = dict(groups=count, candidates=8*count, hits=0,
+                                                solvable=0, passed=wrong, correct=0, wrong=wrong,
+                                                returned=0)
+    return dict(visits=cases)
+
+
+def package(root):
+    """Shape test only. Repeat a development row across seed slots entirely in memory."""
+    from . import extract, recount, release, turnover
+    folder = root/"recheck"
+    row = extract.seed_arrays(folder, empty_teaching())
+    release.pairing(root/"reference", {k: v[None] for k, v in row.items()}, (STREAM,))
+    data = extract.combine([row]*len(p.RUNS), read(root/"difficulty.json"))
+    rates = scored.deserialize(read(folder/"rates.json"))
+    checks = {int(g): v for g, v in scored.deserialize(read(folder/"checks.json")).items()}
+    empty = {g: (0, 0) for g in p.HISTORY}
+    verdict = scored.family_report(*(dict.fromkeys(p.RUNS, d) for d in (rates, checks, empty)),
+                                    extract.RANKS)
+    summary = recount.recount(data, json.loads(json.dumps(extract.schema())),
+                              json.loads(json.dumps(verdict, allow_nan=False)))
+    require(summary["tests"] == 79 and summary["guards"] == 279 and not summary["safety"],
+            "development family")
+    retest = turnover.calculate(extract.CELLS, np.unpackbits(data["packed"], axis=-1).astype(bool))
+    require(len(retest["effects"]) == 48, "development turnover")
+    # No simulated family results are emitted or included in scientific evidence.
+    layout = {k: [list(x.shape), x.dtype.str] for k, x in data.items()}
+    return sha256(journal.encode(layout)).hexdigest()
+
+
 def analyze(stage, root=DRY):
     require(stage in ("analyze", "recheck"), "public analysis stage")
     source = "execute" if stage == "analyze" else "reference"
@@ -96,7 +139,8 @@ def analyze(stage, root=DRY):
                        training=record["training"], training_seed=TRAINED, prompts=binding,
                        inference=raw, grade_head=head, analysis=digest, tasks=len(tasks),
                        programs=sum(item["outcomes"] for item in grades.values()),
-                       labels=len(LABELS), difficulty=sha(root/"difficulty.json"))
+                       labels=len(LABELS), difficulty=sha(root/"difficulty.json"),
+                       fixture_layout=package(root))
         write(TRIAL/"rehearsal.json", receipt)
     print(stage, digest)
 

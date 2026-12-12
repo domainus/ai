@@ -41,7 +41,7 @@ of $J$ is $(1-F_A)(1-F_B)$. The two hit events have expected product
 
 $$T(A,B)=1-H(a)-H(b)+J(a,b,c)$$
 
-conditional on the data and random split. This is unbiased for
+conditional on the data, averaging over splits. This is unbiased for
 $F_A F_B$. It handles the diagonal $J(a,a,a)=
 \binom{m-a}{2k}/\binom m{2k}$. Simply multiplying two empirical
 pass estimates can be biased when their draw indices overlap.
@@ -111,10 +111,18 @@ $\lambda\in\{1/64,1/32,1/16,1/8,1/4,1/2,3/4,7/8\}$.
 A union bound covers all 48 contrasts (four controls, four retry
 budgets, three contributions), eight prices and both directions
 with error at most $768/16384=.046875$. Independence between
-contrasts or partitions is unnecessary. An empty interval flags
-a failure of simultaneous coverage. Report it without substituting
-a different price. Compare endpoints exactly before rounding out
-to binary64. Compute each bound with outward rational log bounds from the integrated geometric series in [gates.py](gates.py).
+contrasts or partitions is unnecessary. Since $\log(1+x)\le x$,
+every lower endpoint is at most the observed $d$ and every upper
+endpoint is at least $d$. An empty interval would be an implementation
+error. Compare endpoints exactly before rounding out to binary64.
+Bound the logarithms with the integrated geometric series in
+[gates.py](gates.py).
+
+Even the favorable case $s=d$ needs a minimum signal. At $k=64$
+the retention and new contributions each have $M=1536$. With
+no negative discrepancies, a positive lower endpoint requires
+$d>14\log 2/(1536\log(15/8))\approx .01005037$ since $7/8$ is
+the largest available rate. Smaller effects can go unresolved.
 
 **Secondary prediction.** At $k=64$, early minus recent will have a
 positive retained contribution, and early minus initial a positive
