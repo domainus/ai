@@ -650,3 +650,13 @@ The new commitments include integer gap thresholds for all 640
 rows, critical stochastic limits, an independent scalar test and
 three neural contrasts on previously unseen programs. The plan
 predates the eleventh opening and new trial draws.
+
+The [signed phase law](signed/MONOPOLY.md) and
+[finite certificates](signed/FINITE.md) are ready for adversarial
+review. A critical row can concentrate at a fixed draw count
+and still make arbitrarily deep excursions on almost every path.
+The joint upper bound on any registered score miss is .004783
+rounded up, conditional on reliable individual signs and frozen
+within-batch proposals. The two-type walk predicts that the chance
+of losing a lead by draw 1,024 exceeds .947 even though the
+chance of leading then exceeds .975. These are pretrial predictions.
