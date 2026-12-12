@@ -142,7 +142,7 @@ def directed():
     for x in (5, 6):
         t, u = fg(x)
         assert max(minus(f, u)[1], minus(t, g)[1]) < k[0]
-    assert 2*r[1] < 3*k[0] < 3*r[0]
+    assert 2*r[1] < 3*k[0] and k[1] < r[0]
     a, b, e, d = values(4)
     ai, bi, _, di = values(None)
     assert ai[0] > max(b[1], d[1]) and di[0] > e[1]

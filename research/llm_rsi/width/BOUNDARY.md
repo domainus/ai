@@ -6,7 +6,7 @@
 ## 1. Model and statement
 
 Consider a single permutation $T$ of eight labels. The
-learner has positive prior mass on every permutation.
+learner has fixed positive prior mass on every permutation.
 It gets no feedback at input 0. Exposed inputs $i=1,\ldots,7$
 each have a fixed positive integer budget $b_i$ of proposals
 per visit. Lists cannot cross inputs. Put
@@ -52,7 +52,7 @@ $$\liminf_{n\to\infty}\frac{-\log e_n}{S_n}
 Under Mask there is equality and a limit. **No** calibrated
 filter, even using adaptive widths and spending the same
 row budgets, guarantees a strictly higher rate. There is
-a policy guaranteeing eventual exclusive readout uniformly
+a calibrated policy guaranteeing eventual exclusive readout uniformly
 if and only if $v<b I_2$. In particular at equality even
 convergence to a point mass need not prevent infinitely many
 wrong draws. For policies restricted to triples the same
@@ -157,7 +157,7 @@ For any adaptive policy take **one** admissible comparison
 experiment. Use Mask at width one and $s_j=\sigma_n$
 at every other width. Fix a minimum-budget row $i$ and
 let $U$ swap the outputs of $T$ there and at input zero.
-The prior can vary. Write $\Lambda_n$ for the actual
+The fixed positive prior can be arbitrary. Write $\Lambda_n$ for the actual
 log likelihood ratio of the complete history under $T$
 versus $U$ in this experiment. The list law cancels
 conditional on history. Only row $i$ can contribute and
@@ -253,6 +253,14 @@ $b=192$ classify the infinite process. They do not imply a
 six-visit performance ordering. The bound is row-budgeted.
 It does not cover pooling slots across rows, extra labeled
 information, or arbitrary estimators lacking calibration.
+In fact, keep Pair's weights privately and emit the mixture
+of a point mass on the largest-weight assignment with
+weight $1-n^{-2}$ and uniform mass with weight $n^{-2}$.
+The largest-weight assignment eventually equals $T$ for
+every finite $v$, so even these strictly positive reports
+have summable readout error beyond the calibrated threshold.
+The mixture changes the distribution offered to the user.
+It adds no evidence.
 
 ## 5. An internal score can improve on completely uninformative data
 

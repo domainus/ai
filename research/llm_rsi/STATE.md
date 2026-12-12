@@ -1291,3 +1291,25 @@ all 1,936 checkpoints. The largest pair log odds were
 18.89334 rounded up, below 30. All 5,840 files retain
 the original training manifest. Only this lock may open
 the exam. The Cycle 18 registration is already committed.
+
+## Cycle 18 conditional results and forecast kernel
+
+[Width game](width/DESIGN.md) · [Readout boundary](width/BOUNDARY.md)
+· [Independent checks](width/REVIEW.md) · [Relabeling](width/INVARIANCE.md).
+The calculations predict a change from width seven to two as
+a uniform eight-label prior becomes binary. At scale floor
+1/30, upward uncertainty of about 1.34% already erases
+the directed advantage of singletons. At 192 slots the
+critical slopes for exclusive readout by calibrated filters
+are 159.03403 and 140.62237 for pairs and triples. A
+sharpened, uncalibrated report can evade that readout bound.
+The nominal singleton learner's 64-draw first-answer
+success has mean at most .376090546609 at visit six.
+
+Two independent reviews at `69af963` reproduced the
+calculations. Clarifications and a strict interval comparison
+did not change the certificate. A stronger synthetic
+counterfactual test initially failed with a truth-dependent
+random digit range. Common-denominator sampling now
+satisfies that test. All 31 width tests pass. The formal
+forecast, trial and independent audits remain necessary.

@@ -210,7 +210,8 @@ The triangle of three equiprobable lists attains $K$,
 since both labels are in $J$ on each of them. Section 1
 gives the matching guarantee against every allowed scale.
 For outsider $h$, equality forces support on those three
-lists and equal expected counts, hence equal probabilities.
+unordered pairs and equal expected counts, hence equal
+probabilities. The split between the two orders is free.
 
 ## 3. Directional evidence, calibration and verifier prices
 
