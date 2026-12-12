@@ -343,3 +343,14 @@ because one exceptionally difficult pair controls the tail. This is
 extrapolation under independent sampling of fixed stored probabilities.
 A [prospective Cycle 7 check](diagnostics/PREDICTION7.md) was added
 after training and before opening. It cannot promote any mechanism.
+
+## Cycle 8 registration
+
+[Equivalent-answer collapse](aliases/CYCLE8.md) fixes the exposure
+distribution across generations and separates semantic feedback from
+alias sampling noise. It tests an exact classification of surviving
+types, then risks a finite-horizon second-moment law on scalar and
+neural evidence. Three arms must agree on all semantic updates while
+differing in the diversity of equivalent valid outputs. If the
+predicted equality holds, the intervention cannot pass the full
+frontier gate. The plan predates the seventh study's results.
