@@ -152,6 +152,11 @@ def test_public_replay_and_independent_body_probe(tmp_path, monkeypatch, toy):
             changed[name][0, 0, 1] ^= 1
             with pytest.raises(ValueError, match="swap"):
                 stress.verify(changed, root)
+        changed = dict(data)
+        for name in ("target", "swapped"):
+            changed[name] = changed[name].astype(int)-8
+        with pytest.raises(ValueError, match="swap labels"):
+            stress.verify(changed, root)
     assert all(row.get("refinement_words", 0) >= 0 for row in rows)
     assert sum("projection" in row for row in rows) == len(design.PROJECTED)
     assert len(rows) == 1+6*len(design.SEARCH)+len(design.ARMS)
@@ -247,7 +252,7 @@ def test_recheck_frozen_numeric_fields(tmp_path, monkeypatch):
     monkeypatch.setattr(audit, "all_odds", lambda _: 26.)
     record = {"replayed": {"fixture": {"pair_log_odds": 33., "logit_range_bound": 51.}}}
     (tmp_path/"training.json").write_text(json.dumps(record))
-    expected = experiment.screen(p, record)
+    expected = experiment.screen(p.TRAINING, record)
     path = tmp_path/"freeze.json"
     path.write_text(json.dumps(expected))
     fake.check_freeze()
@@ -279,3 +284,48 @@ def test_report_separates_teaching_from_likelihood(monkeypatch):
         point = report.trajectory(arm, {(1, arm, 1): {"training": sample}})[1]
         assert "training_retained" not in point
         assert point["training_taught"] == .5 and point["training_evidence"] == kept/900
+
+
+def test_retired_replay_does_not_need_original_training(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from dataclasses import replace
+    from research.llm_rsi.records import sha, write
+
+    def train_all(path):
+        path.mkdir()
+        (path/"artifact").write_bytes(b"fixture")
+        return {"mock": True}
+
+    def evaluate(self, path, folder, log, replica, ops, lengths):
+        assert path == tmp_path/"fresh" and replica == "replay"
+        return "match"
+
+    def analyze(folder, *, training):
+        assert training == tmp_path/"fresh" and (training/"artifact").is_file()
+        return {"mock": True}
+
+    p = SimpleNamespace(RESULTS=tmp_path, RUN=tmp_path/"logs", config=lambda: {}, train_all=train_all)
+    oracle = SimpleNamespace(ladder=lambda path, log: (None, None))
+    fake = replace(experiment.study, producer=p, oracle=oracle, analyze=analyze)
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    monkeypatch.setattr(experiment.Study, "check_freeze", lambda self: None)
+    monkeypatch.setattr(experiment.Study, "evaluate", evaluate)
+    seen = []
+    monkeypatch.setattr(experiment, "screen", lambda path, _: seen.append(path) or {"mock": True})
+    for name in ("summary", "freeze"):
+        write(tmp_path/f"{name}.json", {"mock": True})
+    release = tmp_path/"ladder_seed.hex"
+    release.write_text("ff"*32)
+    write(tmp_path/"training.json", {"config": {}, "replayed": {"mock": True},
+                                     "files": {"artifact": digest(b"fixture")}})
+    write(tmp_path/"receipt.json", {"binding": {"freeze": sha(tmp_path/"freeze.json")},
+                                    "summary": sha(tmp_path/"summary.json"), "replay_key_file": sha(release),
+                                    "evaluation": "match", "recheck": "match"})
+    fake.replay()
+    assert seen == [tmp_path/"fresh"]
+
+
+@pytest.mark.parametrize("x", [-1, 8, 1.5, False])
+def test_bad_swap_label(x):
+    with pytest.raises(ValueError, match="swap labels"):
+        stress.check_labels(np.array([x]))

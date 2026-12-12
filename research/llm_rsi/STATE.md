@@ -1221,3 +1221,24 @@ An independent GPT 6.3 Astra audit reproduced the hashes of
 forecasts and pressure checks. No promotion. The next
 preregistered trial asks whether evidence from seven graded
 rows can transfer to the eighth under a permutation constraint.
+
+## Cycle 17 producer and examiner before training
+
+The [audit](permutation/REVIEW.md) records three more GPT
+6.3 Astra checks. The producer reviewer reproduced 13
+synthetic trajectories from explicit permutations. The two
+examiner reviews found gaps in independent screen validation
+and in binding swap witnesses, including a negative-index
+counterexample. Both phases of a score batch now share a
+durable pre-access registration before any correctness check.
+Replay revalidates numerical screens and exposure against
+regenerated training.
+
+The RSI suite passed 301 tests before these follow-ups.
+The revised Cycle 17 suite passed 27. In an intermediate
+synthetic integration the perfect arm lacked the inherited
+teaching field during reporting. Computing the fraction
+directly fixed this. A complete synthetic six-visit exercise
+replayed 734,400 proposals and gradients, scored 121
+checkpoints and formed the 145-test report. No real ladder
+or training trajectory entered this exercise.

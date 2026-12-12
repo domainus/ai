@@ -173,3 +173,19 @@ operators, no test queries and no real training data.
   absent numerical fields, an exact threshold violation and
   independent perturbations of the swap evidence. The
   registration, public forecasts and decision rules are unchanged.
+
+A fresh independent review at `dd631b2` found one additional
+malformed input. A signed missing label of −5 can index ticket
+3 while altering the swap statistics. Both the pressure
+witness and the ticket comparison now require integer labels
+in the interval [0, 8). The numerical tests include an
+otherwise consistent simultaneous shift of the missing and
+alternative labels. The original writer uses unsigned labels.
+
+For a retired `replay`, regenerate training in the private
+temporary directory. Bind every regenerated training file,
+recompute the numerical bounds there and pass that same
+directory into the swap audit. This path works without
+the original training directory. A small synthetic replay
+tests the directory selection. The ordinary `verify` path
+checks the retained archive. Neither invokes a new live trial.

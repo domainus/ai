@@ -143,6 +143,8 @@ def discovery(bank, folder):
             root = folder/str(seed)
             with np.load(root/"omission.npz", allow_pickle=False) as log:
                 rows, labels = log["first"], log["target"]
+                stress.check_labels(rows, labels)
+                require((rows >= 3).all(), "unexposed operator")
             idx = (rows-3)*8
             values = []
             for peer in (CANDIDATE, name):

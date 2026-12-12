@@ -17,8 +17,13 @@ def ratio(true, other, h, z, c):
     return np.log((b+2*(true == z))/(b+2*(other == z)))
 
 
+def check_labels(*arrays):
+    require(all(x.dtype.kind in "ui" and ((0 <= x) & (x < 8)).all() for x in arrays), "swap labels")
+
+
 def terms(true, other, h, z, c):
-    require(((true != other) & (true < 8) & (other < 8) & (h < 8) & (z < 8)).all(), "swap labels")
+    check_labels(true, other, h, z)
+    require((true != other).all(), "swap alternatives")
     mean = np.zeros(len(h))
     for k in range(8):
         p = (1+c*(k == h)+2*(k == true))/(10+c)
@@ -29,6 +34,7 @@ def terms(true, other, h, z, c):
 def record(base, out, ops, correct):
     """Called inside the logged warm batch, after frozen selection. No query or new rollout."""
     ids, target = ops[:, 0].copy(), correct[:, 0].copy()
+    check_labels(ids, target)
     require(set(ids) == set(range(3, 8)), "incomplete first-operator coverage")
     missing = np.array([np.unique(target[ids == j]).item() for j in range(3, 8)], np.uint8)
     rows = []
@@ -73,11 +79,11 @@ def verify(data, base):
     j, u, w, h, z = (data[k] for k in ("operators", "visible", "swapped", "favorite", "suggestion"))
     c = 4+30*np.arange(K)[None, :, None]
     first, target = data["first"], data["target"]
+    check_labels(first, target, j, u, w, h, z, data["starts"])
     require(first.shape == target.shape == (63,) and set(first) == set(range(3, 8)), "warm grouping")
     missing = np.array([np.unique(target[first == i]).item() for i in range(3, 8)])
     require(all(x.shape == (2, K, 900) for x in (j, u, w, h, z)) and
-            ((3 <= j) & (j < 8)).all() and (w == missing[j-3]).all()
-            and ((u != w) & (w < 8) & (u < 8) & (h < 8) & (z < 8)).all(), "swap layout")
+            (j >= 3).all() and (w == missing[j-3]).all() and (u != w).all(), "swap layout")
     exposure(data, base)
     x, y = 1+c*(h == u), 1+c*(h == w)
     gain, cost = np.log1p(2/x), np.log1p(2/y)
