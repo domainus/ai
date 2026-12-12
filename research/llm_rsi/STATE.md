@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycles 5–6 pass all growth tests and fail full comparisons · Cycle 7 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycles 5–7 pass all growth tests and fail full comparisons · Cycle 8 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first six ladders are retired. No mechanism is VERIFIED.
+and append-only. The first seven ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -343,6 +343,29 @@ because one exceptionally difficult pair controls the tail. This is
 extrapolation under independent sampling of fixed stored probabilities.
 A [prospective Cycle 7 check](diagnostics/PREDICTION7.md) was added
 after training and before opening. It cannot promote any mechanism.
+
+## Cycle 7 outcome
+
+[Rotation](rotation/REPORT.md) met its pressure prediction. On the
+same initial proposals the width-64 expected gap was .41105 under
+fixed presentation and .09713 after rotation. All 24 pressure checks
+passed. Training kept 393 wrong targets vs 432 for fixed presentation
+but improved only 10/16 seeds against a minimum of 12. All 25 OOD
+increments passed. Coverage went from 33 to 982 of 1,008 seed–item
+pairs with 411 strict discoveries relative to the warm rank envelope.
+Every step lost some covered pairs. Of 90 Holm contrasts, 74 passed,
+including all five against the frozen proposer. None passed against
+fixed, two-shift or constant-β training. Full supervision won on
+mean pass@1 (.646 vs .584) and lost on pass@64 (.808 vs .968).
+Seed 610's zero warm valid samples made its uniqueness retention
+undefined. All defined retention floors held. The two fresh-process
+runs and independent [receipt](rotation/results/receipt.json) audit
+agreed. No promotion.
+
+[Six of eight secondary predictions](diagnostics/forecast7.json)
+passed. The pooled ordering against full supervision reversed at
+two draws again, with a certificate for every budget ≥2. Both
+constant-β dominance predictions failed on this grammar.
 
 ## Cycle 8 registration
 

@@ -1,0 +1,14 @@
+{
+  "all": false,
+  "criteria": {
+    "flat_rotate": false,
+    "flat_sft": false,
+    "gradient": true,
+    "loses_one": true,
+    "margin_64": true,
+    "positive_squared_prefixes": true,
+    "smaller_tail": true,
+    "wins_two": true
+  },
+  "summary_sha256": "f27e782a98a1be2bf7f8793d172404a2daaea3631666cf4f46be028d2515f5e9"
+}
