@@ -81,8 +81,10 @@ without ever having a last success.
 
 ## Proof
 
-All conditional expectations use the history immediately before
-a visit. Constants in bounds may depend on the finite parameter
+The history before a visit consists of earlier candidates and
+grades and any independent controller randomization used so far.
+No further marks correlated with candidates are observed.
+All predictable rules are functions of this history. Constants in bounds may depend on the finite parameter
 lists and the uniform comparison constants.
 
 ### 1. A winning tier exists
@@ -162,7 +164,8 @@ and countably many starts m.
 ### 3. Necessary strict thresholds
 
 Take G to be the actual set of infinitely admitting phases. There
-exists a finite m after which x=π. If G is empty then t^d π has a
+exists a finite m (one after the last admission outside G, or
+one if none) from which x=π. If G is empty then t^d π has a
 positive finite limit from D alone. Otherwise put λ=min_{h∈G} λ_h.
 The limit of t^a π is finite. If a≥λ, t^λ π converges to a finite
 value. In a phase attaining λ a single admission adds at least
@@ -173,7 +176,10 @@ contradict convergence.
 
 If a<λ, stop M from m onwards the first time Rₜ t^a falls
 below a positive rational l. Write Y for the stopped process.
-Before stopping the variance bound is ≤C_l Yₜ t^(a−λ−1).
+Every finite Y is positive. Before stopping an upward jump is at
+most max(c_h) t^(a−1)/l, so the finite-time second moments exist
+including the stopping transition. The conditional variance bound
+before stopping is ≤C_l Yₜ t^(a−λ−1).
 Conditional variance summation therefore gives
 
     E[Yₙ² | history at t] ≤ Yₜ² + C'_l Yₜ t^(a−λ),       n≥t.
@@ -188,7 +194,8 @@ The left side tends to the event indicator. Indeed these conditional
 probabilities are a bounded martingale, hence converge by upcrossings.
 Integration over each finite-history event identifies the limit with
 the indicator, first on their union of algebras and then on the
-generated sigma-field by bounded monotone limits. Thus on Y∞=0,
+generated sigma-field by bounded monotone limits. Both limits are
+measurable there, so this identifies them almost surely. Thus on Y∞=0,
 t^(λ−a)Yₜ→0. Some l works without a stop on the winning event
 because the scaled R tends to a positive limit. Hence M∞=0
 would force t^λ π→0, again contradicting the jumps on a phase
@@ -252,7 +259,8 @@ on a set of positive probability. Stop when some
 
 Before stopping the nonpersistent mass vₜ is at most
 4ε(T/t)^α, where α is the smallest positive exponent in the
-chosen profile. When there are none take vₜ=0. Choose ε<1/8,
+chosen profile. When there are none take vₜ=0 and omit
+all terms involving α. Choose ε<1/8,
 so xₜ≤vₜ<1/2. The gap between z and r_h is at most 2vₜ+ηₜ.
 In the log estimates of step 2, including the step that might
 cause a stop, the deterministic errors from the target log
@@ -273,8 +281,10 @@ conditional variance before stopping is bounded by
     C πᵢ,T T^(−aᵢ) Σ_{t≥T} t^(aᵢ−λ−1) ≤ C' πᵢ,T T^(−λ).
 
 This uses the lower bound on R and the upper bound on Y at the
-start of each step. The probability of an excursion in stopped
-Yᵢ of size at least πᵢ,T/2 is ≤4C'/(b T^λ). The bounds apply
+start of each step. Stop again on the first excursion of size
+at least πᵢ,T/2 in stopped Yᵢ. The same second-moment calculation
+bounds its probability by 4C'/(b T^λ). Leaving the allowed interval
+requires such an excursion. The bounds apply
 conditionally on the prefix. A finite union bound shows positive
 probability of never stopping for large T. On that event vₜ/t
 is summable. The log expansions converge after removal of the
@@ -288,10 +298,17 @@ in the real process is obtained by weighting temporary paths by
 
     ∏_{t≥T}(1−xₜ)^(N_h Bₜ).
 
-For finite prefixes this is repeated conditioning on membership.
-Passing to the infinite product gives the likelihood on the
-no-exclusion event, first for every cylinder and then for all
-path events by bounded monotone limits. On the successful
+Explicitly let Q follow the real process through T−1 and the
+temporary law thereafter, preserving the controller coins. For
+any finite cylinder E including the specified prefix, and any
+n past its final visit, the real probability of E with no excluded
+draw from T through n equals the Q expectation of its indicator
+times the product truncated at n. This follows by conditioning
+on membership one visit at a time. The likelihood changes the
+candidate law alone. The two laws use the same conditional
+grades and independent controller randomness. Bounded convergence
+gives the identity for the infinite no-exclusion event. Equality
+then extends from cylinders to all path events by monotone limits. On the successful
 continuations Σ Bₜ xₜ is finite. Each excluded positive type
 has aᵢ>λ_h there, so its summand is O(t^(λ_h−1−aᵢ)) in phase h.
 The product is strictly positive. This transfers positive

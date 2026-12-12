@@ -444,3 +444,11 @@ width-64 gaps exceeded .10, while all expected gaps passed.
 Independent review verified all 3,824 archived file hashes,
 the scored decisions, and the conditional predictions. The
 [eighth ladder](aliases/results/receipt.json) is retired. No promotion.
+
+The [independent scalar trial](cadence/trial.json) used 1,835,008
+paths. All 14 bands passed. The low-mass frequency fell by 31.35
+percentage points. The [review](cadence/REVIEW.md) documents a
+reversal when the large batch also gets a wider search. A finite
+atom at exactly p=.05 requires integer thresholding. The public
+table, contextual logits, evidence and gate checks are separate.
+All 14 Cycle 9 tests passed before training.

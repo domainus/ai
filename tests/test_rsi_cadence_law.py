@@ -146,3 +146,21 @@ def test_independent_slate_frequency_and_exact_count_replay():
         counts[0, 0, 0] = 222
         with pytest.raises(ValueError):
             trial.follow(steps, 19, counts=counts)
+
+
+def test_threshold_atom_is_not_low():
+    counts = np.array([[(0, 0), (4, 0), (0, 0), (3, 0), (0, 0), (0, 0)]], np.uint8)
+    _, a, b = trial.follow(finite.schedule("weight", "small"), 1, counts=counts)
+    assert 20*a[0] == b[0]
+    assert trial.stats(a, b, {k: [0, 1] for k in ("mean", "low")})["low"] == 0.
+
+
+def test_weighting_can_reverse_under_unequal_widths():
+    rates = law.RATES
+    def risk(c):
+        return law.margin((1, 8), (6-c, c), (1, 2), rates, rates[0])
+    assert risk(3) == Q(-176429, 390625)
+    assert risk(5) == Q(14107, 78125)
+    assert risk(Q(546875, 123482)) == 0
+    assert [law.margin((n, n), law.EQUAL, (3, 3), rates, rates[0]) > 0
+            for n in (1, 8, 16)] == [False, False, True]
