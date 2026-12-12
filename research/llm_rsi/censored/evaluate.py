@@ -11,7 +11,7 @@ from ..metrics import discoveries
 from ..prepare import require
 from ..records import load, manifest, save, sha, write
 from ..temporal import retention
-from . import design, exam, stress, task
+from . import design, exam, precision, stress, task
 from .audit import projection, public_probe
 from ..cadence.model import restore
 
@@ -60,7 +60,8 @@ def score_seed(training, dest, log, replica, seed, ops, lengths, *, arms=None, g
             stats = load(base/arm/f"train_{g}.json")
             identity = dict(common, model=sha(path), arm=arm, g=g)
             net = restore(path)
-            rows.append(examiner.trained(net, ref, seed, arm, g, stats, first, ops, lengths, log, identity, out))
+            with precision.capture(net, out, seed, arm, g):
+                rows.append(examiner.trained(net, ref, seed, arm, g, stats, first, ops, lengths, log, identity, out))
             rows[-1]["public_probe"] = public_probe(net)
             if arm == design.CANDIDATE:
                 with np.load(out/f"{arm}_{g}.npz", allow_pickle=False) as f, np.load(path, allow_pickle=False) as cp:

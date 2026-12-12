@@ -149,8 +149,11 @@ def test_public_replay_and_independent_body_probe(tmp_path, monkeypatch):
     ops, lengths, *_ = task.challenges(rng("fixture"))
     out, log = tmp_path/"score", tmp_path/"log"
     out.mkdir()
+    monkeypatch.setattr(evaluate.precision, "FLAGGED", ((1596, "spread", 1),))
     with opening(log, "public test"):
         evaluate.score_seed(tmp_path, out, log, "toy", 1596, ops[:63], lengths[:63], generations=1)
+    actual = evaluate.precision.annotate({"numeric_gates": True}, out)
+    assert not actual["numeric_gates"] and actual["position_diagnostics"][0]["positions"] == 81900
     rows = load(out/"1596"/"rows.json")
     with np.load(out/"1596"/"initial.npz") as data:
         recount.decode(data, initial=True)

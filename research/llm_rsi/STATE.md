@@ -1,6 +1,6 @@
 # LLM recursive self-improvement
 
-**Cycle 15 negative · Cycle 16 preflight complete** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 15 negative · Cycle 16 preflight rejected** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
@@ -1112,3 +1112,17 @@ prewritten three-tilt screen reached 31.927, still above 30.
 Three public checkpoints lacked certificates. No ladder
 access occurred. Keep the original model, receipts, pairing,
 cutoffs and gates while checking tighter enclosures.
+
+## Cycle 16 numerical rejection
+
+**Original preflight failed.** Two constructed directions
+in the normalized activation ball give pair log odds over
+30. Tightening the competitor bound cannot certify every
+activation. No unsealed data entered that determination.
+
+[The supplement](censored/NUMERICAL.md) binds a diagnostic
+opening only, with no change to the original training run,
+gates or predictions. It requires a first-action bound below
+30, a separate complement check, all original evidence
+audits and extra runtime records on the three flagged
+controls. The original promotion decision remains negative.

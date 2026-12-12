@@ -14,6 +14,6 @@ case "${1:-}" in
     proof) "$python_bin" -B -m research.llm_rsi.censored.certificate ;;
     forecast) "$python_bin" -B -m research.llm_rsi.censored.forecast ;;
     train) "$python_bin" -B -m research.llm_rsi.censored.prepare ;;
-    freeze|score|verify|replay) "$python_bin" -B -m research.llm_rsi.censored.experiment "$1" ;;
-    *) echo "Use test, proof, forecast, train, freeze, score, verify or replay" >&2; exit 2 ;;
+    freeze|diagnostic|score|verify|replay) "$python_bin" -B -m research.llm_rsi.censored.experiment "$1" ;;
+    *) echo "Use test, proof, forecast, train, freeze, diagnostic, score, verify or replay" >&2; exit 2 ;;
 esac
