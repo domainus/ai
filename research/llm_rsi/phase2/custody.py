@@ -109,7 +109,7 @@ def fit_record(root, seed, locked):
 def code_index():
     """Only source, test and protocol paths. Never walk private directories."""
     sources = sorted(HERE.glob("*.py"))+sorted(HERE.glob("*.sh"))
-    docs = [HERE/n for n in ("TRIAL1.md", "PREFIT.md", "SEARCH.md", "EXAM.md")]
+    docs = [HERE/n for n in ("TRIAL1.md", "PREFIT.md", "SEARCH.md", "EXAM.md", "ORDER.md")]
     locks = [TRIAL/n for n in ("producer.json", "commitment.json")]
     repo = HERE.parents[2]
     tests = sorted((repo/"tests").glob("test_rsi_phase2*.py"))

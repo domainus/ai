@@ -1437,3 +1437,21 @@ The first job started on Bazzite at 2026-12-12 14:47:51 UTC.
 role intersections, inverse-CDF choices, checkpoint chronology,
 replay, exposures and budget. No challenge construction or grading
 is part of this process.
+
+### Before opening · exact order diagnostic
+
+Two duplicate GPU fits (3101 and 3102) and independent CPU audits
+matched at this milestone. The other pairs were still running.
+[Public rehearsal](phase2/dryrun.py) uses 96 distinct development
+keys, one large card each, and stream 2902. The separate
+[preflight](phase2/preflight.sh) must restore 784 GPU models before
+the [freeze](phase2/freeze.py). No trial ladder has been generated.
+
+[Order diagnostic](phase2/ORDER.md) tests how much probability on
+observed correct programs cannot be matched by **any** prefix-wise
+recalibration that preserves the initial strict token orders. It uses
+the saved cross-evaluations. A positive bound is narrower than a
+gain in total success probability. The supplementary forecast is
+fewer than 154 of 1,536 early endpoint cells above a deficit of
+0.00001. No change to the original family or eligibility. Await
+independent mathematical review and actual blinded observations.

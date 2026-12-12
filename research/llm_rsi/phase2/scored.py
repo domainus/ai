@@ -6,14 +6,14 @@ from fractions import Fraction as F
 import numpy as np
 
 from . import design as d
-from . import gates, measure, pressure, protocol as p
+from . import gates, measure, order, pressure, protocol as p
 from .custody import (STORE, TRIAL, archive, read, require, validate_lock, weight_ranks)
 from .deploy import noise, panels
 from .journal import fingerprint
 from .opening import SCHEDULE, completed, enter, prompts
 from .runtime import manifest, save, sha, write
 
-CONTENTS = {"rates.json", "checks.json", "detail.json", "per_prompt.npz", "services.npz"}
+CONTENTS = {"rates.json", "checks.json", "detail.json", "per_prompt.npz", "services.npz", "order.json"}
 
 
 def serialize(value):
@@ -56,7 +56,7 @@ def analyze(seed, tasks, raw, graded, dest, raw_index, grade_index, weights):
                 for k, v in expected.items()), "different deployment stream")
     del expected
     first, initial, previous = None, None, None
-    decisions, safety, reports, evidence = {}, {}, {}, {}
+    decisions, safety, reports, evidence, bounds = {}, {}, {}, {}, {}
     for label, _ in panels():
         name = label+".npz"
         row = unpack(raw/name, raw_index[name])
@@ -76,6 +76,7 @@ def analyze(seed, tasks, raw, graded, dest, raw_index, grade_index, weights):
             if arm == d.CANDIDATE:
                 safety[int(g)] = measure.screens(initial, previous, cell, int(g))
         evidence.update({f"{key}/{k}": v for k, v in arrays.items()})
+        bounds[key] = order.report(cell["arity"], cell["valid"], row)
         reports[key] = report
         decisions[key] = rates
         previous = initial if label.endswith("_5") else cell
@@ -84,6 +85,7 @@ def analyze(seed, tasks, raw, graded, dest, raw_index, grade_index, weights):
     write(dest/"rates.json", serialize(decisions))
     write(dest/"checks.json", serialize(safety))
     write(dest/"detail.json", reports)
+    write(dest/"order.json", bounds)
     save(dest/"per_prompt.npz", **evidence)
     write(dest/"manifest.json", manifest(dest))
     return archive(dest, CONTENTS)
