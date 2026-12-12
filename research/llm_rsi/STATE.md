@@ -111,3 +111,15 @@ They do not establish sustained frontier growth.
   until the freeze commit. [Review dispositions](finite/NOTES.md) include
   the inherited calibration gate, schedule-aware transfer and the exact
   definition of disjoint active sequences. All 46 focused tests passed.
+
+## Cycle 3 registration
+
+[Repeated verification](admission/CYCLE3.md) on a fresh permutation task
+will test whether a rule that discounts unanimous middle grades can keep a
+small gap under search and enable genuinely new decisions. [Exact bounds](admission/BOUNDARY.md)
+require at least five calls without copying and 25 with up to 5% copying
+in this panel model. The [rational checks](admission/brackets.json)
+give a strict limiting barrier at approximately 11.19256%. GPT 6.3 Astra
+independently reconstructed all 27 rate brackets and seven width-dependent
+roots. The probability helper now rejects zero thresholds. Only unanimous
+**middle** panels use the coin. No neural evidence for Cycle 3 yet.
