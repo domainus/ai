@@ -1596,3 +1596,14 @@ invented teaching counts and correctly failed the safety gate.
 It has no inferential weight. All 784 primary checkpoints were
 rehashed and loaded on the RTX 5080. The preflight found 111 GiB
 available. The local challenge seed has had metadata checks only.
+
+### Trial 1 freeze · 2026-12-12 20:36 UTC
+
+The [lock](phase2/trial1/freeze.json) binds 90 source, protocol,
+test and commitment files at `df0144e`, the eight-module inference
+worker, 16 independent training records, duplicate manifests,
+local runtime and the four qualification receipts. SHA-256
+`68fe07abfccc1c614c45a6b937dc4a6e10c831236ffe7624b7a216eaf8973416`.
+Training is over. No challenge access had occurred at freeze. Next,
+assess the stored public teaching slates, then issue the already
+committed challenge once under the journal. Keep every outcome.
