@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycles 1–4 reject sustained growth · Cycle 5 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 5 passes all growth tests and fails the full comparison · Cycle 6 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first four ladders are retired. No mechanism is VERIFIED.
+and append-only. The first five ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -227,7 +227,7 @@ and the stated free-row assumptions, convergence requires enough total
 adaptation and vanishing weighted contamination on successive blocks.
 These are population results only. [Independent review](exploration/REVIEW.md)
 confirmed the brackets, exposed a shared-switch counterexample and led
-to replay of all public grade draws before freeze. No neural result yet.
+to replay of all public grade draws before freeze.
 
 The [Cycle 5 training record](exploration/results/training.json) binds
 816 checkpoint slots and 2,480 files. All deterministic outputs matched
@@ -243,3 +243,22 @@ the safe side, a rare row can remain unlearned for a very long
 time. The next study will test a one-time exploration pulse and an
 empirical projection written into the Transformer's output logits.
 No prior holdout data are used in this study.
+
+## Cycle 5 outcome · aggregate growth, no promotion
+
+[Five successive gains](exploration/REPORT.md) passed all 25 increment
+tests on this new grammar. Unselected pass@64 rose from 2.75% to
+73.18%. Coverage rose from 17 to 734 of 1,008 seed–prompt pairs.
+There were 267 strict discoveries against the warm ranking envelope
+and 60 previously covered pairs lost on the **last** step alone.
+All target-count, transfer, expected-gap and diversity gates passed.
+Width-64 sample gaps exceeded 0.10 in 23 of 96 cells.
+
+Only **71/90** Holm tests passed. The candidate beat all ordinary
+search controls and the frozen proposer, but fully supervised
+challenges reached 81.35% pass@64. The advantage of checking only
+one action was inconclusive. Even a frozen proposer with the same
+curriculum and an evolving student improved in 393/400 seed–metric
+steps. A separate audit reproduced the paired decisions and primary
+evidence. See [adjacent turnover](diagnostics/c5.json) and the
+[receipt](exploration/results/receipt.json). Ladder five is retired.
