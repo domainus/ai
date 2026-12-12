@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycle 13 negative · Cycle 14 predictions locked** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 15 negative · Cycle 16 preflight complete** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first thirteen ladders are retired. No mechanism is VERIFIED.
+and append-only. The first fifteen ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -1079,3 +1079,24 @@ attempts. Both exact switches change on dropping a seed.
 The [lead-90 ordering](diagnostics/crossings15_lead90.json)
 favors Up at every positive integer. Large retry counts
 extrapolate saved masses.
+
+## Cycle 16 preflight
+
+[The audit](censored/REVIEW.md) now checks every archived
+proposal set, binds exact favorites and tests the deployed
+ticket sampler with common random digits and exact refinement.
+A reviewer found an impossible empty Reveal set and an
+unreachable synthetic alias. Both now fail closed. A separate
+review found an overcount of 41,600 diagnostic one-token
+forwards and a missing commitment comparison at verification.
+Both were corrected before training. No paid budget changed.
+
+The public six-visit fixture replayed all 604,800 ten-token
+proposals, grade bits, likelihood updates, residual offsets
+and optimizer steps. The first driver attempts unpacked an
+extra field incorrectly and supplied the wrong rung lengths.
+Two corrected runs scored 97 toy checkpoints each and
+replayed 169,344 routing groups apiece. The synthetic
+discovery gate failed. No test result was used. The 21
+focused tests also check a four-label case where the favorite
+is too light for the information optimum to apply.
