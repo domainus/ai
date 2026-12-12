@@ -16,7 +16,7 @@ from research.llm_rsi.policy import (
     BUDGET, F, HORIZON, Meter, S, active, checkpoint, cost, inputs, new_model, path_mass, restore, rng, rollout,
 )
 from research.llm_rsi.public import check_transitions, choose, grades, labels, prompts
-from research.llm_rsi.records import load, manifest, save, validate
+from research.llm_rsi.records import load, save, validate
 from research.llm_rsi.train import train_seed
 
 
