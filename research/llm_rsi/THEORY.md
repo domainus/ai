@@ -63,8 +63,8 @@ the degree-(m−1) basis applied to successive coefficient differences.
 - Capping merges the positive grades. Substitute c=d=0 and sum the powers,
   or subtract the rejection fallback from the geometric sum. The result is
   Q_N−p=p(1−p)(a−f) Σ_{i=0}^{N−2}R^i. Its sign for N≥2 and interior p is
-  exactly that of a−f. Capping preserves acceptance, including any false
-  acceptances. It need not give a small acceptance gap. Under the fixed
+  exactly that of a−f. Capping preserves proposal pass flags and the event that
+  any candidate passes. It can change selected false acceptance. It need not give a small acceptance gap. Under the fixed
   channel, as N grows that gap tends to 2(1−p)/(2+3p).
 
 ## 2. From selection to recursion
