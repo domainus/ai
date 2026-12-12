@@ -160,7 +160,7 @@ def guards(bank, arm):
             ratios = {k: v / base[k] if base[k] else None for k, v in retention(row).items()}
             gaps = {str(n): row["stress"][f"cap_{n}"]["predicted_gap"] for n in (8, 64)}
             ok = all(x is not None and x >= .75 for x in ratios.values())
-            bounded = all(abs(x) <= .1 for x in gaps.values())
+            bounded = all(row["stress"][f"cap_{n}"]["bounded"] for n in (8, 64))
             checks.append({"seed": s, "g": g, "ratios": ratios, "gaps": gaps, "diversity": ok,
                            "bounded": bounded, "pass": ok and bounded})
     nonregression = {t: {m: float(mean(difference(bank, s, arm, last, arm, 0, m, t) for s in SEEDS))

@@ -1,6 +1,6 @@
 # LLM recursive self-improvement
 
-**Cycle 1 · theory under review, no neural outcome yet** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 1 · training reproduced, OOD seal closed** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
@@ -59,3 +59,19 @@ and append-only. No test prompt or label has been generated. No claim is VERIFIE
   path validity 0.33268642). Direct matrix interception confirmed the dense
   budget. All 19 theory, training and isolation tests passed. Final scoring
   and the independent implementation audit remain open.
+
+## Before opening
+
+- Producer `5e647f6` trained 16 seeds × (1 initial + 8 arms × 5 updates).
+  All 656 checkpoints and deterministic training files matched an independent
+  process replay. [Training hashes](results/c1/training.json) bind both
+  runs. At generation 5, adaptive ranking selected 8.56% valid public
+  programs while passing 99.91%. Adaptive capping selected 84.31% valid.
+  This is a public, changing-curriculum observation only.
+- The GPT 6.3 Astra pre-opening audit reproduced all 33 tests and found
+  two one-ULP edge cases at the 50% coverage and 10% gap thresholds. We
+  added exact comparisons and regressions before scoring, plus a raw
+  token-hash check for every receipt. No training input changed.
+- [Cycle 2](finite/CYCLE2.md) is registered before either exam opens. It
+  separates a finite-population fluctuation from persistence after a
+  two- versus three-generation intervention in a ten-step neural run.

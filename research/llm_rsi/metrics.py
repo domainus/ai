@@ -21,6 +21,13 @@ def discoveries(p, k=64):
         return -np.expm1(k * np.log1p(-np.asarray(p, float)))
 
 
+def covered(p):
+    """For a binary64 input, D64 >= 1/2 iff 2 (den-num)^64 <= den^64."""
+    p = np.asarray(p, float)
+    result = p >= .010771986806024517
+    return result
+
+
 def grade_counts(valid, scores):
     if valid.dtype != bool or scores.shape != valid.shape or not np.isin(scores, [0, 1, 2]).all():
         raise ValueError("invalid grades or truth mask")
@@ -78,7 +85,7 @@ def quality(valid, p):
         raise ValueError("expected 128 independent decisions per item")
     return {**{f"pass@{k}": pass_table(DECISIONS, k)[count] for k in BUDGETS},
             **{f"exact@{k}": discoveries(p, k) for k in BUDGETS},
-            "coverage": (discoveries(p) >= .5).astype(float), "successes": count}
+            "coverage": covered(p).astype(float), "successes": count}
 
 
 def paired(differences):

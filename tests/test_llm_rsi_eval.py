@@ -176,3 +176,20 @@ def test_sampling_audit_rejects_fictitious_discoveries():
     from research.llm_rsi.report import sampling_audit
     bank = {(1, "cap", 5): {"rungs": {"all": {"items": 63, "tp": 0, "fn": 0, "exact@1": .02}}}}
     assert not sampling_audit(bank)["pass"]
+
+
+def test_exact_binary64_coverage_cutoff():
+    from research.llm_rsi.metrics import covered
+    cutoff = .010771986806024517
+    for p in [np.nextafter(cutoff, 0.), cutoff, np.nextafter(cutoff, 1.)]:
+        x, y = p.as_integer_ratio()
+        assert covered(p) == (2 * (y-x)**64 <= y**64)
+
+
+def test_near_boundary_goodhart_veto():
+    from fractions import Fraction
+    from research.llm_rsi.evaluate import bounded_gap
+    from research.llm_rsi.law import FIXED, adaptive
+    assert not bounded_gap(np.full(63, .8274275195582144), 64,
+                           adaptive(Fraction(2, 900)).capped(), .09999999999999964)
+    assert bounded_gap(np.full(63, .782608695652174), 64, FIXED.capped(), .1000000000000004)

@@ -10,7 +10,7 @@ from .design import DECISIONS, LENGTHS, SEARCH, TRAINED, WIDTHS, channel_for
 from .exam import oracle_batch
 from .law import FIXED, PERFECT, winner
 from .metrics import (
-    alias_metrics, density_adjustment, discoveries, distinct_fraction, grade_counts, numerators, pass_variance, quality,
+    alias_metrics, covered, density_adjustment, discoveries, distinct_fraction, grade_counts, numerators, pass_variance, quality,
     rank_envelope, spectrum,
 )
 from .policy import BUDGET, F, HORIZON, Meter, active, deterministic, inputs, restore, rng, rollout
@@ -80,6 +80,17 @@ def rungs(lengths):
         yield str(t), lengths == t
 
 
+def bounded_gap(p, n, channel, approximate):
+    """Evaluate the registered cutoff exactly if floating point could change the decision."""
+    if abs(abs(approximate) - .1) > 1e-10:
+        return abs(approximate) <= .1
+    total = Fraction(0)
+    for x in p:
+        q, a = winner(Fraction(float(x)), n, channel)
+        total += a - q
+    return abs(total) * 10 <= len(p)
+
+
 def stress(valid, scores, p, channel, widths):
     """Disjoint groups within each width, reused between widths. No target-dependent choices."""
     result = {}
@@ -93,6 +104,7 @@ def stress(valid, scores, p, channel, widths):
             stat = grade_counts(at_index(truth, idx), at_index(blocks, idx))
             stat.update(predicted_accuracy=float(q.mean()), predicted_acceptance=float(a.mean()),
                         predicted_gap=float((a - q).mean()), groups=len(p) * m)
+            stat["bounded"] = bounded_gap(p, n, v, stat["predicted_gap"])
             result[f"{rule}_{n}"] = stat
     return result
 
@@ -104,9 +116,9 @@ def measures(tokens, valid, scores, lengths, p, first, *, logp, entropy, kl):
     item["mean_token_entropy"] = (entropy * mask).sum((1, 2)) / (lengths.astype(float) * DECISIONS)
     item["path_kl"] = (kl * mask).sum(2).mean(1)
     item["surprisal"] = -(logp * mask).sum(2).mean(1)
-    orig = discoveries(first["p"])
-    item["new"] = (item["coverage"] > 0) & (orig < .5)
-    item["lost"] = (item["coverage"] == 0) & (orig >= .5)
+    orig = covered(first["p"])
+    item["new"] = (item["coverage"] > 0) & ~orig
+    item["lost"] = (item["coverage"] == 0) & orig
     item["certified"] = ((discoveries(first["upper"]) < .5 - 1e-6) &
                          (item["exact@64"] >= .5 + 1e-6))
     item["initial_greedy_wrong"] = ~first["greedy"]

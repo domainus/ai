@@ -7,6 +7,8 @@ from multiprocessing import get_context
 import os
 from pathlib import Path
 
+import numpy as np
+
 from .design import DECISIONS, LENGTHS, SEEDS, TRAINED
 from .evaluate import score_seed
 from .exam import COMMITMENT, append, ladder, opening
@@ -67,7 +69,7 @@ def evaluate_all(training, folder, log, replica, ops, lengths):
     return digest(encode(records))
 
 
-def check_access(log, training, binding, prompt_hash):
+def check_access(log, training, binding, prompt_hash, archive=None):
     """Validate a complete two-pass transcript, independently of process interleaving."""
     rows = [json.loads(line) for line in log.read_bytes().splitlines()]
     require([r["event"] for r in rows[:3]] == ["begin", "read_seed", "construct_ladder"]
@@ -88,6 +90,10 @@ def check_access(log, training, binding, prompt_hash):
         key = s, arm, g
         if rep == "primary":
             hashes[key] = row["tokens_hash"]
+            if archive is not None:
+                archive_file = "initial.npz" if g == 0 else f"{arm}_{g}.npz"
+                with np.load(archive / str(s) / archive_file, allow_pickle=False) as trace:
+                    require(digest(trace["tokens"].tobytes()) == hashes[key], "archived tokens differ")
         else:
             require(hashes.get(key) == row["tokens_hash"], "nonreproducible samples")
     require(all(cells == order for cells in expected.values()), "missing or repeated access")
@@ -117,7 +123,7 @@ def score():
         require(digest(key) == COMMITMENT, "changed seed")
         with RELEASE.open("x") as fp:
             fp.write(key.hex() + "\n")
-    batches = check_access(ACCESS, record, binding, prompt_hash)
+    batches = check_access(ACCESS, record, binding, prompt_hash, SCORED)
     write(SUMMARY, summary)
     write(RECEIPT, {"binding": binding, "started": start, "finished": now(), "batches": batches,
                     "prompt_hash": prompt_hash, "access": sha(ACCESS), "replay_key_file": sha(RELEASE),
@@ -133,7 +139,7 @@ def verify():
     require(receipt["binding"]["freeze"] == sha(FREEZE) and receipt["access"] == sha(ACCESS),
             "receipt or access log mismatch")
     require(receipt["replay_key_file"] == sha(RELEASE), "released replay metadata mismatch")
-    batches = check_access(ACCESS, record, receipt["binding"], receipt["prompt_hash"])
+    batches = check_access(ACCESS, record, receipt["binding"], receipt["prompt_hash"], SCORED)
     require(receipt["batches"] == batches, "access count mismatch")
     validate(SCORED, receipt["files"])
     by_seed = {str(s): manifest(SCORED / str(s)) for s in SEEDS}
