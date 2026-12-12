@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycle 5 passes all growth tests and fails the full comparison · Cycle 6 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycles 5–6 pass all growth tests and fail full comparisons · Cycle 7 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first five ladders are retired. No mechanism is VERIFIED.
+and append-only. The first six ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -279,7 +279,7 @@ A separate reviewer caught a rounding failure for extreme common
 logits and insufficient integrity checks for the calibration records.
 The [revised audit](hazard/REVIEW.md) replays all ten proposal
 tokens and recomputes the saved residuals. All 12 public tests
-passed. No neural outcome yet.
+passed.
 
 The [Cycle 6 training record](hazard/results/training.json) covers
 16 seeds and 816 checkpoint slots. Both process runs matched.
@@ -295,3 +295,23 @@ Predict a last safe width of 7 with a persistently susceptible wrong
 residue and 64 with fresh independent presentation shifts. The
 short-horizon and neural tests have separate gates. This plan was
 committed before opening Cycle 6.
+
+## Cycle 6 outcome · projection transfers, full gate fails
+
+[All 25 increments](hazard/REPORT.md) won in all 16 seeds.
+Unselected pass@64 rose from 3.32% to 95.89%, and exact coverage
+from 23 to 972 of 1,008 pairs with 456 strict certifications.
+All 640 first-exposure predictions passed. Coverage exceeded gradient
+training by 32.64 percentage points with 16 wins. Against full SFT,
+pass@64 and coverage each won on 15 seeds (Holm 0.006744). Pass@1
+was lower and pass@4,16 missed at adjusted 0.050171. The frozen
+teacher contrast failed at pass@64 and coverage. Constant β=0.1
+had higher means on all five metrics.
+
+**66/90** Holm contrasts passed. Seed 510 had zero warm valid draws
+so its raw uniqueness retention ratio is undefined, a guard failure.
+All defined ratios passed. Width-64 expected gaps stayed below
+0.10 while ten sample gaps exceeded it. A separate reviewer reproduced
+all 13,440 projected distributions, paired decisions, hashes and work
+counts. See [receipt](hazard/results/receipt.json) and [turnover](diagnostics/c6.json).
+Ladder six is retired. No mechanism is VERIFIED.
