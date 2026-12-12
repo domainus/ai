@@ -412,3 +412,15 @@ better answer to continue receiving successful demonstrations even
 while its probability tends to zero. The test separates a six-visit
 probability law from success on hidden compositions. This plan
 predates the eighth opening.
+
+## Cycle 9 pre-draw forecast
+
+[Periodic visits](cadence/BOUNDARY.md) predict a sharp switch at
+large-batch pressure 5977492/1625445 with both pressures summing to
+seven. The [finite calculation](cadence/INTERVALS.md) predicts
+a reduction of 31.378–31.435 percentage points in the frequency of
+public rows below 5% correct probability after six updates. This
+compares weighting with equal pressure, keeping the two-visit number
+of slates fixed. All 14 [forecast intervals](cadence/forecast.json)
+have width below 0.000307. The next checks use independent binomial
+draws, neural projection records and a separately sealed ladder.
