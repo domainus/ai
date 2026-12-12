@@ -73,13 +73,14 @@ def save(path, **values):
         np.savez(fp, **values)
 
 
-def save_model(path, net):
+def save_model(path, net, *, half=False):
+    dtype = torch.float16 if half else torch.float32
     save(path, __shape__=np.array(astuple(net.shape), dtype=np.int64),
-         **{k: p.detach().cpu().numpy() for k, p in net.state_dict().items()})
+         **{k: p.detach().to(device="cpu", dtype=dtype).numpy() for k, p in net.state_dict().items()})
     return sha(path)
 
 
-def restore(path, shape, device, *, pilot=False):
+def restore(path, shape, device, *, pilot=False, half=False):
     net = Transformer(shape)
     with np.load(path, allow_pickle=False) as f:
         if "__shape__" in f.files:
@@ -96,9 +97,9 @@ def restore(path, shape, device, *, pilot=False):
             raise ValueError("checkpoint needs architecture")
         state = {k: torch.from_numpy(f[k]) for k in f.files if k != "__shape__"}
     for k, v in net.state_dict().items():
-        if state[k].dtype != v.dtype or not torch.isfinite(state[k]).all():
+        if state[k].dtype != (torch.float16 if half else v.dtype) or not torch.isfinite(state[k]).all():
             raise ValueError("invalid checkpoint")
-    net.load_state_dict(state, strict=True, assign=True)
+    net.load_state_dict(state, strict=True, assign=not half)
     return net.to(device).eval()
 
 
