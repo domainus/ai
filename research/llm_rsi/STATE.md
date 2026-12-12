@@ -552,3 +552,26 @@ The [tenth lock](conflict/results/freeze.json) binds 220 files
 after reconstructing 6,220,800 ten-token proposals, all first
 votes, orders, integer targets and masks. The exact interval
 and polynomial files were regenerated before freezing.
+
+## Cycle 11 theoretical forecasts
+
+The [ordering proof](ordering/ORDER.md) constructs one fair order law
+for every prescribed distribution of grader counts. It maximizes
+the probability of a correct first pass simultaneously at every
+generator state under an explicit likelihood condition. Fixed
+acceptance lets this comparison extend through every visit of the
+projected model. Reusing randomness across slates can break it.
+The [limit calculation](ordering/FOLD.md) predicts a fold near
+.31954696835 in the mixture weight. At .32 the possible limits
+are about .67970 and 1. At the fold the slower trajectory has
+logarithmic convergence. No inference about six neural updates
+follows from those limits alone.
+
+The [integer forecasts](ordering/INTERVALS.md) instead predict
+final projected mean mass near .1484 for prefix, .0998 for block
+and .1226 for shuffle at six visits. On a common graded slate,
+losses remain possible. The sharp lower limit on the conditional
+chance of gain is .7297676. Independent GPT 6.3 derivations
+checked the schedule obstruction, stochastic comparison and fold
+argument. Seven synthetic and exact tests passed. Full source
+red team and the trial are pending.
