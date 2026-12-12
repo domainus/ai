@@ -322,3 +322,32 @@ reviewer reverses the bound for a common random coin. Reproduce
 both directions by enumeration in the [test](../../../tests/test_rsi_phase2_coupling.py).
 The result requires independent admission coins across proposals.
 No public or hidden training or evaluation outcomes entered this check.
+
+## Disjoint search groups · independent review of cabf87e
+
+A GPT-6.3-Astra skeptic conditioned on unordered first groups and
+recursed on the remaining pool. All 15,759 ordered tie histograms
+through eight proposals agreed on the exact conditional average,
+independent redraw and upper bound across 292,087 feasible cases.
+This included 21,216 nontrivial cases with leftovers and 40,824
+with mixed ties. A separate two-tier calculation agreed at 192
+full-size settings. The unique top example attained the gap bound.
+The inconsistent pair example gave 16 successes in 24 permutations.
+The two-tail probability bound is .00557181 under ideal permutations.
+
+The reader initially checked which release the pool claimed to
+describe. It lacked an independently supplied digest. Moving one
+valid entry from top to bottom on one of 96 invented tasks left
+the prefix, total and guard counts intact. At 11 proposals per
+winner and 64 retries, the exact mean moved from 1/2 to 95/192.
+That changes a strict win against an early model tied at 1/2.
+Replaying the 32 original permutations rejected the fixture.
+
+The [reader](shuffle_audit.py) now requires the pool SHA-256 from
+the original export or retirement receipt and hashes the exact bytes
+it parses. Before retirement, [rebuild](release.py) the compact
+pools from bound inference and both closed grade archives, reproduce
+all terminal shuffle counts, and reconstruct all four supplements
+byte for byte. Bind those four digests into the final access record.
+An authenticated digest still depends on trusting the recorded
+commit or receipt. It does not replace independent raw review.

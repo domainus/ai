@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import extract, journal, opening, panel_check, protocol as p, recount, scored
+from . import coupling, extract, journal, opening, panel_check, protocol as p, recount, scored
+from . import shuffle_audit, turnover
 from .custody import (STORE, TRIAL, archive, committed, deployment, inference_receipts, read,
                       require, validate_lock)
 from .runtime import manifest, sha, write
@@ -126,6 +127,18 @@ def release(recheck):
     print(record, json.dumps(summary, sort_keys=True))
 
 
+def supplements(manifest_hash):
+    """Pin compact secondary measurements to the same release in the final journal entry."""
+    names = ("pools.json", "shuffle.json", "coupling.json", "turnover.json")
+    files = {name: committed(TRIAL/name) for name in names}
+    receipts = {name: sha256(data).hexdigest() for name, data in files.items()}
+    require(all(json.loads(data)["source"] == manifest_hash for data in files.values()),
+            "supplement source")
+    require(json.loads(files["shuffle.json"])["pools"] == receipts["pools.json"],
+            "shuffle report pool digest")
+    return receipts
+
+
 def evidence(source):
     for file in (*FILES, "manifest.json"):
         committed(PUBLIC/file)
@@ -137,7 +150,20 @@ def evidence(source):
         tables = dict(f)
     for j in range(len(extract.CELLS)):
         panel_check.check(tables, j)
-    return dict(results=manifest_hash, audit=sha(TRIAL/"review.md"), decision=recount.verify(PUBLIC))
+    return dict(results=manifest_hash, audit=sha(TRIAL/"review.md"), decision=recount.verify(PUBLIC),
+                supplements=supplements(manifest_hash))
+
+
+def replay_supplements(receipts):
+    def match(name, value, **formatting):
+        raw = json.dumps(value, allow_nan=False, sort_keys=True, **formatting)+"\n"
+        require(sha256(raw.encode()).hexdigest() == receipts[name], name+" replay")
+
+    match("pools.json", shuffle_audit.closed_pools(), separators=(",", ":"))
+    exact = shuffle_audit.summarize(PUBLIC, TRIAL/"pools.json", receipts["pools.json"])
+    match("shuffle.json", exact, separators=(",", ":"))
+    match("coupling.json", coupling.read_table(PUBLIC), indent=2)
+    match("turnover.json", turnover.read_table(PUBLIC), indent=2)
 
 
 def retire():
@@ -145,6 +171,7 @@ def retire():
     rows, head = transcript(lock)
     release(True)
     info = evidence(source_record(lock, rows, head))
+    replay_supplements(info["supplements"])
     with opening.enter("retire") as book:
         book.call("retire", dict(prior=head), lambda: dict(**info, status="RETIRED"))
     print("retired", book.head, sha(TRIAL/"access.jsonl"))

@@ -102,9 +102,12 @@ def compare(groups, n, k, early, observed):
                 old_win=early > observed, new_win=early > hit)
 
 
-def summarize(root, file):
+def summarize(root, file, expected):
+    raw = file.read_bytes()
+    if sha256(raw).hexdigest() != expected:
+        raise ValueError("changed pool receipt")
     recount.verify(root)
-    entries = json.loads(file.read_bytes())
+    entries = json.loads(raw)
     source = digest(root/"manifest.json")
     if entries["source"] != source or set(entries["pools"]) != set(map(str, SEEDS)):
         raise ValueError("source of search pools")
@@ -141,7 +144,7 @@ def summarize(root, file):
                         flipped=[s for s, r in records.items() if r["old_win"] != r["new_win"]],
                         seeds={s: {k: float(v) if isinstance(v, Q) else v
                                    for k, v in r.items()} for s, r in records.items()})
-    return dict(source=source, pools=digest(file), services=out, maximum=float(worst),
+    return dict(source=source, pools=expected, services=out, maximum=float(worst),
                 within_bound=worst <= Q(9, 1000))
 
 
@@ -152,8 +155,9 @@ if __name__ == "__main__":
     calc = sub.add_parser("report")
     for key in ("tables", "pools", "output"):
         calc.add_argument(key, type=Path)
+    calc.add_argument("--expected", required=True, help="pool SHA-256 from the export or retirement receipt")
     args = cli.parse_args()
-    result = closed_pools() if args.command == "export" else summarize(args.tables, args.pools)
+    result = closed_pools() if args.command == "export" else summarize(args.tables, args.pools, args.expected)
     with args.output.open("x") as f:
         print(json.dumps(result, sort_keys=True, allow_nan=False, separators=(",", ":")), file=f)
     print("search sensitivity", digest(args.output))

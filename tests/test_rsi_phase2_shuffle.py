@@ -138,12 +138,64 @@ def test_shuffle_supplement_report_from_invented_counts(tmp_path, monkeypatch):
     path = tmp_path/"pools.json"
     entries = dict(source=replay.digest(tmp_path/"manifest.json"), pools={"3101": pools})
     path.write_text(json.dumps(entries))
-    result = replay.summarize(tmp_path, path)
+    receipt = replay.digest(path)
+    result = replay.summarize(tmp_path, path, receipt)
     assert result["within_bound"] and len(result["services"]) == 8
     for row in result["services"].values():
         assert row["wins"] == row["conditional_wins"] == 1
         assert row["change"] == row["means"]["redraw"] == 0
+    # Same first 128 outcomes and same guard count. Move a single success
+    # from top score to bottom on one task without touching the other 95.
+    top = [*s.encode([(1, 0), (1407, 1407)]), [[1408, 1407]]]
+    bottom = [*s.encode([(1407, 1407), (1, 0)]), [[1408, 1407]]]
+    entries["pools"]["3101"] = [top]*96
+    path.write_text(json.dumps(entries))
+    receipt = replay.digest(path)
+    assert s.all_shuffles(replay.unpack(top)[0], 11, 64) == Q(1, 2)
+    assert s.all_shuffles(replay.unpack(bottom)[0], 11, 64) == 0
+    entries["pools"]["3101"][0] = bottom
+    path.write_text(json.dumps(entries))
+    with pytest.raises(ValueError, match="changed pool receipt"):
+        replay.summarize(tmp_path, path, receipt)
     entries["source"] = "changed"
     path.write_text(json.dumps(entries))
     with pytest.raises(ValueError, match="source of search pools"):
-        replay.summarize(tmp_path, path)
+        replay.summarize(tmp_path, path, replay.digest(path))
+
+
+def test_retirement_rebuilds_source_and_binds_all_four_digests(tmp_path, monkeypatch):
+    from hashlib import sha256
+    import json
+
+    from research.llm_rsi.phase2 import release, runtime
+    monkeypatch.setattr(release, "TRIAL", tmp_path)
+    monkeypatch.setattr(release, "committed", lambda path: path.read_bytes())
+
+    def put(name, item):
+        raw = json.dumps(item, separators=(",", ":"), sort_keys=True)+"\n"
+        (tmp_path/name).write_text(raw)
+        return sha256(raw.encode()).hexdigest()
+
+    pools = dict(source="source", pools={"3101": [("a", "c", ((2, 0), (1, 1)))]})
+    digest = put("pools.json", pools)
+    report = dict(source="source", pools=digest, maximum=.001)
+    put("shuffle.json", report)
+    coupling = dict(source="source", results={8: [1/3], 64: [1/8]})
+    turnover = dict(source="source", checks={"a": True})
+    runtime.write(tmp_path/"coupling.json", coupling)
+    runtime.write(tmp_path/"turnover.json", turnover)
+    monkeypatch.setattr(release.shuffle_audit, "closed_pools", lambda: pools)
+    monkeypatch.setattr(release.shuffle_audit, "summarize", lambda root, path, h: dict(report, pools=h))
+    monkeypatch.setattr(release.coupling, "read_table", lambda _: coupling)
+    monkeypatch.setattr(release.turnover, "read_table", lambda _: turnover)
+    receipts = release.supplements("source")
+    assert len(receipts) == 4 and receipts["pools.json"] == digest
+    release.replay_supplements(receipts)
+    with pytest.raises(ValueError, match="supplement source"):
+        release.supplements("other")
+    for name in receipts:
+        with pytest.raises(ValueError, match=name+" replay"):
+            release.replay_supplements({**receipts, name: "0"*64})
+    put("pools.json", dict(pools, pools={"3101": [("a", "8", ((2, 0), (1, 1)))]}))
+    with pytest.raises(ValueError, match="pool digest"):
+        release.supplements("source")

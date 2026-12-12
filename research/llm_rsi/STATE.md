@@ -1554,3 +1554,10 @@ A selector that depends on its competitors can violate that inequality.
 The supplement forecasts that exact averaging will move none of the
 eight terminal estimates by more than .009. Keep the 32-shuffle
 decisions locked. The challenge remains sealed.
+
+An [independent checker](phase2/AUDIT.md) reproduced all 292,087
+small-pool cases and 192 full-sized two-tier cases. A one-row edit
+to invented data showed that the order of correct proposals could
+change a comparison while preserving all first-128 totals. Bind the
+export digest to the reader and rederive every supplementary file
+before retirement. No change to the primary tests.

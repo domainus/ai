@@ -133,7 +133,8 @@ the imperfect judges. Reorderings of one fixed pool are dependent.
   uses one or two pairs of block size and error count, highest
   score first. These counts give the conditional mean without the
   original order, programs or logits. They do not reproduce specific
-  shuffle assignments. Check the file digest against the ledger.
+  shuffle assignments. The retirement receipt binds all four files
+  after byte-identical reconstruction. Verify that receipt first.
 
 To reproduce the supplementary JSON files from the closed tables, use
 fresh output paths. The turnover implementation also imports PyTorch
@@ -150,7 +151,8 @@ export TMPDIR="$task_tmp" TMP="$task_tmp" TEMP="$task_tmp"
 root=research/llm_rsi/phase2/trial1
 python -B -m research.llm_rsi.phase2.coupling "$root/results" "$TMPDIR/coupling.json"
 python -B -m research.llm_rsi.phase2.turnover "$root/results" "$TMPDIR/turnover.json"
-python -B -m research.llm_rsi.phase2.shuffle_audit report "$root/results" "$root/pools.json" "$TMPDIR/shuffle.json"
+bound="$(tail -1 "$root/access.jsonl" | python -B -c 'import json,sys; print(json.load(sys.stdin)["details"]["supplements"]["pools.json"])')"
+python -B -m research.llm_rsi.phase2.shuffle_audit report "$root/results" "$root/pools.json" "$TMPDIR/shuffle.json" --expected "$bound"
 cmp "$TMPDIR/coupling.json" "$root/coupling.json"
 cmp "$TMPDIR/turnover.json" "$root/turnover.json"
 cmp "$TMPDIR/shuffle.json" "$root/shuffle.json"
