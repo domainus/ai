@@ -44,20 +44,24 @@ def score_seed(training, dest, log, replica, seed, ops, lengths, *, arms=None, g
     base, out = training / str(seed), dest / str(seed)
     out.mkdir()
 
-    @contextmanager
-    def logged(ledger, identity, prompts, sizes, tokens):
-        with exam.oracle_batch(ledger, identity, prompts, sizes, tokens) as batch:
-            if identity["g"] == 0:
-                stress.record(base, out, prompts, batch[0])
-            yield batch
+    def examiner(identity):
+        batch = exam.Batch(log, identity, valid_programs)
 
-    examiner = Examiner(design, "c17", valid_programs, logged, None)
+        @contextmanager
+        def logged(ledger, meta, prompts, sizes, tokens):
+            with batch.reference(ledger, meta, prompts, sizes, tokens) as values:
+                if meta["g"] == 0:
+                    stress.record(base, out, prompts, values[0])
+                yield values
+
+        return Examiner(design, "c17", batch.deploy, logged, None)
+
     original = base / "initial.npz"
     ref = restore(original)
     start = perf_counter()
     common = {"replica": replica, "seed": seed}
-    rows, first = examiner.initial(ref, seed, ops, lengths, log,
-                          dict(common, model=sha(original), arm="initial", g=0), out)
+    identity = dict(common, model=sha(original), arm="initial", g=0)
+    rows, first = examiner(identity).initial(ref, seed, ops, lengths, log, identity, out)
     with np.load(out/"initial.npz", allow_pickle=False) as f, np.load(original, allow_pickle=False) as cp:
         retention.verify_weights(f, cp)
     perfect_stress(rows[0]["stress"]["perfect"], first["p"])
@@ -71,7 +75,7 @@ def score_seed(training, dest, log, replica, seed, ops, lengths, *, arms=None, g
             stats = load(base/arm/f"train_{g}.json")
             identity = dict(common, model=sha(path), arm=arm, g=g)
             net = restore(path)
-            rows.append(examiner.trained(net, ref, seed, arm, g, stats, first, ops, lengths, log, identity, out))
+            rows.append(examiner(identity).trained(net, ref, seed, arm, g, stats, first, ops, lengths, log, identity, out))
             rows[-1]["public_probe"] = public_probe(net)
             if arm == design.CANDIDATE:
                 with np.load(out/f"{arm}_{g}.npz", allow_pickle=False) as f, np.load(path, allow_pickle=False) as cp:

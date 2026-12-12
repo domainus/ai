@@ -1,5 +1,6 @@
 """Public fixtures only. No registered seed, ladder or training evidence."""
 
+import json
 from pathlib import Path
 import sys
 
@@ -141,11 +142,16 @@ def test_public_replay_and_independent_body_probe(tmp_path, monkeypatch, toy):
     with np.load(out/"89102"/"shield_1.npz") as data:
         recount.decode(data, initial=False)
     with np.load(out/"89102"/"omission.npz") as data:
-        assert stress.verify(data).shape == (5, 2, 1, 900)
+        assert stress.verify(data, root).shape == (5, 2, 1, 900)
         bad = dict(data)
         bad["realized"][0, 0, 1] += .01
         with pytest.raises(ValueError, match="swap ratio"):
-            stress.verify(bad)
+            stress.verify(bad, root)
+        for name in ("operators", "starts", "favorite", "suggestion"):
+            changed = dict(data)
+            changed[name][0, 0, 1] ^= 1
+            with pytest.raises(ValueError, match="swap"):
+                stress.verify(changed, root)
     assert all(row.get("refinement_words", 0) >= 0 for row in rows)
     assert sum("projection" in row for row in rows) == len(design.PROJECTED)
     assert len(rows) == 1+6*len(design.SEARCH)+len(design.ARMS)
@@ -167,9 +173,30 @@ def test_ladder_fixture_and_independent_semantics(tmp_path, monkeypatch, toy):
             seq[:, t] = current
         samples = np.stack((seq, seq+8, seq.copy()), axis=1)
         samples[:, 2, 4] ^= 1
-        with exam.oracle_batch(log, {"fixture": True}, ops, lengths, samples) as (_, valid):
-            assert np.array_equal(valid, evaluate.valid_programs(ops, lengths, samples))
+        identity = {"fixture": True}
+
+        def local(*args):
+            last = json.loads(log.read_bytes().splitlines()[-1])
+            assert last["event"] == "score" and last["phases"] == ["deployment", "reference"]
+            assert last["tokens_hash"] == digest(samples.tobytes())
+            return evaluate.valid_programs(*args)
+
+        gate = exam.Batch(log, identity, local)
+        with pytest.raises(ValueError, match="unregistered"):
+            with gate.reference(log, identity, ops, lengths, samples):
+                pass
+        result = gate.deploy(ops, lengths, samples)
+        with pytest.raises(ValueError, match="duplicate"):
+            gate.deploy(ops, lengths, samples)
+        with pytest.raises(ValueError, match="unregistered"):
+            with gate.reference(log, identity, ops, lengths, samples ^ 1):
+                pass
+        with gate.reference(log, identity, ops, lengths, samples) as (_, valid):
+            assert np.array_equal(valid, result)
             assert (valid == [True, True, False]).all()
+        with pytest.raises(ValueError, match="unregistered"):
+            with gate.reference(log, identity, ops, lengths, samples):
+                pass
     for block, length in enumerate((6, 8, 10)):
         rows = ops[21*block:21*block+21]
         assert len(np.unique(rows, axis=0)) == 21 and (rows[:, 0] >= 3).all()
@@ -207,3 +234,48 @@ def test_release_key_binding(tmp_path, monkeypatch):
     release.write_text("01"*32)
     with pytest.raises(ValueError, match="released commitment"):
         fake.verify()
+
+
+def test_recheck_frozen_numeric_fields(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from dataclasses import replace
+
+    p = SimpleNamespace(RESULTS=tmp_path, TRAINING=tmp_path)
+    fake = replace(experiment.study, producer=p)
+    monkeypatch.setattr(experiment.Study, "check_freeze", lambda self: None)
+    monkeypatch.setattr(audit, "first_screen", lambda _: {"span": 14., "odds": 6.})
+    monkeypatch.setattr(audit, "all_odds", lambda _: 26.)
+    record = {"replayed": {"fixture": {"pair_log_odds": 33., "logit_range_bound": 51.}}}
+    (tmp_path/"training.json").write_text(json.dumps(record))
+    expected = experiment.screen(p, record)
+    path = tmp_path/"freeze.json"
+    path.write_text(json.dumps(expected))
+    fake.check_freeze()
+    for name in expected:
+        path.write_text(json.dumps({k: v for k, v in expected.items() if k != name}))
+        with pytest.raises(ValueError, match="changed numerical"):
+            fake.check_freeze()
+    path.write_text(json.dumps(dict(expected, pair_log_odds=25.)))
+    with pytest.raises(ValueError, match="changed numerical"):
+        fake.check_freeze()
+    monkeypatch.setattr(audit, "all_odds", lambda _: 30.)
+    with pytest.raises(ValueError, match="numerical risk"):
+        fake.check_freeze()
+
+
+def test_report_separates_teaching_from_likelihood(monkeypatch):
+    def base(design, bank, arm):
+        stats = {"training_selection": .8}
+        if arm != "perfect":
+            stats["training_retained"] = .5
+        return [{}, stats]
+
+    monkeypatch.setattr(report.comparison, "trajectory", base)
+    monkeypatch.setattr(report, "SEEDS", (1,))
+    for arm in ("gradient", "perfect"):
+        kept = 0 if arm == "gradient" else 900
+        sample = {"learned": 450, "retained": kept, "selected": {"tp": 300, "fp": 150},
+                  "taught_valid": 340}
+        point = report.trajectory(arm, {(1, arm, 1): {"training": sample}})[1]
+        assert "training_retained" not in point
+        assert point["training_taught"] == .5 and point["training_evidence"] == kept/900

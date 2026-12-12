@@ -7,6 +7,7 @@ from statistics import mean
 import numpy as np
 
 from .audit import TABLE
+from .prepare import producer
 from .forecast import FORECAST as FORECAST_ARMS, HERE, NAMES, measurements, tolerance
 from ..records import load
 from ..signed.report import exact_mean, sampling_audit
@@ -117,9 +118,11 @@ def trajectory(arm, bank):
         for g, point in enumerate(points[1:], 1):
             rows = [bank[s, arm, g]["training"] for s in SEEDS]
             point["training_context_truth"] = point.pop("training_selection")
+            point.pop("training_retained", None)
             hits = sum(row["selected"]["tp"] for row in rows)
             kept = sum(row["selected"]["tp"]+row["selected"]["fp"] for row in rows)
             taught = sum(row["learned"] for row in rows)
+            point["training_taught"] = taught/(len(rows)*900)
             point["training_evidence"] = sum(row["retained"] for row in rows)/(len(rows)*900)
             point["teaching_precision"] = sum(row["taught_valid"] for row in rows)/taught if taught else None
             point["training_true_pass"] = hits/(len(rows)*900)
@@ -170,12 +173,13 @@ def diagnostics():
     return {**work, "total": sum(work.values())}
 
 
-def analyze(folder):
+def analyze(folder, *, training=None):
+    training = producer.TRAINING if training is None else training
     bank = comparison.read(design, folder)
     count = recount(folder, bank, design)
     replayed = check.check(folder, bank)
     tests = comparison.family(design, bank)
-    diag = {"pressure": stress.measure(folder), "projection": projection(bank), "transfer": transfer(bank),
+    diag = {"pressure": stress.measure(folder, training), "projection": projection(bank), "transfer": transfer(bank),
             "calibration": comparison.calibration(design, bank), "sampling": sampling_audit(bank),
             "discovery": discovery(bank, folder)}
     diag["guards"] = comparison.vetoes(design, bank, diag["discovery"])

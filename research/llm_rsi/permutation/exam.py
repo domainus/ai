@@ -38,10 +38,38 @@ def ladder(secret, log):
             np.array([len(x) for x in rows], np.uint8))
 
 
-@contextmanager
-def oracle_batch(log, identity, ops, lengths, tokens):
-    append(log, "score", **identity, prompts=len(ops), draws=tokens.shape[1],
-           prompt_hash=digest(ops.tobytes()+lengths.tobytes()), tokens_hash=digest(tokens.tobytes()))
+def fingerprint(ops, lengths, tokens):
+    return digest(ops.tobytes()+lengths.tobytes()), digest(tokens.tobytes())
+
+
+class Batch:
+    """One durable pre-access record covers both computations on exactly the same proposals."""
+
+    def __init__(self, log, identity, simulator):
+        self.log, self.identity, self.simulator = log, dict(identity), simulator
+        self.state = "new"
+
+    def deploy(self, ops, lengths, tokens):
+        if self.state != "new":
+            raise ValueError("duplicate deployment evaluation")
+        self.hashes = fingerprint(ops, lengths, tokens)
+        append(self.log, "score", **self.identity, prompts=len(ops), draws=tokens.shape[1],
+               prompt_hash=self.hashes[0], tokens_hash=self.hashes[1], phases=["deployment", "reference"])
+        self.state = "logged"
+        validity = self.simulator(ops, lengths, tokens)
+        self.state = "deployed"
+        return validity
+
+    @contextmanager
+    def reference(self, log, identity, ops, lengths, tokens):
+        if (self.state != "deployed" or self.log != log or self.identity != identity
+                or self.hashes != fingerprint(ops, lengths, tokens)):
+            raise ValueError("unregistered reference access")
+        self.state = "spent"
+        yield _interpret(ops, lengths, tokens)
+
+
+def _interpret(ops, lengths, tokens):
     mapping = {}
     for j in range(3, 8):
         available = set(range(8))
@@ -59,4 +87,4 @@ def oracle_batch(log, identity, ops, lengths, tokens):
             correct[i, t] = x
     active = np.arange(10) < lengths[:, None]
     valid = ((tokens % 8 == correct[:, None]) | ~active[:, None]).all(-1)
-    yield correct, valid
+    return correct, valid

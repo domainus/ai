@@ -6,7 +6,7 @@ import numpy as np
 
 from ..prepare import require
 from ..records import save
-from .design import K, SEEDS
+from .design import BATCH, K, SEEDS
 from .family import labels
 
 PAIR = ("shield", "confirm")
@@ -35,20 +35,40 @@ def record(base, out, ops, correct):
     for arm in PAIR:
         for g in range(1, K+1):
             with np.load(base/arm/f"examples_{g}.npz", allow_pickle=False) as d:
-                j = d["ops"][:, 0]
-                u, w, h = labels(j, d["starts"]), missing[j-3], d["favorite"]
+                j, start = d["ops"][:, 0], d["starts"]
+                u, w, h = labels(j, start), missing[j-3], d["favorite"]
                 cell = d["cell"]
                 require((cell.sum(1) == 1).all() and d["kept"].all(), "swap needs observed suggestions")
                 z = cell.argmax(1)
                 llr, conditional = terms(u, w, h, z, 4+30*(g-1))
-                rows.append((j, u, w, h, z, llr, conditional))
+                rows.append((j, start, u, w, h, z, llr, conditional))
     data = {name: np.stack(col).reshape(2, K, 900)
-            for name, col in zip(("operators", "visible", "swapped", "favorite", "suggestion",
+            for name, col in zip(("operators", "starts", "visible", "swapped", "favorite", "suggestion",
                                   "realized", "conditional"), zip(*rows), strict=True)}
     save(out/"omission.npz", first=ids, target=target, **data)
 
 
-def verify(data):
+def exposure(data, base):
+    """Bind every logged swap to its original ordered group, including repeated inputs."""
+    for i, arm in enumerate(PAIR):
+        for t in range(K):
+            with np.load(base/arm/f"examples_{t+1}.npz", allow_pickle=False) as f:
+                j, start = f["ops"][:, 0], f["starts"]
+                u = labels(j, start)
+                require(np.array_equal(np.bincount(8*j+start, minlength=64)[24:], np.tile(BATCH, 5)),
+                        "swap schedule")
+                h = f["first_mass"][:, 0].argmax(1)
+                outputs = f["tokens"][:, :, 0] % 8
+                implied = (outputs[..., None] == np.arange(8)) == f["scores"][..., None]
+                options = implied.all(1)
+                require((options.sum(1) == 1).all(), "ambiguous swap suggestion")
+                fields = {"operators": j, "starts": start, "visible": u, "favorite": h,
+                          "suggestion": options.argmax(1)}
+                require(all(np.array_equal(data[name][i, t], col) for name, col in fields.items()),
+                        "swap differs from training")
+
+
+def verify(data, base):
     """Use the two nonzero log increments in place of an eight-outcome sum."""
     j, u, w, h, z = (data[k] for k in ("operators", "visible", "swapped", "favorite", "suggestion"))
     c = 4+30*np.arange(K)[None, :, None]
@@ -58,6 +78,7 @@ def verify(data):
     require(all(x.shape == (2, K, 900) for x in (j, u, w, h, z)) and
             ((3 <= j) & (j < 8)).all() and (w == missing[j-3]).all()
             and ((u != w) & (w < 8) & (u < 8) & (h < 8) & (z < 8)).all(), "swap layout")
+    exposure(data, base)
     x, y = 1+c*(h == u), 1+c*(h == w)
     gain, cost = np.log1p(2/x), np.log1p(2/y)
     a = (z == u)*gain-(z == w)*cost
@@ -68,11 +89,11 @@ def verify(data):
     return np.stack([a, b, (h != u) & (h != w), h == u, h == w])
 
 
-def measure(folder):
+def measure(folder, training):
     values = []
     for seed in SEEDS:
         with np.load(folder/str(seed)/"omission.npz", allow_pickle=False) as data:
-            values.append(verify(data))
+            values.append(verify(data, training/str(seed)))
             pair = np.stack((data["first"], data["target"]))
             if len(values) == 1:
                 reference = pair
