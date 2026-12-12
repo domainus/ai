@@ -1,6 +1,6 @@
 # LLM recursive self-improvement
 
-**Cycle 16 negative · Cycle 17 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 16 negative · Cycle 17 sealed · Cycle 18 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
@@ -1266,3 +1266,17 @@ also records workspace checks before opening, typed registration,
 stronger retired replay and checks on the swap evidence.
 The first candidate was never authorized for opening. Repeat
 the entire preflight before scoring. No threshold changed.
+
+## Cycle 18 registered before Cycle 17 scoring
+
+[Plan](width/CYCLE18.md) · [Synthetic pilots](width/PILOTS.md).
+How should the number of proposals per judgment change as
+evidence concentrates when the verifier can adapt its scale
+to each list? Test a switch from broad coverage to targeted
+pairs at a fixed proposal budget and record verifier calls
+separately. The uniform prior and random tie order enable
+a blind prediction of first-action performance at the
+ungraded input. The singleton controls test rising internal
+approval with no identifying information. Retain all six
+transitions, 23 controls and the 145-comparison family.
+No neural or asymptotic result follows from the pilots.
