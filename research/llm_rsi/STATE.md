@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycle 12 negative · Cycle 13 forecasts locked** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 13 negative · Cycle 14 predictions locked** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first twelve ladders are retired. No mechanism is VERIFIED.
+and append-only. The first thirteen ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -857,3 +857,24 @@ panel coins and unsafe alias log odds. All 17 allocation tests
 passed. The 15-arm disposable training fixture replayed
 561,600 ten-token proposals over six visits and all optimizer
 steps. No fourteenth opening.
+
+## Cycle 13 retirement
+
+**Negative.** The [timing experiment](temporal/REPORT.md)
+passed 86/110 Holm contrasts, including all 20 pass tests over
+the last five successive updates. Early verification ended at
+.89438 sampled pass@64 versus .59336 for the reverse order,
+.07677 for matched fallback search and .94550 for full
+supervision. Correct mass improved even at many attempts,
+but final coverage had 14/16 wins and two ties, adjusted
+p=.05017090. Fourteen valid-uniqueness ratios remained
+undefined, and 13 sampled width-64 gaps exceeded .10 although
+the expected-gap gate passed. Only 33 distinct pairs crossed
+the immediate predecessor's rank envelope in six visits.
+
+All three held-out quantitative estimates beat the registered
+floors on average and improved on every seed. All 32 public
+forecasts and 63 auxiliary stress predictions passed. Two
+scoring replicas matched across 2,528 batches. Independent
+review recovered all 110 decisions and verified 5,840 evidence
+file digests. The ladder is retired. No claim is promoted.
