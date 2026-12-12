@@ -53,7 +53,7 @@ def test_minimal_ticket_repair_at_zero_and_uint64_limit():
     for step in (1, LIMIT//8):
         rows = small*step
         out = cover(rows)
-        assert (out.argmax(-1) == rows.argmax(-1)).all()
+        assert (out[np.arange(len(out)), rows.argmax(-1)] == out.max(-1)).all()
         assert (out >= 0).all() and (out.sum(1) == 8*step).all()
         assert np.array_equal(out, cover(out))
         assert (np.maximum(0, step-out).sum(1) <= step).all()
@@ -71,3 +71,11 @@ def test_pilot_only_uses_artificial_bijections():
 def test_proof_certificate():
     folder = Path(certificate.__file__).resolve().parent
     assert certificate.certificate() == load(folder/"certificate.json")
+
+
+def test_rounding_can_create_new_modes_and_grid_width_is_bounded():
+    a = np.array([[4, 5, 1, 1, 1, 1, 1, 2]], dtype=np.int64)
+    assert cover(a).tolist() == [[3, 3, 2, 2, 2, 1, 1, 2]]
+    assert (matching(np.ones((1, 3, 3), dtype=bool)) == 2).all()
+    with pytest.raises(ValueError, match="ticket bounds"):
+        cover(np.array([[(1 << 28)*49]+[0]*7], np.int64))

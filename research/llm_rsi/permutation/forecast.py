@@ -25,13 +25,21 @@ POP = np.array([x.bit_count() for x in range(256)], np.uint8)
 NAMES = ("mass", "lead", "hit64", "maximum", "complete", "passing")
 
 
+def visible(table, ops):
+    require(table.shape == (8, 8) and table.dtype == np.uint8 and ops.ndim == 1
+            and ops.dtype == np.uint8 and ((ops >= 3) & (ops < 8)).all(), "invalid operator rows")
+    values = table[ops, 1:]
+    require((values < 8).all() and (np.diff(np.sort(values, axis=1), axis=1) > 0).all(),
+            "expected seven distinct visible labels")
+    return values
+
+
 def simulate(arm, operators, stream, table=TABLE):
     if arm not in FORECAST:
         raise ValueError("unknown forecast")
     n = len(operators)
     ids = np.repeat(np.arange(8*n), np.tile(BATCH, n))
-    answers = table[operators].ravel()[ids]
-    require((answers < 8).all(), "missing public row")
+    answers = np.repeat(visible(table, operators), BATCH[1:], axis=1).ravel()
     edge = evidence.prior(operators)
     history = np.ones_like(edge)
     post = evidence.student(arm, edge, history, 0)
@@ -59,10 +67,9 @@ def outcomes(records, arm, table=TABLE):
             and ops.shape == (n,) and ((3 <= ops) & (ops < 8)).all()
             and masks.shape == coins.shape == (n, 6, 180) and (masks > 0).all()
             and path.dtype == np.int64 and path.shape == (n, 6, 8, 8), "bad public record")
-    visible = table[ops, 1:]
-    require((visible < 8).all(), "invalid visible labels")
+    values = visible(table, ops)
     repeats = [26]*5+[25]*2
-    truth = np.repeat(visible, repeats, axis=1)
+    truth = np.repeat(values, repeats, axis=1)
     edge = recount.edges(ops)
     w = np.ones_like(edge)
     post = recount.tickets(edge, w, 0)
@@ -94,7 +101,7 @@ def outcomes(records, arm, table=TABLE):
         w //= np.gcd.reduce(w, axis=2, keepdims=True)
         post = recount.tickets(edge, w, j+1, separate=arm == "separate")
         require(np.array_equal(post.reshape(n, 8, 8), path[:, j]), "public ticket trajectory")
-    return measurements(path[:, -1], visible, complete.mean((1, 2)), visits/1080)
+    return measurements(path[:, -1], values, complete.mean((1, 2)), visits/1080)
 
 
 def measurements(tickets, truth, complete, passing):

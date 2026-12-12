@@ -72,3 +72,14 @@ including the exact tie rule. Set feasibility is checked at
 every group. A new process regenerates each archive. The
 configuration and checksums bind the files used in training.
 The training sandbox receives neither forecast nor test data.
+
+### Same predictions after the ticket correction
+
+The original [forecast](forecast.json) is preserved in
+`735808f`. An exact rerun with the revised kernels regenerated
+the 13 archives byte for byte. The only changes in the JSON
+receipt are three source hashes for cover, evidence and
+forecast. Both hashes are in the append-only ledger.
+The reviewer-found counterexample is possible under the model
+and did not occur in this forecast. No stream, estimand,
+threshold or registration was changed.

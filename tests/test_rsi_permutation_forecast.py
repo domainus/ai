@@ -64,3 +64,40 @@ def test_posterior_replay_large_integer_and_tv_correction():
     assert np.array_equal(evidence.cover(x), recount.corrected(x))
     with pytest.raises(ValueError):
         evidence.student("unknown", edge, weights, 6)
+
+
+def test_feasible_first_visit_can_merge_modes_when_cover_is_rounded():
+    edge = evidence.prior(np.array([7], np.uint8))
+    initial = np.ones_like(edge)
+    p = evidence.student("cover", edge, initial, 0)
+    rows = np.repeat(np.arange(8), design.BATCH)
+    law = evidence.policy("cover", edge, initial, p, 1)
+    actions, _ = forecast.sample("spread", law[rows], np.random.default_rng(37))
+    # These suggestions come from the uniform component for every possible truth.
+    z = np.repeat([3, 4, 3, 4, 1, 2, 6, 7, 5], [13, 13, 13, 13, 26, 26, 26, 25, 25])
+    after, records = evidence.update("cover", 1, initial, rows, actions,
+                                     actions == z[:, None], law[rows].argmax(1))
+    assert records["complete"].all() and (records["cell"].sum(1) == 1).all()
+    state = evidence.student("cover", edge, after, 1)
+    assert state[2, 3:5].tolist() == [133431275, 133431276]
+    next_law = evidence.policy("cover", edge, after, state, 2)
+    assert np.array_equal(next_law, recount.corrected(state))
+    assert next_law[2, 3:5].tolist() == [50331648, 50331648]
+    assert state[2].argmax() == 4 and next_law[2].argmax() == 3
+
+
+def test_history_strides_cannot_drop_evidence():
+    w = np.ones((3, 8, 8), dtype=object, order="F")
+    x = np.arange(8)[None, :]
+    after, _ = evidence.update("shield", 1, w, np.array([1]), x, x == 2, np.array([3]))
+    assert (w == 1).all()
+    assert after[0, 1, 2] == 3 and (after != 1).sum() == 1
+
+
+def test_visible_labels_must_extend_to_a_bijection():
+    table = synthetic()
+    table[3, 2] = table[3, 1]
+    with pytest.raises(ValueError, match="distinct visible"):
+        forecast.simulate("shield", np.array([3], np.uint8), np.random.default_rng(19), table)
+    with pytest.raises(ValueError, match="distinct visible"):
+        forecast.outcomes(record("joint"), "joint", table)

@@ -32,7 +32,6 @@ def cover(tickets):
     out[active] = step+apportion(x, step)-apportion(-x, step, reverse=True)
     if (not (out.sum(1) == 8*step).all() or (out < 0).any()
             or not (np.maximum(step-out, 0).sum(1) <= step).all()
-            or not np.array_equal(out.argmax(1), tickets.argmax(1))
             or not np.array_equal(abs(out-tickets).sum(1), 2*np.maximum(excess-step, 0))):
         raise ArithmeticError("infeasible cover")
     return out

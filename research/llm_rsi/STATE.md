@@ -1180,3 +1180,16 @@ valid path. A separate strided-array bug can discard events
 outside the production layout. Both have synthetic reproductions.
 Resolve these issues before training and compare the revised
 kernels on the exact same streams.
+
+## Cycle 17 forecast correction
+
+The cover assertion was false on an admissible first-visit
+history. Largest-remainder rounding can merge distinct leading
+weights. Apply the registered tie rule to the corrected
+marginal. Direct multi-index writes also fix column-major
+evidence histories, and forecasting rejects duplicate labels.
+Both the original and revised kernels reproduced all
+57,507,840 public groups with **identical raw archive hashes**.
+No forecast value changed. The original record is in
+`735808f`. A separate synthetic 14-arm, two-visit run
+reconstructed 172,800 ten-token rollouts and all gradients.

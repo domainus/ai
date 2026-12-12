@@ -78,7 +78,7 @@ def update(arm, g, history, rows, actions, scores, favorite):
         base = cell.sum(1)+bonus(g)*cell[np.arange(len(cell)), favorite]
         terms = np.where(kept[:, None], base[:, None]+2*cell, 1).astype(np.uint8)
     after = integers(history)
-    np.multiply.at(after.reshape(-1, 8), rows, terms)
+    np.multiply.at(after, (rows//8, rows % 8), terms)
     common = np.gcd.reduce(after, axis=2, keepdims=True)
     if (common <= 0).any():
         raise ValueError("inconsistent evidence")

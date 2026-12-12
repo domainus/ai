@@ -53,7 +53,7 @@ Uniformly permute. Skip any zero-mass branch or empty fill.
 This has expected counts $a$ and the required marginals.
 
 Thus the deficit $D(a)=\sum(t-a_j)_+$ must be at most $t$,
-and this suffices by filling $w$ up to its caps. One unit
+and this suffices by filling $w$ up to its caps. Apply this test to the starting counts $a=N\pi$. One unit
 of transferred count reduces $D$ by at most one. If $D>t$,
 there is enough excess above $t$ to transfer $D-t$ units
 into the deficits, since $\sum(a_j-t)_+=N-qt+D\ge D-t$.
@@ -65,10 +65,16 @@ For eight labels the registered cover rule scales each
 side of the uniform ticket count down to one step if the
 excess exceeds one step. Largest-remainder rounding preserves
 both totals and never exceeds an original integer deviation.
-The positive deviations keep their weak order, with earlier
-identical maxima favored, since their unrounded scaled values
-have the same order. The first mode stays the first mode.
-This attains (1) even on the integer grid.
+Larger positive deviations cannot round below smaller
+ones. If their integer parts are equal, the larger remainder
+is served first. Distinct maxima can **tie after rounding**.
+Use the first mode of the corrected marginal. This attains
+(1) even on the integer grid. For example an eight-way
+row with counts 133431275 and 133431276 at positions 3
+and 4, 262185 at 0 and 262144 elsewhere has its two leaders
+tied at 50331648 after correction. The favorite changes from
+4 to 3. This example arises in one synthetic visit with
+positive probability, as tested in the forecast suite.
 
 For $N=q$ the sorted systematic rule also realizes the required
 completeness whenever the deficit is at most one. In units
@@ -158,7 +164,9 @@ $$W_{ij}\sum_{|A|=i,\ j\notin A}
 
 Every assignment using the edge has exactly one prefix set
 in this sum. Every row and column sums to the same permanent.
-The two tables and all edge sums use three passes of
+Zero and one also encode disallowed and allowed edges
+of a Boolean adjacency matrix. The two tables and all
+edge sums use three passes of
 $q2^{q-1}$ arcs per matrix, one per column and complementary
 subset. These are arbitrary-precision products and sums,
 separate from neural work. Exact marginalization is practical
