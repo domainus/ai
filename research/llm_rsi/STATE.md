@@ -1,6 +1,6 @@
 # LLM recursive self-improvement
 
-**Cycle 15 negative · Cycle 16 preflight rejected** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 15 negative · Cycle 16 diagnostic locked · Cycle 17 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
@@ -1126,3 +1126,21 @@ gates or predictions. It requires a first-action bound below
 30, a separate complement check, all original evidence
 audits and extra runtime records on the three flagged
 controls. The original promotion decision remains negative.
+
+## Cycle 16 diagnostic lock and Cycle 17 registration
+
+[Freeze](censored/results/freeze.json) binds both training
+replicas and complete proposal and optimizer replay. The
+first-action odds bound was 15.252 rounded up. The all-position
+bound remains 31.927. Keep the rejection and measure the
+registered predictions once under the diagnostic supplement.
+
+[Cycle 17](permutation/CYCLE17.md) locks a fresh family, an
+exposure gap and a strong structural supervision control
+before that opening. Can choosing which label the grader
+favors accelerate identifying a missing output by elimination?
+Every test program begins on an ungraded input. An exact
+permutation filter and a controlled first-action comparison
+separate structural inference from contextual transfer.
+The synthetic design pilots, including a discarded one-visit
+correction, count only as exploratory work.
