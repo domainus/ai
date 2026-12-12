@@ -40,7 +40,7 @@ and append-only. The first ladder is retired. Cycle 2 remains sealed. No mechani
   SymPy 1.14.0, pytest 9.2.0. Use deterministic single-thread FP32 CPU workers.
   T3 reported Bazzite reachable. No remote job, hardware assertion or speed claim.
 
-## Current evidence
+## Cycle 1 pretraining history
 
 - [Analysis](THEORY.md) and [certificate](certificate.py) isolate the
   fixed-verifier interior equilibrium in (0.47598046,0.47598047) and the
@@ -57,8 +57,8 @@ and append-only. The first ladder is retired. Cycle 2 remains sealed. No mechani
   tests and add a rank-based bound. No promotion.
 - The public CPU pilot rehearsal selected 32 updates (mean public length-4
   path validity 0.33268642). Direct matrix interception confirmed the dense
-  budget. All 19 theory, training and isolation tests passed. Final scoring
-  and the independent implementation audit remain open.
+  budget. All 19 theory, training and isolation tests passed. At that point the
+  scoring implementation and its independent audit were still open.
 
 ## Cycle 1 freeze history
 
@@ -95,10 +95,19 @@ test. An exploratory paired check found 35 greedy recoveries and zero losses
 for adaptive capping. Those changes require more than scaling the same logits.
 They do not establish sustained frontier growth.
 
-- [Summary](results/c1/summary.json), [receipt](results/c1/receipt.json),
+- [Full report](REPORT.md), [summary](results/c1/summary.json), [receipt](results/c1/receipt.json),
   [access journal](access.jsonl). All 1,312 checkpoint batches reproduced.
 - [Finite limits](finite/LIMITS.md), [bounds](finite/bounds.json),
   [simulation](finite/simulation.json). The finite and infinite population
   limits differ. At 64 examples the predicted chance of exceeding 82% validity
   by step ten rises from about 6.4% to 65.6% for two vs three initial caps.
   This is a statement about the homogeneous population chain only.
+
+## Cycle 2 before opening
+
+- [Training record](finite/results/training.json) binds 1,936 checkpoint
+  slots for 16 seeds, 12 training arms and ten updates. A new process
+  reproduced every deterministic file. The scorer has no private inputs
+  until the freeze commit. [Review dispositions](finite/NOTES.md) include
+  the inherited calibration gate, schedule-aware transfer and the exact
+  definition of disjoint active sequences. All 46 focused tests passed.
