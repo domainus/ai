@@ -1344,3 +1344,29 @@ confirm. The last comparison had nine positive seeds against
 ten required. The three whole-program floors passed. Four
 seeds had zero designated valid warm draws. No promotion.
 The independent post-retirement review is pending.
+
+## Phase I closeout · 17 retired exams
+
+[Five findings](PHASE1_SYNTHESIS.md) · [Cycle 17 report](permutation/REPORT.md).
+The [tracked recount](diagnostics/phase1.py) verified receipt chains reporting
+39,424 batch reservations and repeated 1,955 Holm decisions from
+the archived paired values across 17 families. It checks receipt
+digests and counts, without a new read of any test key.
+The [comparison](diagnostics/frontier.py) now includes Cycle 17.
+
+An independent GPT 6.3 Astra audit at `920c29a` verified 13
+forecast, 5,840 training and 2,576 scoring files. It reproduced
+all 145 paired tests, 11 ties, 78 forecast cells, 172,800 swap
+groups, full and matching weight equality, and the nominal model
+budgets. The Shield and raw arms shared first tickets, suggestions
+and semantic proposals. Matching supervision was the critical
+control. Shield beat ordinary full supervision on five measures
+and matching supervision on none. See the [receipt](permutation/results/receipt.json).
+
+**Cycle 18 cancelled.** The earlier plan to retain a diagnostic
+trial is superseded. Keep the [public forecasts](width/FORECAST.md)
+and the timing veto. No canonical training, freeze or scoring.
+The never-opened key stays unused. The local withdrawn draft from
+the earlier smoke checks is archived under
+`width/artifacts/c18/retired-smoke/`. No further eight-symbol
+transducer or permutation trials.

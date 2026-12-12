@@ -19,6 +19,7 @@ STUDIES = (
     (14, "parity", "quota", "Quota", "frozen"),
     (15, "conditional", "down", "Down", "frozen"),
     (16, "censored", "spread", "Spread", "frozen"),
+    (17, "permutation", "shield", "Shield", "frozen"),
 )
 METRICS = ("pass@1", "pass@4", "pass@16", "pass@64", "coverage")
 
@@ -49,6 +50,8 @@ def evidence(number, name, arm, label, frozen):
         14: [("Unit", "signed"), ("Slate", "slate"), ("Shuffle", "shuffle")],
         15: [("Up", "up"), ("Symmetric", "symmetric"), ("Switch", "switch")],
         16: [("Static", "static"), ("Passes", "accept"), ("Complete", "complete"), ("Reveal", "reveal")],
+        17: [("Matching SFT", "matching_sft"), ("Confirm", "confirm"), ("Joint", "joint"),
+             ("Separate", "separate"), ("Static", "static"), ("Low", "low"), ("Teach first pass", "raw")],
     }
     for legend, key in peers.get(number, []):
         series[legend] = {m: [r[m] for r in source[key]] for m in METRICS}

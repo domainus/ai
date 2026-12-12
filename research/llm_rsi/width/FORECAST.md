@@ -70,6 +70,12 @@ The raw archives are kept under
 `width/artifacts/c18/forecast/` and reconstructed by
 `width/run.sh forecast` in a fresh process. If no archive is
 present the command only checks reconstruction against the
-tracked manifest. Starting a registered training run requires
-the original archive. The worker sandbox does not include
-forecasts, this document, the test key or the examiner.
+tracked manifest.
+
+## Closure
+
+The Phase II pivot cancelled the trial. These forecasts have
+no canonical observations. No canonical training, freeze or
+opening took place. The [registration](CYCLE18.md) remains
+as written, including its timing requirement. The only
+retained entry points are public tests, proof and forecast.

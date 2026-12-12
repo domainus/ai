@@ -40,15 +40,29 @@ fractions. It confirmed the shared scale, conditional ratios
 and .28770309 simultaneous tolerance rounded up.
 
 The public replay checks the file manifest if present, so it
-also supports reconstruction on a clean checkout. The
-producer separately enforces presence, exact membership and
-a second reproduction in fresh processes before trial
-training. The independent likelihood reduction consumes
+also supports reconstruction on a clean checkout. The withdrawn draft producer also tested archive
+membership and reproduction in a second process. The independent likelihood reduction consumes
 row-sorted input. Its forecast partition verifies the row
-sequence against every slot in order. The actual training
-decoder checks physical ordering before reducing factors.
+sequence against every slot in order. The draft training
+decoder checked physical ordering before reducing factors.
 An extra hand-built test covers nonidentity labels, a tie
 and unequal call totals. Forecast arms have independent
 initial orders. Only the trial makes paired inferences.
 The [timing note](FORECAST.md) records an early public smoke
 test outside that launcher.
+
+## Final scope and closure
+
+Gemini 4 Neon (provider-reported high) independently challenged
+`69af963`. Its uncalibrated counterexample and certificate
+endpoint concern coincide with the two corrections above.
+Width-one impossibility allows the channel to choose scale
+**after** seeing the list. A randomized singleton comparison
+can be informative under an independent pre-list scale. Do
+not transfer the impossibility to that model. The ticket
+estimate uses the floor plus proportional integer part, with
+leftover tickets assigned to the first mode in cyclic order.
+The review did not test neural performance.
+
+The trial was cancelled at the Phase I boundary. No observed
+neural forecast errors or paired trial results exist.

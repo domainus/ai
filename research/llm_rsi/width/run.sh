@@ -13,7 +13,5 @@ case "${1:-}" in
     test) "$python_bin" -B -m pytest -q -p no:cacheprovider tests/test_rsi_width*.py ;;
     proof) "$python_bin" -B -m research.llm_rsi.width.certificate ;;
     forecast) "$python_bin" -B -m research.llm_rsi.width.forecast ;;
-    train) "$python_bin" -B -m research.llm_rsi.width.prepare ;;
-    freeze|score|verify|replay) "$python_bin" -B -m research.llm_rsi.width.experiment "$1" ;;
-    *) echo "Use test, proof, forecast, train, freeze, score, verify or replay" >&2; exit 2 ;;
+    *) echo "Cycle 18 closed before training. Use test, proof or forecast." >&2; exit 2 ;;
 esac
