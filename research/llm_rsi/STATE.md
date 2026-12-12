@@ -315,3 +315,17 @@ All defined ratios passed. Width-64 expected gaps stayed below
 all 13,440 projected distributions, paired decisions, hashes and work
 counts. See [receipt](hazard/results/receipt.json) and [turnover](diagnostics/c6.json).
 Ladder six is retired. No mechanism is VERIFIED.
+
+## Cycle 7 pre-opening results
+
+The [finite-type proof](rotation/BOUNDARY.md) identifies the
+largest reachable wrong-answer rate for fixed independent shifts.
+With one sensitive wrong code the safe width is 7. Fresh uniform
+rotation restores 64. An adaptive shift law or dependence across
+candidates changes the problem. The [five-visit experiment](rotation/two_errors.json)
+had 9,476 vs 1,541 double mistakes out of 1,048,576 paired paths.
+Two independent reviewers reconstructed both probabilities. Range
+tests were loose, so the [audit](rotation/REVIEW.md) also records
+a variance-sensitive comparison. After the implementation audit,
+all active labels and pressure confusion cells are checked against
+the underlying evidence. All 12 public tests passed.
