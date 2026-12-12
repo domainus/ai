@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycle 1 · training reproduced, OOD seal closed** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 1 negative · Cycle 2 finite bounds established, neural test pending** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. No test prompt or label has been generated. No claim is VERIFIED.
+and append-only. The first ladder is retired. Cycle 2 remains sealed. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -60,7 +60,7 @@ and append-only. No test prompt or label has been generated. No claim is VERIFIE
   budget. All 19 theory, training and isolation tests passed. Final scoring
   and the independent implementation audit remain open.
 
-## Before opening
+## Cycle 1 freeze history
 
 - Producer `5e647f6` trained 16 seeds × (1 initial + 8 arms × 5 updates).
   All 656 checkpoints and deterministic training files matched an independent
@@ -75,3 +75,30 @@ and append-only. No test prompt or label has been generated. No claim is VERIFIE
 - [Cycle 2](finite/CYCLE2.md) is registered before either exam opens. It
   separates a finite-population fluctuation from persistence after a
   two- versus three-generation intervention in a ten-step neural run.
+
+## Cycle 1 result
+
+**Search prediction supported in this controlled channel. Frontier claim
+failed.** The actual first reversal was N=6, all 30 calibration checks passed,
+and the 3,584-cell sampling audit found no discrepancy. Five rounds of adaptive
+capping raised OOD pass@1 from 13.00% to 57.08%. Matched supervised training
+reached 99.05%. The fixed and adaptive candidates passed 36/50 and 34/50
+individual tests. Both failed the coverage, calibrated gap and entropy gates.
+There was no evidence of weight or activation rank collapse by the registered
+criteria. All predicted transfer signs were positive, and the adaptive ranked
+arm matched them only 52.30% of the time. The transfer claim failed.
+
+The initial model already covered 997/1,008 seed-prompt pairs. The smallest
+initial ranking envelope was 0.25 in single-draw validity, above the coverage
+cutoff for every prompt. **No item was eligible** for the strict discovery
+test. An exploratory paired check found 35 greedy recoveries and zero losses
+for adaptive capping. Those changes require more than scaling the same logits.
+They do not establish sustained frontier growth.
+
+- [Summary](results/c1/summary.json), [receipt](results/c1/receipt.json),
+  [access journal](access.jsonl). All 1,312 checkpoint batches reproduced.
+- [Finite limits](finite/LIMITS.md), [bounds](finite/bounds.json),
+  [simulation](finite/simulation.json). The finite and infinite population
+  limits differ. At 64 examples the predicted chance of exceeding 82% validity
+  by step ten rises from about 6.4% to 65.6% for two vs three initial caps.
+  This is a statement about the homogeneous population chain only.
