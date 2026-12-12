@@ -280,3 +280,8 @@ logits and insufficient integrity checks for the calibration records.
 The [revised audit](hazard/REVIEW.md) replays all ten proposal
 tokens and recomputes the saved residuals. All 12 public tests
 passed. No neural outcome yet.
+
+The [Cycle 6 training record](hazard/results/training.json) covers
+16 seeds and 816 checkpoint slots. Both process runs matched.
+Observed maxima of the numerical bounds were 33.186 for the
+logit span and 23.059 for valid-pair log odds (rounded up).
