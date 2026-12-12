@@ -20,7 +20,8 @@ def inspect(row, target, arm, g):
     exp = np.exp(scores-scores.max(2, keepdims=True))
     prob = (exp[:, :, 0]/exp.sum(2)).reshape(len(q), d.WIDTH, 3)
     if arm == "rank":
-        selected = prob.sum(2).argmax(1)
+        # Division can round two adjacent sums to the same score before first-maximum ties.
+        selected = (prob.sum(2)/3).argmax(1)
     else:
         if arm == "perfect":
             passes = truth == 0

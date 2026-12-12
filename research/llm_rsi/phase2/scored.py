@@ -7,7 +7,7 @@ import numpy as np
 
 from . import design as d
 from . import gates, measure, pressure, protocol as p
-from .custody import (STORE, TRIAL, archive, read, require, verify_code, weight_ranks)
+from .custody import (STORE, TRIAL, archive, read, require, validate_lock, weight_ranks)
 from .deploy import noise, panels
 from .journal import fingerprint
 from .opening import SCHEDULE, completed, enter, prompts
@@ -131,7 +131,7 @@ def decide(root, dest, indexed, freeze, public):
 
 def run(stage):
     freeze = read(TRIAL/"freeze.json")
-    verify_code(freeze)
+    validate_lock(freeze)
     require(stage in ("analyze", "recheck"), "analysis stage")
     grader = "execute" if stage == "analyze" else "reference"
     output = STORE/stage

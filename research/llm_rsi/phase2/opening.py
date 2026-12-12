@@ -2,6 +2,7 @@
 
 import argparse
 from hashlib import sha256
+import shutil
 
 import numpy as np
 
@@ -9,8 +10,7 @@ from . import design as d
 from . import examiner, journal, teaching_audit
 from . import protocol as p
 from .custody import (HERE, STORE, TRIAL, committed, deployment, fit_record, inference_receipts,
-                      read, require,
-                      verify_code)
+                      read, require, validate_lock)
 from .deploy import panels
 from .runtime import save, sha, write
 
@@ -42,7 +42,7 @@ def enter(stage, base=TRIAL):
 
 
 def completed(book, name):
-    idx = SCHEDULE.index(name)
+    idx = book.schedule.index(name)
     item = book.prior[2*idx+1]
     require(item["operation"] == name and item["event"] == "complete", "prior receipt")
     return item["details"]
@@ -62,6 +62,7 @@ def prompts(root, expected):
 
 def issue(freeze):
     """Run once on the local host. No test entropy read occurs in preflight."""
+    require(shutil.disk_usage(STORE).free >= 48 << 30, "local disk")
     lock = read(TRIAL/"producer.json")
     for s in p.RUNS:
         require(fit_record(STORE, s, lock) == freeze["seeds"][str(s)], "producer evidence")
@@ -134,7 +135,7 @@ def execute_batch(book, root, stage, tasks, seed, label, source_sha):
     details = dict(array=journal.fingerprint(tasks, data), source=source_sha, programs=data.shape[1])
     name = f"{stage}/{seed}/{label}"
     if stage == "reference":
-        first = book.prior[2*SCHEDULE.index(f"execute/{seed}/{label}")]
+        first = book.prior[2*book.schedule.index(f"execute/{seed}/{label}")]
         require(first["details"] == details, "recheck inputs")
     target = root/stage/str(seed)/f"{label}.npz"
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -174,7 +175,7 @@ def main():
     cli.add_argument("stage", choices=("issue", "accept", "execute", "reference"))
     stage = cli.parse_args().stage
     lock = read(TRIAL/"freeze.json")
-    verify_code(lock)
+    validate_lock(lock)
     if stage == "issue":
         issue(lock)
     elif stage == "accept":

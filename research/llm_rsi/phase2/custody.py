@@ -2,9 +2,11 @@
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
+import torch
 
 from . import design as d
 from . import protocol as p
@@ -15,6 +17,7 @@ from .runtime import sha
 HERE = Path(__file__).resolve().parent
 TRIAL = HERE/"trial1"
 STORE = HERE/"artifacts"/"trial1"
+RECEIPTS = ("fit-stdout.txt", "audit-stdout.txt", "preflight.txt", "rehearsal.json")
 WORKER = ("__init__", "design", "protocol", "deploy", "model", "runtime", "syntax", "views")
 
 
@@ -133,6 +136,18 @@ def committed(path):
     prior = subprocess.check_output(["git", "show", f"HEAD:{name}"], cwd=repo)
     require(path.read_bytes() == prior, f"uncommitted or rolled-back evidence {name}")
     return prior
+
+
+def local_runtime():
+    return dict(python=sys.version.split()[0], numpy=np.__version__, torch=str(torch.__version__),
+                platform=sys.platform, byteorder=sys.byteorder)
+
+
+def validate_lock(lock):
+    verify_code(lock)
+    require(lock["local"] == local_runtime() and lock["restored"] == 49*len(p.RUNS)
+            and lock["receipts"] == {k: sha(TRIAL/k) for k in RECEIPTS}, "changed preflight")
+    committed(TRIAL/"freeze.json")
 
 
 def inference_receipts(lines):

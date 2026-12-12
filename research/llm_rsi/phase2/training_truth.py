@@ -7,7 +7,7 @@ import numpy as np
 
 from . import design as d
 from . import protocol as p
-from .custody import verify_code, TRIAL
+from .custody import validate_lock, TRIAL
 from . import public
 from .pressure import guard
 from .runtime import manifest, save, sha, write
@@ -84,5 +84,5 @@ if __name__ == "__main__":
     cli.add_argument("seed", type=int, choices=p.RUNS)
     args = cli.parse_args()
     lock = json.loads((TRIAL/"freeze.json").read_bytes())
-    verify_code(lock)
+    validate_lock(lock)
     run(args.root, args.root/f"public-assessment/{args.seed}", args.seed, lock)
