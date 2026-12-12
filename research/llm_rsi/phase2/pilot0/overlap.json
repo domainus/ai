@@ -1,0 +1,12 @@
+{
+  "all_judges": 1800,
+  "anchor": 91,
+  "any_judge": 2956,
+  "profile_dev": 1280,
+  "profile_overlap": 7,
+  "query_distinct": 3801,
+  "query_total": 3840,
+  "rehearsal_dev": 160,
+  "sft": 596,
+  "teacher": 2373
+}

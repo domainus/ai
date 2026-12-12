@@ -1407,3 +1407,10 @@ In one five-update public rehearsal, the early rule taught only
 79.38% to 73.12%, below the late arm's 77.50%. These are pilot
 estimates. Keep the unfavorable comparisons. No hidden access,
 no post hoc switch to a different candidate and no promotion.
+
+The independent GPU pilot review found [public overlap](phase2/pilot0/overlap.json)
+on 2,373 of 3,840 rehearsal prompts with the generator's worked
+examples and 2,956 with judge training. See [review and response](phase2/PILOT.md#review-after-the-four-reruns).
+No result from the public runs measures independent calibration.
+Separate roles, keep full precision and remove repeated pseudo-labels
+before the trial.

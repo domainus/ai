@@ -9,33 +9,13 @@ import torch
 
 from . import design as d
 from . import public
-from .loop import visit
+from .produce import fit, privilege, teaching
 from .model import Shape
 from .pilot import fixed_dev, sample
 from .profile import load_models
 from .runtime import configure, environment, manifest, restore, rng, save, write
 from .search import hit
 from .syntax import STEPS
-
-
-def teaching(run, g):
-    x, z = public.problems(rng("study-labels", run, g), d.SUPERVISED, d.ARITIES)
-    tasks, _ = public.problems(rng("study-tasks", run, g), d.GROUPS, d.ARITIES)
-    return tasks, (x, z)
-
-
-def privilege(x, y):
-    return public.grade(x, y) == public.EXACT
-
-
-def fit(folder, net, teacher, judges, banks, arm, run, device):
-    history = []
-    for g, (queries, (x, z)) in enumerate(banks, start=1):
-        p = teacher if arm == "frozen" else net
-        bank = (x, z) if arm == "sft" else (x[:d.ANCHORS].copy(), z[:d.ANCHORS].copy())
-        row = visit(folder/str(g), net, p, judges, queries, bank, history, arm, run, g, device,
-                    privileged=privilege if arm == "perfect" else None)
-        print("visit", arm, g, row.get("taught", 0), round(row["loss"], 5), flush=True)
 
 
 def evaluate(root, net, tasks, digits, device):
@@ -72,7 +52,7 @@ def run(folder, base, run=2401, device="cuda"):
     for arm in d.ARMS:
         result[arm] = []
         for g in range(1, d.GENERATIONS+1):
-            net = restore(folder/"fit"/arm/str(g)/"policy.npz", Shape(), device, half=True)
+            net = restore(folder/"fit"/arm/str(g)/"policy.npz", Shape(), device)
             score = evaluate(folder/"dev"/arm/str(g), net, tasks, digits, device)
             row = {"pass": score}
             if arm in d.RECURSIVE:
@@ -85,8 +65,9 @@ def run(folder, base, run=2401, device="cuda"):
         print("public", arm, np.round([r["pass"] for r in result[arm]], 4).tolist(), flush=True)
     write(folder/"summary.json", result)
     write(folder/"manifest.json", manifest(folder))
-    print("seconds", round(perf_counter()-t0, 2), "memory", torch.cuda.max_memory_allocated(),
-          torch.cuda.max_memory_reserved())
+    print("seconds", round(perf_counter()-t0, 2))
+    if device == "cuda":
+        print("memory", torch.cuda.max_memory_allocated(), torch.cuda.max_memory_reserved())
 
 
 if __name__ == "__main__":

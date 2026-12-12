@@ -103,3 +103,35 @@ and malformed-input issues, and sort and iterator edge cases.
 The public harness and estimators now check these cases. Counted
 search and gradient checks concern a fixed policy. Transfer to
 different problems is an empirical question.
+
+## Review after the four reruns
+
+Gemini 4 Neon (provider's high setting, revision `a6b7321`)
+confirmed the search identities and nominal multiply-add counts.
+It challenged role overlap, checkpoint rounding, repetition, exposure
+timing and the future frozen search. [Archive counts](pilot0/overlap.json)
+confirm the training issue. Of 3,840 public rehearsal queries, 2,373
+had appeared in generator training, 2,956 in at least one judge,
+1,800 in all three, 596 in SFT and 91 in the short anchor banks.
+Seven of 160 public development tasks also appeared in the profile.
+These were overlapping development exercises. They give no independent
+calibration evidence. [Recount script](pilot_overlap.py) needs
+`RSI_ROOT` pointing at the Phase II artifact root.
+
+In the rehearsal only temperature timing changed. Rotations were
+always active for both timing arms. FP16 boundary storage could erase
+small displacements, and filling 1,024 slots from potentially very
+few winners amplified errors. The first-admission law counts winners
+before replication. The reviewer's numerical example correctly shows
+loss of a constant small update. It does not bound every possible
+Adam trajectory. The nine training conditions included a frozen
+*proposer* with a trained student. The frozen inference-only comparison
+requires a larger pool and was reserved for the registered study.
+
+For the trial, assign disjoint public keys by training role, use
+FP32 storage, equalize optimizer step counts, restrict each winning
+group to one slot and replay a fixed set of earlier public anchors.
+Time both temperature and rotations. The admitted count is a measured
+response. Keep per-input error data and benchmark actual inference-only
+search. These are prospective changes. The original pilot evidence
+remains bound to its revisions.

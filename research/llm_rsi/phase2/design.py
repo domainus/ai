@@ -24,13 +24,16 @@ LEARNING_RATE = 3e-5
 CUTOFF = .70
 WIDTHS = (1, 4, 16, 64)
 DECISIONS = 128
+POOL = 1408
+UPDATES = 16
 
 
 def config():
     return dict(visits=GENERATIONS, groups=GROUPS, width=WIDTH, holdout=HOLDOUT, batch=BATCH,
                 anchors=ANCHORS, examples=EXAMPLES, history=HISTORY, sft=SUPERVISED,
                 arities=ARITIES, arms=ARMS, temperature=TEMPERATURE, lr=LEARNING_RATE,
-                cutoff=CUTOFF, retries=WIDTHS, draws=DECISIONS, policy=asdict(Shape()),
+                cutoff=CUTOFF, retries=WIDTHS, draws=DECISIONS, frozen_pool=POOL,
+                updates=UPDATES, prior_anchors=HISTORY, policy=asdict(Shape()),
                 panel=[asdict(s) for s in JUDGES])
 
 
@@ -53,6 +56,7 @@ def work(arm):
         raise ArithmeticError("unequal nominal training budget")
     return dict(policy_forward=f, panel_forward=judges, generated=proposals,
                 judged=proposals*len(JUDGES), targets=examples, training_flops=total,
+                steps=UPDATES, batch=examples//UPDATES,
                 supplied_labels=SUPERVISED if arm == "sft" else ANCHORS,
                 privileged=proposals if arm == "perfect" else 0)
 

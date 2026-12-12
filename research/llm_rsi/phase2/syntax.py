@@ -22,7 +22,8 @@ def check_programs(tasks, programs):
     live = np.arange(STEPS) < 2*n-1
     cards = programs < SLOTS
     height = np.cumsum(np.where(live, np.where(cards, 1, -1), 0), axis=1)
-    if ((n < 3).any() or not np.array_equal(tasks[:, 1:] > 0, np.arange(SLOTS) < n)
+    if ((n < 3).any() or (tasks[:, 1:] < 0).any()
+            or not np.array_equal(tasks[:, 1:] > 0, np.arange(SLOTS) < n)
             or (programs < 0).any() or (programs > PAD).any()
             or not np.array_equal(programs != PAD, live) or (height < 1).any()
             or (height[:, -1] != 1).any() or ((programs >= n) & cards).any()):

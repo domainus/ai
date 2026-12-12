@@ -87,28 +87,16 @@ def pilot_exam(folder, step, net, tasks, digits, device):
     return result
 
 
-def run(folder, steps=4096, batch=256, peak=.00015, run=2101, device="cuda"):
-    configure(device)
-    folder.mkdir(parents=True, exist_ok=False)
-    shape = Shape()
-    torch.manual_seed(seed("dev-generator", run))
-    net = Transformer(shape).to(device)
+def fit_policy(folder, net, steps, batch, peak, run, device, checks, *, role=None, record=None):
     opt = torch.optim.AdamW(net.parameters(), lr=peak, weight_decay=.1, betas=(.9, .95),
                             fused=device == "cuda")
-    config = dict(shape=asdict(shape), run=run, steps=steps, batch=batch, peak=peak,
-                  parameters=sum(p.numel() for p in net.parameters()), runtime=environment(device))
-    write(folder/"config.json", config)
-    tasks = fixed_dev(rng("dev-prompts", run))
-    digits = rng("dev-noise", run).random((len(tasks)*64, STEPS))
     stream = rng("dev-teacher", run)
-    checks = {0, steps//8, steps//4, steps//2, steps}
-    metrics = [pilot_exam(folder, 0, net, tasks, digits, device)]
     trace = []
     warm = min(128, max(1, steps//10))
     t0 = perf_counter()
     for j in range(steps):
         if j % 128 == 0:
-            tasks_in, programs = public.problems(stream, min(steps-j, 128)*batch, ARITIES)
+            tasks_in, programs = public.problems(stream, min(steps-j, 128)*batch, ARITIES, role=role)
             save(folder/f"examples_{j}.npz", tasks=tasks_in, z=programs)
             x, y = tensor(tasks_in, device), tensor(programs, device)
         net.train()
@@ -124,8 +112,27 @@ def run(folder, steps=4096, batch=256, peak=.00015, run=2101, device="cuda"):
             print("fit", j+1, "loss/norm", block.mean(0), "elapsed", round(perf_counter()-t0, 2), flush=True)
         if j+1 in checks:
             save_model(folder/f"policy_{j+1}.npz", net)
-            metrics.append(pilot_exam(folder, j+1, net, tasks, digits, device))
+            if record is not None:
+                record(j+1)
     save(folder/"fit.npz", loss_norm=torch.stack(trace).cpu().numpy())
+
+
+def run(folder, steps=4096, batch=256, peak=.00015, run=2101, device="cuda"):
+    configure(device)
+    folder.mkdir(parents=True, exist_ok=False)
+    shape = Shape()
+    torch.manual_seed(seed("dev-generator", run))
+    net = Transformer(shape).to(device)
+    config = dict(shape=asdict(shape), run=run, steps=steps, batch=batch, peak=peak,
+                  parameters=sum(p.numel() for p in net.parameters()), runtime=environment(device))
+    write(folder/"config.json", config)
+    tasks = fixed_dev(rng("dev-prompts", run))
+    digits = rng("dev-noise", run).random((len(tasks)*64, STEPS))
+    checks = {0, steps//8, steps//4, steps//2, steps}
+    metrics = [pilot_exam(folder, 0, net, tasks, digits, device)]
+    def record(step):
+        metrics.append(pilot_exam(folder, step, net, tasks, digits, device))
+    fit_policy(folder, net, steps, batch, peak, run, device, checks, record=record)
     write(folder/"summary.json", metrics)
     write(folder/"manifest.json", manifest(folder))
     if device == "cuda":

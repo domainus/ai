@@ -35,12 +35,28 @@ def key(tasks):
     return mask*1024 + tasks[:, 0].astype(np.int64)
 
 
-def development(tasks):
+def bucket(tasks):
     # A fixed deterministic integer mixer, independent of generation order.
     x = key(tasks)
     x = ((x ^ (x >> 16))*0x45d9f3b) & 0xffffffff
     x = ((x ^ (x >> 16))*0x45d9f3b) & 0xffffffff
-    return ((x ^ (x >> 16)) % 10) == 0
+    return (x ^ (x >> 16)) % 100
+
+
+def development(tasks):
+    return bucket(tasks) % 10 == 0
+
+
+ROLES = {"foundation": (0, 4), "judge": (4, 8), "anchor": (8, 9), "query": (9, 10)}
+
+
+def partition(tasks, role):
+    """Split by target and unordered cards, stable under every permutation."""
+    if role not in ROLES:
+        raise ValueError("public training role")
+    lo, hi = ROLES[role]
+    k = bucket(tasks)
+    return (k % 10 != 0) & (k >= 10*lo) & (k < 10*hi)
 
 
 def grade(tasks, programs):
@@ -126,20 +142,28 @@ def worked(rng, count, n, large):
     return output[take], program[take]
 
 
-def problems(rng, count, arities=(4, 5, 6), *, dev=False):
+def problems(rng, count, arities=(4, 5, 6), *, dev=False, role=None):
     """Balanced cell counts, randomly interleaved. Sampling is with replacement."""
     if count < 1 or not arities:
         raise ValueError("empty task request")
+    if role is not None and (dev or role not in ROLES):
+        raise ValueError('public training role')
+    factor = (16 if dev else 2) if role is None else (6 if role in ('foundation', 'judge') else 24)
     cells = [(n, large) for n in arities for large in (0, 1)]
     tasks, answers = [], []
     for k, (n, large) in enumerate(cells):
         need = (count+len(cells)-1-k)//len(cells)
-        while need:
-            size = min(16384, max(128, (16 if dev else 2)*need))
+        for _ in range(1024):
+            if not need:
+                break
+            size = min(16384, max(128, factor*need))
             x, y = worked(rng, size, n, large)
-            use = np.flatnonzero(development(x) == dev)[:need]
+            take = development(x) == dev if role is None else partition(x, role)
+            use = np.flatnonzero(take)[:need]
             tasks.append(x[use])
             answers.append(y[use])
             need -= len(use)
+        if need:
+            raise RuntimeError('public rejection budget exhausted')
     order = rng.permutation(count)
     return np.concatenate(tasks)[order], np.concatenate(answers)[order]

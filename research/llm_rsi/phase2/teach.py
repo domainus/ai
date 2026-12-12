@@ -31,10 +31,10 @@ def mutate(stream, answers, swap):
     return z
 
 
-def examples(policy, stream, count, device):
+def examples(policy, stream, count, device, *, role=None):
     if count % 4:
         raise ValueError("unbalanced example block")
-    x, z = public.problems(stream, count, ARITIES)
+    x, z = public.problems(stream, count, ARITIES, role=role)
     m = count//4
     z[m:2*m] = mutate(stream, z[m:2*m], False)
     z[2*m:3*m] = mutate(stream, z[2*m:3*m], True)
@@ -45,7 +45,7 @@ def examples(policy, stream, count, device):
     return dict(tasks=x, z=z, labels=y, digits=digits, raw=raw, lp=lp, order=order)
 
 
-def fit(folder, policy, j, steps, batch, peak, run, device):
+def fit(folder, policy, j, steps, batch, peak, run, device, *, role=None):
     torch.manual_seed(seed("dev-judge", run, j))
     net = Transformer(JUDGES[j]).to(device)
     opt = torch.optim.AdamW(net.parameters(), lr=peak, weight_decay=.1, betas=(.9, .95),
@@ -57,7 +57,7 @@ def fit(folder, policy, j, steps, batch, peak, run, device):
     block = 128
     for k in range(steps):
         if k % block == 0:
-            data = examples(policy, stream, min(steps-k, block)*batch, device)
+            data = examples(policy, stream, min(steps-k, block)*batch, device, role=role)
             save(folder/f"judge{j}_examples_{k}.npz", **data)
             counts += np.bincount(data["labels"], minlength=4)
             x, z, y = [tensor(data[key][data["order"]], device) for key in ("tasks", "z", "labels")]
@@ -78,6 +78,8 @@ def fit(folder, policy, j, steps, batch, peak, run, device):
 
 
 def diagnose(y, raw, reps):
+    if reps != 64 or len(y) % reps or raw.shape != (len(y), 3, 4):
+        raise ValueError('expected full 64-candidate problems')
     p = probabilities(raw)
     conf = p.mean(1)
     y = y == public.EXACT

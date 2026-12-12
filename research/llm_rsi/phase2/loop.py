@@ -27,6 +27,7 @@ def slate(policy, judges, queries, arm, run, g, device):
     inverse = np.argsort(np.concatenate([part[0] for part in segments]))
     z, raw, lp = (np.concatenate(vals)[inverse] for vals in zip(*(p[1] for p in segments), strict=True))
     views = rotations(rng("present", run, g), x)
+    views[~active] = 0
     if arm == "native":
         views.fill(0)
     votes = opinions(judges, x, z, views, device)
@@ -70,34 +71,31 @@ def expand(count, pool, stream):
     return np.concatenate((np.tile(pool, full), stream.permutation(pool)[:extra]))
 
 
-def curriculum(arm, run, g, bank, history):
-    """Each row's source is the visit it was admitted at, or 0 for a fresh public anchor."""
-    stream = rng("targets", run, g)
+def curriculum(arm, run, g, bank, past, approved=None):
+    """One slot per winner. Source 0 is new supervision, -i is replay of visit i's anchors."""
     tasks, labels = bank
     limit = d.SUPERVISED if arm == "sft" else d.ANCHORS
     if len(tasks) != limit or len(labels) != limit or arm not in d.ARMS or not 1 <= g <= d.GENERATIONS:
         raise ValueError("target request")
-    index = np.arange(limit)
+    current = np.arange(limit)
     if arm in d.SFT:
+        if approved is not None:
+            raise ValueError("pseudo-labels in supervised control")
         source = np.zeros(d.SUPERVISED, np.int16)
-        which = expand(d.SUPERVISED, index, stream)
+        which = expand(d.SUPERVISED, current, rng("targets", run, g))
     else:
-        if len(history) != g:
-            raise ValueError("missing replay history")
-        fresh = g-1
-        now = np.arange(len(history[fresh][0]))
-        old = sum(len(a) for a, _ in history[:-1])
-        # Entries in the replay pool are exactly the previously admitted programs.
-        take = d.HISTORY if old and arm != "recent" else 0
-        current = d.ANCHORS-take if len(now) else 0
-        used = d.EXAMPLES-take-current
-        picks = expand(current, now, stream) if current else np.empty(0, int)
-        previous = expand(take, np.arange(old), stream) if take else np.empty(0, int)
-        source = np.concatenate((np.zeros(used, np.int16), np.full(current, g, np.int16),
-                                 np.repeat(np.arange(1, g), [len(a) for a, _ in history[:-1]])[previous]))
-        which = np.concatenate((expand(used, index, stream), limit+old+picks, limit+previous))
-        tasks = np.concatenate([tasks[:limit], *(x for x, _ in history)])
-        labels = np.concatenate([labels[:limit], *(z for _, z in history)])
+        if (len(past) != g-1 or any(len(x) != d.ANCHORS or len(z) != d.ANCHORS for x, z in past)
+                or approved is None or len(approved[0]) != len(approved[1]) or len(approved[0]) > d.GROUPS):
+            raise ValueError("invalid historical or approved targets")
+        count = len(approved[0])
+        take = d.HISTORY if past and arm != "recent" else 0
+        old = rng("replay", run, g).permutation((g-1)*d.ANCHORS)[:take]
+        fresh = d.EXAMPLES-count-take
+        which = np.concatenate((expand(fresh, current, rng("targets", run, g)),
+                                limit+old, g*limit+np.arange(count)))
+        source = np.concatenate((np.zeros(fresh), -(old//limit+1), np.full(count, g))).astype(np.int16)
+        tasks = np.concatenate((tasks, *(x for x, _ in past), approved[0]))
+        labels = np.concatenate((labels, *(z for _, z in past), approved[1]))
     order = rng("order", run, g).permutation(len(which))
     x, z = tasks[which[order]], labels[which[order]]
     delta = rng("augment", run, g).integers(0, (x[:, 1:] > 0).sum(1))
@@ -108,16 +106,20 @@ def curriculum(arm, run, g, bank, history):
 
 def adapt(net, batch, device):
     net.train()
-    opt = torch.optim.AdamW(net.parameters(), lr=d.LEARNING_RATE, betas=(.9, .95), weight_decay=.1,
-                            fused=device == "cuda")
+    decay, exempt = [], []
+    for name, p in net.named_parameters():
+        (decay if p.ndim > 1 and name not in ("token.weight", "position.weight") else exempt).append(p)
+    opt = torch.optim.AdamW([{"params": decay, "weight_decay": .1}, {"params": exempt, "weight_decay": 0.}],
+                            lr=d.LEARNING_RATE, betas=(.9, .95), fused=device == "cuda")
     x, z = tensor(batch["tasks"], device), tensor(batch["z"], device)
-    if len(x) % d.BATCH:
+    if len(x) not in (d.EXAMPLES, d.SUPERVISED) or len(x) % d.UPDATES:
         raise ValueError("partial batch")
+    size = len(x)//d.UPDATES
     records = []
-    for a in range(0, len(x), d.BATCH):
+    for a in range(0, len(x), size):
         def loss():
             with amp(device):
-                return policy_loss(net, x[a:a+d.BATCH], z[a:a+d.BATCH])
+                return policy_loss(net, x[a:a+size], z[a:a+size])
         records.append(update(net, opt, d.LEARNING_RATE, loss))
     return torch.stack(records).detach().cpu().numpy()
 
@@ -127,24 +129,27 @@ def visit(folder, net, proposal, judges, queries, bank, history, arm, run, g, de
         raise ValueError("public only privileged checker")
     folder.mkdir(parents=True, exist_ok=False)
     record = d.work(arm)
+    approved = None
     if arm in d.RECURSIVE:
         row = slate(proposal, judges, queries, arm, run, g, device)
         truth = privileged(np.repeat(queries, d.WIDTH, axis=0), row["z"]) if privileged else None
         row["winner"] = choose(arm, row["logits"], row["coin"], truth)
         save(folder/"slates.npz", **row)
         approved = accepted(row)
-        history.append(approved)
-        record.update(taught=len(approved[0]), hot=int(row["hot"].sum()))
-    sample_bank = curriculum(arm, run, g, bank, history)
+        record.update(taught=len(approved[0]), hot=int(row["hot"].sum()),
+                      rotated=int(np.count_nonzero(row["views"])))
+    sample_bank = curriculum(arm, run, g, bank, history, approved)
+    if arm in d.RECURSIVE:
+        history.append(bank)
     if len(sample_bank["tasks"]) != record["targets"]:
         raise RuntimeError("target count")
     trace = adapt(net, sample_bank, device)
     save(folder/"targets.npz", **sample_bank, loss_norm=trace)
     # Only these archived weights can seed the next generation. Reset the optimizer at each visit.
-    record["checkpoint"] = save_model(folder/"policy.npz", net, half=True)
-    net.half().float().eval()
+    record["checkpoint"] = save_model(folder/"policy.npz", net)
+    net.eval()
     record.update(arm=arm, visit=g, seed=run, pseudo=int((sample_bank["source"] > 0).sum()),
-                  retained=int(((sample_bank["source"] > 0) & (sample_bank["source"] < g)).sum()),
+                  retained=int((sample_bank["source"] < 0).sum()),
                   loss=float(trace[:, 0].mean()), norm=float(trace[:, 1].mean()))
     write(folder/"budget.json", record)
     return record
