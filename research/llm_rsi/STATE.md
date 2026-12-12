@@ -1582,3 +1582,17 @@ Across all seeds, excluding clean repeats, initial training cost
 360,280,101,809,553,408 nominal model FLOPs and the nine arms
 cost 56,293,765,907,742,720. These checks concern the implementation
 and compute. The trial is still blind.
+
+### Qualification on public inputs · 2026-12-12 20:35 UTC
+
+[Rehearsal](phase2/trial1/rehearsal.json) ·
+[GPU reload receipt](phase2/trial1/preflight.txt).
+On 96 development problems with one large card, the initial model
+and all 45 updated models for seed 3101 produced the same deployment
+archive twice using stream 2902. Two local interpreters agreed on
+692,544 programs. Two independent analysis processes matched byte
+for byte. The shape test reused these public rows in memory with
+invented teaching counts and correctly failed the safety gate.
+It has no inferential weight. All 784 primary checkpoints were
+rehashed and loaded on the RTX 5080. The preflight found 111 GiB
+available. The local challenge seed has had metadata checks only.

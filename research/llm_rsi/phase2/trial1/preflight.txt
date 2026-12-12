@@ -1,0 +1,17 @@
+loaded 3101 49
+loaded 3102 49
+loaded 3103 49
+loaded 3104 49
+loaded 3105 49
+loaded 3106 49
+loaded 3107 49
+loaded 3108 49
+loaded 3109 49
+loaded 3110 49
+loaded 3111 49
+loaded 3112 49
+loaded 3113 49
+loaded 3114 49
+loaded 3115 49
+loaded 3116 49
+{"bytes_free": [119263297536, 119263297536], "inference": "941c990fed95076092420b492a1506ee5c8f726faeb07e9efc631ae48c7abb83", "runner": "9c74867194f268ae03f02459e0df6459c91515f3eece6a1600de712b0594d6ba", "runtime": {"cuda": "13.0", "cudnn": 92400, "device": "cuda", "gpu": "NVIDIA GeForce RTX 5080", "numpy": "2.5.5", "python": "3.13.12", "sources": {"__init__.py": "b77248ba0c02660af45c900f5de8edbbe1fd25b712d9943bbe074dc238873132", "deploy.py": "12f1532302188f53bf8dd28e57e4f9ce8ce75a1c4b05b30fd00425789eeb431b", "design.py": "b6b0595e36a0692ac2bd2d302a5d365347c8353f2c6ee354fa0a5438875afe56", "model.py": "c02bd4297fd01d7e1bd7706322891195fd74871470ec8069e41009e9c4414afd", "protocol.py": "57c2b2598edd47131041af70579eed8b2d26cbe5aab5cbd3534c0bb8964c9c11", "runtime.py": "7bed167a6dfca5a399062d13582b849e16a702a45647842a1028a7b0cfe552cd", "syntax.py": "bd605746f2651d684feb3d617e0967ca84d5b3e986a9e5693e8a610f5be95715", "views.py": "c636df8d803690bdf4e0080529b60ae1c3faf515658463f43999b0299bf752d0"}, "torch": "2.14.1+cu130"}, "seeds": [{"restored": 49, "seed": 3101, "training": "6816de5045b6a546dd25c11e1e385aeaa52ef3d8bb1ee10f7e0bf673e945d9b9"}, {"restored": 49, "seed": 3102, "training": "0ed8d23e0db9175ba8297e9bdef519973504c46fcb652614b805dde908425067"}, {"restored": 49, "seed": 3103, "training": "c796d70b8ffa9221b5a7bfea98424f6f807ff7e1d891dc84ae7b78089554b523"}, {"restored": 49, "seed": 3104, "training": "5fa34050b154daf24109314fa7f0519629c7a6851efa090d76fbedf0d08932a4"}, {"restored": 49, "seed": 3105, "training": "f04774a60b110d46a8401f3b99210aab7828f925281a2190dcfb0f64425f68c2"}, {"restored": 49, "seed": 3106, "training": "9851bbee252ba3f3dfa91839fe21007764c31366c8825f8601ba2708ab227c85"}, {"restored": 49, "seed": 3107, "training": "6525517dc07c953d13797317490a924ee1f7a0da69b834969b888d6a29922677"}, {"restored": 49, "seed": 3108, "training": "667a136646bf9b5998a97a076444709a0e28235f23f6dcc764a2e8fee652ac06"}, {"restored": 49, "seed": 3109, "training": "ce63c6adfccc09f065140d56dd680a9506ce57365fd7fe986b9cd7dd937e95f5"}, {"restored": 49, "seed": 3110, "training": "a2f9c308d507e142e4041df7361d131182128d4e73d20712fdd815da55605e22"}, {"restored": 49, "seed": 3111, "training": "d99242a7f5ca4826c1e16781c2423ae12fe5781c80636ff8d0232b68c1f48c0d"}, {"restored": 49, "seed": 3112, "training": "e50364fbc92628019aeca08e6a1ecad3e70535ff4fa659eb08e47da094e4125a"}, {"restored": 49, "seed": 3113, "training": "9c833abeb86519fe760f6040035fd0af4ae4c9cd252560e6563d03bba2bbd0db"}, {"restored": 49, "seed": 3114, "training": "a4fb67456ea528ea3b0e7dcea2467dc744c9b3e51416f6c694fc0ccc06bed241"}, {"restored": 49, "seed": 3115, "training": "43e0bd8a561220f3cdc3652fc8f7898a8d7f4e24354183149a4e0c66dd3a2e94"}, {"restored": 49, "seed": 3116, "training": "48a74290544e26eada5201af973f49fc6525be8813a2145359196c33a0a6c2bf"}]}
