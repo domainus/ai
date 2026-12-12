@@ -633,3 +633,20 @@ binds two matching 16-seed runs at `9de8978`, with 1,056 updates
 and 1,072 checkpoints. The maximum logit span bound was 25.712
 rounded up and the maximum pair log odds bound 14.429. The
 minimum projected alias mass was .14659. No exam was used.
+
+The [eleventh lock](ordering/results/freeze.json) passed after
+reconstructing 6,220,800 ten-token proposals, all verifier decisions
+and all fitted tensors against the archived inputs. It includes
+245 sources and protocol records.
+
+## Cycle 12 registration
+
+[Signed feedback](signed/CYCLE12.md) asks whether one wrong answer
+with pass probability above half can take over even when the
+correct answer's pass probability is higher. It tests a projection
+that uses all paid grade outcomes, including rejections. The
+stationary trial supplies every public rule at every visit.
+The new commitments include integer gap thresholds for all 640
+rows, critical stochastic limits, an independent scalar test and
+three neural contrasts on previously unseen programs. The plan
+predates the eleventh opening and new trial draws.
