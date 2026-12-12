@@ -1,0 +1,126 @@
+{
+  "keep": {
+    "adjacent_union": 382,
+    "eligible": 426,
+    "ever": 1008,
+    "initial": 34,
+    "initial_lost": 0,
+    "steps": [
+      {
+        "added": 902,
+        "g": 1,
+        "lost": 1,
+        "preserved_to_end": 362,
+        "strict_seeds": 16,
+        "strict_vs_initial": 382,
+        "strict_vs_previous": 382,
+        "total": 935
+      },
+      {
+        "added": 64,
+        "g": 2,
+        "lost": 13,
+        "preserved_to_end": 0,
+        "strict_seeds": 0,
+        "strict_vs_initial": 409,
+        "strict_vs_previous": 0,
+        "total": 986
+      },
+      {
+        "added": 17,
+        "g": 3,
+        "lost": 11,
+        "preserved_to_end": 0,
+        "strict_seeds": 0,
+        "strict_vs_initial": 414,
+        "strict_vs_previous": 0,
+        "total": 992
+      },
+      {
+        "added": 12,
+        "g": 4,
+        "lost": 7,
+        "preserved_to_end": 0,
+        "strict_seeds": 0,
+        "strict_vs_initial": 419,
+        "strict_vs_previous": 0,
+        "total": 997
+      },
+      {
+        "added": 7,
+        "g": 5,
+        "lost": 4,
+        "preserved_to_end": 0,
+        "strict_seeds": 0,
+        "strict_vs_initial": 420,
+        "strict_vs_previous": 0,
+        "total": 1000
+      }
+    ]
+  },
+  "raw": {
+    "adjacent_union": 382,
+    "eligible": 426,
+    "ever": 1008,
+    "initial": 34,
+    "initial_lost": 0,
+    "steps": [
+      {
+        "added": 902,
+        "g": 1,
+        "lost": 1,
+        "preserved_to_end": 362,
+        "strict_seeds": 16,
+        "strict_vs_initial": 382,
+        "strict_vs_previous": 382,
+        "total": 935
+      },
+      {
+        "added": 64,
+        "g": 2,
+        "lost": 13,
+        "preserved_to_end": 0,
+        "strict_seeds": 0,
+        "strict_vs_initial": 409,
+        "strict_vs_previous": 0,
+        "total": 986
+      },
+      {
+        "added": 17,
+        "g": 3,
+        "lost": 11,
+        "preserved_to_end": 0,
+        "strict_seeds": 0,
+        "strict_vs_initial": 414,
+        "strict_vs_previous": 0,
+        "total": 992
+      },
+      {
+        "added": 12,
+        "g": 4,
+        "lost": 7,
+        "preserved_to_end": 0,
+        "strict_seeds": 0,
+        "strict_vs_initial": 419,
+        "strict_vs_previous": 0,
+        "total": 997
+      },
+      {
+        "added": 7,
+        "g": 5,
+        "lost": 4,
+        "preserved_to_end": 0,
+        "strict_seeds": 0,
+        "strict_vs_initial": 420,
+        "strict_vs_previous": 0,
+        "total": 1000
+      }
+    ]
+  },
+  "strict_overlap": {
+    "both": 420,
+    "candidate_only": 0,
+    "control_only": 0
+  },
+  "summary_sha256": "a4958743f30a89e04cbdba0c064cdd6d7e92cc2a40ab633fa84b5fce4e17c345"
+}

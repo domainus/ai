@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycles 5–7 pass all growth tests and fail full comparisons · Cycle 8 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 8 separates expression from coverage · Cycle 9 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first seven ladders are retired. No mechanism is VERIFIED.
+and append-only. The first eight ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -424,3 +424,23 @@ compares weighting with equal pressure, keeping the two-visit number
 of slates fixed. All 14 [forecast intervals](cadence/forecast.json)
 have width below 0.000307. The next checks use independent binomial
 draws, neural projection records and a separately sealed ladder.
+
+## Cycle 8 outcome
+
+[The alias intervention](aliases/REPORT.md) improved endpoint
+collision diversity from .55537 to .87899, a gain in every seed.
+The [valid-string enumeration](diagnostics/aliases8.json) gives
+mean conditional total variation .32857. The three matched arms
+had zero coverage changes and a maximum correct-path probability
+difference 1.23×10⁻¹⁵ over 15,120 pairwise comparisons. All ten
+conditional moment checks passed. This separates diversity repair
+from semantic expansion in this architecture.
+
+Exposing every public input immediately produced 382 strict
+[adjacent gains](diagnostics/c8.json) in round one and none
+later. 11/25 increments and 55/90 total Holm comparisons passed.
+All six retention floors held for keep. Twelve observed warm
+width-64 gaps exceeded .10, while all expected gaps passed.
+Independent review verified all 3,824 archived file hashes,
+the scored decisions, and the conditional predictions. The
+[eighth ladder](aliases/results/receipt.json) is retired. No promotion.
