@@ -1,0 +1,23 @@
+{
+  "allocations": 2352,
+  "example": {
+    "complete": {
+      "iid": "120512/18984375",
+      "reveal": "28/45",
+      "spread": "0"
+    },
+    "hellinger_loss_floor_1e12": {
+      "reveal": 349502484504,
+      "spread": 313400588563
+    },
+    "kl_loss_floor_1e12": {
+      "reveal": 350113715530,
+      "spread": 316308706961
+    }
+  },
+  "information_inequalities": 3570,
+  "threshold_floor_1e12": {
+    "22": 5297578044740,
+    "23": 5538377046774
+  }
+}

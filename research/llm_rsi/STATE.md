@@ -1013,3 +1013,25 @@ the same single-position law. The [public pilot](censored/pilot.py)
 informed the thresholds. The new commitment, 132 public
 forecast checks, three neural predictions, pressure diagnostics
 and 125 Holm contrasts precede the fifteenth opening.
+
+## Shared suggestions and search design
+
+The [coupling proof](censored/DESIGN.md) gives two optima at
+fixed slot probabilities. At the 8-to-1 prior, reveal makes
+a list complete with probability 28/45 and spread never does.
+But spread minimizes the loss of ordered KL information,
+.31631 versus .35011 at bonus four. The [clock proof](censored/BOUNDARY.md)
+predicts consistency with every censored observation, and
+critical bonus slopes 5.29758 and 5.53838 for eventual truth-only
+proposals. Requiring complete feedback instead yields polynomial
+decay in cumulative signal, with exponent 1 under reveal and
+1/6 with independent slots.
+
+Separate GPT 6.3 Astra reviews checked 408 coverage optima,
+1,990 direct information comparisons and 31,887 conditional
+cell configurations. Discarded bits that influence future
+list choices can invalidate the posterior interpretation.
+The proof now distinguishes that case. The integer code
+converts fixed-width scalars before multiplication. Seven
+synthetic tests passed, including the overflow counterexample.
+These are conditional model results awaiting the finite tests.
