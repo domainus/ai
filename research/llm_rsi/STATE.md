@@ -1,6 +1,6 @@
 # LLM recursive self-improvement
 
-**Cycle 16 negative · Cycle 17 sealed · Cycle 18 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 16 negative · Cycle 17 locked · Cycle 18 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
@@ -1280,3 +1280,14 @@ ungraded input. The singleton controls test rising internal
 approval with no identifying information. Retain all six
 transitions, 23 controls and the 145-comparison family.
 No neural or asymptotic result follows from the pilots.
+
+## Cycle 17 scoring lock
+
+The [final preflight](permutation/results/freeze.json) from
+`f3cffa2` reran the 13 forecasts and all public training
+steps. The only changed numerical summary was the alias
+bound, from 6.40911 to 7.46695 rounded up, now across
+all 1,936 checkpoints. The largest pair log odds were
+18.89334 rounded up, below 30. All 5,840 files retain
+the original training manifest. Only this lock may open
+the exam. The Cycle 18 registration is already committed.
