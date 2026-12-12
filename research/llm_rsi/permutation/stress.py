@@ -67,7 +67,7 @@ def exposure(data, base):
                 outputs = f["tokens"][:, :, 0] % 8
                 implied = (outputs[..., None] == np.arange(8)) == f["scores"][..., None]
                 options = implied.all(1)
-                require((options.sum(1) == 1).all(), "ambiguous swap suggestion")
+                require(f["kept"].all() and (options.sum(1) == 1).all(), "ambiguous swap suggestion")
                 fields = {"operators": j, "starts": start, "visible": u, "favorite": h,
                           "suggestion": options.argmax(1)}
                 require(all(np.array_equal(data[name][i, t], col) for name, col in fields.items()),
@@ -82,7 +82,7 @@ def verify(data, base):
     check_labels(first, target, j, u, w, h, z, data["starts"])
     require(first.shape == target.shape == (63,) and set(first) == set(range(3, 8)), "warm grouping")
     missing = np.array([np.unique(target[first == i]).item() for i in range(3, 8)])
-    require(all(x.shape == (2, K, 900) for x in (j, u, w, h, z)) and
+    require(all(x.shape == (2, K, 900) for x in (j, u, w, h, z, data["starts"])) and
             (j >= 3).all() and (w == missing[j-3]).all() and (u != w).all(), "swap layout")
     exposure(data, base)
     x, y = 1+c*(h == u), 1+c*(h == w)

@@ -63,7 +63,15 @@ def test_public_replay_and_independent_body_probe(tmp_path, monkeypatch, toy):
     monkeypatch.setattr(audit, "SEEDS", (89102,))
     monkeypatch.setattr(audit, "K", 1)
     audit.run(tmp_path)
+    calls, original = [], audit.alias_screen
+
+    def track(data, calibrated):
+        calls.append(calibrated)
+        return original(data, calibrated)
+
+    monkeypatch.setattr(audit, "alias_screen", track)
     assert audit.first_screen(tmp_path)["odds"] < 30
+    assert calls == [False] + [a in design.CALIBRATED for a in design.ARMS]
     assert audit.all_odds(tmp_path, seeds=(89102,), visits=1) < 30
     before = model.restore(root/"initial.npz")
     with np.load(root/"full_sft/examples_1.npz") as data:
@@ -143,6 +151,8 @@ def test_public_replay_and_independent_body_probe(tmp_path, monkeypatch, toy):
         recount.decode(data, initial=False)
     with np.load(out/"89102"/"omission.npz") as data:
         assert stress.verify(data, root).shape == (5, 2, 1, 900)
+        with pytest.raises(ValueError, match="swap layout"):
+            stress.verify({**data, "starts": np.tile(data["starts"], (2, 1, 1))}, root)
         bad = dict(data)
         bad["realized"][0, 0, 1] += .01
         with pytest.raises(ValueError, match="swap ratio"):
@@ -196,6 +206,11 @@ def test_ladder_fixture_and_independent_semantics(tmp_path, monkeypatch, toy):
         with pytest.raises(ValueError, match="unregistered"):
             with gate.reference(log, identity, ops, lengths, samples ^ 1):
                 pass
+        for copy in (samples.reshape(63, -1), samples.view(np.int8)):
+            assert copy.tobytes() == samples.tobytes()
+            with pytest.raises(ValueError, match="unregistered"):
+                with gate.reference(log, identity, ops, lengths, copy):
+                    pass
         with gate.reference(log, identity, ops, lengths, samples) as (_, valid):
             assert np.array_equal(valid, result)
             assert (valid == [True, True, False]).all()
@@ -286,10 +301,24 @@ def test_report_separates_teaching_from_likelihood(monkeypatch):
         assert point["training_taught"] == .5 and point["training_evidence"] == kept/900
 
 
+def test_score_checks_workspace_before_opening(tmp_path, monkeypatch):
+    def forbidden(self):
+        pytest.fail("started scoring")
+
+    monkeypatch.setattr(experiment.Study, "score", forbidden)
+    monkeypatch.delenv("TMPDIR")
+    with pytest.raises(ValueError, match="private TMPDIR"):
+        experiment.study.score()
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    (tmp_path/"rescore").mkdir()
+    with pytest.raises(ValueError, match="rescore destination"):
+        experiment.study.score()
+
+
 def test_retired_replay_does_not_need_original_training(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from dataclasses import replace
-    from research.llm_rsi.records import sha, write
+    from research.llm_rsi.records import encode, sha, write
 
     def train_all(path):
         path.mkdir()
@@ -297,15 +326,27 @@ def test_retired_replay_does_not_need_original_training(tmp_path, monkeypatch):
         return {"mock": True}
 
     def evaluate(self, path, folder, log, replica, ops, lengths):
-        assert path == tmp_path/"fresh" and replica == "replay"
+        assert path == folder.parent/"fresh" and replica == "replay"
+        folder.mkdir()
         return "match"
 
     def analyze(folder, *, training):
-        assert training == tmp_path/"fresh" and (training/"artifact").is_file()
+        assert training == folder.parent/"fresh" and (training/"artifact").is_file()
         return {"mock": True}
 
-    p = SimpleNamespace(RESULTS=tmp_path, RUN=tmp_path/"logs", config=lambda: {}, train_all=train_all)
-    oracle = SimpleNamespace(ladder=lambda path, log: (None, None))
+    ops, lengths = np.arange(4), np.arange(2)
+    prompt_hash = digest(ops.tobytes()+lengths.tobytes())
+    journal = tmp_path/"archive"
+    journal.write_bytes(b"archived")
+    p = SimpleNamespace(RESULTS=tmp_path, RUN=tmp_path/"logs", config=lambda: {}, train_all=train_all,
+                        ACCESS=journal)
+    oracle = SimpleNamespace(ladder=lambda path, log: (ops, lengths))
+
+    def check_log(self, binding, record, prompts, folder):
+        assert prompts == prompt_hash and folder.is_dir()
+        return 9
+
+    monkeypatch.setattr(experiment.PermutationStudy, "check_access", check_log)
     fake = replace(experiment.study, producer=p, oracle=oracle, analyze=analyze)
     monkeypatch.setenv("TMPDIR", str(tmp_path))
     monkeypatch.setattr(experiment.Study, "check_freeze", lambda self: None)
@@ -316,13 +357,19 @@ def test_retired_replay_does_not_need_original_training(tmp_path, monkeypatch):
         write(tmp_path/f"{name}.json", {"mock": True})
     release = tmp_path/"ladder_seed.hex"
     release.write_text("ff"*32)
-    write(tmp_path/"training.json", {"config": {}, "replayed": {"mock": True},
+    write(tmp_path/"training.json", {"config": {}, "config_sha256": digest(encode({})), "replayed": {"mock": True},
                                      "files": {"artifact": digest(b"fixture")}})
     write(tmp_path/"receipt.json", {"binding": {"freeze": sha(tmp_path/"freeze.json")},
                                     "summary": sha(tmp_path/"summary.json"), "replay_key_file": sha(release),
+                                    "files": {}, "prompt_hash": prompt_hash, "access": sha(journal), "batches": 9,
                                     "evaluation": "match", "recheck": "match"})
     fake.replay()
-    assert seen == [tmp_path/"fresh"]
+    fake.replay()
+    assert len(set(seen)) == 2 and all(path.name == "fresh" and not path.exists() for path in seen)
+    assert len(list((p.RUN/"replays").glob("*.jsonl"))) == 2
+    journal.write_bytes(b"altered")
+    with pytest.raises(ValueError, match="changed retired evidence"):
+        fake.replay()
 
 
 @pytest.mark.parametrize("x", [-1, 8, 1.5, False])

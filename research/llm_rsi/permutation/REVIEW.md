@@ -189,3 +189,33 @@ directory into the swap audit. This path works without
 the original training directory. A small synthetic replay
 tests the directory selection. The ordinary `verify` path
 checks the retained archive. Neither invokes a new live trial.
+
+### Second pre-opening review at `0db5147`
+
+The Gemini 4 Neon review reproduced the stratified forecast
+target, swap log ratios and ticket calculations. It found
+three missing control screens. The first freeze candidate
+`results/preaudit.json` was never opened. It included the
+initial and calibrated alias checks only. Independent replay
+of the hash-bound weights in 288 additional checkpoints gave
+maxima below 4.429, 7.467 and 6.410 for Gradient, Anchor SFT
+and Full SFT. The amended check includes all arms. Both
+screen passes use deterministic Torch execution. Exact
+equality and the separation threshold of 35 still apply.
+
+The launcher already allocates a new private directory.
+Scoring also tests writability and rejects an occupied
+rescore path before opening. Retired replay uses its own
+scratch directory and journal per invocation. It checks
+the configuration digest, original access digest, regenerated
+prompt digest, both file manifests and original batch records.
+Archive verification authenticates the released key without
+regenerating the ladder. Only a logged retired replay tests
+the key-to-prompt mapping.
+
+Registration compares array shapes and dtypes in addition
+to the two journal hashes. Swap exposure requires retained
+observations and exact start-array shape. The discovery
+calculation checks both 63-row shapes before indexing.
+Unexpected forecast directories already prevent freezing.
+No proposal, training input, forecast or decision rule changed.

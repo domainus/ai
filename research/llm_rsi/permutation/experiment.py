@@ -4,10 +4,12 @@ import argparse
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from ..censored.experiment import sources as inherited
 from ..exam import append, opening
 from ..lab.runner import Study
+from ..policy import deterministic
 from ..prepare import CORES, clean, now, require
 from ..records import ROOT, digest, encode, load, sha, validate, write
 from . import audit, exam
@@ -24,6 +26,14 @@ def sources():
     return {**inherited(), **{str(p.relative_to(ROOT)): sha(p) for p in names}}
 
 
+def workspace():
+    root = os.environ.get("TMPDIR")
+    require(root and Path(root).is_dir() and Path(root).stat().st_mode & 0o077 == 0,
+            "need a private TMPDIR, use run.sh")
+    return Path(root)
+
+
+@deterministic
 def screen(training, record):
     bound = max(r["logit_range_bound"] for r in record["replayed"].values())
     uniform = max(r["pair_log_odds"] for r in record["replayed"].values())
@@ -46,14 +56,27 @@ class PermutationStudy(Study):
         super().check_freeze()
         self.check_screens(self.producer.TRAINING, load(self.result("training.json")))
 
+    def score(self):
+        root = workspace()
+        require(not os.path.lexists(root/"rescore"), "rescore destination occupied")
+        with TemporaryDirectory(dir=root):
+            pass  # Test creation and cleanup before opening the one-shot exam.
+        super().score()
+
     def replay(self):
+        with TemporaryDirectory(dir=workspace(), prefix="retired-") as tmp:
+            self.replay_at(Path(tmp))
+
+    def replay_at(self, tmp):
         """A retired replay checks its regenerated checkpoints even on a clean checkout."""
         super().check_freeze()
-        p, tmp = self.producer, Path(os.environ["TMPDIR"])
+        p = self.producer
         receipt = load(self.result("receipt.json"))
         record = load(self.result("training.json"))
         release = self.result("ladder_seed.hex")
         require(p.config() == record["config"] and receipt["replay_key_file"] == sha(release)
+                and digest(encode(p.config())) == record["config_sha256"]
+                and receipt["access"] == sha(p.ACCESS)
                 and receipt["binding"]["freeze"] == sha(self.result("freeze.json"))
                 and receipt["summary"] == sha(self.result("summary.json"))
                 and receipt["evaluation"] == receipt["recheck"], "changed retired evidence")
@@ -69,8 +92,13 @@ class PermutationStudy(Study):
             key = tmp/"retired-seed"
             key.write_bytes(bytes.fromhex(release.read_text().strip()))
             ops, lengths = self.oracle.ladder(key, log)
+            prompts = digest(ops.tobytes()+lengths.tobytes())
+            require(prompts == receipt["prompt_hash"], "different ladder")
             actual = self.evaluate(training, folder, log, "replay", ops, lengths)
             require(actual == receipt["evaluation"], "different scoring")
+            validate(folder, receipt["files"])
+            count = self.check_access(receipt["binding"], record, prompts, folder)
+            require(count == receipt["batches"], "access count mismatch")
             result = self.analyze(folder, training=training)
             require(digest(encode(result)) == receipt["summary"], "different analysis")
         print(f"Retired replay matched. Log {log}")

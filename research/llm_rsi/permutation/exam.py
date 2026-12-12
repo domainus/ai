@@ -39,7 +39,8 @@ def ladder(secret, log):
 
 
 def fingerprint(ops, lengths, tokens):
-    return digest(ops.tobytes()+lengths.tobytes()), digest(tokens.tobytes())
+    layout = tuple((x.shape, x.dtype.str) for x in (ops, lengths, tokens))
+    return digest(ops.tobytes()+lengths.tobytes()), digest(tokens.tobytes()), layout
 
 
 class Batch:

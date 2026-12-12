@@ -1253,3 +1253,16 @@ supervised training items. The preliminary span bound was
 19.30057 rounded up. [Training record](permutation/results/training.json).
 The forecast, optimizer, first-position and numerical
 checks still precede a single authorized opening.
+
+## Cycle 17 preflight correction · exam still sealed
+
+The first [preflight](permutation/results/preaudit.json)
+replayed the public forecasts, all 11,750,400 proposals and
+every optimizer step. An independent review at `0db5147`
+found three control arms missing from the alias-specific
+check. Recomputing all 288 cases gave a maximum below 7.467
+against 35. The check now runs on all arms. The [response](permutation/REVIEW.md)
+also records workspace checks before opening, typed registration,
+stronger retired replay and checks on the swap evidence.
+The first candidate was never authorized for opening. Repeat
+the entire preflight before scoring. No threshold changed.

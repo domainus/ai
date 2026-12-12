@@ -399,11 +399,13 @@ def first_screen(training):
         for seed in SEEDS:
             with np.load(training/str(seed)/"initial.npz", allow_pickle=False) as initial:
                 alias = max(alias, alias_screen(initial, False))
-            for arm in CALIBRATED:
+            for arm in ARMS:
                 for g in range(1, K+1):
                     path = training/str(seed)/arm/f"model_{g}.npz"
                     with np.load(path, allow_pickle=False) as data:
-                        alias = max(alias, alias_screen(data, True))
+                        alias = max(alias, alias_screen(data, arm in CALIBRATED))
+                    if arm not in CALIBRATED:
+                        continue
                     net = restore(path)
                     logits = net(x)[:, 0, :16].double()
                     raw = logits.numpy()
