@@ -828,3 +828,10 @@ logarithmic cumulative bias includes equality under feedback.
 At positive minimum the two critical timing coefficients are
 strict. Five finite tests passed. These are mathematical
 predictions awaiting written proof review and finite testing.
+
+Both processes replayed the [655,360 six-visit paths](parity/FORECAST.md).
+On wrong public extrapolations with 176 proposals per update,
+the forecast correct first mass is .33182 for quota and .24159
+for unit weights at lead 120. At lead 75 it is .65595 and
+.75147. The preregistration asks whether this reversal transfers
+to unseen programs, with a separate possible loss at 64 draws.
