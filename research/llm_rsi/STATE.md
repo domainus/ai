@@ -192,3 +192,14 @@ clarifies the private randomization requirement and which comparison
 isolates the loss change. The [Cycle 3 audit](admission/AUDIT.md)
 distinguishes a guarantee on expected gap from the realized gap. At
 width 64 the observed gap exceeded ten points in 39 of 96 cells.
+
+## Cycle 5 registration
+
+While Cycle 4 was scoring, [public Cycle 3 traces](exploration/diagnose.py)
+showed that 104 of 640 new transitions had no admitted correct whole
+program in their first round. The [next experiment](exploration/CYCLE5.md)
+tests a 50% exploration mixture and local first-step credit. Eight
+proposals should give every cell eight correct targets with at least
+99% probability. A separate five-generation test asks whether this
+increases OOD coverage by ten points against the same loss without
+exploration. No Cycle 4 result or Cycle 5 trial informed this plan.

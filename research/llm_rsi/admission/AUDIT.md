@@ -13,7 +13,7 @@ are paired on the same winner.
 | 64 | 0 / 96 | 39 / 96 |
 
 The largest observed absolute difference at 64 was 20/126, or 15.87%,
-in seed 210 at generation 3. This is a significant distinction for
+in seed 210 at generations 3 and 4. This is a significant distinction for
 deployment. A uniform bound on a conditional mean supplies no guarantee
 that every small batch stays below ten points.
 
