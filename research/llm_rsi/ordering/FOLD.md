@@ -219,8 +219,13 @@ For the next bound replace $\xi_j$ outside a fixed small neighborhood
 of $q$ by an independent fair sign times $1/(j\sqrt{B_j})$. The
 replacement uses the pre-visit state and an auxiliary sign per
 visit, leaves the state recursion untouched, and agrees with the
-original noise eventually on every fast path. Denote the modified
-weighted sum by $W_t$. Inside the neighborhood, $F$ and both
+original noise eventually on every fast path. In this argument
+the past at $t$ is the augmented filtration
+$\mathcal G_t=\sigma(\mathcal F_t,\sigma_1,\ldots,\sigma_{t-1})$,
+where $\mathcal F_t$ is the original pre-visit history and the
+$\sigma_j$ are independent auxiliary signs. Events about all
+future modified sums are therefore measurable in $\mathcal G_\infty$.
+Denote the modified weighted sum by $W_t$. Inside the neighborhood, $F$ and both
 $T/F$, $1-T/F$ are bounded away from zero. Conditional variance is
 at least the contribution from varying $U$ given $K$,
 

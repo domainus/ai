@@ -78,6 +78,11 @@ $777536/1065457=.729767602\ldots$. At either endpoint the share
 is undefined. The ratio of sums for any panel with a positive
 discordance probability obeys the same lower bound. A sample
 share need not obey it. There is no pointwise improvement claim.
+Even the floor depends on preserving the majority order. Reversing
+the seven majority candidates in prefix at $p=.01$ leaves the
+marginal gain difference unchanged but lowers the conditional
+win share to about .56569 by creating more discordances. The
+physical enumeration test checks this counterexample.
 
 ## What can the held-out test reject?
 

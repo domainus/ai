@@ -182,6 +182,23 @@ independent optimum on that upper tail. The theorem also need not
 order realized outcomes when the *same physical candidates* are
 replayed, nor the neural weights or their transfer to new inputs.
 
+For a change even in the **mean**, take the eight-candidate rates
+below, $B=2$, $p=1/2$, $t=c=1$. Conditional on the two counts,
+randomize the two prefix orders independently. With equal probability
+assign counts $(1,7)$ or $(7,1)$. Both marginal laws remain unchanged.
+Writing $u_i=T_i-pF_i$ for a slate given count $i$,
+the expected increment at counts $(i,j)$ is
+$(u_i+u_j)/3-(u_i F_j+u_j F_i)/12$ by conditioning on the other
+slate's pass. The resulting mean next probability is .51924673
+versus .51904995 with independent counts. The same-count coupling
+raises the chance of two true passes instead. The
+[tests](../../../tests/test_rsi_ordering_law.py) sum the nine joint
+mark outcomes directly and check a separate reversal when
+$z_H-z_L$ changes sign. That strict ordering on the entire interior
+requires $a_H\ge a_L$, $f_H\ge f_L$ and at least one strict inequality
+by linearity. Coupling batches based on different evolving states
+would also require a new argument.
+
 ## Instantiation
 
 For $N=8$, $H=(1,5/8)$, $L=(0,1/4)$ and counts 1 or 7 equiprobable,

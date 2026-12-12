@@ -575,3 +575,24 @@ chance of gain is .7297676. Independent GPT 6.3 derivations
 checked the schedule obstruction, stochastic comparison and fold
 argument. Seven synthetic and exact tests passed. Full source
 red team and the trial are pending.
+
+## Cycle 11 review
+
+The [independent attacks](ordering/REVIEW.md) covered the clipped
+ordering, the stochastic proof, the exact forecasts, the training
+pipeline and the statistical tests. Gemini 4 Neon reproduced the
+certificates and exposed two sharp scope limits. Negative dependence
+between the grader counts on two slates can beat independent prefix
+in expectation. Reversing the within-majority order breaks the
+paired gain floor. The proof uses an augmented filtration for its
+auxiliary signs.
+
+The GPT 6.3 reviewers identified two replay gaps. The [trainer
+audit](ordering/audit.py) now refits every saved optimization step
+from the ordered examples. The [exam checks](ordering/check.py)
+reconstruct all path and frozen search probabilities used by the
+sampling gate and link the trial counts to the recorded decisions.
+A synthetic all-reject failure in unsigned indexing was fixed
+before any trial. The initial full RSI run passed 176 tests.
+The expanded Cycle 11 set includes 16 checks with the new
+counterexamples. The eleventh ladder remains sealed.

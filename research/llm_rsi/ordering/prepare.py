@@ -1,0 +1,78 @@
+"""Validate the dense budget, exact semantic counts and first-position kernels."""
+
+from ..exploration.producer import Producer
+from ..cadence.prepare import numeric_screen
+from ..conflict.prepare import STAGE as BASE
+from ..policy import BUDGET, S
+from ..prepare import require
+from ..records import digest, encode, load, validate
+from . import design
+
+STAGE = (*BASE, *(f"research/llm_rsi/ordering/{name}.py" for name in
+                  ("__init__", "design", "task", "train")))
+
+
+def validate_work(row, last):
+    arm = row["arm"]
+    require(arm in design.ARMS, "unknown training arm")
+    work = row["labels"], row["label_tokens"], row["checks"], row["grade_draws"]
+    cost = row["cost"]
+    require(cost["flops"] == BUDGET, "unmatched budget")
+    if arm in design.SFT:
+        require(work == (14560, 72800, 0, 0), "supervision budget")
+        require(cost["forward"] == cost["backward"] == {"10": 14560}, "supervision cost")
+        return last
+    drop = 10 if arm in design.PROJECTED else 0
+    n = 1170-drop
+    forward = {str(k): 7200 for k in range(1, 11)}
+    forward["10"] += 2*n+4*drop
+    require(cost["forward"] == forward and cost["backward"] == {"10": n}, "dense work")
+    require(work == (270-drop, 5*(270-drop), 7200, 0 if arm == "perfect" else 7200), "feedback work")
+    require(row["calibration_rows"] == 4*drop and row["previous"] == last, "calibration or channel")
+    require(row["scope"] == "first" and 0 <= row["selected_valid"] <= 900, "invalid training scope")
+    for name, size in (("proposal", 7200), ("selected", 900)):
+        counts = [row[name][k] for k in ("tp", "fp", "tn", "fn")]
+        require(all(type(v) is int and v >= 0 for v in counts) and sum(counts) == size, "confusion counts")
+    draws = 0 if arm == "perfect" else 900
+    require((row["tag_draws"], row["position_draws"]) == (draws, draws), "grader assignments")
+    require(row["mixture_draws"] == (900 if arm in ("fold", "adaptive") else 0), "mixture draws")
+    selected = row["selected"]
+    require(row["learned"] == row["target_tokens"] == selected["tp"]+selected["fp"], "CE count")
+    require(row["selected_valid"] == selected["tp"]+selected["fn"], "feedback count")
+    return row["learned"]
+
+
+class CalibratedProducer(Producer):
+    def validate_seed(self, folder, seed):
+        files = load(folder / f"manifest_{seed}.json")
+        base = folder / str(seed)
+        validate(base, files)
+        warm = load(base/"warm.json")
+        count = design.WARM*65
+        require(warm["cost"] == {"flops": count*3*S, "forward": {"10": count}, "backward": {"10": count}}
+                and (warm["labels"], warm["checks"], warm["grade_draws"]) == (count, 0, 0)
+                and 3*count <= warm["label_tokens"] <= 5*count, "warm work")
+        expected = {"warm.npz", "warm.json", "initial.npz"}
+        bound, odds, _ = numeric_screen(base/"initial.npz")
+        smallest = 1.
+        for arm in self.ARMS:
+            last = design.INITIAL_COUNT
+            for g in range(1, self.K+1):
+                expected.update({f"{arm}/model_{g}.npz", f"{arm}/examples_{g}.npz", f"{arm}/train_{g}.json"})
+                span, pair, low = numeric_screen(base/arm/f"model_{g}.npz", arm in design.PROJECTED)
+                if low is not None:
+                    smallest = min(smallest, low)
+                bound, odds = max(bound, span), max(odds, pair)
+                row = load(base/arm/f"train_{g}.json")
+                require((row["seed"], row["g"], row["arm"]) == (seed, g, arm), "cell identity")
+                last = self.validate_work(row, last)
+        require(files.keys() == expected, "training files")
+        return {"hash": digest(encode(files)), "logit_range_bound": bound, "pair_log_odds": odds,
+                "min_alias_mass": smallest}
+
+
+producer = CalibratedProducer(design, 11, STAGE, validate_work)
+
+
+if __name__ == "__main__":
+    producer.train()

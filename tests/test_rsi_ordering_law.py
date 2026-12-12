@@ -117,12 +117,42 @@ def test_majority_last_and_coupled_slate_counterexample():
             assert a[0] == b[0] and a[1] > b[1]
 
 
+def test_other_couplings_change_the_mean_and_the_sign():
+    p = Q(1, 2)
+    def mark(k):
+        fa, ta = direct(p, (k,)+(1-k,)*7)
+        fb, tb = direct(p, (1-k, k)+(1-k,)*6)
+        f, t = (fa+fb)/2, (ta+tb)/2
+        return {1: t, 0: 1-f, -1: f-t}
+    def expectation(i, j):
+        return sum(a*b*Q(1+(x == 1)+(y == 1), 2+bool(x)+bool(y))
+                   for x, a in mark(i).items() for y, b in mark(j).items())
+    opposite = expectation(0, 1)
+    same = (expectation(0, 0)+expectation(1, 1))/2
+    assert opposite > (same+opposite)/2 > same
+    assert round(float((same+opposite)/2), 8) == .51904995
+    assert round(float(opposite), 8) == .51924673
+    assert (mark(0)[1]**2+mark(1)[1]**2)/2 > ((mark(0)[1]+mark(1)[1])/2)**2
+
+    def mass(q, word):
+        left, total = Q(1), Q()
+        for high in word:
+            pos, neg = (Q(9, 10), Q(1, 10)) if high else (Q(1, 5), Q(4, 5))
+            total += left*q*pos
+            left *= 1-q*pos-(1-q)*neg
+        return total
+    for q, sign in ((Q(1, 10), -1), (Q(9, 10), 1)):
+        high = [mass(q, w) for w in ((1, 0, 1, 0), (0, 1, 0, 1))]
+        low = [mass(q, w) for w in ((1, 1, 0, 0), (0, 0, 1, 1))]
+        assert (sum(high)-sum(low))/2 == sign*Q(".01764")
+
+
 def test_physical_pair_by_complete_mark_enumeration():
     # Ternary marks for H, two marks for L. Include all-abstain slates.
-    for p in (Q(1, 13), Q(1, 2), Q(1)):
+    for p in (Q(1, 100), Q(1, 2), Q(1)):
         h = {1: p, -1: (1-p)*Q(5, 8), 0: (1-p)*Q(3, 8)}
         low = {-1: (1-p)/4, 0: (3+p)/4}
-        gain = loss = Q()
+        gain = loss = reversed_gain = reversed_loss = Q()
         for first, rest in ((h, low), (low, h)):
             for m, *tail in product(first, *([rest]*7)):
                 prob = first[m]/4
@@ -134,8 +164,15 @@ def test_physical_pair_by_complete_mark_enumeration():
                     assert bool(old) == bool(new)
                     gain += prob*(new == 1 and old != 1)
                     loss += prob*(old == 1 and new != 1)
+                    backwards = tail[::-1]
+                    alt = next(filter(bool, backwards[:i]+[m]+backwards[i:]), 0)
+                    reversed_gain += prob*(alt == 1 and old != 1)
+                    reversed_loss += prob*(old == 1 and alt != 1)
         assert (gain, loss) == tuple(p*(1-p)*law.at(u, p) for u in law.paired())
         assert gain-loss == aggregate(p, "prefix")[1]-aggregate(p, "block")[1]
+        assert reversed_gain-reversed_loss == gain-loss
+        if p == Q(1, 100):
+            assert Q(".56568") < reversed_gain/(reversed_gain+reversed_loss) < Q(".56570")
 
 
 def enumerate_two(p, n, route, t=1):
