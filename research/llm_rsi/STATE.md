@@ -1,6 +1,6 @@
 # LLM recursive self-improvement
 
-**Phase II · Trial 1 · preregistered GPU experiment** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Phase II · Trial 1 · preregistered GPU experiment** · 2026-12-12 UTC · branch `research/llm-rsi`
 
 Can a causal Transformer expand its held-out reasoning frontier
 through recursive gradient updates under correlated neural
@@ -8,6 +8,18 @@ verification? [Trial 1](phase2/TRIAL1.md) fixes the forecasts and tests after
 the [public pilot](phase2/PILOT.md). [Phase I](PHASE1_SYNTHESIS.md) closed after 17 retired
 ladders. The Cycle 18 trial is cancelled. No mechanism is VERIFIED.
 The [ledger](ledger.jsonl) is chronological and append-only.
+
+## Standing GitHub backup policy · effective 2026-12-12 16:48 UTC
+
+After each verified milestone and each finalized state, ledger,
+synthesis or trial report, check the branch, Git status, paths and
+sizes of the outgoing files. Commit only reviewed source, tests,
+documents and compact evidence. Keep checkpoints, raw archives,
+secrets and private test keys out of Git. Back up the clean commit
+with `git push origin research/llm-rsi` to
+[`domainus/ai`](https://github.com/domainus/ai/tree/research/llm-rsi).
+Never push to `main` or force a push. The first backup ends at
+`fa5ffaf`. A backup must not interrupt a running experiment.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -1527,4 +1539,7 @@ maximize wrong admission for every width. Swap them for the minimum.
 These assignments require labels and serve only as limits. The
 supplement forecasts a risk crossing at fixed marginals and a larger
 cutoff contribution than presentation in at least 12 of 16 initial
-seeds. Await independent proof review and the blinded observations.
+seeds. [Independent review](phase2/AUDIT.md) reproduced the sharp
+extrema and supplied a reversal when proposals share one admission
+coin. This trial draws independent coins within a slate. The
+forecast remains untested until the blind measurement.

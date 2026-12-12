@@ -105,6 +105,16 @@ so $W$ is **higher** under balancing. The registered $w=1/3$ is on
 the convex side and also cancels unknown triple moments in the
 single-draw law.
 
+**Sharing the admission coin breaks the theorem.** Take two valid
+rows 110 and 101 and one invalid 110. At width three let one common
+coin admit all two-vote rows with probability $1/3$. Wrong admission
+then has probability $(1/3)(1/3)=1/9$. Nest the valid rows into 111
+and 100 without changing any judge's marginal. Now the risk is
+$(1/3)(1/2)=1/6$ because, when the coin admits, only the unanimous
+and the invalid row compete. With the registered independent coins,
+the inequality goes the other way. Using the same coins between
+experimental arms is compatible with independence across proposals.
+
 ## Population counterpart and uniform boundary
 
 Fix a truth class of positive probability. Let $v_1\ge\cdots\ge v_q$

@@ -48,7 +48,7 @@ def test_all_small_assignments_attain_bounds():
                 for yes, no in product(combinations_with_replacement(range(8), v),
                                        combinations_with_replacement(range(8), m-v)):
                     key = margins(yes), margins(no)
-                    bounds = c.extrema(n, histogram(yes), histogram(no), (0, 0))
+                    bounds = c.extrema(n, histogram(yes), histogram(no), (yes.count(7), no.count(7)))
                     row = ordered(yes+no, v, n)
                     assert tuple(F(x, c.scale(m, n)) for x in bounds[:3]) == row
                     observed.setdefault(key, []).append(row)
@@ -66,6 +66,20 @@ def test_response_shape_is_sharp_even_at_large_width():
         c.population([1, F(1, 2), F(1, 2)], (0, 0, F(2, 3), 1))
     with pytest.raises(ValueError):
         c.profiles([0, 0, 0, 1, 0, 0, 0, -1])
+    with pytest.raises(ValueError, match="admissions"):
+        c.extrema(1, histogram([]), histogram([7]), (0, 0))
+
+
+def test_a_shared_coin_reverses_the_bound():
+    def wrong(rows):
+        answer = 0
+        for coin, order in product(range(3), permutations(range(3))):
+            chosen = next((i for i in order if rows[i].bit_count() >= 2+(coin != 0)), None)
+            answer += chosen == 2
+        return F(answer, 18)
+    assert margins([6, 5]) == margins([7, 4])
+    assert wrong([6, 5, 6]) == F(1, 9) < wrong([7, 4, 6]) == F(1, 6)
+    assert ordered([6, 5, 6], 2, 3)[2] > ordered([7, 4, 6], 2, 3)[2]
 
 
 def test_population_constructions_from_uniform_grid():

@@ -109,6 +109,8 @@ def extrema(n, correct, incorrect, fixed):
     _, best, lower = counts(m, n, good, c, y)
     _, worst, upper = counts(m, n, good, b, z)
     t, f = fixed
+    if not (a[1] <= t <= sum(a) and x[1] <= f <= sum(x)):
+        raise ValueError("impossible realized admissions")
     observed = counts(m, n, good, (0, t), (0, f))[2]
     if not (0 <= least <= measured[0] <= most <= size and worst <= measured[1] <= best
             and lower <= measured[2] <= upper):
@@ -147,7 +149,7 @@ def analyze(t, header):
     if header["view"] != list(VIEWS) or header["seed"] != list(range(3101, 3117)):
         raise ValueError("roster")
     units = {n: 96*scale(128, n) for n in (8, 64)}
-    reports, checks = {}, {}
+    reports, checks, contrasts = {}, {}, {}
     for name in ["initial"]+[f"early/{g}" for g in range(1, 6)]:
         cell = header["cell"].index(name)
         by_seed, totals = {}, {n: [] for n in units}
@@ -168,6 +170,8 @@ def analyze(t, header):
                 totals[n].append(rows)
             if name == "initial":
                 checks[str(seed)] = predictions(both[8], both[64], units[8], units[64])
+                cut, rotate = factorial({v: both[64][v]["W"] for v in VIEWS})
+                contrasts[str(seed)] = dict(cutoff=cut/(2*units[64]), presentation=rotate/(2*units[64]))
             by_seed[str(seed)] = {n: {v: {c: r[c]/units[n] for c in COLUMNS}
                                       for v, r in values.items()} for n, values in both.items()}
         mean = {}
@@ -180,7 +184,9 @@ def analyze(t, header):
                                          presentation=twice[1]/(2*denominator))
         reports[name] = dict(mean=mean, seeds=by_seed)
     satisfied = sum(all(r.values()) for r in checks.values())
-    return dict(checks=checks, seeds_passing=satisfied, supported=satisfied >= 12, reports=reports)
+    failures = {key: sum(not row[key] for row in checks.values()) for key in next(iter(checks.values()))}
+    return dict(checks=checks, effects=contrasts, seeds_passing=satisfied, failures=failures,
+                supported=satisfied >= 12, reports=reports)
 
 
 def read_table(root):

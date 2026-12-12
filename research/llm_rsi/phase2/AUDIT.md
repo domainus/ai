@@ -300,3 +300,25 @@ still ran the following command. Bazzite's Bash 5.3.15 stopped as
 expected, including the check used by the locked training script.
 Add explicit exits to the staged inference and preflight guards.
 The locked producer and its running processes remain unchanged.
+
+## Fixed marginal counts · independent review of fa5ffaf
+
+A read-only GPT-6.3-Astra skeptic formed a polynomial for each
+possible winner. The coefficient of degree k in the product of
+$1+(1-g_j)x$ over all other proposals, divided by
+$m\binom{m-1}k$, gives the probability the winner is at position
+$k+1$ with no previous admissions, before its own coin. Include the
+rejected first draw on universal rejection for valid fallback.
+This independent calculation reproduced the extrema across 665,840
+small-pool cases, 36 width and vote panels at m=128, 4,900 iid
+boundary checks and 194,481 factorial comparisons on invented data.
+
+The reviewer found a missing feasibility check. A stored tally
+cannot reject a unanimous row or admit a row with fewer than two
+votes. Reject impossible class counts in the standalone reader.
+Report the number of seed failures per forecast condition as well
+as all five flags. A three-row counterexample supplied by the
+reviewer reverses the bound for a common random coin. Reproduce
+both directions by enumeration in the [test](../../../tests/test_rsi_phase2_coupling.py).
+The result requires independent admission coins across proposals.
+No public or hidden training or evaluation outcomes entered this check.
