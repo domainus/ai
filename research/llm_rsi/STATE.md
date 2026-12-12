@@ -262,3 +262,21 @@ curriculum and an evolving student improved in 393/400 seed–metric
 steps. A separate audit reproduced the paired decisions and primary
 evidence. See [adjacent turnover](diagnostics/c5.json) and the
 [receipt](exploration/results/receipt.json). Ladder five is retired.
+
+## Cycle 6 pre-opening results
+
+The [finite-batch proof](hazard/BOUNDARY.md) supports the 64/65
+extinction boundary in the specified ideal chain. Below the
+boundary, almost sure eventual recovery still permits a probability
+above 0.54 of no correct proposal through 10⁴⁰ visits at the stated
+rare initial mass. Two independent skeptics checked the boundary
+and the [rational bounds](hazard/certificate.json). The registered
+[seven-visit trial](hazard/first_change.json) matched the predicted
+first adverse-change crossover at 61 on 2,097,152 paths. That
+experiment cannot verify the infinite limit.
+
+A separate reviewer caught a rounding failure for extreme common
+logits and insufficient integrity checks for the calibration records.
+The [revised audit](hazard/REVIEW.md) replays all ten proposal
+tokens and recomputes the saved residuals. All 12 public tests
+passed. No neural outcome yet.
