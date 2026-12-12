@@ -1,0 +1,20 @@
+{
+  "bits": 160,
+  "boundary_values": [],
+  "candidate": "down90",
+  "control": "up90",
+  "interval_count": 28,
+  "moment_count": 51,
+  "pairs": 1008,
+  "runs": [
+    {
+      "from": 1,
+      "sign": -1,
+      "through": null
+    }
+  ],
+  "summary_sha256": "9707ac277519eb24ed0a9ad7e5cff37d6db7858953e2ca6bac31721871e3fe45",
+  "tail": 10000000,
+  "tail_min_partial": "402482002888846274155763247598396502053470368635",
+  "tail_total": "7029043589954068071564309466208691113826918735186"
+}

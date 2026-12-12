@@ -1051,3 +1051,31 @@ The unchanging evidence in stranded still gives .98792 mean
 first-decision hit probability at 64. Static gives .78714
 mean first mass, above the candidate. These are public
 forecasts with no observation of held-out programs.
+
+## Cycle 15 retired · conditional updates
+
+**No promotion.** [Down](conditional/REPORT.md) passed 3/30
+adjacent and 36/95 endpoint contrasts. Sampled pass@64 rose
+from .02911 to .18355, behind the frozen proposer at .19073
+and full supervision at .93642. Only five distinct adjacent
+crossings required a change in rank. One stayed covered.
+
+Down beat Up on analytic pass@1 by .01249 at lead 180.
+Up beat Down by .04941 at lead 90. All 88 public forecasts,
+six directional public gains and 42 pressure histograms
+passed. At lead 180 the projected public success rate
+within 64 attempts fell by .13489 for Down relative to Up.
+The adverse whole-program forecast missed its target with
+a .01468 loss and nine positive Up differences.
+
+The analytic selection gap stayed below .10, but 33 of 112
+observed width-64 gaps exceeded .10. Seed 1408's empty warm
+sample blocked the seven uniqueness ratios. The [receipt](conditional/results/receipt.json)
+binds both scoring replicas. Independent GPT 6.3 Astra
+reviewers reproduced all 2,000 paired differences and
+[retry signs](diagnostics/crossings15.json). In the retired
+table, the lead-180 ordering flips at 30 and 2,788,994,556
+attempts. Both exact switches change on dropping a seed.
+The [lead-90 ordering](diagnostics/crossings15_lead90.json)
+favors Up at every positive integer. Large retry counts
+extrapolate saved masses.
