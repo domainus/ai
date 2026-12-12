@@ -391,3 +391,10 @@ passed all 64 word checks on 1,048,576 paired paths. A public audit
 found a code path that ignored later aliases and a way to pass
 coverage comparisons with corrupted integers. The [corrections](aliases/REVIEW.md)
 include reconstruction of each sign input from binary decisions.
+
+The [Cycle 8 training record](aliases/results/training.json)
+covers 16 seeds, ten arms and 816 checkpoint slots per run.
+Both replicas matched. Maximum span and semantic pair log-odds
+bounds were below 33.887 and 23.668. All matched body hashes
+including the learned offsets agreed across the three policies.
+The minimum conditional alias mass was 5.6964×10⁻⁷ or greater.
