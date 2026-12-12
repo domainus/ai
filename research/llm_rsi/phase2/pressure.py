@@ -1,6 +1,8 @@
 """Three-judge error dependence and search curves at a frozen neural checkpoint."""
 
+from fractions import Fraction as F
 from itertools import combinations
+from math import comb, isqrt, prod
 
 import numpy as np
 
@@ -136,6 +138,7 @@ def conditions(native, rotated, coin, labels):
 
 
 def contrasts(summary):
+    """Approximate display check only. Registered decisions use the counts below."""
     light, strict = summary["native50"], summary["rotated70"]
     fp = light["false_positive"]
     r = fp.get("correlation", [None])
@@ -154,3 +157,63 @@ def contrasts(summary):
                 lift=q-strict["curve"][0][1], rotate=summary["native70"]["curve"][-1][2]-w)
     result["yield"] = result.pop("yield_margin")
     return {k: result[k] for k in spec.PRESSURE}
+
+
+def correlation_lower(num, den2):
+    """Exact when rational. Otherwise a directed lower bound within 10^-60."""
+    if not den2:
+        return None
+    root = isqrt(den2)
+    if root*root == den2:
+        return F(num, root)
+    scale = 10**60
+    a = isqrt((num*scale)**2//den2)
+    return F(a if num >= 0 else -a-1, scale)
+
+
+def wrong_moments(votes, valid):
+    n = int((~valid).sum())
+    if n == 0:
+        return None, None, None
+    x, joint = events(votes, ~valid)
+    i = x.sum(0).tolist()
+    corr = []
+    for (a, b), c in zip(PAIRS, joint.sum(0).tolist(), strict=True):
+        term = correlation_lower(n*c-i[a]*i[b], i[a]*(n-i[a])*i[b]*(n-i[b]))
+        corr.append(term)
+    r = None if None in corr else sum(corr)/3-F(3, 10)
+    triple = int(votes[~valid].all(1).sum())
+    shared = F(triple, n)-5*F(prod(i), n**3)
+    pieces = []
+    for m, u, pairs in zip((~valid).sum(1).tolist(), x.tolist(), joint.tolist(), strict=True):
+        if m > 1:
+            pieces.append(F(m*sum(pairs)-sum(u[j]*u[k] for j, k in PAIRS), 3*m*(m-1)))
+    covariance = sum(pieces)/len(pieces)-F(1, 500) if pieces else None
+    return r, shared, covariance
+
+
+def rank_contrasts(valid, scores):
+    """Exact means of stored binary64 rank scores and labels, including first-maximum ties."""
+    h, m = valid.shape
+    order = np.argsort(-scores, kind="stable", axis=1)
+    sorted_scores = np.take_along_axis(scores, order, 1).T.tolist()
+    hits = np.take_along_axis(valid, order, 1).sum(0).tolist()
+    score = decline = F(0)
+    for j in range(m):
+        diff = F(comb(m-1-j, 32-1), comb(m, 32))-F(comb(m-1-j, 64-1), comb(m, 64))
+        decline += diff*hits[j]
+        score -= diff*sum(map(F, sorted_scores[j]))
+    return score/h-F(1, 200), decline/h
+
+
+def registered(valid, prob, curves):
+    corr, shared, within = wrong_moments(prob >= .50, valid)
+    score, decline = rank_contrasts(valid, prob.mean(2))
+    a, q, w = curves["rotated70"][64]
+    native = curves["native70"][64][2]
+    light8, light64 = (curves["native50"][n][2] for n in (8, 64))
+    effects = dict(correlation=corr, shared=shared, within=within, score=score, decline=decline,
+                loose=light8-F(1, 10), strict=F(1, 10)-w, safer=light64-w-F(1, 10),
+                yield_margin=a-F(1, 50), lift=q-F(int(valid.sum()), valid.size), rotate=native-w)
+    effects["yield"] = effects.pop("yield_margin")
+    return effects

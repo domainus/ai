@@ -1,6 +1,7 @@
 """Bind the compact evidence to both completed analyses, then retire the challenge once."""
 
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -9,7 +10,8 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from . import extract, journal, opening, protocol as p, recount, scored
-from .custody import (STORE, TRIAL, archive, committed, deployment, read, require, validate_lock)
+from .custody import (STORE, TRIAL, archive, committed, deployment, inference_receipts, read,
+                      require, validate_lock)
 from .runtime import manifest, sha, write
 
 PUBLIC = TRIAL/"results"
@@ -36,10 +38,27 @@ def transcript(freeze, *, retired=False):
     return complete, head
 
 
+def source_record(freeze, rows, head):
+    tags = rows["accept"]
+    stream = committed(TRIAL/"transport.txt")
+    require(sha256(stream).hexdigest() == tags["transport"], "GPU transport digest")
+    captured = inference_receipts(stream.decode().splitlines())
+    require(tags["public"] == rows["issue"]["teaching"], "teaching receipt")
+    provenance = {}
+    for s, model in freeze["seeds"].items():
+        require(captured[s] == tags[s], "GPU transport changed")
+        provenance[s] = dict(training=model["training"], spectra=model["spectra"],
+                             audit=model["audit"], teaching=tags["public"][s], inference=tags[s],
+                             analysis=rows[f"analyze/{s}"]["archive"])
+    return dict(seeds=provenance, binding=sha(TRIAL/"freeze.json"), head=head,
+                inference_receipts=tags["transport"], difficulty=rows["difficulty"]["difficulty"],
+                prompts=rows["construct"]["prompts"], decisions=rows["analyze/family"]["decisions"])
+
+
 def inputs(freeze):
     rows, head = transcript(freeze)
+    source = source_record(freeze, rows, head)
     tags = rows["accept"]
-    provenance = {}
     for seed in p.RUNS:
         s = str(seed)
         require(deployment(STORE, seed, freeze, rows["construct"]["prompts"]) == tags[s],
@@ -53,17 +72,10 @@ def inputs(freeze):
             require(archive(STORE/stage/s, scored.CONTENTS) == recorded, "analysis archive")
         teacher = archive(STORE/"public-assessment"/s, ("report.json", "labels.npz"))
         require(teacher == tags["public"][s], "teaching archive")
-        producer = freeze["seeds"][s]
-        provenance[s] = dict(training=producer["training"], spectra=producer["spectra"],
-                             audit=producer["audit"], teaching=teacher, inference=tags[s],
-                             analysis=recorded)
     diags = {stage: sha(STORE/stage/"decisions.json") for stage in ("analyze", "recheck")}
     require(set(diags.values()) == {rows["analyze/family"]["decisions"]}, "trial decision")
     difficulty = STORE/"exam/difficulty.json"
     require(sha(difficulty) == rows["difficulty"]["difficulty"], "difficulty")
-    source = dict(seeds=provenance, binding=sha(TRIAL/"freeze.json"), head=head,
-                  inference_receipts=sha(TRIAL/"transport.txt"), difficulty=sha(difficulty),
-                  prompts=rows["construct"]["prompts"], decisions=diags["analyze"])
     return source, read(difficulty)
 
 
@@ -97,34 +109,34 @@ def release(recheck):
     print(record, json.dumps(summary, sort_keys=True))
 
 
-def evidence():
+def evidence(source):
     for file in (*FILES, "manifest.json"):
         committed(PUBLIC/file)
     manifest_hash = archive(PUBLIC, FILES)
+    require(read(PUBLIC/"sources.json") == source and sha(PUBLIC/"decisions.json") == source["decisions"]
+            and read(PUBLIC/"schema.json") == json.loads(json.dumps(extract.schema())), "source record")
     require(committed(TRIAL/"review.md").strip(), "missing audit record")
     return dict(results=manifest_hash, audit=sha(TRIAL/"review.md"), decision=recount.verify(PUBLIC))
 
 
 def retire():
     lock = read(TRIAL/"freeze.json")
-    _, head = transcript(lock)
-    source = read(PUBLIC/"sources.json")
-    require(source["head"] == head and source["binding"] == sha(TRIAL/"freeze.json"), "release head")
-    info = evidence()
+    rows, head = transcript(lock)
+    release(True)
+    info = evidence(source_record(lock, rows, head))
     with opening.enter("retire") as book:
         book.call("retire", dict(prior=head), lambda: dict(**info, status="RETIRED"))
     print("retired", book.head, sha(TRIAL/"access.jsonl"))
 
 
 def verify():
-    rows, head = transcript(read(TRIAL/"freeze.json"), retired=True)
-    require(rows["retire"] == dict(**evidence(), status="RETIRED"), "retired evidence")
+    lock = read(TRIAL/"freeze.json")
+    rows, head = transcript(lock, retired=True)
     raw = committed(TRIAL/"access.jsonl").splitlines(keepends=True)
-    table = read(PUBLIC/"sources.json")
-    require(table["head"] == json.loads(raw[-2])["previous"] and
-            table["binding"] == sha(TRIAL/"freeze.json") and
-            table["decisions"] == sha(PUBLIC/"decisions.json") and
-            table["inference_receipts"] == sha(TRIAL/"transport.txt"), "wrong release")
+    prior = json.loads(raw[-2])
+    require(prior["previous"] == prior["details"]["prior"], "retirement prefix")
+    source = source_record(lock, rows, prior["previous"])
+    require(rows["retire"] == dict(**evidence(source), status="RETIRED"), "retired evidence")
     print("verified receipts", len(raw), head)
 
 

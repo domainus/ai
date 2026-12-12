@@ -1466,3 +1466,14 @@ Also report the other 21, conditional sampling intervals for all
 68 timing and frontier comparisons, tie sensitivity, dispersion
 across seeds, and compensation in pooled teaching and retention.
 No additional comparison can rescue a failed prediction.
+
+### Recount challenge and one-shot recovery
+
+Two GPT-6.3-Astra reviewers challenged the release at `d062bd0`.
+An invented case had zero mean lift yet positive floating residuals
+in both implementations. Keep the strict positive mean and use
+rational count effects through the decision. Both counterexamples
+now return exactly zero. The [audit trail](phase2/AUDIT.md) also
+records the CLI import fix, durable stage directories and committed
+transport binding. The independent [recount](phase2/recount.py) uses
+NumPy and the standard library. No training input or protocol changed.

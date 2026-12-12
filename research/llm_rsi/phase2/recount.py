@@ -6,7 +6,7 @@ from functools import lru_cache
 from hashlib import sha256
 from itertools import combinations
 import json
-from math import comb, factorial, fsum, isclose, log, prod, sqrt
+from math import comb, factorial, fsum, isclose, isqrt, log, prod, sqrt
 from pathlib import Path
 
 import numpy as np
@@ -65,12 +65,17 @@ def finite_guard(count, hits, width):
 def rank(scores, valid, n):
     """For the jth rank, each lower position adds another chance of including a better draw."""
     m = scores.shape[1]
-    weight = [n/m]
+    weight = [Q(n, m)]
     for j in range(m-n):
         weight.append(weight[-1]*(m-j-n)/(m-1-j))
     pos = np.argsort(-scores, axis=1, kind="stable")[:, :len(weight)]
-    return tuple(float((np.take_along_axis(x, pos, axis=1)*weight).sum(1).mean())
-                 for x in (scores, valid))
+    score = hits = Q(0)
+    for j, row in enumerate(pos.tolist()):
+        for i, w in zip(row, weight, strict=True):
+            score += Q(float(scores[j, i]))*w
+            if valid[j, i]:
+                hits += w
+    return score/len(pos), hits/len(pos)
 
 
 def dependence(atoms):
@@ -79,21 +84,32 @@ def dependence(atoms):
     n = wrong.sum(1)
     if not n.sum():
         return None, None, None
-    pooled = wrong.sum(0)/n.sum()
-    freq = pooled @ labels
-    sd = np.sqrt(freq*(1-freq))
+    totals = wrong.sum(0)
+    size = int(totals.sum())
+    singles = (totals @ labels).tolist()
     corr, covariance = [], []
-    take = n >= 2
-    m = n[take]
-    u = wrong[take] @ labels
+    u = (wrong @ labels).tolist()
     for i, j in combinations(range(3), 2):
         joint = labels[:, i]*labels[:, j]
-        if sd[i]*sd[j]:
-            corr.append((pooled @ joint-freq[i]*freq[j])/(sd[i]*sd[j]))
-        if len(m):
-            covariance.append(((wrong[take] @ joint-u[:, i]*u[:, j]/m)/(m-1)).mean())
-    return (float(np.mean(corr))-.30 if len(corr) == 3 else None,
-            float(pooled[-1]-5*prod(freq)), float(np.mean(covariance))-.002 if covariance else None)
+        a, b = singles[i], singles[j]
+        square = a*b*(size-a)*(size-b)
+        if square:
+            value = size*int(totals @ joint)-a*b
+            # Divide the squared numerator first, with the sign handled separately.
+            fraction = Q(value**2, square)
+            r, s = isqrt(fraction.numerator), isqrt(fraction.denominator)
+            if r*r == fraction.numerator and s*s == fraction.denominator:
+                corr.append(Q(r if value >= 0 else -r, s))
+            else:
+                scale = 10**60
+                k = isqrt(int(fraction*scale**2))
+                corr.append(Q(k if value >= 0 else -k-1, scale))
+        for tally, x, y in zip(n.tolist(), u, (wrong @ joint).tolist(), strict=True):
+            if tally >= 2:
+                covariance.append(Q(y, tally)-Q(x[i]*x[j]-y, tally*(tally-1)))
+    return (sum(corr)/3-Q(3, 10) if len(corr) == 3 else None,
+            Q(int(totals[-1]), size)-5*prod(Q(x, size) for x in singles),
+            sum(covariance)/len(covariance)-Q(1, 500) if covariance else None)
 
 
 def pressure(tables, seed):
@@ -109,10 +125,10 @@ def pressure(tables, seed):
     _, _, light64 = finite_guard(raw, h[0], 64)
     _, _, native = finite_guard(raw, h[1], 64)
     a, q, w = finite_guard(raw, h[3], 64)
-    gap = {"correlation": corr, "shared": shared, "within": within, "score": c64-c32-.005,
-           "decline": v32-v64, "loose": float(light8)-.1, "strict": .1-float(w),
-           "safer": float(light64-w)-.1, "yield": float(a)-.02, "lift": float(q)-y.mean(),
-           "rotate": float(native-w)}
+    gap = {"correlation": corr, "shared": shared, "within": within, "score": c64-c32-Q(1, 200),
+           "decline": v32-v64, "loose": light8-Q(1, 10), "strict": Q(1, 10)-w,
+           "safer": light64-w-Q(1, 10), "yield": a-Q(1, 50),
+           "lift": q-Q(int(y.sum()), y.size), "rotate": native-w}
     return {"A/"+name: value for name, value in gap.items()}
 
 
@@ -151,9 +167,11 @@ def sign_family(data, recorded):
     calculated = {}
     for name, r in recorded.items():
         x = [row[name] for row in data]
-        margin = 1e-12 if name.startswith("A/") else 0
+        margin = Q(1, 10**12) if name.startswith("A/") else 0
         wins = sum(v is not None and v > margin for v in x)
-        mean = None if None in x else (fsum(x)/16 if margin else sum(x)/16)
+        mean = None if None in x else sum(x)/16
+        check(x.count(0) == r["ties"] and sum(v is not None and 0 < abs(v) <= margin for v in x)
+              == r["near_zero"], "zeros "+name)
         tail = Q(1)-sum(Q(comb(16, i), 65536) for i in range(wins)) if mean is not None else Q(1)
         check(wins == r["wins"] and x.count(None) == r["undefined"] and tail == r["raw"], name)
         close(r["mean"], mean, name)
@@ -269,29 +287,85 @@ def layouts(t, header):
     check(header["cell"] == roster and header["seed"] == list(range(3101, 3117))
           and header["view"] == ["native50", "native70", "rotated50", "rotated70"]
           and header["trial_k"] == list(SIZES) and header["teacher"] == list(ARMS[:7])
-          and header["service"][:2] == list(PRIMARY[-2:]), "schema")
-    check(len(header["rank"]) == len(set(header["rank"])) == 43, "ranks")
+          and header["service"] == [*PRIMARY[-2:], "any_valid", "accepted", "wrong_accepted"]
+          and header["visit"] == list(GENERATIONS)
+          and header["columns"] == ["groups", "candidates", "hits", "solvable", "passed",
+                                    "correct", "wrong", "returned"], "schema")
+    ranks = ["weight/token.weight", "weight/position.weight", "weight/readout.weight"]
+    for j in range(8):
+        ranks.append(f"activation/block{j}")
+        ranks.extend(f"weight/blocks.{j}.{k}.weight" for k in ("qkv", "proj", "ff.1", "ff.3"))
+    check(header["rank"] == sorted(ranks), "ranks")
     check(np.array_equal(t["task_arity"], np.repeat(range(5, 9), 24)), "ladder")
+    for key in ("solutions", "greedy", "unique", "changed_pairs", "valid_pairs", "kl", "entropy"):
+        check(t[key].shape == (16, 46, 96), key)
+    for key in ("solutions", "unique", "changed_pairs", "valid_pairs", "training", "service",
+                "atoms", "admitted"):
+        check(t[key].dtype.kind in "iu" and (t[key] >= 0).all(), key)
+    for key in ("rank", "entropy", "kl", "initial_score"):
+        check(t[key].dtype.kind == "f" and np.isfinite(t[key]).all(), key)
     c = t["solutions"].astype(int)
-    check(c.shape == (16, 46, 96) and t["atoms"].shape == (16, 46, 4, 96, 4, 8)
+    check(t["atoms"].shape == (16, 46, 4, 96, 4, 8)
           and t["admitted"].shape == (16, 46, 4, 96, 4)
+          and t["rank"].shape == (16, 46, 43) and t["greedy"].dtype == bool
+          and t["initial_valid"].shape == t["initial_score"].shape == (16, 96, 128)
+          and t["initial_valid"].dtype == bool and (t["initial_score"] >= 0).all()
+          and (t["initial_score"] <= 1).all()
           and t["service"].shape == (16, 5, 4, 32, 5, 96), "evidence layout")
     totals = t["atoms"].sum(-1)
     check((totals.sum(-1) == 128).all() and (totals[..., 0] == c[:, :, None]).all()
-          and (totals >= t["admitted"]).all(), "class totals")
+          and (totals == totals[:, :, :1]).all() and (t["admitted"] >= t["atoms"][..., 7]).all()
+          and (t["admitted"] <= t["atoms"][..., [3, 5, 6, 7]].sum(-1)).all(), "class totals")
     check(np.array_equal(c*(c-1), t["valid_pairs"]) and (t["unique"] <= c).all()
+          and np.array_equal(t["unique"] > 0, c > 0)
           and (t["changed_pairs"] <= t["valid_pairs"]).all(), "diversity counts")
-    check(t["training"].shape == (16, 7, 5, 18, 8)
-          and (t["training"][:, :, :, 0, 0] == 768).all()
-          and (t["training"][:, :, :, 0, 1] == 6144).all()
-          and (t["training"][:, -1, :, :, 6] == 0).all(), "teacher")
+    teachers(t["training"])
     for j, k in enumerate(SIZES):
         for g in GENERATIONS:
             width = 1+128*g//k
             groups = 1408//width
-            service = t["service"][:, g-1, j]
+            service = t["service"][:, g-1, j].astype(int)
+            first, second, any_hit, accepted, wrong = np.moveaxis(service, 2, 0)
             check((service <= groups).all() and groups >= 2*k
-                  and 24576*g+192*k == 192*k*width, "service budget")
+                  and 24576*g+192*k == 192*k*width and (first <= any_hit).all()
+                  and (second <= any_hit).all() and (wrong <= accepted).all()
+                  and (accepted-wrong <= second).all() and (wrong+second <= groups).all(),
+                  "service budget or selected counts")
+
+
+def teachers(t):
+    check(t.shape == (16, 7, 5, 18, 8), "teacher layout")
+    x = t.astype(int)
+    groups, candidates, hits, solvable, passed, correct, wrong, returned = np.moveaxis(x, -1, 0)
+    check((groups[..., 0] == 768).all() and (candidates == 8*groups).all()
+          and (passed <= groups).all() and (passed == correct+wrong).all()
+          and (correct <= returned).all() and (returned <= solvable).all()
+          and (returned+wrong <= groups).all() and (solvable <= hits).all()
+          and (hits <= 8*solvable).all() and (solvable <= groups).all()
+          and (wrong[:, -1] == 0).all() and (correct[:, -1] == solvable[:, -1]).all(),
+          "teaching counts")
+    check((x[..., 0, :] == x[..., 1, :]+x[..., 2, :]).all()
+          and (x[..., 3:8, :] == x[..., 8:13, :]+x[..., 13:, :]).all()
+          and (x[..., 1, :] == x[..., 8:13, :].sum(-2)).all()
+          and (x[..., 2, :] == x[..., 13:, :].sum(-2)).all(), "teaching subtotals")
+
+
+def families(verdict, passed, steps, points):
+    groups = {"dependence": {"A/"+x for x in ("correlation", "shared", "within")},
+              "reversal": {"A/score", "A/decline"}, "presentation": {"A/rotate"},
+              "shift": {"A/"+x for x in ("loose", "strict", "safer", "yield", "lift")},
+              "growth": steps | {"C/greedy"}, "matched": points,
+              "timing": {"B/"+k for k in PASS},
+              "ablations": {f"C/{a}/{k}" for a in ("recent", "native", "rank") for k in GROWTH}}
+    check(set(verdict["groups"]) == set(groups), "group roster")
+    for name, members in groups.items():
+        row = verdict["groups"][name]
+        check(len(members) == row["total"] and len(members & passed) == row["passed"]
+              and members-passed == set(row["failures"]), "summary "+name)
+    checks = verdict["sensitivity"]
+    check(set(checks) == {"noise", "masked", "seeds"}
+          and set(checks["noise"]) == {k for k in verdict["holm"] if not k.startswith("A/")}
+          and set(checks["seeds"]) == set(map(str, GENERATIONS)), "secondary summary")
 
 
 def recount(t, header, verdict):
@@ -303,12 +377,13 @@ def recount(t, header, verdict):
     timing = all("B/"+k in passed for k in PASS) and floors["late"]
     steps = {f"C/step{g}/{k}" for g in GENERATIONS for k in GROWTH}
     points = {f"C/{a}/{k}" for a in PRIMARY for k in (PASS if a.endswith("_search") else GROWTH)}
+    families(verdict, passed, steps, points)
     target = (steps | points | {"C/greedy"}) <= passed and all(floors[k] for k in PRIMARY)
     target = target and safety == 279 and intervals == 20
     eligible = timing and target and all("A/"+n in passed for n in ("loose", "strict", "safer", "yield", "lift"))
     check((timing, target, eligible, safety == 279) ==
           (verdict["B"], verdict["C"], verdict["numerical_eligibility"], verdict["safety"]), "decision")
-    return dict(holm=len(passed), tests=79, growth=len(steps & passed), matched=len(points & passed),
+    return dict(holm=len(passed), tests=79, growth=len((steps | {"C/greedy"}) & passed), matched=len(points & passed),
                 safety=safety, guards=279, noise=intervals, comparisons=20,
                 B=timing, C=target, numerical_eligibility=eligible)
 

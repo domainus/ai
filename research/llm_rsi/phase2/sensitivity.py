@@ -140,8 +140,10 @@ def seeds(safety, teaching, matrices):
         table = {}
         for key, threshold in thresholds.items():
             x = [safety[i][visit][key] for i in p.RUNS]
-            limit = F(str(threshold))
-            count = sum(v is not None and (v <= limit if key in caps else v >= limit) for v in x)
+            def safe(v):
+                limit = F(str(threshold)) if isinstance(v, F) else threshold
+                return v is not None and (v <= limit if key in caps else v >= limit)
+            count = sum(safe(v) for v in x)
             row = dict(**describe(x), passing=count)
             if key in ratios:
                 capped = gates.average([min(v, F(1)) if v is not None else None for v in x])

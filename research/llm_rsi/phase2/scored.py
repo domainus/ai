@@ -67,8 +67,17 @@ def analyze(seed, tasks, raw, graded, dest, raw_index, grade_index, weights):
         cell, rates, report, arrays = measure.checkpoint(
             tasks, stream, row, y, weights[key], base=first, initial=initial, previous=previous)
         if label == "initial":
-            decisions["pressure"] = pressure.contrasts(report["pressure"])
             prob = probabilities(row["native"][:, :d.DECISIONS])
+            curves = {"rotated70": cell["guards"]}
+            for level in (50, 70):
+                yes = pressure.guard(prob, stream["coin"][:, :d.DECISIONS], level/100)
+                curves[f"native{level}"] = measure.safety_curve(cell["valid"], yes)
+            decisions["pressure"] = pressure.registered(cell["valid"], prob, curves)
+            for k, v in pressure.contrasts(report["pressure"]).items():
+                exact = decisions["pressure"][k]
+                require((v is None and exact is None) or
+                        (v is not None and exact is not None and abs(v-float(exact)) < 1e-12),
+                        "precision check "+k)
             arrays["rank_score"] = prob.mean(2)
             tie = sensitivity.ties(cell["valid"], arrays["rank_score"])
             split = sensitivity.decomposition(prob >= .50, ~cell["valid"])

@@ -61,3 +61,4 @@ def test_sensitivity_with_nonpositive_mean_and_seed_compensation():
     row = s.seeds(cases, counts, ())[1]
     assert row["precision"]["passing"] == row["unique"]["passing"] == 1
     assert row["unique"]["clipped_mean"] < .75 and row["precision"]["median"] == 0
+    assert row["kl"]["passing"] == 16

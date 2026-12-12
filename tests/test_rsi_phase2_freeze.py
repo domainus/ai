@@ -32,10 +32,11 @@ def test_distinct_producer_receipts():
 def test_require_all_restored_and_same_worker():
     item = dict(seeds=[dict(seed=3101, training="a"*64, restored=49)],
                 runner=sha(custody.HERE/"preflight.sh"), inference=sha(custody.HERE/"blind.sh"),
-                runtime=dict(sources=custody.worker_sources()), bytes_free=[50 << 30, 5 << 30])
+                runtime=dict(sources=custody.worker_sources()), bytes_free=[52 << 30, 6 << 30])
     screen = ["loaded 3101 49", json.dumps(item)]
     assert freeze.gpu_screen(screen, one(), {}) == 49
-    for change in (dict(bytes_free=[47 << 30, 8 << 30]), dict(runtime={}), dict(seeds=[]),
+    for change in (dict(bytes_free=[48 << 30, 8 << 30]), dict(bytes_free=[60 << 30, 4 << 30]),
+                   dict(runtime={}), dict(seeds=[]),
                    dict(inference="a"*64), dict(runner="f"*64)):
         with pytest.raises(ValueError):
             freeze.gpu_screen([screen[0], json.dumps({**item, **change})], one(), {})

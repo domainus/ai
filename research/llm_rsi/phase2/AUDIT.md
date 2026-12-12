@@ -116,3 +116,48 @@ Finally the guard checks require exactly the 35 policy matrix names
 and eight activation names. The count-based safety quantities use
 integer counts and rational thresholds. Means of continuous telemetry
 such as KL and singular-value entropies still use floating point.
+
+## Two independent pre-opening challenges to `d062bd0`
+
+The custody review by GPT-6.3-Astra caught a missing Path import in
+the public-assessment entry point. Invoking its help reproduced the
+failure. The CLI now has its own test. An ordinary Git restore could
+also erase an interrupted grading reservation. Before any grading,
+exclusively create a stage directory outside Git and sync its parent.
+Reject an earlier grade path before calling either interpreter. Check
+for an already committed opening even if the working copy is missing.
+Bind the locally captured inference stream at acceptance and verify
+its committed bytes and per-seed contents through retirement. Require
+52 GiB free on the GPU volume and 6 GiB in scratch at preflight, above
+the 48 and 4 GiB launch thresholds. Recheck actual space near launch.
+
+The recount reviewer, also GPT-6.3-Astra, constructed a false numerical
+pass with **zero** mean lift. At 20 hits in 128, scoring one correct
+admission on one problem in 15 seeds exactly offset 81 problems with
+one wrong admission in the last seed. The signed numerators satisfy
+$15(128-20)=81(20)$. A floating average was about $2.6\cdot10^{-18}$.
+With 24 hits and 65 wrong admissions the two implementations even
+disagreed on the sign. Both examples now give zero. The $10^{-12}$
+win threshold remains separate from the positive-mean requirement.
+
+The [decision path](pressure.py) now uses exact rational averages for
+all count effects and the recorded binary64 panel scores. The separate
+[recount](recount.py) recomputes the subset distribution by ordered
+sampling and successive rank-weight ratios. Correlation is undefined
+if any relevant binary margin is constant, checked before dividing.
+For numerator $v$ and positive denominator $\sqrt d$, use the exact
+ratio if $d$ is square. Otherwise with $L=10^{60}$ and
+$j=\lfloor\sqrt{\lfloor(vL)^2/d\rfloor}\rfloor$ the lower bound is
+$j/L$ for positive $v$ or $-(j+1)/L$ for negative $v$. It is within
+$1/L$ of the true value and never rounds a zero mean up. At $v=0$
+return zero. An advantage inside this numerical uncertainty can be
+missed. A secondary guard now compares continuous KL with the same
+floating limit used in the primary check. The recount also validates
+class totals, possible admissions, teaching subtotals, service counts,
+greedy flags, ties and group membership. Growth includes the greedy
+contrast in addition to the 25 successive comparisons.
+
+The full-size public inference rehearsal covers one seed, two GPU
+processes, two interpreters and two analyses. Family and archive
+checks also use invented multi-seed count fixtures. Neither is a
+successful execution of the future 16-seed one-shot exam.

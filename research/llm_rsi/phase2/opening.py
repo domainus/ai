@@ -2,7 +2,9 @@
 
 import argparse
 from hashlib import sha256
+import os
 import shutil
+import subprocess
 
 import numpy as np
 
@@ -37,6 +39,12 @@ def enter(stage, base=TRIAL):
     committed(base/"freeze.json")
     if stage != "issue":
         committed(base/"access.jsonl")
+    else:
+        repo = HERE.parents[2]
+        name = str((base/"access.jsonl").relative_to(repo))
+        prior = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "HEAD", "--", name],
+                                        cwd=repo)
+        require(not prior, "already committed challenge")
     binding = sha(base/"freeze.json")
     return journal.enter(base/"access.jsonl", binding, SCHEDULE, *bounds(stage))
 
@@ -60,6 +68,16 @@ def prompts(root, expected):
     return x
 
 
+def reserve_directory(folder):
+    """Outside Git. Losing uncommitted journal bytes cannot re-enable execution."""
+    folder.mkdir(mode=0o700, exist_ok=False)
+    parent = os.open(folder.parent, os.O_RDONLY)
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+
+
 def issue(freeze):
     """Run once on the local host. No test entropy read occurs in preflight."""
     require(shutil.disk_usage(STORE).free >= 48 << 30, "local disk")
@@ -69,7 +87,7 @@ def issue(freeze):
     teaching = {str(s): teaching_audit.verify(STORE, s, freeze) for s in p.RUNS}
     commitment = read(TRIAL/"commitment.json")
     dest = STORE/"exam"
-    dest.mkdir(mode=0o700)
+    reserve_directory(dest)
     path = dest/"prompts.npz"
 
     def realize():
@@ -112,8 +130,9 @@ def accept(freeze):
                 "descriptors")
         require(sha(STORE/"exam/prompts.npz") == task_hash, "prompt binding")
         results = {str(s): deployment(STORE, s, freeze, task_hash) for s in p.RUNS}
-        captured = committed(TRIAL/"transport.txt").decode().splitlines()
-        require(results == inference_receipts(captured), "changed GPU receipt")
+        captured = committed(TRIAL/"transport.txt")
+        require(results == inference_receipts(captured.decode().splitlines()), "changed GPU receipt")
+        results["transport"] = sha256(captured).hexdigest()
         results["public"] = completed(book, "issue")["teaching"]
         book.call("accept", dict(total=len(BATCHES), passes=2), lambda: results)
     print("inference locked", book.head)
@@ -139,6 +158,7 @@ def execute_batch(book, root, stage, tasks, seed, label, source_sha):
         require(first["details"] == details, "recheck inputs")
     target = root/stage/str(seed)/f"{label}.npz"
     target.parent.mkdir(parents=True, exist_ok=True)
+    require(not os.path.lexists(target), "existing grade file")
 
     def perform():
         grader = examiner.integer_stack if stage == "execute" else examiner.reference
@@ -156,6 +176,7 @@ def execute_batch(book, root, stage, tasks, seed, label, source_sha):
 def execute(stage):
     require(stage in ("execute", "reference"), "grader stage")
     with enter(stage) as book:
+        reserve_directory(STORE/stage)
         tasks = prompts(STORE, completed(book, "construct")["prompts"])
         raw = completed(book, "accept")
         total = 0

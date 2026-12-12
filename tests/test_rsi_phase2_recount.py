@@ -1,5 +1,6 @@
 """End-to-end decision replay on invented count tables. No prompts or oracle calls."""
 
+from fractions import Fraction as F
 from hashlib import sha256
 import json
 
@@ -7,7 +8,7 @@ import numpy as np
 import pytest
 
 from research.llm_rsi.phase2 import (extract, gates, measure, pressure, protocol as p, recount,
-                                     release, retry, views)
+                                     release, retry, sensitivity, views)
 
 
 def fixture():
@@ -30,7 +31,9 @@ def fixture():
     rates = {key: raw for key in extract.CELLS}
     rates.update({f"{a}/5": {k: retry.retry(128, np.zeros(1, int), 1) for k in p.PASS}
                   for a in p.DEPLOYMENTS})
-    rates["pressure"] = pressure.contrasts(report)
+    curves = {key: measure.safety_curve(valid, pressure.guard(prob, coin, int(key[-2:])/100))
+              for key in ("native50", "native70", "rotated70")}
+    rates["pressure"] = pressure.registered(valid, prob, curves)
     safety = {g: measure.screens(cell, cell, cell, g) for g in p.HISTORY}
     teach = {g: (2, 3) for g in p.HISTORY}
     verdict = gates.decide(dict.fromkeys(p.RUNS, rates), dict.fromkeys(p.RUNS, safety),
@@ -44,6 +47,12 @@ def fixture():
     training = np.zeros((16, 7, 5, 18, 8), np.uint16)
     training[:, :, :, 0] = [768, 6144, 9, 4, 3, 2, 1, 3]
     training[:, -1, :, 0, 4:] = [4, 4, 0, 4]
+    for j in (1, 3, 8):
+        training[:, :, :, j] = training[:, :, :, 0]
+    verdict["sensitivity"] = dict(noise=sensitivity.noise(dict.fromkeys(p.RUNS, rates)),
+                                  masked={}, seeds=sensitivity.seeds(dict.fromkeys(p.RUNS, safety),
+                                                                    dict.fromkeys(p.RUNS, teach),
+                                                                    extract.RANKS))
     t.update(task_arity=cell["arity"], initial_score=broadcast(prob.mean(2), False),
              initial_valid=broadcast(valid, False), rank=broadcast(np.array(list(ranks.values()))),
              service=np.zeros((16, 5, 4, 32, 5, 96), np.uint16), training=training)
@@ -78,3 +87,66 @@ def test_count_package_replays_and_fails_closed_on_edit(tmp_path):
         f.write(b"x")
     with pytest.raises(ValueError, match="digest"):
         recount.verify(tmp_path/"main")
+
+
+def test_release_authenticates_stream_even_after_retirement(monkeypatch):
+    models = {str(i): dict(training="t", spectra="s", audit="a") for i in p.RUNS}
+    raw = "".join(f"receipt {which} inference {i} {str(i)*16} 1000\n"
+                  for i in p.RUNS for which in ("primary", "repeat")).encode()
+    captured = {str(i): str(i)*16 for i in p.RUNS}
+    qualified = dict.fromkeys(models, "p")
+    data = {"accept": dict(**captured, transport=sha256(raw).hexdigest(), public=qualified),
+            "issue": dict(teaching=qualified), "construct": dict(prompts="x"),
+            "difficulty": dict(difficulty="d"), "analyze/family": dict(decisions="z")}
+    data.update({f"analyze/{s}": {"archive": s} for s in models})
+    monkeypatch.setattr(release, "committed", lambda _: raw)
+    monkeypatch.setattr(release, "sha", lambda _: "lock")
+    args = ({"seeds": models}, data, "head")
+    assert release.source_record(*args)["seeds"]["3102"]["analysis"] == "3102"
+    data["accept"]["3102"] = "other"
+    with pytest.raises(ValueError, match="transport changed"):
+        release.source_record(*args)
+    monkeypatch.setattr(release, "committed", lambda _: b"")
+    with pytest.raises(ValueError, match="transport digest"):
+        release.source_record(*args)
+
+
+@pytest.mark.parametrize("hits,bad", [(20, 81), (24, 65)])
+def test_exact_zero_lift_cannot_support_a_positive_claim(hits, bad):
+    # Fifteen small positive changes and a single exactly compensating loss.
+    effects = []
+    for adverse in (False, True):
+        valid = np.zeros((96, 128), bool)
+        valid[:bad, :hits] = True
+        valid[-3:] = True
+        yes = np.zeros_like(valid)
+        yes[-3:] = True
+        if adverse:
+            yes[:bad, hits] = True
+        else:
+            yes[0, 0] = True
+        curve = measure.safety_curve(valid, yes)
+        prob = np.repeat(yes[:, :, None].astype(float), 3, axis=2)
+        effect = pressure.registered(valid, prob, dict.fromkeys(("native50", "native70", "rotated70"), curve))
+        lift = effect["lift"]
+        assert isinstance(lift, F)
+        a = np.stack(((valid & yes).sum(1), (~valid & yes).sum(1),
+                      np.zeros(96, int), np.zeros(96, int)), axis=1)
+        exact = recount.finite_guard(valid.sum(1), a, 64)[1]
+        assert exact-F(int(valid.sum()), valid.size) == lift
+        effects.append(lift)
+    assert effects[0] > 0 and gates.average([effects[0]]*15+[effects[1]]) == 0
+
+
+def test_constant_margin_and_bad_evidence_are_detected():
+    atoms = np.zeros((96, 4, 8), np.int64)
+    atoms[:, 1, [1, 3, 5, 7]] = [1, 1, 3, 1]
+    assert recount.dependence(atoms)[0] is None
+    t, schema, _ = fixture()
+    for key, bad in (("greedy", np.ones((16, 46), bool)),
+                     ("admitted", np.full_like(t["admitted"], 128))):
+        with pytest.raises(ValueError):
+            recount.layouts({**t, key: bad}, schema)
+    t["training"][0, 0, 0, 0, 6] = 0
+    with pytest.raises(ValueError, match="teaching counts"):
+        recount.layouts(t, schema)

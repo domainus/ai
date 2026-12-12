@@ -45,7 +45,7 @@ for seed in protocol.RUNS:
     records.append(dict(seed=seed, training=bound, restored=len(names)))
     print("loaded", seed, len(names), flush=True)
 space = [shutil.disk_usage(p).free for p in (root, tmp)]
-if space[0] < 48 << 30 or space[1] < 4 << 30:
+if space[0] < 52 << 30 or space[1] < 6 << 30:
     raise RuntimeError("inadequate space")
 print(json.dumps(dict(runtime=environment("cuda"), seeds=records, bytes_free=space,
                      runner=sha(Path("research/llm_rsi/phase2/preflight.sh")),

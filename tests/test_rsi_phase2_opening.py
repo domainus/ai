@@ -34,3 +34,11 @@ def test_fixed_pair_labels_and_metadata_order():
     assert len(protocol.RUNS) == 16
     assert opening.SCHEDULE[0] == "construct" and opening.SCHEDULE[-1] == "retire"
     assert opening.SCHEDULE.count("execute/3101/early_3") == 1
+
+
+def test_existing_execution_marker_survives_journal_rollback(tmp_path):
+    stage = tmp_path/"execute"
+    opening.reserve_directory(stage)
+    # Even if a tracked file was restored, the grading directory is outside the Git tree.
+    with pytest.raises(FileExistsError):
+        opening.reserve_directory(stage)

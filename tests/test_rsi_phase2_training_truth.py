@@ -1,6 +1,15 @@
+import subprocess
+import sys
+
 import numpy as np
 
 from research.llm_rsi.phase2 import training_truth
+
+
+def test_public_assessment_entry_point():
+    help_text = subprocess.check_output(
+        [sys.executable, "-B", "-m", training_truth.__name__, "--help"], text=True)
+    assert "root" in help_text and "3101" in help_text
 
 
 def test_teaching_denominator_and_fallback():

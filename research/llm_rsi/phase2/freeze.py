@@ -42,7 +42,7 @@ def gpu_screen(lines, seeds, runtime):
             and data["runner"] == sha(HERE/"preflight.sh")
             and data["inference"] == sha(HERE/"blind.sh"), "GPU preflight mismatch")
     root, temporary = data["bytes_free"]
-    require(root >= 48 << 30 and temporary >= 4 << 30, "GPU disk")
+    require(root >= 52 << 30 and temporary >= 6 << 30, "GPU disk")
     return sum(r["restored"] for r in rows)
 
 

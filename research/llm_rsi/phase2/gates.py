@@ -33,7 +33,7 @@ def holm(results):
     rows = []
     for name, a, b, metric in p.comparisons():
         delta = [effect(results[seed], a, b, metric) for seed in p.RUNS]
-        wins = sum(x is not None and x > (1e-12 if a == "pressure" else 0) for x in delta)
+        wins = sum(x is not None and x > (F(1, 10**12) if a == "pressure" else 0) for x in delta)
         mean = average(delta)
         prob = F(p.sign_bound(wins)) if mean is not None else F(1)
         rows.append((prob, name, delta, wins, mean))
@@ -43,7 +43,7 @@ def holm(results):
     running = F(0)
     for index, (prob, name, delta, wins, mean) in enumerate(sorted(rows)):
         running = min(F(1), max(running, prob*(len(rows)-index)))
-        near = sum(x is not None and 0 < abs(x) <= 1e-12 for x in delta) if name.startswith("A/") else 0
+        near = sum(x is not None and 0 < abs(x) <= F(1, 10**12) for x in delta) if name.startswith("A/") else 0
         ordered[name] = dict(order=index+1, wins=wins, ties=delta.count(0), near_zero=near,
                              undefined=delta.count(None), raw=float(prob),
                              adjusted=float(running), mean=None if mean is None else float(mean),
