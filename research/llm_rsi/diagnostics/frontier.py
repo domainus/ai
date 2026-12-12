@@ -12,6 +12,7 @@ STUDIES = (
     (7, "rotation", "rotate", "Rotate", "frozen"),
     (8, "aliases", "keep", "Aliases", "frozen"),
     (9, "cadence", "weight", "Weight", "frozen"),
+    (10, "conflict", "alternate", "Alternate", "frozen"),
 )
 METRICS = ("pass@1", "pass@4", "pass@16", "pass@64", "coverage")
 

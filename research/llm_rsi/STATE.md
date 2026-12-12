@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycle 9 negative · Cycle 10 forecasts locked** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 10 negative · Cycle 11 forecasts locked** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first nine ladders are retired. No mechanism is VERIFIED.
+and append-only. The first ten ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -596,3 +596,34 @@ A synthetic all-reject failure in unsigned indexing was fixed
 before any trial. The initial full RSI run passed 176 tests.
 The expanded Cycle 11 set includes 16 checks with the new
 counterexamples. The eleventh ladder remains sealed.
+
+## Cycle 10 retired · search reversal, failed sustained expansion
+
+The [tenth exam](conflict/REPORT.md) reproduced all 20 public bands,
+126 pressure predictions and the two analytic OOD margins. Shared
+settings raised expected public acceptance from .801995 to .804735
+while mean correct probability fell from .125 to .111629. On final
+whole-program masses the first shared loss was at width seven
+and the width-eight mixture crossover was .89186647. The observed
+shared width-eight drift was positive at visits one through four.
+Its prespecified pooled sign was negative.
+
+Alternation reached sampled pass@64 .31820 versus .13600 shared,
+.30678 fresh, .08102 frozen fallback search and .92501 full
+supervision. All five endpoints beat shared, none beat fresh
+or full supervision. Only 7/30 adjacent and 52/100 overall tests
+passed. Eleven strict adjacent discoveries occurred, only two
+continuously covered afterward. Six seeds lacked an endpoint
+certificate. Seed 913 lacked any warm valid draws. The resulting
+undefined uniqueness ratio is a veto, not measured collapse.
+No mechanism is VERIFIED.
+
+GPT 6.3 independently reconstructed all 100 paired contrasts,
+the exposure statistics, 2,144 journaled score batches and
+5,056 training and scoring file hashes. A [supplemental refit](diagnostics/refit10.json)
+reproduced all 60,608 optimizer steps and 1,072 checkpoints.
+The [sampling audit](diagnostics/rechecked5to10.json) linked
+33,536 checks to 67,608,576 archived decisions on six retired
+ladders. No recorded verdict changed. These extra checks read no
+new prompt or truth labels from an interpreter. The [comparison
+tool](diagnostics/frontier.py) now includes the tenth ladder.

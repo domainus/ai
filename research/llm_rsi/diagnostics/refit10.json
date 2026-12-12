@@ -1,0 +1,24 @@
+{
+  "all_weights_and_losses_equal": true,
+  "checkpoints": 1072,
+  "optimizer_steps": 60608,
+  "steps_by_seed": [
+    3788,
+    3788,
+    3788,
+    3788,
+    3788,
+    3788,
+    3788,
+    3788,
+    3788,
+    3788,
+    3788,
+    3788,
+    3788,
+    3788,
+    3788,
+    3788
+  ],
+  "training_sha256": "3565c5931afb0facb4d0bf22900a34b62b72a51e90da429a50ec57a5b3205ef1"
+}
