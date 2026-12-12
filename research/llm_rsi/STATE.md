@@ -735,3 +735,13 @@ and adaptive batch-size example delimit the guarantee. The
 probabilities for the forward and reversed grade paths.
 The forecast simulator and five tests are committed before
 the registered simulation. Independent review is in progress.
+
+The [timing forecasts](temporal/FORECAST.md) cover 524,288 public
+student paths. Earlier presentation changes predict about .96
+correct first-action mass compared with .36 for late and .74 for
+steady under a wrong initial bias. The corresponding paired
+fixed-program lead difference has magnitude .519650 despite
+identical terminal scores. Fresh processes reproduced all 16
+archives and 32 values. An stdout byte check failed on dictionary
+key order. The parsed record matched. No training data entered
+these predictions.
