@@ -377,3 +377,17 @@ neural evidence. Three arms must agree on all semantic updates while
 differing in the diversity of equivalent valid outputs. If the
 predicted equality holds, the intervention cannot pass the full
 frontier gate. The plan predates the seventh study's results.
+
+## Cycle 8 pre-training evidence
+
+[Finite types](aliases/TIERS.md) can lose a correct alias even when
+semantic correctness converges to one. For fixed pass rates, bounded
+batches and β=t/c, a winning rate r has two thresholds. d=cF(r)
+controls exclusion of other types and e=c(r−s)S(r) controls whether
+a slower type can still receive infinitely many admissions. Both
+equalities matter. Two independent reviewers tested the assumptions
+and exact examples. [The separate five-visit prediction](aliases/MOMENTS.md)
+passed all 64 word checks on 1,048,576 paired paths. A public audit
+found a code path that ignored later aliases and a way to pass
+coverage comparisons with corrupted integers. The [corrections](aliases/REVIEW.md)
+include reconstruction of each sign input from binary decisions.
