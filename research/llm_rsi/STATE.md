@@ -459,3 +459,18 @@ checkpoints with initialization. The largest logit span bound was
 24.614, the largest pair log odds bound was 14.835 and the
 smallest projected alias probability was .14723. The ninth
 ladder was still sealed.
+
+The [ninth lock](cadence/results/freeze.json) follows a public
+replay of all 5,529,600 ten-token proposals, independent
+reconstruction of the grade and selection logic, and numeric
+screens. The 194 source and test records were bound before opening.
+
+## Cycle 10 registration
+
+[Conflicting verifiers](conflict/CYCLE10.md) vary the dependence
+between candidates with fixed one-call error rates. The new
+intervention controls the number of each verifier setting in
+every prefix. It predicts two sharp changes of limit, inverse
+logarithmic decay at their boundaries and a separate reversal
+under search on held-out neural samples. The study has a new
+commitment and precedes the ninth opening.
