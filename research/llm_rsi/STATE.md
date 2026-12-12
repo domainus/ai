@@ -924,3 +924,15 @@ covers 9,300 potential checks, 4,320 attainable group laws,
 51,615 sign-count laws. These finite checks cannot establish
 the infinite-time theorem. Written proof review and empirical
 tests remain open.
+
+## Matched first and second moments
+
+Two fresh processes reproduced all [720,896 public forecast
+paths](conditional/FORECAST.md) for the eleven registered rules.
+At lead 180 and size 176 the predicted mean first mass rises
+from .10380 for up to .16727 for down, while the predicted
+first-decision hit rate in 64 tries falls from .80363 to
+.68204. At lead 90 the mass order reverses. Every integer
+ticket interval was checked against the rational law for group
+sizes zero through 184. Eight tests passed. The forecasts
+precede the fifteenth neural training and opening.
