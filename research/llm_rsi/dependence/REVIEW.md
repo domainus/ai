@@ -55,3 +55,37 @@ candidate in a known all-error slate. It tests the width boundary for
 that conditional channel. It supplies no independent neural observations.
 All sign tests use the paired seed as the unit. No trajectory can pass
 on the strength of a conditional calibration alone.
+
+## Second mathematical review before opening
+
+Gemini 4 Neon (provider variant high) independently reconstructed the
+moment obstruction, both finite minima and the width predictions. The
+information restriction in [the argument](BOUNDARY.md) explicitly
+inherits **independent private coins between candidates**, in addition
+to independent candidates and conditional panels. A shared slate coin
+changes the law of any admission. Conditional on that coin let f(U) be
+the wrong-candidate pass rate. Then at p=0 the accept probability is
+E[1−(1−f(U))^N]. For N>1 this is strictly smaller than the independent
+value at the same mean f whenever f(U) varies, by strict concavity.
+The call minima do not apply in this enlarged decision class.
+
+Only abstain versus fallback holds the filter fixed when changing the
+loss. Comparing abstain to either short filter also changes the update.
+The 195-call rule controls a worst case through width 64. It need not
+maximize training utility at width eight. In particular the short rules
+have higher sensitivity on the chosen channel. The registered noise
+experiment tests the count and coin, with no permutation in this check.
+Permutation and prefix rates have separate public tests. The expected
+gap requirement is |gap|≤0.10 per seed and generation at each registered
+width. Under the channel assumptions this checks implementation. The
+observed differences will also be reported. The ladder uses the first
+2, 3 and 4 indices of each respective permutation.
+
+There are no perfect anchors on a new instruction. Its exposed row in a
+saturated table has synthetic fraction one. The mixed-anchor identity
+is a homogeneous counterfactual. At the first gradient step the
+old-to-new KL has zero derivative at the old weights. The population
+denominator advantage therefore does not directly predict an optimizer
+step. [Token projection](PREFIX.md) treats the prefixes that actually
+received a KL term. No extra training arms, decision changes or trial
+selection followed this review.

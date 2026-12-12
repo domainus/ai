@@ -183,3 +183,12 @@ prefixes with several uncertain steps under the stated strict conditions.
 Abstaining helps in a common one-step population comparison. A finite
 rejected valid winner can reverse the conclusion. The neural prediction
 is still open.
+
+## Cycle 4 before opening
+
+Two fresh training runs matched on all 896 checkpoint slots and 2,720
+evidence files. All 16 public tests passed. The [review](dependence/REVIEW.md)
+clarifies the private randomization requirement and which comparison
+isolates the loss change. The [Cycle 3 audit](admission/AUDIT.md)
+distinguishes a guarantee on expected gap from the realized gap. At
+width 64 the observed gap exceeded ten points in 39 of 96 cells.
