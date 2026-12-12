@@ -8,7 +8,8 @@ import numpy as np
 from . import design as d
 from . import examiner, journal, teaching_audit
 from . import protocol as p
-from .custody import (HERE, STORE, TRIAL, deployment, fit_record, read, require,
+from .custody import (HERE, STORE, TRIAL, committed, deployment, fit_record, inference_receipts,
+                      read, require,
                       verify_code)
 from .deploy import panels
 from .runtime import save, sha, write
@@ -33,6 +34,9 @@ def bounds(stage):
 
 
 def enter(stage, base=TRIAL):
+    committed(base/"freeze.json")
+    if stage != "issue":
+        committed(base/"access.jsonl")
     binding = sha(base/"freeze.json")
     return journal.enter(base/"access.jsonl", binding, SCHEDULE, *bounds(stage))
 
@@ -107,6 +111,8 @@ def accept(freeze):
                 "descriptors")
         require(sha(STORE/"exam/prompts.npz") == task_hash, "prompt binding")
         results = {str(s): deployment(STORE, s, freeze, task_hash) for s in p.RUNS}
+        captured = committed(TRIAL/"transport.txt").decode().splitlines()
+        require(results == inference_receipts(captured), "changed GPU receipt")
         results["public"] = completed(book, "issue")["teaching"]
         book.call("accept", dict(total=len(BATCHES), passes=2), lambda: results)
     print("inference locked", book.head)

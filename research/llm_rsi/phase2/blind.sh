@@ -5,6 +5,7 @@ umask 077
 : "${RSI_ROOT:?named evidence directory}" "${TMPDIR:?private scratch}"
 [[ "$(hostname -s)" == bazzite && "$(stat -c %a "$TMPDIR")" == 700 && "$PWD" == "$TMPDIR" ]]
 export PYTHONPATH="$PWD"
+[[ "$RSI_ROOT" == "$HOME/Documents/projects/ai/research/llm_rsi/artifacts/phase2" ]]
 study="$RSI_ROOT/trial1"
 issued="$study/issued"
 ticket="$issued/ticket.json"
@@ -27,9 +28,25 @@ if (sha(Path(sys.argv[2])) != ticket["prompts"]
 PY
 digest="$(sha256sum "$prompts" | cut -d' ' -f1)"
 mkdir -p "$study"/{blind,blind-repeat,blind-logs}
-replica="$(mktemp -d "$TMPDIR/replicate.XXXXXX")"
-trap 'if [[ -d "$replica" ]]; then rm -r -- "$replica"; fi' EXIT
 shift
+[[ $# -gt 0 ]]
+[[ $(df -Pk "$study" | awk 'END {print $4}') -gt $((16777216+2097152*$#)) ]]
+[[ $(df -Pk "$TMPDIR" | awk 'END {print $4}') -gt 4194304 ]]
+replica="$(mktemp -d "$TMPDIR/replicate.XXXXXX")"
+function close_inference() {
+    status=$?
+    if [[ -d "$replica" ]]; then
+        if [[ $status != 0 && -n "${seed:-}" ]]; then
+            (
+                cd "$replica"
+                printf 'exit %s\n' "$status"
+                find . -type f -exec sha256sum {} +
+            ) > "$study/blind-logs/failed-$seed-$(basename "$replica").txt" || true
+        fi
+        rm -r -- "$replica"
+    fi
+}
+trap close_inference EXIT
 for seed in "$@"; do
     [[ "$seed" =~ ^31(0[1-9]|1[0-6])$ ]]
     folder="$study/blind/$seed"
@@ -41,12 +58,13 @@ for seed in "$@"; do
     for pass in primary repeat; do
         dest="$folder"
         if [[ "$pass" == repeat ]]; then dest="$replica/$seed"; fi
+        echo "begin $pass $seed $(date -u +%FT%TZ)"
         python -B -u -m research.llm_rsi.phase2.deploy "$study/trained/$seed" "$dest" "$seed" \
-            "$bound" "$prompts" "$digest" > "$study/blind-logs/$seed.$pass"
-        tail -n 1 "$study/blind-logs/$seed.$pass"
+            "$bound" "$prompts" "$digest" > "$study/blind-logs/$seed.$pass" 2>&1
+        if [[ "$pass" == repeat ]]; then cp "$dest/manifest.json" "$proof"; fi
+        echo "receipt $pass $(tail -n 1 "$study/blind-logs/$seed.$pass")"
     done
     cmp "$folder/manifest.json" "$replica/$seed/manifest.json"
-    cp "$replica/$seed/manifest.json" "$proof"
     rm -r -- "$replica/$seed"
     echo "matched $seed $(date -u +%FT%TZ)"
 done

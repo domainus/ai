@@ -1,6 +1,7 @@
 """Local provenance checks. The training and inference processes never import this module."""
 
 import json
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -123,6 +124,32 @@ def verify_code(freeze):
     for key, expected in {**lock["runtime"]["sources"], **lock["extra"]}.items():
         require(sha(HERE/key) == expected, "changed producer "+key)
     require(set(freeze["seeds"]) == set(map(str, p.RUNS)), "incomplete seeds")
+
+
+def committed(path):
+    """A previous local milestone pins the preceding stage independently of the GPU volume."""
+    repo = HERE.parents[2]
+    name = str(path.relative_to(repo))
+    prior = subprocess.check_output(["git", "show", f"HEAD:{name}"], cwd=repo)
+    require(path.read_bytes() == prior, f"uncommitted or rolled-back evidence {name}")
+    return prior
+
+
+def inference_receipts(lines):
+    """Use the captured local stdout stream, independently of files sent later."""
+    captures = {}
+    for line in lines:
+        if not line.startswith("receipt "):
+            continue
+        _, tag, mode, seed, digest, peak = line.split()
+        require(tag in ("primary", "repeat") and mode == "inference" and len(digest) == 64
+                and int(peak) > 0 and (tag, seed) not in captures, "invalid worker receipt")
+        captures[tag, seed] = digest
+    require(set(captures) == {(tag, str(i)) for tag in ("primary", "repeat") for i in p.RUNS},
+            "incomplete worker receipts")
+    for s in p.RUNS:
+        require(captures["primary", str(s)] == captures["repeat", str(s)], "worker mismatch")
+    return {str(i): captures["primary", str(i)] for i in p.RUNS}
 
 
 def deployment(root, seed, freeze, prompts):

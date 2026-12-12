@@ -36,3 +36,12 @@ def test_refuse_changed_member_extra_file_and_alias(tmp_path):
         custody.archive(folder, ["main"])
     with pytest.raises(ValueError):
         custody.archive(folder, ["../real"])
+
+
+def test_independent_inference_receipts():
+    lines = [f"receipt {tag} inference {seed} {str(seed)*16} 1234"
+             for seed in custody.p.RUNS for tag in ("primary", "repeat")]
+    assert len(custody.inference_receipts(lines)) == 16
+    for bad in (lines[:-1], lines+lines[:1], [lines[0].replace("31013101", "01234567")]+lines[1:]):
+        with pytest.raises(ValueError):
+            custody.inference_receipts(bad)
