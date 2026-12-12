@@ -154,3 +154,14 @@ The [moment analysis](dependence/BOUNDARY.md) replaces the all-copy
 assumption by a bound on each conditional pair correlation. It gives
 candidate sharp call budgets of 99 at zero and 195 at 0.5%. Independent
 review is underway.
+
+## Cycle 4 registration
+
+The first independent checker confirmed both call minima, all 296
+integer cutoffs and the limiting moment obstruction. The new
+[abstention study](dependence/CYCLE4.md) tests the resulting 195-call
+rule on independently shuffled panels with higher-order dependence.
+The controller must decide whether to train on a rejected winner.
+We predict the first unsafe all-error search width is 65 and separately
+test whether abstention improves unselected OOD validity after five
+generations. The third study was still scoring when this was registered.
