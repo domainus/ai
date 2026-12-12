@@ -100,6 +100,7 @@ def panel(prob, coin, labels, cutoff):
     # Preserve the complete eight-atom distribution in each true class and prompt.
     coded = labels*8+codes
     atoms = np.stack([np.bincount(r, minlength=32).reshape(4, 8) for r in coded]).astype(np.uint16)
+    admitted = np.stack([(yes & (labels == k)).sum(1) for k in range(4)], axis=1).astype(np.uint8)
     first, second = slice(0, 64), slice(64, 128)
     held = actual(valid[:, second], yes[:, second])
     fitted = project(votes[:, first], valid[:, first], False)
@@ -113,7 +114,8 @@ def panel(prob, coin, labels, cutoff):
         take = labels == cls
         errors = report_votes(votes[take], np.zeros(int(take.sum()), bool))["false_positive"]
         report[label] = {**errors, "within": within(votes, take)}
-    return report, dict(atoms=atoms, measured=measured, held=held, fitted=fitted, independent=null)
+    return report, dict(atoms=atoms, admitted=admitted, measured=measured, held=held,
+                        fitted=fitted, independent=null)
 
 
 def conditions(native, rotated, coin, labels):

@@ -69,7 +69,8 @@ def analyze(seed, tasks, raw, graded, dest, raw_index, grade_index, weights):
         if label == "initial":
             decisions["pressure"] = pressure.contrasts(report["pressure"])
             prob = probabilities(row["native"][:, :d.DECISIONS])
-            tie = sensitivity.ties(cell["valid"], prob.mean(2))
+            arrays["rank_score"] = prob.mean(2)
+            tie = sensitivity.ties(cell["valid"], arrays["rank_score"])
             split = sensitivity.decomposition(prob >= .50, ~cell["valid"])
             require(abs(tie["original"]-decisions["pressure"]["decline"]) < 1e-12, "rank replay")
             report.update(ties=tie, composition=split)
