@@ -452,3 +452,10 @@ reversal when the large batch also gets a wider search. A finite
 atom at exactly p=.05 requires integer thresholding. The public
 table, contextual logits, evidence and gate checks are separate.
 All 14 Cycle 9 tests passed before training.
+
+The [training replay](cadence/results/training.json) reproduced
+all 16 per-seed manifests across 960 updates, including 976
+checkpoints with initialization. The largest logit span bound was
+24.614, the largest pair log odds bound was 14.835 and the
+smallest projected alias probability was .14723. The ninth
+ladder was still sealed.
