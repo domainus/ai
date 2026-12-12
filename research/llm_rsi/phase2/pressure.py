@@ -101,9 +101,11 @@ def panel(prob, coin, labels, cutoff):
     codes = votes @ np.array([1, 2, 4], np.int8)
     # Preserve the complete eight-atom distribution in each true class and prompt.
     coded = labels*8+codes
-    atoms = np.stack([np.bincount(r, minlength=32).reshape(4, 8) for r in coded]).astype(np.uint16)
-    admitted = np.stack([(yes & (labels == k)).sum(1) for k in range(4)], axis=1).astype(np.uint8)
     first, second = slice(0, 64), slice(64, 128)
+    halves = coded.reshape(-1, 64)
+    hist = np.stack([np.bincount(r, minlength=32) for r in halves]).reshape(len(labels), 2, 4, 8)
+    kept = np.stack([(yes & (labels == k)).reshape(-1, 2, 64).sum(2) for k in range(4)], axis=2)
+    atoms, admitted = hist.sum(1).astype(np.uint8), kept.sum(1).astype(np.uint8)
     held = actual(valid[:, second], yes[:, second])
     fitted = project(votes[:, first], valid[:, first], False)
     null = project(votes[:, first], valid[:, first], True)
@@ -117,6 +119,7 @@ def panel(prob, coin, labels, cutoff):
         errors = report_votes(votes[take], np.zeros(int(take.sum()), bool))["false_positive"]
         report[label] = {**errors, "within": within(votes, take)}
     return report, dict(atoms=atoms, admitted=admitted, measured=measured, held=held,
+                        first_atoms=hist[:, 0].astype(np.uint8), first_admitted=kept[:, 0].astype(np.uint8),
                         fitted=fitted, independent=null)
 
 

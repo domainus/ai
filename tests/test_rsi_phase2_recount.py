@@ -8,10 +8,10 @@ import numpy as np
 import pytest
 
 from research.llm_rsi.phase2 import (dryrun, extract, gates, measure, pressure, protocol as p, recount,
-                                     release, retry, sensitivity, views)
+                                     release, retry, runtime, scored, sensitivity, views)
 
 
-def fixture():
+def fixture(work=None):
     rng = np.random.default_rng(902)
     logits = rng.standard_normal((96, 128, 3, 4)).astype(np.float32)
     coin = rng.integers(3, size=(96, 128), dtype=np.int8)
@@ -42,12 +42,43 @@ def fixture():
         return np.broadcast_to(x, ((16, 46) if axis else (16,))+x.shape)
     t = {k: broadcast(cell[k]) for k in ("solutions", "unique", "valid_pairs", "changed_pairs",
                                          "greedy", "entropy", "kl")}
-    for field in ("atoms", "admitted"):
+    for field in ("atoms", "admitted", "first_atoms", "first_admitted"):
         t[field] = broadcast(np.stack([counts[f"{view}_{field}"] for view in extract.VIEWS]))
+    if work is not None:
+        # Exercise the actual archive boundary before the public GPU rehearsal.
+        detail, orders = {}, {}
+        evidence = {"initial/rank_score": prob.mean(2)}
+        folder = work/"recheck"
+        folder.mkdir()
+        labels = work/f"reference/{dryrun.STREAM}"
+        labels.mkdir(parents=True)
+        for j, name in enumerate(extract.CELLS):
+            detail[name] = dict(pressure=report, ranks=ranks)
+            orders[name] = [None]*96
+            for key in (*t.keys(), "valid"):
+                if key in cell:
+                    evidence[f"{name}/{key}"] = cell[key]
+            evidence[f"{name}/mixture_delta"] = np.zeros(96)
+            evidence.update({f"{name}/{k}": v for k, v in counts.items()
+                             if k.endswith(("atoms", "admitted"))})
+            extra = np.full((96, 0 if j else 1280), 3, dtype=np.uint8)
+            runtime.save(labels/(name.replace("/", "_")+".npz"), labels=np.c_[y, extra, y[:, 0]])
+        runtime.write(folder/"rates.json", scored.serialize(rates))
+        runtime.write(folder/"checks.json", scored.serialize(safety))
+        runtime.write(folder/"order.json", orders)
+        runtime.write(folder/"detail.json", detail)
+        runtime.save(folder/"per_prompt.npz", **evidence)
+        runtime.save(folder/"services.npz", **{f"g{g}_k{k}": np.zeros((32, 5, 96), np.uint16)
+                                               for g in p.HISTORY for k in p.K})
+        runtime.write(work/"difficulty.json", [dict(row=j, arity=int(n), depth=3, programs=400,
+                                                   solutions=1) for j, n in enumerate(cell["arity"])])
     training = np.stack([extract.teacher(dryrun.empty_teaching())]*16)
     for g in range(5):
         j = 1 if g > 2 else 2
         training[:, 0, g, (0, 3, j, 3+5*j), 2:] = [9, 4, 3, 2, 1, 3]
+    raw = np.zeros((*training.shape[:-1], 4), dtype=np.uint16)
+    raw[..., 2] = training[..., 2]
+    raw[..., 3] = training[..., 1]-training[..., 2]
     verdict["sensitivity"] = dict(noise=sensitivity.noise(dict.fromkeys(p.RUNS, rates)),
                                   masked={}, seeds=sensitivity.seeds(dict.fromkeys(p.RUNS, safety),
                                                                     dict.fromkeys(p.RUNS, teach),
@@ -55,8 +86,15 @@ def fixture():
     t.update(task_arity=cell["arity"], initial_score=broadcast(prob.mean(2), False),
              packed=broadcast(np.packbits(valid, axis=-1)),
              initial_valid=broadcast(valid, False), rank=broadcast(np.array(list(ranks.values()))),
-             service=np.zeros((16, 5, 4, 32, 5, 96), np.uint16), training=training)
+             service=np.zeros((16, 5, 4, 32, 5, 96), np.uint16), training=training, training_guard=raw)
     return t, json.loads(json.dumps(extract.schema())), json.loads(json.dumps(verdict))
+
+
+def test_full_size_development_release_layout_from_invented_data(tmp_path):
+    fixture(tmp_path)
+    receipt = dryrun.package(tmp_path)
+    assert len(receipt) == 64 and int(receipt, 16) > 0
+    assert set(x.name for x in tmp_path.iterdir()) == {"recheck", "reference", "difficulty.json"}
 
 
 def test_external_table_recount_and_changed_verdict():

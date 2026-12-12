@@ -43,6 +43,8 @@ def test_forged_selection_labels_and_replication_are_rejected(monkeypatch):
         direct, results = training_truth.review(row)
         np.testing.assert_array_equal(correct, direct)
         assert counts["all"][2] == results["all"]["correct"]
+        for name, entry in results.items():
+            assert counts[name][5:] == tuple(entry["raw_guard"][k] for k in ("tp", "fp", "fn", "tn"))
         fake = row["winner"].copy()
         fake[0] = (fake[0]+1) % 8
         with pytest.raises(ValueError, match="winner"):

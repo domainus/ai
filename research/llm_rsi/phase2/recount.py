@@ -287,6 +287,7 @@ def layouts(t, header):
     check(header["cell"] == roster and header["seed"] == list(range(3101, 3117))
           and header["view"] == ["native50", "native70", "rotated50", "rotated70"]
           and header["trial_k"] == list(SIZES) and header["teacher"] == list(ARMS[:7])
+          and header["confusion"] == ["tp", "fp", "fn", "tn"]
           and header["service"] == [*PRIMARY[-2:], "any_valid", "accepted", "wrong_accepted"]
           and header["visit"] == list(GENERATIONS)
           and header["columns"] == ["groups", "candidates", "hits", "solvable", "passed",
@@ -300,7 +301,7 @@ def layouts(t, header):
     for key in ("solutions", "greedy", "unique", "changed_pairs", "valid_pairs", "kl", "entropy"):
         check(t[key].shape == (16, 46, 96), key)
     for key in ("solutions", "unique", "changed_pairs", "valid_pairs", "training", "service",
-                "atoms", "admitted"):
+                "atoms", "admitted", "first_atoms", "first_admitted", "training_guard"):
         check(t[key].dtype.kind in "iu" and (t[key] >= 0).all(), key)
     for key in ("rank", "entropy", "kl", "initial_score"):
         check(t[key].dtype.kind == "f" and np.isfinite(t[key]).all(), key)
@@ -312,19 +313,25 @@ def layouts(t, header):
           "draw count mismatch")
     check(t["atoms"].shape == (16, 46, 4, 96, 4, 8)
           and t["admitted"].shape == (16, 46, 4, 96, 4)
+          and t["first_atoms"].shape == t["atoms"].shape
+          and t["first_admitted"].shape == t["admitted"].shape
           and t["rank"].shape == (16, 46, 43) and t["greedy"].dtype == bool
           and t["initial_valid"].shape == t["initial_score"].shape == (16, 96, 128)
           and t["initial_valid"].dtype == bool and (t["initial_score"] >= 0).all()
           and (t["initial_score"] <= 1).all()
           and t["service"].shape == (16, 5, 4, 32, 5, 96), "evidence layout")
-    totals = t["atoms"].sum(-1)
-    check((totals.sum(-1) == 128).all() and (totals[..., 0] == c[:, :, None]).all()
-          and (totals == totals[:, :, :1]).all() and (t["admitted"] >= t["atoms"][..., 7]).all()
-          and (t["admitted"] <= t["atoms"][..., [3, 5, 6, 7]].sum(-1)).all(), "class totals")
+    for key in ("atoms", "admitted"):
+        check((t["first_"+key] <= t[key]).all() and (t[key] <= 128).all(), "vote split")
+    votes(t["first_atoms"], t["first_admitted"], hits[..., :64])
+    votes(t["atoms"]-t["first_atoms"], t["admitted"]-t["first_admitted"], hits[..., 64:])
     check(np.array_equal(c*(c-1), t["valid_pairs"]) and (t["unique"] <= c).all()
           and np.array_equal(t["unique"] > 0, c > 0)
           and (t["changed_pairs"] <= t["valid_pairs"]).all(), "diversity counts")
     teachers(t["training"])
+    guard = t["training_guard"]
+    check(guard.shape == (16, 7, 5, 18, 4)
+          and (guard.sum(-1) == t["training"][..., 1]).all()
+          and (guard[..., ::2].sum(-1) == t["training"][..., 2]).all(), "training confusion")
     for j, k in enumerate(SIZES):
         for g in GENERATIONS:
             width = 1+128*g//k
@@ -336,6 +343,17 @@ def layouts(t, header):
                   and (second <= any_hit).all() and (wrong <= accepted).all()
                   and (accepted-wrong <= second).all() and (wrong+second <= groups).all(),
                   "service budget or selected counts")
+
+
+def votes(atoms, yes, hits):
+    totals = atoms.sum(-1)
+    check((totals.sum(-1) == 64).all() and (totals[..., 0] == hits.sum(-1)[:, :, None]).all()
+          and (totals == totals[:, :, :1]).all() and (yes >= atoms[..., 7]).all()
+          and (yes <= atoms[..., [3, 5, 6, 7]].sum(-1)).all(), "class totals")
+    # Same judge 0 and same admission coin under both displays and both thresholds.
+    first = atoms[..., 1::2].sum(-1)
+    check(np.array_equal(first[:, :, :2], first[:, :, 2:])
+          and (yes[:, :, ::2] >= yes[:, :, 1::2]).all(), "changed judge or coin")
 
 
 def teachers(t):

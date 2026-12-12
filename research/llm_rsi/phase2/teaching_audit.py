@@ -19,15 +19,13 @@ def inspect(row, target, arm, g):
     scores = row["logits"].astype(np.float64)
     exp = np.exp(scores-scores.max(2, keepdims=True))
     prob = (exp[:, :, 0]/exp.sum(2)).reshape(len(q), d.WIDTH, 3)
+    votes = (prob >= .70).sum(2)
+    guard = (votes == 3) | ((votes == 2) & (row["coin"].reshape(votes.shape) == 0))
     if arm == "rank":
         # Division can round two adjacent sums to the same score before first-maximum ties.
         selected = (prob.sum(2)/3).argmax(1)
     else:
-        if arm == "perfect":
-            passes = truth == 0
-        else:
-            votes = (prob >= .70).sum(2)
-            passes = (votes == 3) | ((votes == 2) & (row["coin"].reshape(votes.shape) == 0))
+        passes = truth == 0 if arm == "perfect" else guard
         selected = np.where(passes.any(1), passes.argmax(1), -1)
     require(np.array_equal(selected, row["winner"]), "taught winner mismatch")
     taught = np.flatnonzero(selected >= 0)
@@ -56,8 +54,12 @@ def inspect(row, target, arm, g):
     counts = {}
     for key, take in masks.items():
         ok = take & (selected >= 0)
+        y, admitted = truth[take] == 0, guard[take]
+        tp = int(y[admitted].sum())
+        fp = int(admitted.sum())-tp
+        fn = int(y.sum())-tp
         counts[key] = (int(take.sum()), int(ok.sum()), int((ok & good).sum()),
-                       int((ok & ~good).sum()), int((truth[take] == 0).sum()))
+                       int((ok & ~good).sum()), int(y.sum()), tp, fp, fn, y.size-tp-fp-fn)
     return truth, counts
 
 
@@ -81,6 +83,7 @@ def verify(root, seed, freeze):
             require(np.array_equal(labels[k], truth), "changed training truth")
             for key, numbers in counts.items():
                 item = report["visits"][k][key]
-                require(tuple(item[c] for c in ("groups", "passed", "correct", "wrong", "hits"))
-                        == numbers, "falsified public counts")
+                table = tuple(item[c] for c in ("groups", "passed", "correct", "wrong", "hits"))
+                matrix = tuple(item["raw_guard"][c] for c in ("tp", "fp", "fn", "tn"))
+                require(table+matrix == numbers, "falsified public counts")
     return digest

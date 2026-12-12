@@ -17,6 +17,7 @@ RANKS = tuple(sorted([f"activation/block{i}" for i in range(8)]
                      +["weight/"+k for k in matrices(8, 12)]))
 SLICES = ("all", "cold", "hot", *(f"{kind}{i}" for kind in ("arity", "cold", "hot") for i in d.ARITIES))
 COUNTS = ("groups", "candidates", "hits", "solvable", "passed", "correct", "wrong", "returned")
+CONFUSION = ("tp", "fp", "fn", "tn")
 SPREAD = ("distinct", "mass_low", "mass_high", "cost_low", "cost_high", "lower", "upper")
 SEARCH = ("rank_search", "guard_search", "any_valid", "accepted", "wrong_accepted")
 
@@ -24,7 +25,7 @@ SEARCH = ("rank_search", "guard_search", "any_valid", "accepted", "wrong_accepte
 def schema():
     return dict(seed=p.RUNS, cell=CELLS, view=VIEWS, rank=RANKS, presentation=("native", "rotated"),
                 pressure_width=p.SEARCH, trial_k=p.K, service=SEARCH, visit=p.HISTORY,
-                teacher=d.RECURSIVE, group=SLICES, columns=COUNTS, order=SPREAD)
+                teacher=d.RECURSIVE, group=SLICES, columns=COUNTS, order=SPREAD, confusion=CONFUSION)
 
 
 def ordered(cells):
@@ -42,12 +43,14 @@ def ordered(cells):
     return numbers, flags
 
 
-def teacher(record):
+def teacher(record, confusion=False):
     keys = [f"{arm}/{g}" for arm in d.RECURSIVE for g in p.HISTORY]
     rows = [[record["visits"][key][kind] for kind in SLICES] for key in keys]
-    data = np.array([[[row[k] for k in COUNTS] for row in group] for group in rows], np.int64)
+    columns = CONFUSION if confusion else COUNTS
+    data = np.array([[[(row["raw_guard"] if confusion else row)[k] for k in columns]
+                      for row in group] for group in rows], np.int64)
     require(np.all((0 <= data) & (data <= d.GROUPS*d.WIDTH)), "training totals")
-    x = data.reshape(len(d.RECURSIVE), len(p.HISTORY), len(SLICES), len(COUNTS))
+    x = data.reshape(len(d.RECURSIVE), len(p.HISTORY), len(SLICES), len(columns))
     return x.astype(np.uint16)
 
 
@@ -63,7 +66,7 @@ def seed_arrays(folder, assessment):
         data["initial_score"] = f["initial/rank_score"]
         data["initial_valid"] = f["initial/valid"]
         data["packed"] = np.packbits(np.stack([f[f"{cell}/valid"] for cell in CELLS]), axis=-1)
-        for key in ("atoms", "admitted"):
+        for key in ("atoms", "admitted", "first_atoms", "first_admitted"):
             raw = np.stack([[f[f"{cell}/{view}_{key}"] for view in VIEWS] for cell in CELLS])
             require(np.all(raw <= d.DECISIONS), "vote counts")
             data[key] = raw.astype(np.uint8)
@@ -79,6 +82,7 @@ def seed_arrays(folder, assessment):
                               for key in VIEWS] for cell in CELLS])
     data["order"], data["flags"] = map(np.stack, zip(*(ordered(orders[c]) for c in CELLS), strict=True))
     data["training"] = teacher(assessment)
+    data["training_guard"] = teacher(assessment, confusion=True)
     with np.load(folder/"services.npz", allow_pickle=False) as f:
         data["service"] = np.stack([[f[f"g{g}_k{k}"] for k in p.K] for g in p.HISTORY])
     return data

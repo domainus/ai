@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import extract, journal, opening, protocol as p, recount, scored
+from . import extract, journal, opening, panel_check, protocol as p, recount, scored
 from .custody import (STORE, TRIAL, archive, committed, deployment, inference_receipts, read,
                       require, validate_lock)
 from .runtime import manifest, sha, write
@@ -111,6 +111,8 @@ def release(recheck):
     source, difficulty = inputs(read(TRIAL/"freeze.json"))
     data = extract.collect(STORE, difficulty)
     pairing(STORE/"reference", data)
+    for j in range(len(extract.CELLS)):
+        panel_check.check(data, j)
     decision = (STORE/"analyze/decisions.json").read_bytes()
     if recheck:
         original = archive(PUBLIC, FILES)

@@ -204,3 +204,37 @@ in memory. It repeats **one** development analysis in the 16 slots
 and supplies invented all-miss teaching counts. The fixture must
 fail safety. Only a digest of array names, shapes and types survives.
 No fixture verdict or estimate enters trial evidence.
+
+## A reproducible split check
+
+The compact release keeps three binary votes and the admission count
+as histograms, separately by true class. It includes totals and first
+64 counts. Subtraction recovers the last 64. Check all class totals
+against the corresponding hit positions, each display's invariant
+first judge, and nesting of .70 admissions inside .50 with the same
+randomized two-vote coin. Probabilities do not flow back to a model.
+
+[Second implementation](panel_check.py) starts from those histograms.
+On each task the one-draw admission mass in a specified class is
+the count of accepting pairs divided by $3m$. A bit mask with $s$
+positive votes contributes $\binom{s}{2}$. Under conditional
+independence, sum products of marginal accept counts over unordered
+pairs and divide by $3m$ times the class count. Empty classes
+contribute zero. Use $m=64$ for forecasts in both cases. To recover
+the reach sum $L_N(r)=1+\cdots+r^{N-1}$ at successive powers of
+two, split into blocks of size $N$ so $L_{2N}=(1+r^N)L_N$.
+
+For held and full measurements, if $H_c$ is the probability of
+missing all $c$ admissions in $N$ distinct draws among $m$, start
+at $H_0=1$ and update by multiplying by
+$\max(0,m-c+1-N)/(m-c+1)$ to obtain $H_c$ from $H_{c-1}$. This
+is the ratio of consecutive binomial coefficients. Recover the
+first winner by its conditional class fraction and use the first
+rejected candidate on abstention. Check all pooled curve entries
+against [the original analysis](pressure.py) with absolute tolerance
+$5\cdot10^{-13}$, including both forecasts. Also retain the public
+training guard confusion counts and replay them independently from
+the slates. In rank and perfect arms these counts describe what the
+guard would do on those draws. Actual teaching uses the declared
+arm. Neither split calibration errors nor training guard counts
+introduce a new decision rule.

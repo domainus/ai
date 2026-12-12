@@ -97,13 +97,13 @@ def empty_teaching():
                 wrong = count if arm == "rank" else 0
                 cases[f"{arm}/{g}"][key] = dict(groups=count, candidates=8*count, hits=0,
                                                 solvable=0, passed=wrong, correct=0, wrong=wrong,
-                                                returned=0)
+                                                returned=0, raw_guard=dict(tp=0, fp=0, fn=0, tn=8*count))
     return dict(visits=cases)
 
 
 def package(root):
     """Shape test only. Repeat a development row across seed slots entirely in memory."""
-    from . import extract, recount, release, turnover
+    from . import extract, panel_check, recount, release, turnover
     folder = root/"recheck"
     row = extract.seed_arrays(folder, empty_teaching())
     release.pairing(root/"reference", {k: v[None] for k, v in row.items()}, (STREAM,))
@@ -115,8 +115,11 @@ def package(root):
                                     extract.RANKS)
     summary = recount.recount(data, json.loads(json.dumps(extract.schema())),
                               json.loads(json.dumps(verdict, allow_nan=False)))
-    require(summary["tests"] == 79 and summary["guards"] == 279 and not summary["safety"],
+    require(summary["tests"] == 79 and summary["guards"] == 279 and not verdict["safety"]
+            and summary["safety"] < summary["guards"],
             "development family")
+    for j in range(len(extract.CELLS)):
+        panel_check.check(data, j)
     retest = turnover.calculate(extract.CELLS, np.unpackbits(data["packed"], axis=-1).astype(bool))
     require(len(retest["effects"]) == 48, "development turnover")
     # No simulated family results are emitted or included in scientific evidence.

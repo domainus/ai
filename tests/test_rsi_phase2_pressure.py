@@ -62,6 +62,17 @@ def test_first_rank_and_margins_have_named_denominators():
     assert diff["rotate"] == 0.
     assert summary["native50"]["false_positive"]["n"] == int((y != 0).sum())
     assert np.all(extra["native50_atoms"].sum((1, 2)) == 128)
+    assert np.all(extra["native50_first_atoms"].sum((1, 2)) == 64)
+    votes = pressure.probabilities(raw) >= .50
+    for i in range(len(y)):
+        count = np.zeros((4, 8), int)
+        passed = np.zeros(4, int)
+        for j in range(64):
+            a, b, c = map(int, votes[i, j])
+            count[y[i, j], a+2*b+4*c] += 1
+            passed[y[i, j]] += int(a+b+c >= (2 if coin[i, j] == 0 else 3))
+        np.testing.assert_array_equal(extra["native50_first_atoms"][i], count)
+        np.testing.assert_array_equal(extra["native50_first_admitted"][i], passed)
     for name in ("native50", "rotated70"):
         curve = np.array(summary[name]["curve"])
         assert curve[0, 1] == pytest.approx((y == 0).mean())
