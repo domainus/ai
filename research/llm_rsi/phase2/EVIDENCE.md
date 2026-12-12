@@ -122,6 +122,18 @@ the imperfect judges. Reorderings of one fixed pool are dependent.
   admission coins. The registered decision uses the realized coins.
   The extremal assignments require truth and describe a limit, not an
   alternative service.
+* The [all-shuffle diagnostic](SHUFFLE.md) averages over the exact
+  finite partition law for both terminal search services. To form
+  `pools.json` after both analyses, the custodian checks the raw
+  deployment and grade receipts, then reproduces every terminal
+  shuffle against the registered counts. The release stores only
+  sufficient counts per seed and task. Two 1,408-bit hex strings
+  encode tie endings and within-tie error counts in descending score
+  order. Each tie puts errors first in this encoding. The guard
+  uses one or two pairs of block size and error count, highest
+  score first. These counts give the conditional mean without the
+  original order, programs or logits. They do not reproduce specific
+  shuffle assignments. Check the file digest against the ledger.
 
 To reproduce the supplementary JSON files from the closed tables, use
 fresh output paths. The turnover implementation also imports PyTorch
@@ -138,8 +150,10 @@ export TMPDIR="$task_tmp" TMP="$task_tmp" TEMP="$task_tmp"
 root=research/llm_rsi/phase2/trial1
 python -B -m research.llm_rsi.phase2.coupling "$root/results" "$TMPDIR/coupling.json"
 python -B -m research.llm_rsi.phase2.turnover "$root/results" "$TMPDIR/turnover.json"
+python -B -m research.llm_rsi.phase2.shuffle_audit report "$root/results" "$root/pools.json" "$TMPDIR/shuffle.json"
 cmp "$TMPDIR/coupling.json" "$root/coupling.json"
 cmp "$TMPDIR/turnover.json" "$root/turnover.json"
+cmp "$TMPDIR/shuffle.json" "$root/shuffle.json"
 )
 ```
 

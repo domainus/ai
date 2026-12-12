@@ -1543,3 +1543,14 @@ seeds. [Independent review](phase2/AUDIT.md) reproduced the sharp
 extrema and supplied a reversal when proposals share one admission
 coin. This trial draws independent coins within a slate. The
 forecast remains untested until the blind measurement.
+
+### Matched inference search
+
+The [shuffle calculation](phase2/SHUFFLE.md) averages over every
+partition of the registered frozen pool. With fixed per-proposal
+scores and first-maximum tie breaking, disjoint groups have at least
+the pass@k of redrawing each group independently from the same pool.
+A selector that depends on its competitors can violate that inequality.
+The supplement forecasts that exact averaging will move none of the
+eight terminal estimates by more than .009. Keep the 32-shuffle
+decisions locked. The challenge remains sealed.
