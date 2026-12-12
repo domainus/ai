@@ -1,11 +1,11 @@
 # LLM recursive self-improvement
 
-**Phase II · Cycle 0 · public GPU pilot** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Phase II · Trial 1 · preregistered GPU experiment** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can a causal Transformer expand its held-out reasoning frontier
 through recursive gradient updates under correlated neural
-verification? [Cycle 0](phase2/CYCLE0.md) defines the public
-pilot. [Phase I](PHASE1_SYNTHESIS.md) closed after 17 retired
+verification? [Trial 1](phase2/TRIAL1.md) fixes the forecasts and tests after
+the [public pilot](phase2/PILOT.md). [Phase I](PHASE1_SYNTHESIS.md) closed after 17 retired
 ladders. The Cycle 18 trial is cancelled. No mechanism is VERIFIED.
 The [ledger](ledger.jsonl) is chronological and append-only.
 
@@ -1414,3 +1414,13 @@ examples and 2,956 with judge training. See [review and response](phase2/PILOT.m
 No result from the public runs measures independent calibration.
 Separate roles, keep full precision and remove repeated pseudo-labels
 before the trial.
+
+## Phase II · Trial 1 · registered before fitting
+
+[Protocol](phase2/TRIAL1.md) · [challenge commitment](phase2/trial1/commitment.json) ·
+[79 paired tests](phase2/protocol.py). Sixteen independent
+generator and judge-panel fits. Five visits in each of nine arms.
+Eligibility requires all primary frontier comparisons, safety and
+retention measures, a beneficial risk shift and the early versus
+late test. Instrument both inference-only search controls. Keep
+the private challenge seed local and unread until a full freeze.
