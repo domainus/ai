@@ -285,3 +285,13 @@ The [Cycle 6 training record](hazard/results/training.json) covers
 16 seeds and 816 checkpoint slots. Both process runs matched.
 Observed maxima of the numerical bounds were 33.186 for the
 logit span and 23.059 for valid-pair log odds (rounded up).
+
+## Cycle 7 registration
+
+[Concentrated verification errors](rotation/CYCLE7.md) asks if one
+wrong residue can acquire enough false admissions to change the
+extinction boundary while average initial confusion stays fixed.
+Predict a last safe width of 7 with a persistently susceptible wrong
+residue and 64 with fresh independent presentation shifts. The
+short-horizon and neural tests have separate gates. This plan was
+committed before opening Cycle 6.
