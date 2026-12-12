@@ -887,3 +887,21 @@ and 4,400 files per run. The maximum logit range bound was
 46.705 rounded up. Maximum alias log odds were below 24.277.
 The [training receipt](parity/results/training.json) precedes
 any access to the fourteenth ladder.
+
+## Cycle 14 freeze and Cycle 15 registration
+
+A separate replay of the fourteenth training set checked
+the body, proposal tickets, score updates, diagnostics and
+continuations. The [freeze](parity/results/freeze.json) binds
+that replay, source manifest, public forecasts and commitment.
+
+The [fifteenth study](conditional/CYCLE15.md) tests whether
+rare score changes can alter first-try success and retry
+coverage in opposite directions even at identical conditional
+means and covariance. Grades now enter the allocation rule.
+The four main rules conserve total weight within each proposed
+answer. We registered 88 numerical forecasts to produce, six
+public effect thresholds, three held-out predictions, 125
+Holm tests and an independent 15/16-copy diagnostic. The
+new commitment and all directions precede the fourteenth
+opening. There is no fifteenth training or exam result.
