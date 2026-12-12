@@ -1,0 +1,33 @@
+{
+  "extra": {
+    "PREFIT.md": "54e66a432194601cc1e229dbdd436976e34b598618434c3bff9c2dcb73d5d3f9",
+    "SEARCH.md": "b327f756e6cbfffeafc2e76cbb90bdec2e55bde038bab15dee2b9dfda075fbd6",
+    "TRIAL1.md": "8f252aac2ed4209e0ea06693289b7a2576174e5ff3c025c8c1f97b2dc7ba00dc",
+    "fit_trial.sh": "667a947e00d24be00f67ee93c8560b9f78ab2ae4f7bf3fb4aa30e7088e3cf8d5",
+    "trial1/commitment.json": "7dec1ea856830d4137b866947f68ef7ccd9b1f4b28d9e43a6226920988951c31"
+  },
+  "revision": "9651971a8bad0e584a3d04b6d9fa985bced73b1a",
+  "runtime": {
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device": "cuda",
+    "gpu": "NVIDIA GeForce RTX 5080",
+    "numpy": "2.5.5",
+    "python": "3.13.12",
+    "sources": {
+      "__init__.py": "b77248ba0c02660af45c900f5de8edbbe1fd25b712d9943bbe074dc238873132",
+      "design.py": "b6b0595e36a0692ac2bd2d302a5d365347c8353f2c6ee354fa0a5438875afe56",
+      "loop.py": "288d23e5da2f367d9af8d81b0c5011a222a6245c6a1a5732548ec4633074d256",
+      "model.py": "c02bd4297fd01d7e1bd7706322891195fd74871470ec8069e41009e9c4414afd",
+      "pilot.py": "d9014582f6dd5e90c28330ca6616746f2cc476fe6255f8b55f185d1b14e5206a",
+      "produce.py": "7da93fef1114b95bf9f062b8bf218a927109c26356beb86e8fd6829c093d98b3",
+      "protocol.py": "57c2b2598edd47131041af70579eed8b2d26cbe5aab5cbd3534c0bb8964c9c11",
+      "public.py": "a4c3986d34a1f24a8df23d0076ba3f785c25982729d7e030ebb82949441592af",
+      "runtime.py": "7bed167a6dfca5a399062d13582b849e16a702a45647842a1028a7b0cfe552cd",
+      "syntax.py": "bd605746f2651d684feb3d617e0967ca84d5b3e986a9e5693e8a610f5be95715",
+      "teach.py": "15a38ed0d13a4427ec17ea39f5449fb6567c61d61988495ca9dcf1ee295f7bb6",
+      "views.py": "c636df8d803690bdf4e0080529b60ae1c3faf515658463f43999b0299bf752d0"
+    },
+    "torch": "2.14.1+cu130"
+  }
+}

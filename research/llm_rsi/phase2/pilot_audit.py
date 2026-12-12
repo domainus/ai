@@ -29,10 +29,15 @@ def verify(root, expected):
     return members
 
 
-def recount(tasks, z, logits, digits, lp):
+def recount(tasks, z, logits, digits, lp, temperature=1.):
     check_programs(tasks, z)
     n = (tasks[:, 1:] > 0).sum(1)
     b = len(tasks)
+    temperature = np.broadcast_to(np.asarray(temperature), (b, 1))
+    if (digits.shape != z.shape or logits.shape != (*z.shape, 12) or lp.shape != z.shape
+            or not np.isfinite(logits).all() or not ((digits >= 0) & (digits < 1)).all()
+            or not (np.isfinite(temperature) & (temperature > 0)).all()):
+        raise ValueError("invalid scalar or draw data")
     available = np.arange(SLOTS) < n[:, None]
     depth = np.zeros(b, int)
     worst = 0.
@@ -40,7 +45,7 @@ def recount(tasks, z, logits, digits, lp):
         live = t < 2*n-1
         mask = np.column_stack((available, np.tile((depth >= 2)[:, None], (1, 4))))
         mask[:, 0] |= ~live
-        score = np.where(mask, logits[:, t].astype(float), -np.inf)
+        score = np.where(mask, logits[:, t].astype(float)/temperature, -np.inf)
         w = np.exp(score-score.max(1, keepdims=True))
         u = w.cumsum(1)
         draw = (u <= digits[:, t, None]*u[:, -1:]).sum(1)

@@ -1424,3 +1424,16 @@ Eligibility requires all primary frontier comparisons, safety and
 retention measures, a beneficial risk shift and the early versus
 late test. Instrument both inference-only search controls. Keep
 the private challenge seed local and unread until a full freeze.
+
+### Fit lock and audit
+
+[Pre-fit addendum](phase2/PREFIT.md) fixes the replay slots and
+adds a majority-correct teaching requirement and simultaneous
+conditional pass bounds. No registered fit preceded it. The
+[producer lock](phase2/trial1/producer.json) binds exactly twelve
+Python modules staged at `9651971` plus the runner and protocol.
+The first job started on Bazzite at 2026-12-12 14:47:51 UTC.
+[Training audit](phase2/fit_audit.py) checks the clean manifests,
+role intersections, inverse-CDF choices, checkpoint chronology,
+replay, exposures and budget. No challenge construction or grading
+is part of this process.
