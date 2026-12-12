@@ -905,3 +905,22 @@ public effect thresholds, three held-out predictions, 125
 Holm tests and an independent 15/16-copy diagnostic. The
 new commitment and all directions precede the fourteenth
 opening. There is no fifteenth training or exam result.
+
+## Conditional-credit boundary
+
+The proposed [failure test](conditional/BOUNDARY.md) reduces
+a finite collection of competing wrong types to a linear
+program over homogeneous lists. A softmax potential bounds
+the cumulative cost of mixed lists. The [allocation proof](conditional/DESIGN.md)
+gives a sharp tradeoff with the variance of total weight,
+a separate minimax cost on reliable grades, and an order for
+third moments and proposal odds that can reverse for actual
+probabilities. A draft example at target 32 was a tie. The
+test retains it alongside a strict example at 40.
+
+Five tests passed. The [rational record](conditional/certificate.json)
+covers 9,300 potential checks, 4,320 attainable group laws,
+104,820 pointwise inequalities, 1,188 reliability cases and
+51,615 sign-count laws. These finite checks cannot establish
+the infinite-time theorem. Written proof review and empirical
+tests remain open.
