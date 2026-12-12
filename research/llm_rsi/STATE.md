@@ -803,3 +803,20 @@ matching 3,824 artifact digests. The largest screened logit span
 was 49.081 and the largest absolute alias-pair log odds 23.599,
 within the preregistered numerical limits. [Training record](temporal/results/training.json).
 No ladder opened.
+
+## Cycle 13 lock and Cycle 14 registration
+
+The thirteenth [freeze](temporal/results/freeze.json) binds
+the completed training audit, prediction replay and source.
+Scoring remains a single opening with two replicas.
+
+[Cycle 14](parity/CYCLE14.md) asks if private weights drawn
+after grading can undo the cancellation of signed votes in
+a batch. The proposed boundary depends on the smallest second
+moment over all sign vectors. The candidate gives weight eight
+to a uniform eighth of the graded positions. It preserves the
+conditional expected update. Public pilots suggest that the
+effect can reverse with initial lead. The registration fixes
+both leads, the competing pass@64 loss hypothesis, 120 Holm
+tests and a separate 15 versus 16 grade diagnostic. The new
+commitment and contrasts precede the thirteenth opening.
