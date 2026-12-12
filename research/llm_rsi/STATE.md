@@ -698,3 +698,11 @@ reviews also checked the proofs and certificates. The
 first-visit miss probability from 1.325×10⁻⁷ to .050399
 without changing any one-query marginal. All 19 tests pass.
 No neural outcomes were used to choose the settings.
+
+Two independent [training runs](signed/results/training.json)
+reproduced all 16 per-seed manifests across 1,248 updates and
+1,264 checkpoints including initialization. The archive includes
+3,824 files. The maximum logit span bound was 51.449 rounded up,
+the pair log odds bound was 22.778 and the minimum projected
+alias mass was .150925 rounded down. Protocol digests include
+277 records. The twelfth exam remains sealed.
