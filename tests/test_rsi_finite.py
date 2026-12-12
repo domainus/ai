@@ -70,3 +70,25 @@ def test_integer_kernel_rejects_fixed_width_overflow_and_inexact_inputs():
         enclose(3, np.int64(128), 8, 3, (0, 1, 2, 3))
     with pytest.raises(ValueError):
         enclose(3, 128, 8, 3, (0, 1, 2, 3), (.32, .33))
+
+
+def test_interventions_do_not_reset_model_or_judge(tmp_path):
+    from research.llm_rsi.finite.design import mode, next_rule
+    from research.llm_rsi.finite.train import train_seed
+    from research.llm_rsi.records import load
+
+    assert next_rule("drift2", 1) == "cap"
+    assert next_rule("drift2", 2) == "rank"
+    assert next_rule("drift10", 10) == "cap"
+    assert mode("frozen_drift3", 3) == "frozen_drift_cap"
+    assert mode("frozen_drift3", 4) == "frozen_drift_rank"
+    train_seed(tmp_path, 888, arms=("drift2", "drift3"), generations=3)
+    hashes = load(tmp_path/"manifest_888.json")
+    for g in [1, 2]:
+        assert hashes[f"drift2/model_{g}.npz"] == hashes[f"drift3/model_{g}.npz"]
+    assert hashes["drift2/model_3.npz"] != hashes["drift3/model_3.npz"]
+    a = load(tmp_path/"888/drift2/train_2.json")
+    b = load(tmp_path/"888/drift2/train_3.json")
+    c = load(tmp_path/"888/drift3/train_3.json")
+    assert b["d"] == c["d"] == float(F(3, 8) - F(a["selected_valid"], 3600))
+    assert b["cost"] == c["cost"]
