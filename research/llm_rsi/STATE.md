@@ -51,4 +51,11 @@ and append-only. No test prompt or label has been generated. No claim is VERIFIE
 - The first independent mathematical check reproduced the fixed roots and
   identified the second adaptive basin. It flagged the privileged oracle
   and zero-exposure extrapolation for clarification before unsealing.
-  No final review or promotion. Public rehearsal and model implementation next.
+  The eligible GPT 6.3 Astra skeptic independently reproduced the rational
+  results. Gemini 4 Neon challenged power and temperature confounding.
+  [Clarifications and stricter vetoes](AMENDMENT.md) preserve the original
+  tests and add a rank-based bound. No promotion.
+- The public CPU pilot rehearsal selected 32 updates (mean public length-4
+  path validity 0.33268642). Direct matrix interception confirmed the dense
+  budget. All 19 theory, training and isolation tests passed. Final scoring
+  and the independent implementation audit remain open.
