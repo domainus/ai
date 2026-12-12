@@ -13,6 +13,8 @@ STUDIES = (
     (8, "aliases", "keep", "Aliases", "frozen"),
     (9, "cadence", "weight", "Weight", "frozen"),
     (10, "conflict", "alternate", "Alternate", "frozen"),
+    (11, "ordering", "prefix", "Prefix", "frozen"),
+    (12, "signed", "signed", "Signed", "frozen"),
 )
 METRICS = ("pass@1", "pass@4", "pass@16", "pass@64", "coverage")
 
@@ -36,6 +38,12 @@ def evidence(number, name, arm, label, frozen):
     for g, step in enumerate(steps, 1):
         if step["g"] != g or step["total"] != round(1008*source[arm][g]["coverage"]):
             raise ValueError("Coverage totals disagree")
+    peers = {
+        11: [("H first", "priority"), ("Block", "block"), ("Shuffle", "shuffle")],
+        12: [("Winner only", "winner"), ("Uniform proposer", "uniform"), ("Pass only", "positive")],
+    }
+    for legend, key in peers.get(number, []):
+        series[legend] = {m: [r[m] for r in source[key]] for m in METRICS}
     tests = [r for r in summary["contrasts"] if r["other"] == arm]
     if len(tests) != 5*len(steps):
         raise ValueError("Unexpected number of adjacent tests")

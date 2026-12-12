@@ -29,7 +29,7 @@ svg{width:100%;height:205px;display:block;overflow:visible;font-size:11px}
 #key i{display:inline-block;width:17px;border-top:3px solid}
 #key b{margin-left:auto;white-space:nowrap;font-weight:600}
 #foot{border-top:1px solid var(--border);padding-top:10px;margin:12px 0 0}
-@media(max-width:490px){table,button{font-size:12px}td:first-child,th:first-child{width:84px}td,th{padding:3px 1px}td:last-child,th:last-child{width:48px}button{padding:5px 4px}#key{grid-template-columns:1fr;row-gap:2px}#head{margin-top:14px}}
+@media(max-width:490px){#title{width:100%}table,button{font-size:12px}td:first-child,th:first-child{width:84px}td,th{padding:3px 1px}td:last-child,th:last-child{width:48px}button{padding:5px 4px}#key{grid-template-columns:1fr;row-gap:2px}#head{margin-top:14px}}
 </style>
 </head>
 <body>
@@ -39,8 +39,8 @@ svg{width:100%;height:205px;display:block;overflow:visible;font-size:11px}
 <table aria-label="Strict crossings per generation and Holm-adjusted growth tests">
 <thead id="cols"></thead><tbody id="rows"></tbody>
 </table>
-<p>Wins count the candidate’s significant gains across five measures per update after the full Holm correction. Each cycle used a separate test set.</p>
-<div id="head"><h2 id="title"></h2><select id="metric" aria-label="Measure">
+<p>Wins count the candidate’s significant gains across five measures per update after the full Holm correction. Each cycle used a separate test set. Select a cycle to compare its training runs.</p>
+<div id="head"><h2 id="title"></h2><select id="peer" aria-label="Comparison arm"></select><select id="metric" aria-label="Measure">
 <option>pass@1</option><option>pass@4</option><option>pass@16</option><option selected>pass@64</option><option>coverage</option>
 </select></div>
 <div id="plot"></div>
@@ -69,7 +69,15 @@ function draw(){
  let graph='<svg viewBox="0 0 '+w+' 205" role="img" aria-label="'+metric+' at generation zero through '+N+'">';
  for(const n of [0,.25,.5,.75,1])graph+='<path d="M'+l+','+y(n)+'H'+r+'" stroke="var(--border)"/>'+text(l-6,y(n)+4,100*n+"%","end");
  for(let i=0;i<=N;i++)graph+=text(x(i),195,i?'G'+i:'G0');
- const keys=Object.entries(data.series);
+ const options=Object.keys(data.series);
+ const peer=by("peer");
+ if(peer.dataset.cycle!==String(data.n)){
+   peer.dataset.cycle=data.n;
+   const names=[...options.slice(4),options[2]];
+   peer.hidden=names.length===1;
+   peer.replaceChildren(...names.map(name=>new Option(name,name)));
+ }
+ const keys=[options[0],options[1],peer.value,options[3]].map(k=>[k,data.series[k]]);
  for(let a=keys.length-1;a>=0;a--){
   const [name,s]=keys[a],vals=s[metric],c=colors[a];
   graph+='<path fill="none" stroke="'+c+'" stroke-width="'+(a?1.9:3)+'" stroke-linejoin="round" '+(a>=2?'stroke-dasharray="'+(a===2?'6 4':'2 3')+'"':'')+' d="M'+vals.map((v,i)=>x(i)+','+y(v)).join(" L")+'"/>';
@@ -81,6 +89,7 @@ function draw(){
 }
 buttons.forEach((b,i)=>b.onclick=()=>{active=i;draw()});
 by("metric").onchange=draw;
+by("peer").onchange=draw;
 if(rows.length){draw();new ResizeObserver(draw).observe(by("plot"))}else{document.querySelector("main").textContent="Run python -m research.llm_rsi.diagnostics.frontier to embed the retired measurements."}
 </script>
 </body></html>

@@ -1,0 +1,92 @@
+{
+  "aliases": {
+    "ambiguous_positions": 0,
+    "bounds": 51408,
+    "panels": 6580224,
+    "perfect_max_error": 3.885780586188048e-16,
+    "perfect_tests": 224,
+    "retention_rows": 96,
+    "summary_sha256": "a4958743f30a89e04cbdba0c064cdd6d7e92cc2a40ab633fa84b5fce4e17c345",
+    "votes": 1283143680
+  },
+  "cadence": {
+    "ambiguous_positions": 0,
+    "bounds": 61488,
+    "panels": 7870464,
+    "perfect_max_error": 5.655198531684391e-16,
+    "perfect_tests": 256,
+    "retention_rows": 112,
+    "summary_sha256": "1601e442b158c8fcd930766130b0e3558801aca9ab8f4b1d27de0c9f2fea38db",
+    "votes": 1534740480
+  },
+  "conflict": {
+    "ambiguous_positions": 0,
+    "bounds": 67536,
+    "panels": 8644608,
+    "perfect_max_error": 4.996003610813204e-16,
+    "perfect_tests": 256,
+    "retention_rows": 112,
+    "summary_sha256": "e0627303eff8ccfdd5b8fc933b956e64b5d701f0b12c32793a83e03b40d5ee10",
+    "votes": 1685698560
+  },
+  "dependence": {
+    "ambiguous_positions": 0,
+    "bounds": 56448,
+    "panels": 7225344,
+    "perfect_max_error": 5.828670879282072e-16,
+    "perfect_tests": 224,
+    "retention_rows": 96,
+    "summary_sha256": "1b9b6b5a8f3cab06e55a8abb72e4b73dacd125a1309068029d83743d166e92d6",
+    "votes": 1408942080
+  },
+  "exploration": {
+    "ambiguous_positions": 0,
+    "bounds": 51408,
+    "panels": 6580224,
+    "perfect_max_error": 6.38378239159465e-16,
+    "perfect_tests": 224,
+    "retention_rows": 96,
+    "summary_sha256": "d4f892eae462559777866bd278b13c6cdba2a312f8dee85a8e0846dbcb28b860",
+    "votes": 1283143680
+  },
+  "hazard": {
+    "ambiguous_positions": 0,
+    "bounds": 51408,
+    "panels": 6580224,
+    "perfect_max_error": 6.938893903907228e-16,
+    "perfect_tests": 224,
+    "retention_rows": 96,
+    "summary_sha256": "adb53d7f8619a0f1bede2c685918985bcffeb45ad4dc5f565bfa65f31bd624f5",
+    "votes": 1283143680
+  },
+  "ordering": {
+    "ambiguous_positions": 0,
+    "bounds": 67536,
+    "panels": 8644608,
+    "perfect_max_error": 4.718447854656915e-16,
+    "perfect_tests": 256,
+    "retention_rows": 112,
+    "summary_sha256": "dbe251937a75e6a083eab01cbfbec1ef1dff5e1b74922c20eabc83133713d561",
+    "votes": 1685698560
+  },
+  "rotation": {
+    "ambiguous_positions": 0,
+    "bounds": 51408,
+    "panels": 6580224,
+    "perfect_max_error": 4.996003610813204e-16,
+    "perfect_tests": 224,
+    "retention_rows": 96,
+    "summary_sha256": "f27e782a98a1be2bf7f8793d172404a2daaea3631666cf4f46be028d2515f5e9",
+    "votes": 1283143680
+  },
+  "signed": {
+    "ambiguous_positions": 0,
+    "bounds": 79632,
+    "panels": 10192896,
+    "perfect_max_error": 6.661338147750939e-16,
+    "perfect_tests": 256,
+    "retention_rows": 112,
+    "summary_sha256": "879b9117c1788647e40fcf5f81257d8ed359c87fdf626ca08dbf4e7a4542e4f8",
+    "votes": 1987614720
+  }
+}

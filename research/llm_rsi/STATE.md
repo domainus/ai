@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycle 11 negative · Cycle 12 scalar forecasts reproduced** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 12 negative · Cycle 13 forecasts locked** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first eleven ladders are retired. No mechanism is VERIFIED.
+and append-only. The first twelve ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -745,3 +745,36 @@ identical terminal scores. Fresh processes reproduced all 16
 archives and 32 values. An stdout byte check failed on dictionary
 key order. The parsed record matched. No training data entered
 these predictions.
+
+## Cycle 12 retirement
+
+[Signed credit failed promotion](signed/REPORT.md). Both scoring
+replicas matched on 2,528 logged checkpoint batches. Independent
+recount confirmed 24/30 adjusted adjacent tests and 51/80 at
+the endpoint. The public score bounds and all three analytic
+transfer predictions passed. Sampled pass@64 rose from .03545
+to .89154. Winner-only credit reached .99480 and full supervision
+.93674. All ordinary inference-only controls lost. There were
+371 strict discoveries relative to warm and no new strict crossings
+relative to the immediately preceding checkpoint at visits 5 or 6.
+
+A [post hoc certificate](diagnostics/resolution12.json) separates
+improved first-try accuracy from retries. Signed beat uniform
+proposals through eight attempts and lost for every integer
+budget from nine onward on the stored path probabilities.
+Two zero-success warm blocks made 14 diversity checks undefined.
+The risk of at least one such block was .88834 conditional on
+the warm masses and independent sampling. No thresholds or
+decisions were changed. All 35 auxiliary pressure predictions
+passed, yet even at full rotation this separate judge's expected
+width-64 gap at visit six was .26141. Ordinary deployment
+passed its expected-gap limit. There were 15 sampled exceedances.
+
+A [second audit](diagnostics/panels4to12.json) covers Cycles
+4 through 12. It independently replayed 68,898,816 panels
+(13,435,269,120 individual votes), checked 538,272 token rank
+bounds, bound all six retention measures at 928 candidate and
+warm checkpoints to raw data and confirmed 2,144 perfect-verifier
+pressure predictions. The maximum absolute difference from
+direct pass probability was below 7×10⁻¹⁶. No earlier outcome
+changed. No retired model, verifier, ladder or score was rerun.
