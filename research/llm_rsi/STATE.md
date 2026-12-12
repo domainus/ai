@@ -1242,3 +1242,14 @@ directly fixed this. A complete synthetic six-visit exercise
 replayed 734,400 proposals and gradients, scored 121
 checkpoints and formed the 145-test report. No real ladder
 or training trajectory entered this exercise.
+
+## Cycle 17 training replicated
+
+The public producer at `0db5147` reproduced 5,840 files
+over 16 seeds, 20 arms and six visits. Each run made
+11,750,400 ten-token proposals, excluding the additive and
+supervised training items. The preliminary span bound was
+29.59875 rounded up. The uniform pair log-odds bound was
+19.30057 rounded up. [Training record](permutation/results/training.json).
+The forecast, optimizer, first-position and numerical
+checks still precede a single authorized opening.
