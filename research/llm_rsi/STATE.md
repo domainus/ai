@@ -1496,3 +1496,12 @@ second interpreter. The forecast cannot resolve a contribution
 smaller than 1.005 percentage points even without negative
 disagreements. A cloned-stream counterexample limits the
 conditional guarantee to independent seed-task cells.
+
+### Reproduction
+
+[Evidence guide](phase2/EVIDENCE.md) · [NumPy overview](phase2/overview.py).
+The release includes first-half vote counts for separate forecasts,
+paired hit positions for retests, and training guard confusion matrices.
+The overview reports error rates with their denominators and separates
+between-seed averages from pooled proportions. The lower-density half
+within each arity is descriptive. No new confirmatory contrasts.

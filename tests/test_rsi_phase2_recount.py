@@ -7,7 +7,7 @@ import json
 import numpy as np
 import pytest
 
-from research.llm_rsi.phase2 import (dryrun, extract, gates, measure, pressure, protocol as p, recount,
+from research.llm_rsi.phase2 import (dryrun, extract, gates, measure, overview, pressure, protocol as p, recount,
                                      release, retry, runtime, scored, sensitivity, views)
 
 
@@ -91,10 +91,31 @@ def fixture(work=None):
 
 
 def test_full_size_development_release_layout_from_invented_data(tmp_path):
-    fixture(tmp_path)
+    t, _, verdict = fixture(tmp_path)
     receipt = dryrun.package(tmp_path)
     assert len(receipt) == 64 and int(receipt, 16) > 0
     assert set(x.name for x in tmp_path.iterdir()) == {"recheck", "reference", "difficulty.json"}
+    sample = extract.seed_arrays(tmp_path/"recheck", dryrun.empty_teaching())
+    tables = extract.combine([sample]*16, json.loads((tmp_path/"difficulty.json").read_bytes()))
+    for name in t:
+        tables[name] = t[name]
+    raw = json.dumps(verdict).encode()
+    release.emit(tmp_path/"output", dict(decisions=sha256(raw).hexdigest()), tables, raw)
+    summary = overview.summarize(tmp_path/"output")
+    json.dumps(summary, allow_nan=False)
+    assert summary["models"]["order_prediction"] == "UNRESOLVED"
+    assert len(summary["models"]["sparser_rows"]) == 48
+    early = summary["models"]["rows"]["early/5"]
+    assert early["coverage"] == (t["solutions"][:, 5] >= 2).mean()
+    assert early["initial"]["lost"] == early["previous"]["gained"] == 0
+    assert early["weight"]["minimum_ratio"] == early["activation"]["minimum_ratio"] == 1
+    assert summary["search"]["5/pass1"]["width"] == 641
+    assert summary["search"]["5/pass64"]["width"] == 11
+    a = summary["pressure"]["initial"]["native50"]
+    assert a["tp"]+a["fp"]+a["tn"]+a["fn"] == 96*16*128
+    assert a["wrong"]["n"] == a["fp"]+a["tn"]
+    assert summary["teaching"]["early/5"]["all"]["precision"] == 2/3
+    assert summary["teaching"]["early/5"]["hot"]["precision"] is None
 
 
 def test_external_table_recount_and_changed_verdict():
