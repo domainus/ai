@@ -965,3 +965,26 @@ and freeze. A [retrospective check](diagnostics/tapes12to14.json)
 found every expected shape and type across 26,016 arrays in
 3,360 digest-checked public training files from Cycles 12–14.
 No fifteenth ladder access.
+
+## Cycle 14 retired · private weights
+
+[Full negative and audit](parity/REPORT.md). At a 120-point
+starting lead, quota weighting improved sampled pass@1 over
+unit weighting on 15 of 16 seeds. Their sampled pass@64 means
+were .50015 and .50108. At 75 points the analytic first-try
+advantage reversed. All 40 public forecasts and 84 fixed-error
+panels passed. The predicted consistent pass@64 loss failed,
+with only 8 of 16 positive unit-minus-quota differences.
+
+Only 61 of 120 Holm comparisons passed. Quota beat all five
+ordinary search rules but lost to full supervision. One seed
+had no valid warm draw. Its seven uniqueness ratios remain
+undefined. The expected selector gap passed. Twenty-six of
+112 width-64 sampled gaps exceeded .10. There is no promotion.
+
+The independent reviewers recovered the registered decisions
+and the [post hoc retry signs](diagnostics/INTEGER_RETRIES.md).
+On saved probabilities the first ranking change is between
+46 and 47 attempts. Removing one seed can change the conclusion
+at 64. The later two crossings are mathematical properties of
+the saved low-mass tail far outside the observed sample budget.
