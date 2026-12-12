@@ -1,0 +1,50 @@
+{
+  "2101": {
+    "blocks": 32,
+    "distinct": 473210,
+    "draws": 61440,
+    "examples": 1048576,
+    "files": 44,
+    "largest": 296,
+    "manifest": "06b08d8d497df31c89f7bc6d3ce0a1be35eaee0953e3387dcb208055b0bd1afc",
+    "max_logp_delta": 1.7763568394002505e-15,
+    "ops": [
+      1986343,
+      1211177,
+      1294180,
+      226636
+    ]
+  },
+  "2201": {
+    "blocks": 96,
+    "distinct": 978820,
+    "draws": 786432,
+    "examples": 3145728,
+    "files": 106,
+    "largest": 847,
+    "manifest": "1cb8f52cb561d2df9104f55c84f0a669f5b8849497ff8a39d8ad09d3469470a9",
+    "max_logp_delta": 1.7763568394002505e-15,
+    "ops": [
+      5777168,
+      3608327,
+      3864691,
+      904822
+    ]
+  },
+  "2301": {
+    "blocks": 40,
+    "distinct": 1280,
+    "draws": 327680,
+    "examples": 1280,
+    "files": 42,
+    "largest": 1,
+    "manifest": "e428d7a267ffa7ea3f06913fd33e327802025ef6f9daa6696ac68cb039e91a00",
+    "max_logp_delta": 1.7763568394002505e-15,
+    "ops": [
+      684549,
+      414739,
+      451280,
+      87832
+    ]
+  }
+}

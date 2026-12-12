@@ -1390,3 +1390,20 @@ source in this branch. Stage explicitly selected modules in
 private scratch and retain only named evidence directories on
 the compute host. The existing remote main checkout and virtual
 environment are read-only inputs.
+
+### Public pilot outcome
+
+[Public evidence](phase2/PILOT.md) links configurations, file
+digests, summaries and [the CPU recount](phase2/pilot0/recount.json).
+A 56.79M causal policy and three neural judges ran on the RTX 5080.
+On 294,183 wrong development proposals, joint false positives were
+5.51% versus .15% under independent errors. Input rotation left
+the mean pair correlation near .58. The larger public set showed
+only a .10 percentage point validity loss when doubling the mean-rank
+search from 32 to 64. The .70 guard was selected on public data.
+
+In one five-update public rehearsal, the early rule taught only
+227 correct examples among 431 winners. Its pass@64 fell from
+79.38% to 73.12%, below the late arm's 77.50%. These are pilot
+estimates. Keep the unfavorable comparisons. No hidden access,
+no post hoc switch to a different candidate and no promotion.
