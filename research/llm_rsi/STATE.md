@@ -329,3 +329,17 @@ tests were loose, so the [audit](rotation/REVIEW.md) also records
 a variance-sensitive comparison. After the implementation audit,
 all active labels and pressure confusion cells are checked against
 the underlying evidence. All 12 public tests passed.
+
+The [training record](rotation/results/training.json) binds 816
+checkpoint slots across two matching runs on seeds 601–616.
+The maximum span and pair log-odds bounds were below 33.264 and 23.256.
+
+## Secondary analysis · separating exposure from retry budgets
+
+Using only retired Cycle 6 path probabilities, [sorted miss vectors](diagnostics/RETRIES.md)
+give an exact pooled advantage over full supervision from the second
+try onwards. The direction against frozen reverses after 69,848 tries
+because one exceptionally difficult pair controls the tail. This is
+extrapolation under independent sampling of fixed stored probabilities.
+A [prospective Cycle 7 check](diagnostics/PREDICTION7.md) was added
+after training and before opening. It cannot promote any mechanism.
