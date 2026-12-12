@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycles 1–2 reject sustained growth · short intervention persists · Cycle 3 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycles 1–3 reject sustained growth · Cycle 4 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first two ladders are retired. No mechanism is VERIFIED.
+and append-only. The first three ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -165,3 +165,21 @@ The controller must decide whether to train on a rejected winner.
 We predict the first unsafe all-error search width is 65 and separately
 test whether abstention improves unselected OOD validity after five
 generations. The third study was still scoring when this was registered.
+
+## Cycle 3 result
+
+[The 25-call rule passed the gap test](admission/REPORT.md) but made
+only two strict discoveries on 879 eligible seed-prompt pairs. No
+corrected endpoint or increment passed. Five calls exceeded the predicted
+ten-point gap between 0.4% and 0.5% exact copying. The conditional
+measurements matched all four bands. Full supervision made 862 strict
+discoveries. All 1,632 logged batches and all three pressure-only
+artifacts reproduced. Nine seeds started at a raw distinctness floor.
+The independent reviewer reconstructed every recorded noise decision.
+
+For Cycle 4, [the exact token projection](dependence/PREFIX.md) differs
+from the whole-program target whenever KL is evaluated on selected
+prefixes with several uncertain steps under the stated strict conditions.
+Abstaining helps in a common one-step population comparison. A finite
+rejected valid winner can reverse the conclusion. The neural prediction
+is still open.
