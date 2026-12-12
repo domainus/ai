@@ -1516,3 +1516,15 @@ before the first local grade and all grade archives before analysis.
 Recheck every teaching count. Native-display pressure during late
 visits remains a separate diagnostic from the rotated service veto.
 The registration and trainer are unchanged.
+
+### Error overlap and the search boundary
+
+[Coupling supplement](phase2/COUPLING.md), written during fitting.
+Hold individual positive counts fixed on each validity class and
+task. Reassign which programs receive positive votes. For discretely
+convex count guards, balanced valid votes and nested false votes
+maximize wrong admission for every width. Swap them for the minimum.
+These assignments require labels and serve only as limits. The
+supplement forecasts a risk crossing at fixed marginals and a larger
+cutoff contribution than presentation in at least 12 of 16 initial
+seeds. Await independent proof review and the blinded observations.

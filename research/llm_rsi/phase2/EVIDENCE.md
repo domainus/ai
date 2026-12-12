@@ -117,6 +117,31 @@ the imperfect judges. Reorderings of one fixed pool are dependent.
   straddling brackets. A positive deficit concerns the mass of specific
   correct programs. A finite pass gain alone cannot show creation of
   mathematical support.
+* The [coupling bounds](COUPLING.md) keep the measured marginal votes
+  of each judge on each task and truth class. They integrate over new
+  admission coins. The registered decision uses the realized coins.
+  The extremal assignments require truth and describe a limit, not an
+  alternative service.
+
+To reproduce the supplementary JSON files from the closed tables, use
+fresh output paths. The turnover implementation also imports PyTorch
+through the study runtime. Neither computation calls a grader.
+
+```sh
+(
+set -eu
+umask 077
+mkdir -p "$HOME/tmp"
+task_tmp="$(mktemp -d "$HOME/tmp/pi-rsi-replay.XXXXXX")"
+trap 'if [ -d "$task_tmp" ]; then rm -r -- "$task_tmp"; fi' EXIT
+export TMPDIR="$task_tmp" TMP="$task_tmp" TEMP="$task_tmp"
+root=research/llm_rsi/phase2/trial1
+python -B -m research.llm_rsi.phase2.coupling "$root/results" "$TMPDIR/coupling.json"
+python -B -m research.llm_rsi.phase2.turnover "$root/results" "$TMPDIR/turnover.json"
+cmp "$TMPDIR/coupling.json" "$root/coupling.json"
+cmp "$TMPDIR/turnover.json" "$root/turnover.json"
+)
+```
 
 ## Where the raw evidence lives
 

@@ -91,6 +91,7 @@ def fixture(work=None):
 
 
 def test_full_size_development_release_layout_from_invented_data(tmp_path):
+    from research.llm_rsi.phase2 import coupling
     t, _, verdict = fixture(tmp_path)
     receipt = dryrun.package(tmp_path)
     assert len(receipt) == 64 and int(receipt, 16) > 0
@@ -116,6 +117,13 @@ def test_full_size_development_release_layout_from_invented_data(tmp_path):
     assert a["wrong"]["n"] == a["fp"]+a["tn"]
     assert summary["teaching"]["early/5"]["all"]["precision"] == 2/3
     assert summary["teaching"]["early/5"]["hot"]["precision"] is None
+    diagnostic = coupling.read_table(tmp_path/"output")
+    assert diagnostic["source"] == summary["source"] and len(diagnostic["checks"]) == 16
+    wide = diagnostic["reports"]["initial"]["mean"][64]
+    assert wide["native50"]["W_fixed_coin"] == pytest.approx(a["curve"][-1][2])
+    assert sum(wide["reduction"].values()) == pytest.approx(wide["native50"]["W"]-wide["rotated70"]["W"])
+    assert wide["reduction"]["presentation"] == 0
+    json.dumps(diagnostic, sort_keys=True, allow_nan=False)
 
 
 def test_external_table_recount_and_changed_verdict():
