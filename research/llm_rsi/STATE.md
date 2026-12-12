@@ -531,3 +531,19 @@ a consequence of the model for every panel, so it is retained
 as an implementation check. Rejections contribute no fitted
 count or target. Their contexts can affect body KL. Fourteen
 Cycle 10 tests and two path-decomposition tests passed.
+
+The [training replay](conflict/results/training.json) reproduced
+16 per-seed manifests across 1,056 updates and 1,072 initial or
+trained checkpoints. The largest logit span bound was 25.631,
+the largest pair log odds bound 14.282 and the smallest projected
+alias probability .17916. The tenth exam is still sealed.
+
+## Cycle 11 registration
+
+[Same graded slate, different order](ordering/CYCLE11.md) keeps
+the setting counts and grade outcomes fixed when comparing on a
+given slate. The proposed rule protects the early prefixes. The
+predictions concern a sharp change in the set of possible limits,
+a stochastic comparison over all visits and a paired hidden test
+that counts losses as well as gains. The protocol predates the
+tenth opening.
