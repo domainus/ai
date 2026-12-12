@@ -998,3 +998,18 @@ The [receipt](conditional/results/training.json) binds the
 source, configurations and training files. The largest logit
 range bound was 48.705 rounded up, with maximum alias log odds
 below 26.414. Training finished before any fifteenth test access.
+
+## Cycle 15 frozen · Cycle 16 registered
+
+The [freeze](conditional/results/freeze.json) binds the matching
+training receipt, all 22 forecast cells, pre-opening replay
+and numerical checks. No opening preceded the lock.
+
+[Cycle 16](censored/CYCLE16.md) tests when one shared suggestion
+makes a search list informative. Compare full use of the
+observed cell, learning only on complete lists, and skipping
+all universal rejections. The two proposed search rules retain
+the same single-position law. The [public pilot](censored/pilot.py)
+informed the thresholds. The new commitment, 132 public
+forecast checks, three neural predictions, pressure diagnostics
+and 125 Holm contrasts precede the fifteenth opening.
