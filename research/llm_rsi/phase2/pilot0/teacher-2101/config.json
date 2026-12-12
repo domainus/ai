@@ -1,0 +1,30 @@
+{
+  "batch": 256,
+  "parameters": 56790528,
+  "peak": 0.00015,
+  "run": 2101,
+  "runtime": {
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device": "cuda",
+    "gpu": "NVIDIA GeForce RTX 5080",
+    "numpy": "2.5.5",
+    "python": "3.13.12",
+    "sources": {
+      "__init__.py": "b77248ba0c02660af45c900f5de8edbbe1fd25b712d9943bbe074dc238873132",
+      "model.py": "05c32c219d8f1fd5f6240f2bf3f756011629bea08063c61a334fbea8dcca648e",
+      "pilot.py": "c152b58f8c66b56e82f8683e3d62f331ff8d0901b7e482d95ccf57959760c014",
+      "public.py": "e7b6271cdc720d41bee8bcc0069b6eb05b85416e50949fc50bdfacfb8a61ebf8",
+      "runtime.py": "fc7cebbcd3968ffa535f1a542c946fe8810ef8bdf043d6f615ae7d00f58cfb08",
+      "syntax.py": "d336aa348604408dac7d6fb42fd2abb65989d5b3a8a52d683767e56ab8673971"
+    },
+    "torch": "2.14.1+cu130"
+  },
+  "shape": {
+    "heads": 12,
+    "layers": 8,
+    "outputs": 12,
+    "width": 768
+  },
+  "steps": 4096
+}
