@@ -878,3 +878,12 @@ forecasts and 63 auxiliary stress predictions passed. Two
 scoring replicas matched across 2,528 batches. Independent
 review recovered all 110 decisions and verified 5,840 evidence
 file digests. The ladder is retired. No claim is promoted.
+
+## Cycle 14 training
+
+Two fresh CPU runs from `950af4a` matched across 16 seeds,
+15 training arms, six updates, 8,985,600 ten-token proposals
+and 4,400 files per run. The maximum logit range bound was
+46.705 rounded up. Maximum alias log odds were below 24.277.
+The [training receipt](parity/results/training.json) precedes
+any access to the fourteenth ladder.
