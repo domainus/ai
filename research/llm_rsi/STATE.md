@@ -1,12 +1,13 @@
 # LLM recursive self-improvement
 
-**Cycle 17 negative · Cycle 18 cancelled** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Phase II · Cycle 0 · public GPU pilot** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
-Can changing only how a generator chooses among verifier-approved programs reverse
-a search-induced loss of correct mass, and can this rescue five successive OOD
-gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
-controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first seventeen ladders are retired. No mechanism is VERIFIED.
+Can a causal Transformer expand its held-out reasoning frontier
+through recursive gradient updates under correlated neural
+verification? [Cycle 0](phase2/CYCLE0.md) defines the public
+pilot. [Phase I](PHASE1_SYNTHESIS.md) closed after 17 retired
+ladders. The Cycle 18 trial is cancelled. No mechanism is VERIFIED.
+The [ledger](ledger.jsonl) is chronological and append-only.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -1370,3 +1371,22 @@ The never-opened key stays unused. The local withdrawn draft from
 the earlier smoke checks is archived under
 `width/artifacts/c18/retired-smoke/`. No further eight-symbol
 transducer or permutation trials.
+
+## Phase II · Cycle 0 · GPU qualification and public pilot
+
+Use one mathematical reasoning task, constructing executable
+arithmetic expressions for Countdown targets. Train a causal
+Transformer from scratch with full weight gradients and three
+independently trained neural judges. The [pilot plan](phase2/CYCLE0.md)
+defines the public boundary, hardware checks and three required
+tests. No posterior table or empirical logit projection enters
+generation. No Phase II hidden outcomes exist. Pilot evidence
+is exploratory. Register the confirmatory study separately.
+
+Bazzite was reachable through the T3 environment inventory on
+2026-12-12. Direct inspection confirmed the RTX 5080, compute
+capability 12.0 and PyTorch 2.14.1+cu130. Keep all production
+source in this branch. Stage explicitly selected modules in
+private scratch and retain only named evidence directories on
+the compute host. The existing remote main checkout and virtual
+environment are read-only inputs.
