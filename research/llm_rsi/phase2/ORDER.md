@@ -165,8 +165,8 @@ and cross-evaluated paths. Sort paths lexicographically. Each prefix
 occupies one contiguous run, so it suffices to check adjacent pairs
 through the decision at first disagreement. Disagreement for the
 base makes the whole prompt unavailable for that seed. For any other
-checkpoint mark its own diagnostic unavailable. The first early
-and no-replay checkpoints have the same weights and must yield
+checkpoint mark its own diagnostic unavailable. The first early,
+no-replay and frozen-proposer checkpoints have the same weights and must yield
 byte-identical traces. Never replace the model, program, prompt or
 gate. All primary decisions remain as registered.
 

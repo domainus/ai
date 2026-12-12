@@ -6,12 +6,13 @@ from fractions import Fraction as F
 import numpy as np
 
 from . import design as d
-from . import gates, measure, order, pressure, protocol as p
+from . import gates, measure, order, pressure, protocol as p, sensitivity
 from .custody import (STORE, TRIAL, archive, read, require, validate_lock, weight_ranks)
 from .deploy import noise, panels
 from .journal import fingerprint
 from .opening import SCHEDULE, completed, enter, prompts
 from .runtime import manifest, save, sha, write
+from .views import probabilities
 
 CONTENTS = {"rates.json", "checks.json", "detail.json", "per_prompt.npz", "services.npz", "order.json"}
 
@@ -67,6 +68,11 @@ def analyze(seed, tasks, raw, graded, dest, raw_index, grade_index, weights):
             tasks, stream, row, y, weights[key], base=first, initial=initial, previous=previous)
         if label == "initial":
             decisions["pressure"] = pressure.contrasts(report["pressure"])
+            prob = probabilities(row["native"][:, :d.DECISIONS])
+            tie = sensitivity.ties(cell["valid"], prob.mean(2))
+            split = sensitivity.decomposition(prob >= .50, ~cell["valid"])
+            require(abs(tie["original"]-decisions["pressure"]["decline"]) < 1e-12, "rank replay")
+            report.update(ties=tie, composition=split)
             frozen, service, counts = measure.service(seed, stream, row, y)
             decisions.update(frozen)
             save(dest/"services.npz", **counts)
@@ -137,6 +143,9 @@ def decide(root, dest, indexed, freeze, public):
         tag, teaching[seed] = from_training(root, seed, freeze["seeds"][str(seed)]["training"])
         require(public[str(seed)] == tag, "changed public assessment")
     verdict = gates.decide(results, safety, teaching, matrices)
+    verdict["sensitivity"] = dict(noise=sensitivity.noise(results),
+                                  masked=sensitivity.alternative_holm(verdict["holm"]),
+                                  seeds=sensitivity.seeds(safety, teaching, matrices))
     write(dest/"decisions.json", verdict)
     return sha(dest/"decisions.json")
 

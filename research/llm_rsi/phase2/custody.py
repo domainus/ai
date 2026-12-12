@@ -109,7 +109,7 @@ def fit_record(root, seed, locked):
 def code_index():
     """Only source, test and protocol paths. Never walk private directories."""
     sources = sorted(HERE.glob("*.py"))+sorted(HERE.glob("*.sh"))
-    docs = [HERE/n for n in ("TRIAL1.md", "PREFIT.md", "SEARCH.md", "EXAM.md", "ORDER.md")]
+    docs = [HERE/n for n in ("TRIAL1.md", "PREFIT.md", "SEARCH.md", "EXAM.md", "ORDER.md", "AUDIT.md")]
     locks = [TRIAL/n for n in ("producer.json", "commitment.json")]
     repo = HERE.parents[2]
     tests = sorted((repo/"tests").glob("test_rsi_phase2*.py"))
@@ -172,7 +172,8 @@ def deployment(root, seed, freeze, prompts):
     files = {"config.json", "noise.npz"} | {f"{name}.npz" for name, _ in panels()}
     digest = archive(path, files)
     roster = read(path/"manifest.json")
-    require(roster["early_1.npz"] == roster["recent_1.npz"], "equal policies produced different traces")
+    require(roster["early_1.npz"] == roster["recent_1.npz"] == roster["frozen_1.npz"],
+            "equal policies produced different traces")
     require(sha(root/f"blind-repeat/{seed}.json") == digest, "different inference passes")
     env = {**read(TRIAL/"producer.json")["runtime"], "sources": freeze["worker"]}
     record = dict(seed=seed, training=freeze["seeds"][str(seed)]["training"], prompts=prompts,

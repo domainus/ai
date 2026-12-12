@@ -1,0 +1,118 @@
+# Trial 1 · pre-opening challenges and responses
+
+This log records objections raised before any held-out inputs existed.
+[Original predictions](TRIAL1.md) · [pre-fit corrections](PREFIT.md) ·
+[sensitivity code](sensitivity.py) · [stress cases](../../../tests/test_rsi_phase2_sensitivity.py).
+The protocol and addendum are digest-locked. The additional checks
+below can qualify interpretation. They cannot rescue a failed test.
+
+## Audit trail
+
+| Reviewer and target | Main challenge | Resolution |
+|---|---|---|
+| Two GPT-6.3-Astra reviews of `6afe1e1` | The number of winners moved replay examples into different gradient steps. A small absolute winner risk need not give a clean teaching set. | Fixed replay slots before fitting. Added pooled teaching precision and twenty conditional bounds in [the addendum](PREFIT.md). |
+| GPT-6.3-Astra on `f383867` | A replaced public report, a rolled-back journal or two substituted inference receipts could look self-consistent. A disk failure could consume the challenge. | [Reconstruct teaching](teaching_audit.py) from the actual winners, targets and inverse presentations. Require prior stages in Git, locally captured receipts from two GPU processes, separate scratch, capacity checks and [all checkpoint reloads](preflight.sh). |
+| Gemini 4 Neon, provider reported high, on `ba5250e` | Reproduced the integer oracle, three-vote constraints, nominal budget, first-admission law and primary sampling bound. Challenged the statistical interpretations and numerical checks below. | Keep the registered family. Harden the input contracts. Report per-seed safety, alternative tie ordering and wider conditional uncertainty. |
+| GPT-6.3-Astra on `a7bdaf8` | A conflicting logit on an incorrect program could invalidate a [prefix-order witness](ORDER.md) while escaping checks on correct programs. | Check the original across all sampled, greedy and counterfactual prefixes. Do the same for each checkpoint. An affected diagnostic is unavailable. The reviewer also checked 4,775 hulls, 90 nested LPs and 2,058 exponential brackets independently. |
+
+These checks address honest implementation error and detectable changes.
+A party able to replace Git history and both machines is outside the
+threat model. The only private key material is a random challenge
+seed kept locally. There is no signing service or external timestamp.
+
+## What a seed win means
+
+The paired sign test asks whether the **finite procedure** wins more
+often than half the time. It cannot establish a positive expected
+difference across an unknown distribution of fitted models. For
+example, probability .99 of a .006 advantage and .01 of a .95 loss
+gives mean -.00356 yet all 16 win with probability $.99^{16}$.
+Asymmetric noise can also favor one method in sign at an equal or
+lower expected success rate. In particular the 641-wide search
+service at k=1 has only two disjoint groups per permutation.
+
+The 79 sign-null p-values are corrected together. A nonpositive
+sample mean vetoes a claim even if its sign-null p-value is small.
+A reviewer observed that a vetoed row can change other rows'
+Holm ranks. That is real. It does not invalidate control of family
+error for the registered sign hypotheses. If there are $m_0$ true
+sign nulls, rejecting any requires the first true one in the order
+to pass at most $.05/m_0$, since at least $m_0$ tests remain there.
+A union bound controls this event without independence across rows.
+Additional filters can only remove accepted claims. As a sensitivity
+check also report any losses if nonpositive-mean rows get p=1
+**before** sorting. Zero ties and nonzero values within $10^{-12}$
+are distinguished in the pressure table.
+
+Only 58 of the 79 tests are required for numerical eligibility. They
+cover the useful risk shift (5), timing (4), growth (26) and matched
+comparisons (23). The remaining 21 test dependence, reversal, the
+benefit of rotation and the three ablations. All are reported.
+Eligibility alone establishes none of those additional claims or
+component necessity. No code path declares VERIFIED.
+
+## Conditional sampling error beyond the primary controls
+
+In addition to the original one-sided primary check, report two-sided
+bands for the 68 timing and frontier contrasts. Given the fitted
+policies and prompts, apply the [block argument](PREFIT.md#independent-check-on-estimation-noise)
+with radius $\sqrt{13\log(2)/(2\cdot1536\,l)}$ on each side.
+For coverage, the target is probability of at least two hits among
+128. The whole 128-draw block is one indicator, so $l=1$. Greedy is
+deterministic conditional on the fixed stack and sample of tasks.
+For every stochastic difference add both arms' radii. The probability
+of any failure is at most $4\cdot68/8192<.05$. This is a separate
+family. It cannot quantify generalization to other prompts, other
+model fits or other hardware.
+
+The preregistered arithmetic averages can hide substantial seed
+heterogeneity. Fifteen ratios of .625 and one of 3 average .7734.
+One 151/151 teaching set can mask fifteen 0/10 sets. Report counts
+of defined and passing seeds, minimum, median and maximum, plus
+ratios averaged after clipping at one. Only the registered pooled
+or arithmetic criteria enter the decision. Undefined required
+quantities still block claims.
+
+## Selection diagnostics
+
+**Ties.** The registered first-maximum statistic is unbiased under iid
+slates. Original index breaks ties and can add variance. For ranks
+$j=0,\ldots,127$ the [subset weights](SEARCH.md#ranking-and-finite-observations)
+give differences $d_j=w_j(32)-w_j(64)$. In each block of identical
+scores with $c$ correct programs, put those $c$ labels at the smallest
+or largest $d_j$ to attain the exact two extrema of the decline under
+a common tie order. Uniformly shuffling the block replaces each label
+by $c$ divided by block size. Scores and their slope are unchanged.
+With constant scores the shuffled decline is identically zero.
+
+**Composition.** Pooled correlations can arise from prompt difficulty.
+For eligible prompts with $m\ge2$ wrong draws, let $B$ be the
+same-draw pair frequency and $D$ the distinct-draw frequency
+$(u_i u_j-b_{ij})/[m(m-1)]$, using the joint count $b_{ij}$.
+Then the plug-in product is $u_i u_j/m^2=D+(B-D)/m$. The discrepancy
+can be large on sparse prompts. Report each term averaged over
+prompts and pairs. Subtracting the product of the mean marginals
+from mean $B$ splits into the within-prompt difference $B-D$ and
+a residual containing prompt heterogeneity and estimation noise.
+These equal-prompt summaries differ from raw frequency pooling.
+The original split predictions retain the specified plug-in law.
+
+**Two-sided likelihood check.** For valid program $y$ let $p,q$
+be its initial and current probabilities. The weight
+$\tanh((\log q-\log p)/2)=(q-p)/(q+p)$ multiplied by validity
+has expectations under $p$ and $q$ that sum to the change in valid
+mass, by summing $(p+q)(q-p)/(p+q)$ over valid programs. This uses
+both orientations even with paired draws. Dropping the old-policy
+term can invert the sign. For two valid outcomes with probability
+vectors $(.25,.25)$ and $(.44,.01)$ the correct change is $-.05$,
+but the current-only answer is positive. [Sampling](deploy.py)
+and [measurement](measure.py) supplied both orientations before
+the review. The [helper](tokens.py) now rejects missing inputs.
+The bridge has no universal variance advantage and makes no decision.
+The identity assumes ideal softmax sampling from fixed prefix laws.
+Finite precision and pseudorandom draws are approximations.
+
+Finally the guard checks require exactly the 35 policy matrix names
+and eight activation names. The count-based safety quantities use
+integer counts and rational thresholds. Means of continuous telemetry
+such as KL and singular-value entropies still use floating point.

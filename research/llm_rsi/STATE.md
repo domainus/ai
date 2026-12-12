@@ -1455,3 +1455,14 @@ gain in total success probability. The supplementary forecast is
 fewer than 154 of 1,536 early endpoint cells above a deficit of
 0.00001. No change to the original family or eligibility. Await
 independent mathematical review and actual blinded observations.
+
+### Interpretation audit
+
+[Pre-opening review and response](phase2/AUDIT.md). The sign
+tests target finite-procedure wins. A positive seed tendency can
+coexist with a negative population mean. All 79 tests stay in
+the Holm family. Fifty-eight contribute to numerical eligibility.
+Also report the other 21, conditional sampling intervals for all
+68 timing and frontier comparisons, tie sensitivity, dispersion
+across seeds, and compensation in pooled teaching and retention.
+No additional comparison can rescue a failed prediction.
