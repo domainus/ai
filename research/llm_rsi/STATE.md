@@ -1161,3 +1161,22 @@ clock comparisons. Five tests passed. The rate claims are
 pending adversarial review and out-of-sample tests. The
 [synthetic pilot log](permutation/PILOTS.txt) retains the
 discarded incomplete correction with the other pilots.
+
+## Cycle 17 original public forecast
+
+[The forecast](permutation/FORECAST.md) at source
+`12496b3` produced 13 archives. Each of the 53,248
+paths passed reverse differentiation and support checks.
+A fresh process matched all file hashes and statistics.
+An extra comparison of console text differed at byte 566
+on line 14. The fresh record was loaded from sorted JSON
+and printed blank before shield. Reconstructing both
+orderings reproduced that first difference. Keep the
+canonical JSON and raw hashes as evidence.
+
+Two reviewers independently refuted preservation of the
+first mode under rounded cover. The assertion aborts on a
+valid path. A separate strided-array bug can discard events
+outside the production layout. Both have synthetic reproductions.
+Resolve these issues before training and compare the revised
+kernels on the exact same streams.
