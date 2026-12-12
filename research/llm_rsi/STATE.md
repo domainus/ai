@@ -797,3 +797,9 @@ and exact CDF tickets. All 17 timing tests pass. A disposable
 public run of all 13 arms for six visits replayed 475,200
 ten-token proposals and every optimizer step. The maximum fitting
 discrepancy was below 9.1×10⁻⁸. No thirteenth exam access.
+
+Both fresh training processes completed 16 seeds on `7625f53`,
+matching 3,824 artifact digests. The largest screened logit span
+was 49.081 and the largest absolute alias-pair log odds 23.599,
+within the preregistered numerical limits. [Training record](temporal/results/training.json).
+No ladder opened.
