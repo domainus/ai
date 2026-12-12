@@ -1144,3 +1144,20 @@ permutation filter and a controlled first-action comparison
 separate structural inference from contextual transfer.
 The synthetic design pilots, including a discarded one-visit
 correction, count only as exploratory work.
+
+## Cycle 17 proposed bounds
+
+[Intervention](permutation/DESIGN.md),
+[readout limit](permutation/BOUNDARY.md) and
+[gate](permutation/GATE.md) now give proofs to challenge.
+The unweighted choice maximizes symmetric swap discrimination.
+The directed criterion can choose a different favorite.
+A three-outcome comparison gives an upper bound even when
+queries adapt. The finite interference bound can be vacuous.
+
+The [exact checks](permutation/certificate.json) include
+13,527 observation channels, 2,436 count shifts and 41,553
+clock comparisons. Five tests passed. The rate claims are
+pending adversarial review and out-of-sample tests. The
+[synthetic pilot log](permutation/PILOTS.txt) retains the
+discarded incomplete correction with the other pilots.

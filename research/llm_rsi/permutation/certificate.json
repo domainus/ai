@@ -1,0 +1,18 @@
+{
+  "clock_pairs": 41553,
+  "directed_losses_floor_1e12": [
+    434587373306,
+    368088452423,
+    721604278363
+  ],
+  "exponents": 150,
+  "ideal_channels": 13527,
+  "outside_vs_true_final_floor_1e12": 7823102333,
+  "threshold_floor_1e12": {
+    "confirm": 22534692783297,
+    "joint": 6019975050841,
+    "shield": 54930614433405
+  },
+  "transfers": 2436,
+  "tropical_edges": 640
+}
