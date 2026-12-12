@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycles 1–3 reject sustained growth · Cycle 4 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycles 1–4 reject sustained growth · Cycle 5 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first three ladders are retired. No mechanism is VERIFIED.
+and append-only. The first four ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -203,3 +203,16 @@ proposals should give every cell eight correct targets with at least
 99% probability. A separate five-generation test asks whether this
 increases OOD coverage by ten points against the same loss without
 exploration. No Cycle 4 result or Cycle 5 trial informed this plan.
+
+## Cycle 4 result
+
+[Abstention](dependence/REPORT.md) increased exact OOD validity by
+1.818 points against fallback in the same 195-vote channel, with
+14/16 paired wins. Only eight seeds had a strict discovery. The
+joint prediction failed. Of 90 corrected comparisons 41 passed,
+including only four of 25 increments and none of the five endpoint
+tests against fallback. All 1,792 batches reproduced. All expected
+gap checks passed. Sample gaps exceeded ten points in 29/96 cells
+at width 64. The width-65 conditional failure prediction passed.
+Independent review reconstructed the 7,870,464 saved trajectories
+and checked both replicas' schedules in the single access log.
