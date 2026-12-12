@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycle 1 negative · Cycle 2 finite bounds established, neural test pending** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycles 1–2 reject sustained growth · short intervention persists · Cycle 3 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first ladder is retired. Cycle 2 remains sealed. No mechanism is VERIFIED.
+and append-only. The first two ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -123,3 +123,26 @@ give a strict limiting barrier at approximately 11.19256%. GPT 6.3 Astra
 independently reconstructed all 27 rate brackets and seven width-dependent
 roots. The probability helper now rejects zero thresholds. Only unanimous
 **middle** panels use the coin. No neural evidence for Cycle 3 yet.
+
+## Cycle 2 result
+
+[Three capped rounds beat two](finite/REPORT.md) by 5.706 percentage
+points in mean exact OOD single-draw validity after ten updates. All 16
+paired differences were positive (one-sided p=1/65,536). The advantage
+was 63.42% of the step-three difference. It shrank after step four.
+The predeclared persistence test passed. None of the four schedules met
+the stronger frontier conditions. The always-capped arm had 78.74%
+sampled pass@1 versus 99.37% under full supervision. All 3,872 scored
+batches reproduced and all 9,664 sampling checks passed. The separate
+[growing-batch example](finite/REVIEW.md) gives a probability below
+0.000166 of ever leaving the low rectangle in the population process.
+
+## Open challenge
+
+[Partial copying](dependence/fragility.py) already breaks the registered
+25-vote rule outside its stated model. The all-error acceptance rate
+jumps from 9.45% to 30.47% at width 64 if one of the copied grades is
+fresh. The next question is which guarantees survive knowing only
+marginals and a bound on pairwise correlation. Cycle 3 remains fixed
+to its original copy-all law. The [scoring review](admission/REVIEW.md)
+and all 15 new public tests are complete before training.
