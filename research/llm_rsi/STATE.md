@@ -398,3 +398,17 @@ Both replicas matched. Maximum span and semantic pair log-odds
 bounds were below 33.887 and 23.668. All matched body hashes
 including the learned offsets agreed across the three policies.
 The minimum conditional alias mass was 5.6964×10⁻⁷ or greater.
+
+The [eighth freeze](aliases/results/freeze.json) binds the source
+and the 16 training manifests after replaying 4,608,000 ten-token
+proposals, panel judgments, masks and projections.
+
+## Cycle 9 registration
+
+[Regularization and batch size](cadence/CYCLE9.md) tests whether
+two schedules with identical per-input proposal budgets can select
+different limiting answers. The proposed condition allows the
+better answer to continue receiving successful demonstrations even
+while its probability tends to zero. The test separates a six-visit
+probability law from success on hidden compositions. This plan
+predates the eighth opening.
