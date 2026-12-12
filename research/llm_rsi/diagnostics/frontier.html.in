@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frontier measurements on retired ladders</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.43 var(--font-sans,system-ui);color:var(--foreground);font-variant-numeric:tabular-nums}
+p{margin:5px 0 12px;color:var(--muted-foreground);font-size:13px}
+h2{font-size:16px;font-weight:625;line-height:1.3;margin:0}
+#head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:18px}
+button,select{border:1px solid var(--border);font:inherit;color:inherit;cursor:pointer;background:transparent;border-radius:var(--radius,6px);font-size:13px}
+button{padding:5px 8px;text-align:left;width:100%;white-space:nowrap}
+button[aria-pressed=true]{background:var(--accent);color:var(--accent-foreground);border-color:var(--ring)}
+select{padding:4px 8px;background:var(--background)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:4px 3px;text-align:center}
+th{font-weight:500;font-size:12px;color:var(--muted-foreground)}
+td:first-child,th:first-child{text-align:left;width:112px;padding-left:0}
+td:last-child,th:last-child{text-align:right;width:78px;padding-right:0}
+.cell{position:relative;padding:4px 0}
+.cell span{display:block;padding:6px 0;background:color-mix(in srgb,var(--chart-1) var(--pct), transparent);font-weight:500}
+.zero{color:var(--muted-foreground)}
+#plot{height:205px;margin:8px 0 2px}
+svg{width:100%;height:205px;display:block;overflow:visible;font-size:11px}
+#key{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;row-gap:4px;font-size:13px}
+#key div{display:flex;align-items:center;gap:6px}
+#key i{display:inline-block;width:17px;border-top:3px solid}
+#key b{margin-left:auto;white-space:nowrap;font-weight:600}
+#foot{border-top:1px solid var(--border);padding-top:10px;margin:12px 0 0}
+@media(max-width:490px){table,button{font-size:12px}td:first-child,th:first-child{width:84px}td,th{padding:3px 1px}td:last-child,th:last-child{width:48px}button{padding:5px 4px}#key{grid-template-columns:1fr;row-gap:2px}#head{margin-top:14px}}
+</style>
+</head>
+<body>
+<main>
+<h2>Gains that required a new token ranking</h2>
+<p>Each count covers 1,008 seed–prompt pairs. A pair counts when its chance of success within 64 tries crosses 50% and the previous token rankings rule out that result, even with an optimal choice of temperature.</p>
+<table aria-label="Strict crossings per generation and Holm-adjusted growth tests">
+<thead id="cols"></thead><tbody id="rows"></tbody>
+</table>
+<p>Wins count the candidate’s significant gains across five measures per update after the full Holm correction. Each cycle used a separate test set.</p>
+<div id="head"><h2 id="title"></h2><select id="metric" aria-label="Measure">
+<option>pass@1</option><option>pass@4</option><option>pass@16</option><option selected>pass@64</option><option>coverage</option>
+</select></div>
+<div id="plot"></div>
+<div id="key" aria-live="polite"></div>
+<p id="foot"></p>
+</main>
+<script>
+const rows=/*EVIDENCE*/[];
+const by=id=>document.getElementById(id);
+const k=Math.max(...rows.map(r=>r.steps.length));
+by("cols").innerHTML="<tr><th>Cycle</th>"+Array.from({length:k},(_,i)=>"<th>"+(i+1)+"</th>").join("")+"<th>Wins</th></tr>";
+by("rows").innerHTML=rows.map((r,i)=>'<tr><td><button type="button" data-i="'+i+'">'+r.n+' · '+r.name+'</button></td>'+
+Array.from({length:k},(_,j)=>r.steps[j]===undefined?'<td class="zero">–</td>':'<td class="cell"><span class="'+(r.steps[j]?'':'zero')+'" style="--pct:'+Math.min(44,Math.sqrt(r.steps[j])*3.5)+'%">'+r.steps[j]+'</span></td>').join("")+
+'<td>'+r.count+'/'+r.family+'</td></tr>').join("");
+let active=rows.length-1;
+const pct=x=>(100*x).toFixed(1)+"%";
+const colors=[1,2,4,6].map(i=>"var(--chart-"+i+")");
+const buttons=[...document.querySelectorAll("button")];
+function draw(){
+ const data=rows[active],metric=by("metric").value,N=data.steps.length;
+ buttons.forEach((b,i)=>b.setAttribute("aria-pressed",i===active));
+ by("title").textContent="Cycle "+data.n+" · "+data.name;
+ const w=by("plot").clientWidth,l=39,r=w-9,t=10,h=167;
+ const x=i=>l+(r-l)*i/N,y=v=>t+h*(1-v);
+ const text=(x,y,s,a="middle")=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" fill="var(--muted-foreground)">'+s+'</text>';
+ let graph='<svg viewBox="0 0 '+w+' 205" role="img" aria-label="'+metric+' at generation zero through '+N+'">';
+ for(const n of [0,.25,.5,.75,1])graph+='<path d="M'+l+','+y(n)+'H'+r+'" stroke="var(--border)"/>'+text(l-6,y(n)+4,100*n+"%","end");
+ for(let i=0;i<=N;i++)graph+=text(x(i),195,i?'G'+i:'G0');
+ const keys=Object.entries(data.series);
+ for(let a=keys.length-1;a>=0;a--){
+  const [name,s]=keys[a],vals=s[metric],c=colors[a];
+  graph+='<path fill="none" stroke="'+c+'" stroke-width="'+(a?1.9:3)+'" stroke-linejoin="round" '+(a>=2?'stroke-dasharray="'+(a===2?'6 4':'2 3')+'"':'')+' d="M'+vals.map((v,i)=>x(i)+','+y(v)).join(" L")+'"/>';
+  vals.forEach((v,i)=>graph+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(a?2.6:3.7)+'" fill="'+c+'"><title>'+name+' · G'+i+' · '+pct(v)+'</title></circle>');
+ }
+ by("plot").innerHTML=graph+"</svg>";
+ by("key").innerHTML=keys.map(([name,s],a)=>'<div><i style="border-color:'+colors[a]+';border-top-style:'+['solid','solid','dashed','dotted'][a]+'"></i>'+name+'<b>'+pct(s[metric].at(-1))+'</b></div>').join("");
+ by("foot").textContent="G0 is the starting checkpoint. Legend values are final means over 16 seeds. "+(metric==="coverage"?"Coverage is the fraction of pairs with at least a 50% chance of success in 64 tries.":"Each estimate uses 128 sampled decisions per prompt.")+" Frozen search uses the common fallback verifier. Dense model compute is matched. Labels and verifier calls differ.";
+}
+buttons.forEach((b,i)=>b.onclick=()=>{active=i;draw()});
+by("metric").onchange=draw;
+if(rows.length){draw();new ResizeObserver(draw).observe(by("plot"))}else{document.querySelector("main").textContent="Run python -m research.llm_rsi.diagnostics.frontier to embed the retired measurements."}
+</script>
+</body></html>

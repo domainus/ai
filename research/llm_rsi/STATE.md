@@ -1,12 +1,12 @@
 # LLM recursive self-improvement
 
-**Cycle 8 separates expression from coverage · Cycle 9 registered** · 2026-12-12 UTC · local branch `research/llm-rsi`
+**Cycle 9 negative · Cycle 10 forecasts locked** · 2026-12-12 UTC · local branch `research/llm-rsi`
 
 Can changing only how a generator chooses among verifier-approved programs reverse
 a search-induced loss of correct mass, and can this rescue five successive OOD
 gains after distillation? [Cycle 1](CYCLE1.md) fixes the question, negative
 controls, budget, tests and rejection rules. [Ledger](ledger.jsonl) is chronological
-and append-only. The first eight ladders are retired. No mechanism is VERIFIED.
+and append-only. The first nine ladders are retired. No mechanism is VERIFIED.
 
 ## Standing review policy · effective 2026-12-12 03:13 UTC
 
@@ -494,3 +494,27 @@ any draws brought all widths below .001248. The first independent
 review motivated separate checks of the integer event and the
 mean of nonlinear acceptance. Six tests passed. No neural
 Cycle 10 outcome is implied by this calculation.
+
+## Cycle 9 outcome
+
+[The weighted update](cadence/REPORT.md) reduced public rows below
+5% correct mass from 208/320 to 115/320. Spreading the same
+slates reached 109/320. All 14 public forecast bands passed.
+Both predeclared analytic OOD contrasts passed. Weight minus
+equal was +.06233 in mean analytic pass@64 with 15/16 paired
+wins, decreasing to +.00401 on length ten. The corresponding
+sampled gain was +.05911 with 14 wins and adjusted p=.11707.
+The [path decomposition](diagnostics/paths9.json) assigns .00885
+of the analytic change to the first position and .05348 to
+the rest. This is a descriptive split.
+
+Only 3/30 adjacent and 39/95 total Holm comparisons passed.
+There were [nine strict adjacent crossings](diagnostics/c9.json)
+and none in the last three updates. Full supervision reached
+.90986 sampled pass@64 versus .25806 for weighting. Four seeds
+had no strict endpoint discoveries. One seed started with zero
+valid hits, making seven retention ratios undefined. All expected
+gaps passed. Thirty-four observed width-64 gaps exceeded .10 in
+absolute value. Independent review reproduced the evidence,
+selection, transfer and all 95 tests. The [ninth ladder](cadence/results/receipt.json)
+is retired with 1,952 journaled batches. No promotion.
