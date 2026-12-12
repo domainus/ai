@@ -547,3 +547,8 @@ predictions concern a sharp change in the set of possible limits,
 a stochastic comparison over all visits and a paired hidden test
 that counts losses as well as gains. The protocol predates the
 tenth opening.
+
+The [tenth lock](conflict/results/freeze.json) binds 220 files
+after reconstructing 6,220,800 ten-token proposals, all first
+votes, orders, integer targets and masks. The exact interval
+and polynomial files were regenerated before freezing.
