@@ -105,4 +105,28 @@ def test_locked_joint_prediction():
     for label,b in zip(f.f.NAMES,n,strict=True):
         assert b.sum()==f.f.WORLDS*f.f.QUERIES*f.f.REPS
         x = np.array([np.maximum(lo,separate),hi,separate])@b/b.sum()
-        np.testing.assert_allclose(a["ideal_bounds"][label],x,rtol=1e-10)
+        np.testing.assert_allclose(a["ideal_bounds"][label],x,rtol=0.,atol=7.e-11)
+
+
+def test_high_multiplicity_and_recount():
+    import json
+    from hashlib import sha256
+    from research.llm_rsi.phase3 import consensus_trial as t
+
+    # At j=n every survivor ties. Even a small chance of surviving matters.
+    low,high = c.bounds(48,8,.7,256)[-1]
+    power = -np.expm1(256*np.log1p(-.7**48))/(256*.7**48)
+    assert .99996<low<power**8<high<1.
+    trial = json.loads(t.OUT.read_bytes())
+    blob = t.a.OUT.read_bytes()
+    assert trial["forecast"]==sha256(blob).hexdigest()
+    lock = json.loads(blob)
+    hits = np.array(trial["solved"])
+    assert hits.shape==(128,6,3,5) and np.all(hits.sum(-1)==128)
+    r = hits[:,:,:,-1].sum(0)/16384
+    assert np.array_equal(r,trial["rates"])
+    for teacher,(solo,joint,extra) in zip(trial["names"],r,strict=True):
+        a,b,z = lock["ideal_bounds"][teacher]
+        assert max(abs(solo-z),a-joint,joint-b)<=lock["radius"]
+        if teacher in ("G3","G6","First6"):
+            assert joint-solo>.12 and extra-solo>.08

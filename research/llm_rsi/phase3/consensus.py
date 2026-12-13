@@ -73,25 +73,30 @@ def null_test(n,k,p,m):
     return values
 
 
+def log_wins(n,rate,priority,start):
+    """Sum the short tail directly. A tiny loss can have enormous multiplicity."""
+    b = np.zeros((n+1,n+1))
+    for ell in range(n+1):
+        b[ell,:ell+1] = binomial(ell,rate)
+    for c in range(start,n+1):
+        tie = b[c:,c,None]
+        win = b[c:,:c].sum(1,keepdims=True)+tie*priority
+        loss = b[c:,c+1:].sum(1,keepdims=True)+tie*(1.-priority)
+        logs = np.log(win)
+        np.log1p(-loss,out=logs,where=loss<.5)
+        yield c,logs
+
+
 def lower(n,k,p,m,grid=256):
     """Condition on the planted count. Positive association and Jensen, left sum."""
     priority = np.arange(grid)/grid
     out = np.zeros((n+1,grid))
     for t in range(1,k+1):
-        r = p**t
         num = comb(k,t)*(m-1)**t
-        cond = (p**(k-t)-p**k)/(1-p**k)
-        if t==k:
-            cond = 1.
-        b = np.zeros((n+1,n+1))
-        for ell in range(n+1):
-            b[ell,:ell+1] = binomial(ell,r)
-        # lower count strictly or equal with a worse priority than truth
-        below = b.cumsum(axis=1)-b
-        for c in range(1,n+1):
+        cond = 1. if t==k else (p**(k-t)-p**k)/(1-p**k)
+        for c,logwin in log_wins(n,p**t,priority,1):
             mass = np.asarray(binomial(n-c,cond))
-            win = below[c:,c,None]+b[c:,c,None]*priority
-            out[c] += num*(mass@np.log(np.minimum(1.,win)))
+            out[c] += num*(mass@logwin)
     out[0] = -np.inf
     return np.exp(out).mean(axis=-1)
 
@@ -100,15 +105,10 @@ def single_upper(n,k,p,m,grid=256):
     """Every one-site rival must lose. Multinomial negative dependence, right sum."""
     priority = np.arange(1,grid+1)/grid
     cond = 1. if k==1 else p**(k-1)*(1-p)/(1.-p**k)
-    b = np.zeros((n+1,n+1))
-    for ell in range(n+1):
-        b[ell,:ell+1] = binomial(ell,p)
-    below = b.cumsum(axis=1)-b
     out = np.zeros(n+1)
-    for c in range(n+1):
+    for c,logwin in log_wins(n,p,priority,0):
         mass = np.asarray(binomial(n-c,cond))
-        win = below[c:,c,None]+b[c:,c,None]*priority
-        out[c] = ((mass@win**(m-1))**k).mean()
+        out[c] = ((mass@np.exp(logwin*(m-1)))**k).mean()
     return out
 
 

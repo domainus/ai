@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[27F · shared references change the recovery boundary](phase3/CONSENSUS_RESULT.md).**
+A fixed likelihood decoder needs no common accuracy estimate.
+G6 complete words rose from 11,846 to 15,145 of 16,384 on the
+same nominations. First6 reached 14,923. Six joint intervals held.
+A large-width numerical correction left the forecast intact.
+Next test the new learners trained on those examples. Public
+8331–32, no promotion, ledger 259.
+
 **[27E · using solver predictions as tests](phase3/NOMINATION_RESULT.md).**
 For 48 reference sites a single nominated choice overtakes
 counting all 16 columns at reliability .24705 per answer and
