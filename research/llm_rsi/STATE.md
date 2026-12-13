@@ -9,6 +9,19 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 34D · Giving credit for the next optimizer
+
+[Paired goals and selection limit](phase3/EFFECT_RESULT.md).
+Editing vs direct training changed G6 recipient @1 by −.29 points
+Strong and +.19 Blind. Planner differences −1.82 and −4.50.
+All screens failed. Even assigning the best reset-evaluated row
+per recipient in hindsight fell short of the one-point margin
+over the best fixed rule. The first reset used the wrong training
+size. Its replacement followed the original plan on the same public
+cases. Two independent audits. Ledger 281, keys 9030–33. No private
+access. Next change which trials the optimizer can run and check
+the available gains before training.
+
 ### 34C · Direct gains failed the optimizer reset
 
 [Public SQL result](phase3/BREED_RESULT.md). Strong direct pass@1

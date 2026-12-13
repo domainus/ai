@@ -21,11 +21,23 @@ def holdout(hits,k,by_size):
     return Q(int(scores.sum()),comb(16,k)*int(np.prod(hits.shape[1:])))
 
 
+def joint(hits):
+    """One assignment per cell chosen by the sum of two unbiased retry metrics."""
+    scale=comb(16,4)
+    # Common denominator is 16*scale.
+    counts=np.arange(17)*scale
+    any_four=16*np.array([scale-comb(16-c,4) for c in range(17)])
+    votes=(counts+any_four)[hits].sum(3)
+    best=np.take_along_axis(hits,votes.argmax(0)[None,:,:,None],axis=0)
+    return [Q(int(tab[best].sum()),16*scale*best.size) for tab in (counts,any_four)]
+
+
 def run(data):
     rows=data["records"]["recipient"]
     counts=np.array([[int(x,17) for x in row["hits"]] for row in rows])
     hits=counts.reshape(len(rows),8,16,32)
-    return {str(k):[str(holdout(hits,k,v)) for v in (False,True)] for k in (1,4,16)}
+    values={str(k):[str(holdout(hits,k,v)) for v in (False,True)] for k in (1,4,16)}
+    return dict(values,joint_by_size=list(map(str,joint(hits))))
 
 
 if __name__=="__main__":
