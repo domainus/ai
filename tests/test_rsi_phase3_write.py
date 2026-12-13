@@ -53,3 +53,22 @@ def test_no_instruction_keeps_input():
     assert np.array_equal(a,u.initial)
     with pytest.raises(ValueError):
         r.run(z,u,lambda v:np.zeros(1))
+
+
+def test_fixed_controls_and_packed_sql():
+    from research.llm_rsi.phase3 import write_reset as q, write_read as read
+    a=r.tape(107,2,64).initial
+    rules=r.activate(a,r.load("live"))
+    scores=q.task(480,{"direct":rules,"recipient":rules[::-1]},"blind")
+    payload=dict(records=[dict(scores=scores,lookup=[1,0,1])],lookup={"live":0,"fixed":1})
+    assert read.stats(payload,"direct")=={k:v for k,v in read.stats(payload,"recipient").items()
+                                            if k!="unedited"}
+    assert scores["direct"][0]==scores["recipient"][1]
+
+
+def test_no_feedback_at_start():
+    for role in ("live","recipient"):
+        code=r.load(role)
+        a=r.tape(162,64,64)
+        result,x,y=r.run(code,a,lambda z:z.mean(2))
+        assert np.array_equal(x[:,:12],a.noise[:,:12]>0)
