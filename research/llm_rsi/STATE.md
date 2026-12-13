@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[21A · better teaching lost to two fixed passes](phase3/UPDATER_RESULT.md).**
+Public 7701. Train another verifier from zero and discard its teacher
+before fitting the solver. Six gains each at @1, @4 and @16. G6
+gave 10,871/18,432 vs 9,952 with the upper rule held at G1. A
+reviewer's fixed two passes gave 11,014 and Spectral got 11,027.
+Only one scalar of the parent survives in law. Next test control of
+the evidence itself. No sealed access. Ledger 234.
+
 **[20C · a sharp bound on improving test choice](phase3/PIVOTAL.md).**
 One missing vote, active public labels. At d=10 with one known
 parity a fixed list is optimal through 12 queries. At 13 the
