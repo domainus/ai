@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[27A · when a solver can grade proposed updates](phase3/ROTATION_RESULT.md).**
+One set of scores can supply inputs of lower correlation and an
+independent noise component for grading. Locked 12 predictions
+for four comparisons. Largest error .046875, tolerance .1220651.
+Best rule reversed twice with the input strength. Independent
+challenge gives an equal-strength two-solver control. No claim
+about reset solves. Public keys 8201–02. Ledger 254.
+
 **[26C · Qwen schedule held on a fresh reset](phase3/TWIN_RULES_RESULT.md#schedule-effect-on-8193).**
 Single secondary run. Qwen's four-step schedule gained 517 starts
 at fixed G5 weights and 526 against the refitted constant schedule.

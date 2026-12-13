@@ -51,6 +51,30 @@ def score(table):
                 passed=bool(clear and difference<=bound))
 
 
+def recount():
+    raw = LOCK.read_bytes()
+    plan = json.loads(raw)
+    result = json.loads(RESULTS.read_bytes())
+    if (result["lock"]!=sha256(raw).hexdigest() or plan["targets"]!=list(r.TARGETS)
+            or result["score"]!=score(result["table"])):
+        raise ValueError("wrong lock or report")
+    means = []
+    for pair,row,cells in zip(r.PAIRS,plan["rows"],result["table"],strict=True):
+        u = np.array(row["exact"])
+        if tuple(row["pair"])!=pair or u.shape!=(r.N,):
+            raise ValueError("wrong comparison")
+        line = [u.mean()]
+        for p,c,cell in zip(r.TARGETS,row["teacher"],cells,strict=True):
+            a = np.array(cell["samples"])
+            if (a.shape!=(r.N,2) or not np.isfinite(a).all() or (a==0).any()
+                    or c!=cell["teacher"] or abs(r.cutoff(u,pair[-1],p)-c)>1e-10
+                    or (np.sign(a[:,0])==np.sign(a[:,1])).sum()!=cell["hits"]):
+                raise ValueError("invalid score")
+            line.append(a[:,0].mean())
+        means.append(line)
+    return np.array(means)
+
+
 if __name__=="__main__":
     if sys.argv[1:] not in (["fit"],["test"]):
         raise SystemExit("fit or test")

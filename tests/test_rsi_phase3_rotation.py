@@ -66,3 +66,21 @@ def test_coefficients_reconstruct_unscaled_message_without_the_fields():
         assert np.allclose(d.reshape(3,t.K,t.M).sum(-1),0,atol=1e-5)
         assert np.allclose(t.direction((d[:,None]@z.field)[:,0]),t.signal(ev,code),atol=1e-5)
     assert r.sample(np.random.default_rng(123),r.PAIRS[0],5,.7).shape==(5,2)
+
+
+def test_locked_exact_means_and_recount():
+    from research.llm_rsi.phase3 import rotation_trial
+    means = rotation_trial.recount()
+    assert means.shape==(4,4) and (means>0).all()
+    with pytest.raises(ValueError):
+        r.cutoff([1.,0.],.6,.8)
+
+
+def test_second_teacher_can_grade_at_equal_strength():
+    y,u,v = np.eye(3)
+    x,h = .6*y+.8*u,.6*y+.8*v
+    t = x@h
+    w = (h-t*x)/sqrt(1-t*t)
+    assert np.isclose(x@w,0)
+    assert np.isclose(r.strength(y,x,.6)@w,(.6-.6*t)/(.8*sqrt(1-t*t)))
+    assert r.strength(y,x,.6)@w>r.frontier(.6,.6)

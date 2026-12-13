@@ -57,7 +57,9 @@ def probability(margins,c,r):
 
 
 def cutoff(margins,r,target):
-    if not (.5<target<1 and np.isfinite(margins).all() and np.all(margins!=0)):
+    margins = np.asarray(margins)
+    if not (margins.ndim==1 and margins.size and .5<target<1
+            and np.isfinite(margins).all() and np.all(margins!=0)):
         raise ValueError("non-invertible calibration")
     lo,hi = r,1.
     for _ in range(50):
