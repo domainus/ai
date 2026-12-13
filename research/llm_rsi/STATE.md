@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[26C · the first teacher sufficed](phase3/TWIN_RULES_RESULT.md).**
+The blind rule improved from 513 to 3,694 of 7,168 starts after
+reset versus 3,181 with the offline branch caps spent on extra
+search. Freezing the teacher after G1 reproduced every installed
+program. Strong had four joint gains but lost to First by 49 starts.
+No productive later teacher wins either way. Public failure, 8191–92.
+Check the schedule itself on a new sample. Ledger 252.
+
 **[26B · learning from a second reset](phase3/TWINS_RESULT.md).**
 Two independent streams estimated the scale of a teacher without
 the intended assignments. Max scale error .00441 on the same panel.

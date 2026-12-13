@@ -1,6 +1,7 @@
 """Public reset. Score the frozen recipes on harder, new networks, with branch controls."""
 from hashlib import sha256
 import json
+from math import comb
 from time import perf_counter
 
 import numpy as np
@@ -67,7 +68,7 @@ def attempts(data,w,budgets):
                 target_gap=float((np.sum(hit)-np.sum(exact))/np.size(hit)/STARTS))
 
 
-def deploy(key,rules,count=COUNT):
+def calibrate(key,rules,count=COUNT):
     matrices,practice,worlds = [],[],[]
     for i in range(count):
         name = (key,"client",i)
@@ -88,10 +89,20 @@ def deploy(key,rules,count=COUNT):
         w = c.predict(x,matrix)
         cosine = (goals[:,cut:]*w[:,cut:]).sum(-1).mean(1)
         return dict(**attempts(data,w,caps(label)),cosine=cosine.tolist())
-    b = np.stack(matrices,axis=1)
+    return np.stack(matrices,axis=1),practice,report
+
+
+def deploy(key,rules,count=COUNT):
+    b,practice,report = calibrate(key,rules,count)
     results = [report(m,"standard") for m in b]
     extra = dict(direct=report(np.zeros_like(b[0]),"direct"),long=report(b[0],"long"))
     return dict(practice=practice,results=results,extra=extra)
+
+
+def units(r):
+    """Equal rosters and starts. Count successful subsets before any comparisons."""
+    return np.array([sum(comb(STARTS,k)-comb(STARTS-h,k) for row in r["valid"] for h in row)
+                     for k in (1,4,16)],dtype=np.int64)
 
 
 def screen(ids,data,mode):
@@ -101,7 +112,7 @@ def screen(ids,data,mode):
         idx = name if name in ("valid","hand") else (mode,g,name)
         return data["results"][ids[idx]]
     def beats(a,b):
-        return a["pooled"][0]>b["pooled"][0] and a["pooled"][1]>b["pooled"][1]
+        return (units(a)[:2]>units(b)[:2]).all()
     line = [cell(-1,"valid")]+[cell(g,"self") for g in range(c.STEPS)]
     growth,productive,changes = [],[],[]
     for i,(a,b) in enumerate(zip(line,line[1:])):
@@ -112,12 +123,14 @@ def screen(ids,data,mode):
             if i>=2 and all(beats(b,cell(i,arm)) for arm in ("fork_static","fork_first")):
                 productive.append(i+1)
     peers = [cell(c.STEPS-1,arm) for arm in CONTROLS]
-    best = np.max([p["pooled"] for p in peers],axis=0)
-    gains = line[-1]["pooled"]-best
+    total = line[-1]["total"]//STARTS
+    den = np.array([total*comb(STARTS,k) for k in (1,4,16)])
+    delta = units(line[-1])-np.max([units(p) for p in peers],axis=0)
+    gains = delta/den
     width = max(p["depth"][0] for p in peers)
     model = [g for g in productive if data["rules"][ids[mode,g-1,"self"]]["code"]!=t.BASIC]
-    wins = (len(growth)>=3 and len(productive)>=2 and model and min(gains[:2])>=.02
-            and gains[2]>=0 and line[-1]["depth"][0]>width)
+    wins = (len(growth)>=3 and len(productive)>=2 and model and (50*delta[:2]>=den[:2]).all()
+            and delta[2]>=0 and line[-1]["depth"][0]>width)
     return dict(growth=growth,productive=productive,model=model,changes=changes,gains=gains.tolist(),
                 depth=line[-1]["depth"][0],competitor=width,passed=bool(wins))
 

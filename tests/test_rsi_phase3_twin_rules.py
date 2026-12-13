@@ -1,3 +1,4 @@
+from hashlib import sha256
 import json
 from math import comb
 
@@ -104,6 +105,55 @@ def numerators(hits):
 
 
 def test_strict_counts_ignore_float_tie():
-    a,b = [numerators(np.repeat(x,64)) for x in
+    a,b = [v.units({"valid":[[h]*64 for h in x]}) for x in
            ([12,9,5,4,1,0,0],[13,10,4,3,2,0,0])]
     assert b[0]>a[0] and b[1]==a[1]
+
+
+def test_reset_screen_recount_with_integer_cross_products():
+    raw = c.LOCK.read_bytes()
+    ids,rules = v.registry(json.loads(raw)["history"])
+    data = json.loads(v.OUTPUT.read_bytes())
+    assert data["lock"]==sha256(raw).hexdigest() and data["rules"]==rules
+    practice = np.array(data["practice"])
+    assert practice.shape==(v.COUNT,len(rules),3)
+    assert (practice[:,:,1]<=practice[:,:,0]).all() and (practice[:,:,2]<=v.PRACTICE).all()
+    den = numerators(np.full((len(v.WIDTHS),v.COUNT),16))
+    stats = {}
+    for i,r in [*enumerate(data["results"]),*data["extra"].items()]:
+        hit = np.array(r["valid"])
+        assert hit.shape==(len(v.WIDTHS),v.COUNT)
+        assert (hit>=r["preferred"]).all() and (hit<=16).all()
+        assert np.all(np.array(r["work"])<=v.COUNT*16*np.array(v.caps(i)))
+        scores = numerators(hit)
+        assert np.allclose(scores/den,r["pooled"])
+        width = max((m for m,s in zip(v.WIDTHS,hit.sum(1),strict=True)
+                     if 2*s>=v.COUNT*16),default=0)
+        assert width==r["depth"][0]
+        stats[i] = scores,width
+    for mode,check in data["checks"].items():
+        exact = v.screen(ids,data,mode)
+        for key in check:
+            assert np.allclose(check[key],exact[key])
+        def read(g,name):
+            return stats[ids.get((mode,g,name),ids.get(name,name))]
+
+        growth,productive,model = [],[],[]
+        prev = read(0,"valid")[0]
+        for g in range(c.STEPS):
+            y,width = read(g,"self")
+            if (y[:2]>prev[:2]).all():
+                growth.append(g+1)
+                if g>=2 and all((y[:2]>read(g,z)[0][:2]).all() for z in ("fork_first","fork_static")):
+                    productive.append(g+1)
+                    if rules[ids[mode,g,"self"]]["code"]!=t.BASIC:
+                        model.append(g+1)
+            prev = y
+        assert [growth,productive,model]==[check[k] for k in ("growth","productive","model")]
+        peers = [read(c.STEPS-1,name) for name in v.CONTROLS]
+        margin = prev-np.max([s for s,_ in peers],axis=0)
+        assert np.allclose(margin/den,check["gains"])
+        passed = (len(growth)>=3 and len(productive)>=2 and model and
+                  (50*margin[:2]>=den[:2]).all() and margin[2]>=0 and
+                  width>max(w for _,w in peers))
+        assert check["passed"]==bool(passed)
