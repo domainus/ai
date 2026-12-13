@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 30D · When repeated feedback is necessary
+
+[Proof](phase3/ROUNDS.md), [public check](phase3/ROUNDS_RESULT.md).
+For one hidden direction the product of one plus each batch strength,
+divided by dimension and capped at one, sets optimal expected overlap
+up to absolute constants. At equal total strength three batches can
+provably beat any two. All eight finite extrapolations missed by less
+than .00077. This is a **fixed algorithm**. Next compare learned changes
+to the update rule against that algorithm. Public 8631, ledger 270.
+
 ### 30C · Low-noise limit and a precision failure
 
 [One-pilot bound](phase3/SUBSPACE.md), [public screen](phase3/SUBSPACE_RESULT.md).

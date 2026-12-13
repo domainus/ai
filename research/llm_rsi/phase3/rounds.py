@@ -48,6 +48,8 @@ def finite(d, alpha, n, r):
 
 def gain_factor(d, q, n, sigma):
     """One identity suite, then unrestricted energy. For the general-rank check."""
+    if not (0 < 2*q <= d and n >= 1 and sigma > 0):
+        raise ValueError("requires weak rank at most half the dimension")
     return Q(15, 16)**2*d*q*(d-q)*(2+Q((n-1)*d, q))/Q(sigma)**2
 
 

@@ -89,3 +89,13 @@ def test_one_coupled_step_against_the_actual_vector_query():
         vector = carry*start+beta*measurement
         expected = vector[:, 0]**2/(vector**2).sum(1)
         np.testing.assert_allclose(trial.step(x, beta, d, Fixed(), carry), expected)
+
+
+def test_two_dimensions_and_left_tail():
+    assert np.isfinite(trial.step(np.linspace(0, 1, 9), 2, 2, np.random.default_rng(76))).all()
+    value = trial.predict(81920, 8, 1)
+    c = 1+1/49
+    t = 49*c*c/81920
+    assert t-3*t**2 < value*c < t-3*t**2+15*t**3
+    with pytest.raises(ValueError):
+        r.gain_factor(4, 3, 7, 2)

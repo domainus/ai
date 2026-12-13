@@ -21,6 +21,14 @@ def predict(d, alpha, k):
     n = COST//k
     h = 1+alpha*n
     c = 1+1/h
+    t = c*c*h**k/d
+    if t < 1/1400:
+        # Truncate w/(1+w) at degree 8 for w=t*Z^2. Absolute error <= 17!! t^9.
+        term = result = t
+        for odd in range(3, 16, 2):
+            term *= -odd*t
+            result += term
+        return result/c
     z = sqrt(d/(2*h**k))/c
     return (1-sqrt(pi)*z*exp(z*z)*erfc(z))/c
 
@@ -31,7 +39,7 @@ def step(x, beta, d, rng, carry=True):
     scale = sqrt(beta/d)
     along = ((old+beta)*np.sqrt(x)+scale*rng.normal(size=len(x)))**2
     part = (old*np.sqrt(1-x)+scale*rng.normal(size=len(x)))**2
-    other = scale**2*rng.chisquare(d-2, size=len(x))
+    other = scale**2*rng.chisquare(d-2, size=len(x)) if d > 2 else 0.
     return along/(along+part+other)
 
 

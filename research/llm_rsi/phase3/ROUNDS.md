@@ -22,7 +22,8 @@ Allow singular $T$, unlimited computation and independent randomization.
 At a batch boundary choose all designs for the next batch from the past
 alone. Positive integer sizes $n_1,\ldots,n_k$ are fixed in advance.
 Allow independent randomization over such schedules by conditioning.
-The output is any rank-$q$ projector $Q$ from the transcript.
+The output is any rank-$q$ **orthogonal** projector $Q=Q^T=Q^2$
+from the transcript. Only subspace estimates have this interpretation.
 Loss $L=\mathbb E(q-\mathrm{tr}(QP))$. Measurements include no other
 channel information. In particular no known starting direction is given.
 
