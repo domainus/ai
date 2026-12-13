@@ -6,6 +6,13 @@ Phase I and Phase II Trial 1 are closed. The user cancelled the
 ungraded crossover and redirected work to a pretrained system that
 changes its own improvement loop. Keep all prior ladders retired.
 
+[Phase III Cycle 0](phase3/CYCLE0.md) failed the public growth gate.
+Qwen3 4B wrote both repair and test-selection programs on the M5 Max.
+All arms discovered the same first solver. The adaptive tester ended
+at 998/1,152 single-start hits, behind the static tester at 1,029.
+All arms saturated pass@16 at the first step. No sealed exam.
+Continue only on fresh public problems with headroom at larger sizes.
+
 Five GPU updates under three neural judges raised the one-draw
 estimate from 3.12% to 3.34%. The 64-draw estimate went from
 54.19% to 53.14%. The timing, sustained growth, compute controls
