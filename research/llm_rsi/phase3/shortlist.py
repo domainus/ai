@@ -17,15 +17,20 @@ STRIDE = 2+BINS**2
 
 @lru_cache(1)
 def kernel():
+    return compile_kernel("shortlist", "graduate")
+
+
+def compile_kernel(name, function):
     with tempfile.TemporaryDirectory() as folder:
-        so = Path(folder)/"shortlist.so"
+        so = Path(folder)/(name+".so")
         subprocess.run(["c++", "-std=c++17", "-O3", "-shared", "-fPIC",
-                        str(Path(__file__).with_suffix(".cpp")), "-o", str(so)], check=True)
+                        str(Path(__file__).with_name(name+".cpp")), "-o", str(so)], check=True)
         lib = ct.CDLL(str(so))
         i, ptr = ct.c_int, ct.POINTER(ct.c_int)
-        lib.graduate.argtypes = [i, i, ptr, ptr, ptr, i, ct.c_uint64, ptr, ptr, i,
-                                 ct.POINTER(i*9), ptr, ptr, ptr]
-        lib.graduate.restype = i
+        entry = getattr(lib, function)
+        entry.argtypes = [i, i, ptr, ptr, ptr, i, ct.c_uint64, ptr, ptr, i,
+                          ct.POINTER(i*9), ptr, ptr, ptr]
+        entry.restype = i
         return lib
 
 
@@ -102,12 +107,15 @@ def matrix(values):
 
 
 def solve(problem, menu, tables, cap, key, distinct=True):
+    return invoke(problem, menu, tables, cap, key, kernel().graduate, int(distinct))
+
+
+def invoke(problem, menu, tables, cap, key, search, mode):
     args = problem.pack(menu, t.EXPERT, cap, key)
     rows = ((ct.c_int*9)*cap)()
     tape = (ct.c_int*(cap*16))()
     stats, cold = (ct.c_int*5)(), (ct.c_int*64)()
-    cost = kernel().graduate(*args, r.compile_program(p.START), matrix(tables), int(distinct),
-                             rows, stats, tape, cold)
+    cost = search(*args, r.compile_program(p.START), matrix(tables), mode, rows, stats, tape, cold)
     rounds = stats[0]+stats[3]+stats[4]
     if not 0 <= rounds <= cap or cost not in (rounds, cap+1):
         raise ValueError("invalid proof cost")

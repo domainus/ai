@@ -118,10 +118,14 @@ def apply(g, result):
 
 
 def verify(graph, proof, cap, mode):
+    return replay(graph, proof, cap, 7+min(OPTIONS.index(mode), 2), mode == "winner",
+                  lambda g, moves, code: consequences(g, moves, code == 9))
+
+
+def replay(graph, proof, cap, limit, winner, infer):
     if (not refutation.valid(graph) or o.size(graph) > c.LIMIT or type(proof) is not tuple
             or type(cap) is not int or not 1 <= cap <= 96 or len(proof) > cap):
         raise ValueError("statement or length")
-    allowed = min(OPTIONS.index(mode), 2)
     stack = [{i: set(ns) for i, ns in enumerate(o.neighbors(graph))}]
     j = 0
     while stack:
@@ -133,17 +137,17 @@ def verify(graph, proof, cap, mode):
         row = proof[j]
         j += 1
         if (type(row) is not tuple or len(row) != 9 or any(type(k) is not int for k in row)
-                or not 0 <= row[0] <= 7+allowed):
+                or not 0 <= row[0] <= limit):
             raise ValueError("malformed round")
         moves = [divmod(k, c.LIMIT) for k in row[1:]]
         if any(a not in g or b not in g or a >= b or b in g[a] for a, b in moves):
             raise ValueError("invalid probe")
-        if mode == "winner" and row[0] >= 8 and len(set(moves)) != 1:
+        if winner and row[0] >= 8 and len(set(moves)) != 1:
             raise ValueError("not a single probe")
         if row[0] < 8:
             u, v = moves[row[0]]
             stack.extend(branch(g, u, v, flag) for flag in (True, False))
-        elif not apply(g, consequences(g, moves, row[0] == 9)):
+        elif not apply(g, infer(g, moves, row[0])):
             stack.append(g)
     if j != len(proof):
         raise ValueError("extra rounds")

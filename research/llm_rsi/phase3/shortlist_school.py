@@ -83,17 +83,16 @@ def system(bank, instructions, *, cap=CAP, distinct=True, rotate=0):
 
 
 def job(args):
-    graph, root, menu, systems, repeats = args
+    graph, root, menu, systems, repeats, solver, checker = args
     problem = cases.Problem(graph)
-    h.kernel()
     checked, out, cold = set(), [], {}
     timing = [0., 0.]
-    for table, cap, distinct in systems:
+    for table, cap, setting in systems:
         costs, stats = [], np.zeros(5, dtype=np.int64)
         receipt = sha256()
         for j in range(repeats):
             tic = perf_counter()
-            proof, counts, trace, shortlist = h.solve(problem, menu, table, cap, seed(root, j), distinct)
+            proof, counts, trace, shortlist = solver(problem, menu, table, cap, seed(root, j), setting)
             mid = perf_counter()
             if cold.setdefault(j, shortlist) != shortlist:
                 raise ValueError("candidate drift before selection")
@@ -101,7 +100,7 @@ def job(args):
                 if counts[0]+counts[3]+counts[4] != cap:
                     raise ValueError("early termination")
             elif proof not in checked:
-                implication.verify(graph, proof, cap, "agree")
+                checker(graph, proof, cap, setting)
                 checked.add(proof)
             timing[0] += mid-tic
             timing[1] += perf_counter()-mid
@@ -114,10 +113,14 @@ def job(args):
     return out, len(checked), timing
 
 
-def play(bank, graphs, root, systems, workers, repeats):
+def check_agree(graph, proof, cap, _setting):
+    return implication.verify(graph, proof, cap, "agree")
+
+
+def play(bank, graphs, root, systems, workers, repeats, solver=h.solve, checker=check_agree):
     unique = list(dict.fromkeys(systems.values()))
     menu = h.build(bank)
-    jobs = [(g, seed(root, i), menu, unique, repeats) for i, g in enumerate(graphs)]
+    jobs = [(g, seed(root, i), menu, unique, repeats, solver, checker) for i, g in enumerate(graphs)]
     records = list(workers.map(job, jobs))
     receipts = {}
     for i, sys in enumerate(unique):

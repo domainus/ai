@@ -65,6 +65,8 @@ struct Intersection : Observer {
         }
     }
 
+    void finish(int) {}
+
     bool combine(Graph &out) const {
         for(Mask s=out.alive;s;s&=s-1) {
             int i=first(s);
@@ -93,7 +95,8 @@ struct Learner : Bias {
     virtual void update(const Alternatives &menu,const Intersection &facts)=0;
 };
 
-struct Deduce {
+template<class Evidence>
+struct ProofSearch {
     const int *tactics,*w;
     int mode,cap;
     uint64_t key;
@@ -103,13 +106,14 @@ struct Deduce {
 
     // -2 = refuted. -1 = more facts. Otherwise return the branching move.
     int step(Graph &g) {
-        Intersection facts(g,mode>=2,mode==3);
+        Evidence facts(g,mode>=2,mode==3);
         Alternatives menu(g,tactics,w,key,mode?&facts:nullptr,learner);
+        facts.finish(mode);
         if(learner) learner->update(menu,facts);
         int *row=rows+(width+1)*used++;
         for(int i=0;i<width;++i) row[i+1]=menu.items[i].move;
         if(mode && (facts.done || facts.forced || facts.shared)) {
-            row[0]=width+(mode>=2);
+            row[0]=mode>=4 ? width+mode-2 : width+(mode>=2);
             if(mode==3) std::fill_n(row+1,width,menu.items[menu.winner].move);
             if(facts.done) {++stats[0];return -2;}
             stats[1]+=facts.forced;
@@ -137,6 +141,7 @@ struct Deduce {
         }
     }
 };
+using Deduce=ProofSearch<Intersection>;
 }
 
 extern "C" int agree(int n,int m,const int *edges,const int *tactics,const int *w,
