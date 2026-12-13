@@ -36,7 +36,8 @@ def test_terminal_advantage_and_invisible_future():
         # With one measurement left only the immediate value matters.
         ok = choices>=0
         base = values[i,ok,-1]-values[i,ok,4]
-        assert np.ptp(base)<1e-12 if ok.any() else True
+        if ok.any():
+            assert np.ptp(base)<1e-12
         assert not set(choices[ok])&set(earlier[i])
     initial = x.run(teach.EASY,np.zeros_like(phases))
     flipped = a.Lab(x.graph,x.s,x.r,~x.valid).run(teach.EASY,np.zeros_like(phases))
@@ -90,3 +91,15 @@ def test_fixed_fit_replay_and_guard():
         x.run(teach.EASY,np.full_like(phase,10))
     with pytest.raises(ArithmeticError):
         a.assemble(x.graph,np.zeros((128,44,12),int),np.zeros((128,10),int))
+
+
+def test_secondary_productivity_check():
+    from research.llm_rsi.phase3.acquire_audit import audit, classify
+    assert classify(10,10,9,False)=="veto"
+    assert classify(10,9,8,True)=="limited loss"
+    result = audit()
+    for name,steps in result.items():
+        wins = [s["revision"] for s in steps if s["first"][1]=="productive"]
+        assert wins==([5] if name=="strong" else [])
+        assert steps[1]["first"][1]=="tie"
+        assert steps[4]["model_effect"]==(209 if name=="strong" else 0)

@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[25C · one productive later rewrite](phase3/ACQUIRE_RESULT.md).**
+Both versions learned to train a better solver at G2, using hand
+features. Against a teacher frozen after G1 only Strong G5 produced
+a student better than both its parent and that teacher's alternative.
+Final @1 versus the Expert control was 59.40% vs 59.36% in Strong,
+58.61% vs 59.42% in Blind. Every learned endpoint had D* 14.
+Count productive adoptions separately from vetoes. Both public
+gates failed. No promotion. Ledger 247.
+
 **[25B · forecasting whole-word recovery](phase3/CALIBRATION_RESULT.md).**
 Lock a3a1ba7. Two local counts and four null-graph forecasts at two
 caps. All public 8122 bands held, mean absolute error .2252 pp.
