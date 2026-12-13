@@ -1,6 +1,7 @@
 from fractions import Fraction as F
 from functools import reduce
 from itertools import combinations, permutations, product
+import json
 from math import exp, log, prod
 from operator import xor
 
@@ -8,6 +9,7 @@ import numpy as np
 import pytest
 
 from research.llm_rsi.phase3 import posterior as p, relations as rel
+from research.llm_rsi.phase3.domain import HERE
 
 
 def test_trust_envelope_for_exact_histograms():
@@ -62,3 +64,20 @@ def test_conditional_evidence_without_independence_of_targets():
                 return sum(prod(1+b*(i-j)/6 for i,j in zip(a,v)) for b in p.BETS)/len(p.BETS)
             assert bound<=(oracle(y)+oracle(y[::-1]))/2+1e-12
     assert p.evidence([6],[[0.]*6])==pytest.approx(log(1+np.mean(p.BETS)))
+
+
+def test_8151_recount_and_secondary_inversion():
+    record = json.loads((HERE/"posterior-8151.json").read_bytes())
+    a = record["actual"]
+    q = np.array(record["upper"])/record["scale"]
+    assert sum(a)==26377 and q.sum()==pytest.approx(25623.5468784)
+    assert record["passed"] and record["log_e"]==pytest.approx(p.evidence(a,q.tolist()))
+    # Independent implementation via the telescoping masses on counts 0 through 6.
+    u = np.sort(q)[:,::-1]
+    masses = -np.diff(np.c_[np.ones(len(u)),u,np.zeros(len(u))],axis=1)
+    delta = np.asarray(a)[:,None,None]-np.arange(7)[None,:,None]
+    def mixture(m):
+        f = np.log1p(np.asarray(p.BETS)*(delta-m)/(6+m))
+        return log(np.exp((masses[...,None]*f).sum((0,1))).mean())
+    assert mixture(0)==pytest.approx(record["log_e"])
+    assert mixture(.0185)>log(100)>mixture(.0186)

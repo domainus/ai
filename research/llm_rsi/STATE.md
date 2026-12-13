@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[25E · changing the experiment beat selecting the old ones](phase3/POSTERIOR_RESULT.md).**
+Degree plus fixed Share recovered 26,377 exact words in 6,144
+fresh public labs. The conditional bound on the separate-path
+Index oracle summed to 25,623.55. Log mixture 6.87 vs 4.61
+required. This oracle knows which probes time out and the true
+error law. It cannot see the errors. The stronger 25D prediction
+remains failed. New target for self-modification is the search
+inside the measurement. No recursive or sealed claim. Ledger 249.
+
 **[25D · all-walk ceiling](phase3/REACH_RESULT.md).**
 Changing the training probe order yielded 17,700 correct words
 versus 15,414 from Index, below the predicted comparison with
