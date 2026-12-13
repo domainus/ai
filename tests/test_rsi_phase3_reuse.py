@@ -49,3 +49,19 @@ def test_shared_teacher_equal_until_first_intervention():
                                             if v==max(value["scores"]))
     for key in r.KEYS:
         np.testing.assert_array_equal(np.sort(r.order(key).ravel()),np.arange(384))
+
+def test_full_history_enclosure_covers_logged_training_states():
+    from research.llm_rsi.phase3 import reuse_paths as tree
+    from research.llm_rsi.phase3 import reuse_ceiling as witness
+    import json
+    data = r.z.decode(json.loads(r.z.OUT.read_bytes())["data"])
+    q = json.loads(r.OUT.read_bytes())["results"]["qwen"]
+    assert witness.static_witness(data,q)==36
+    expected = {"strong":[1,5,7],"blind":[30,15,19]}
+    for mode in expected:
+        task = r.Task(r.features(data,q["terms"]),r.payoff(data,mode),q["terms"])
+        for key,h,count in zip(r.KEYS,q[mode]["history"],expected[mode],strict=True):
+            for row,(sizes,states) in zip(h,tree.branch(task,key),strict=True):
+                for arm in row.values():
+                    assert any(np.array_equal(w,arm["w"]) for w,_,_ in states)
+            assert sizes[-1]==count
