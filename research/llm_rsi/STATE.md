@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 31A · Teacher changes help two later edits, the overall test fails
+
+[Public calibration reset](phase3/CONTRAST_RESULT.md). Blind G5 and G6
+beat the G0 and G1 teacher swaps under both proposal policies. Blind Live
+still got 6.91% @1 vs 18.25% for a single fit and 27.93% for a simpler
+adaptive ranking. Strong Live got 17.83%. Neither reached D* 12.
+Next test the reviewer's joint estimator and longer static collections.
+One public law 8701–02. No sealed access. Ledger 271.
+
 ### 30D · When repeated feedback is necessary
 
 [Proof](phase3/ROUNDS.md), [public check](phase3/ROUNDS_RESULT.md).
