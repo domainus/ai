@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[14B · did changing the update change decisions?](phase3/TRANSMIT_RESULT.md)**
+7002 failed. Preserving more directions at both teaching steps changed
+eight of 96 root choices relative to Static in each regime. Freezing the
+updater after revision one still beat Self in both. The transfer change
+helped with full feedback and hurt with sparse feedback. Next test
+credit from the downstream effect of teaching. No sealed access.
+Ledger 214.
+
 **[14A · a rank learner updates its own coefficients](phase3/SELF_UPDATE_RESULT.md).**
 Public 7001 failed. Self first changed the update at revision two
 with identical feedback to Static. After using it to teach a new
