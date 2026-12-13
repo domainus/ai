@@ -1,0 +1,172 @@
+{
+  "pools": "0397c3d2d32057fbb4f85cc06628bc0a8196847694ff62136d1ff66eab5f5ecb",
+  "post_hoc": true,
+  "same_pool": {
+    "pass1": {
+      "first": 0.03165366432883523,
+      "guard_search": {
+        "first_higher": 1,
+        "selected": 0.03964841233126652
+      },
+      "rank_search": {
+        "first_higher": 1,
+        "selected": 0.051393553509271606
+      }
+    },
+    "pass16": {
+      "first": 0.2831710554458976,
+      "guard_search": {
+        "first_higher": 16,
+        "selected": 0.2546140360343423
+      },
+      "rank_search": {
+        "first_higher": 16,
+        "selected": 0.226817825001733
+      }
+    },
+    "pass4": {
+      "first": 0.10593387247274591,
+      "guard_search": {
+        "first_higher": 14,
+        "selected": 0.09439756253613933
+      },
+      "rank_search": {
+        "first_higher": 7,
+        "selected": 0.10094613856521673
+      }
+    },
+    "pass64": {
+      "first": 0.5356835185751234,
+      "guard_search": {
+        "first_higher": 16,
+        "selected": 0.5229854287178699
+      },
+      "rank_search": {
+        "first_higher": 15,
+        "selected": 0.48549230108728386
+      }
+    }
+  },
+  "shuffle": "66326daacf94860690db2f91aa146062fd5f62d0c83fdfef47b3922ca62d044c",
+  "source": "0a983193b176a4c3665a931050aea37b7eb06badcfe6012e175239b74a2e74b8",
+  "teaching": {
+    "all": {
+      "correct": 3358,
+      "groups": 61440,
+      "passed": 6202,
+      "solvable": 22084,
+      "wrong": 2844
+    },
+    "arity_5_to_8": {
+      "correct": 1003,
+      "groups": 49120,
+      "passed": 2482,
+      "solvable": 13697,
+      "wrong": 1479
+    },
+    "by_arity": {
+      "4": {
+        "correct": 2355,
+        "groups": 12320,
+        "passed": 3720,
+        "solvable": 8387,
+        "wrong": 1365
+      },
+      "5": {
+        "correct": 745,
+        "groups": 12320,
+        "passed": 1587,
+        "solvable": 5449,
+        "wrong": 842
+      },
+      "6": {
+        "correct": 198,
+        "groups": 12320,
+        "passed": 634,
+        "solvable": 3681,
+        "wrong": 436
+      },
+      "7": {
+        "correct": 54,
+        "groups": 12320,
+        "passed": 212,
+        "solvable": 2650,
+        "wrong": 158
+      },
+      "8": {
+        "correct": 6,
+        "groups": 12160,
+        "passed": 49,
+        "solvable": 1917,
+        "wrong": 43
+      }
+    },
+    "by_visit_5_to_8": [
+      {
+        "correct": 187,
+        "groups": 9824,
+        "passed": 437,
+        "solvable": 2560,
+        "wrong": 250
+      },
+      {
+        "correct": 205,
+        "groups": 9824,
+        "passed": 472,
+        "solvable": 2568,
+        "wrong": 267
+      },
+      {
+        "correct": 199,
+        "groups": 9824,
+        "passed": 504,
+        "solvable": 2716,
+        "wrong": 305
+      },
+      {
+        "correct": 209,
+        "groups": 9824,
+        "passed": 522,
+        "solvable": 2923,
+        "wrong": 313
+      },
+      {
+        "correct": 203,
+        "groups": 9824,
+        "passed": 547,
+        "solvable": 2930,
+        "wrong": 344
+      }
+    ]
+  },
+  "wrong_triples": {
+    "native50": {
+      "distinct": 0.01258328582695868,
+      "min_wrong": 45,
+      "same": 0.04400261893041386,
+      "seed_exceeds_five": 3,
+      "with_replacement": 0.012797962158681194
+    },
+    "native70": {
+      "distinct": 0.0025640992075083436,
+      "min_wrong": 45,
+      "same": 0.0080968509617383,
+      "seed_exceeds_five": 6,
+      "with_replacement": 0.0025994146401583083
+    },
+    "rotated50": {
+      "distinct": 0.012305303704461654,
+      "min_wrong": 45,
+      "same": 0.043478378795578455,
+      "seed_exceeds_five": 3,
+      "with_replacement": 0.012518022689325408
+    },
+    "rotated70": {
+      "distinct": 0.002449107083845823,
+      "min_wrong": 45,
+      "same": 0.007872185067062014,
+      "seed_exceeds_five": 7,
+      "with_replacement": 0.0024839110630659605
+    }
+  }
+}
