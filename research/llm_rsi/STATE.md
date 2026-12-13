@@ -1,6 +1,10 @@
 # LLM recursive self-improvement
 
-**Phase II · Trial 1 retired · negative** · 2026-12-13 UTC · branch `research/llm-rsi`
+**Phase III · system-level RSI · public exploration** · 2026-12-13 UTC · branch `research/llm-rsi`
+
+Phase I and Phase II Trial 1 are closed. The user cancelled the
+ungraded crossover and redirected work to a pretrained system that
+changes its own improvement loop. Keep all prior ladders retired.
 
 Five GPU updates under three neural judges raised the one-draw
 estimate from 3.12% to 3.34%. The 64-draw estimate went from
@@ -1678,3 +1682,23 @@ eight disjoint judge pairs, 16 starting generators, 48 five-round
 trajectories and three signed forecasts. Only fresh training streams
 and public development tasks are eligible. This diagnostic cannot
 promote an RSI mechanism.
+
+## Phase II crossover cancelled · Phase III begins
+
+At user direction, stopped the Bazzite crossover at 01:46:49 UTC
+on 2026-12-13. Four generators had matched their clean repeats.
+The primary process for 3105 was terminated. Its launcher exited
+with status 143 and its private working directory was removed.
+No public scoring, subgroup analysis, new exam or promotion.
+The crossover and vote-count forecasts are **untested**. Do not
+resume the job or extend the postfix regime. The earlier negative
+results and sealed journals stand.
+
+Work now targets improvements to solver and verifier machinery on
+a scalable algorithmic task with a real pretrained LLM. Use one to
+three seeds and one pass for public pilots. Check determinism once
+per code milestone. Before any sealed confirmation, require clear
+multi-generation growth over a matched static control on public
+development problems, first with strong verification, then with
+the self-improving loop. Keep three to five primary endpoints for
+confirmation and apply the standing review and backup policies.
