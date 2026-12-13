@@ -70,3 +70,58 @@ def test_order_strict_gain_with_symmetric_new_report():
     assert law.covered([1,0,0])==0
     law=peel.once(4,3,1,1)
     assert law.covered([1,0,0,0])>law.covered([0,0,0,1])
+
+
+def test_numpy_scalar_width_and_overcount():
+    g=peel.terminal(64,8,32,np.int64(23))
+    assert .60882<g.unseen/(comb(comb(64,8),32)*(comb(64,8)-32))<.60883
+    with pytest.raises(ValueError):
+        peel.once(4,2,1,1).covered([1,1,0,0])
+
+
+def test_backward_induction_over_all_adaptive_orders():
+    from collections import defaultdict,Counter
+    from math import prod
+
+    def count(edges,bad):
+        return sum(h&bad==0 for h in edges)
+
+    def check(pool,remaining,product_prior):
+        if not remaining:
+            hist=Counter()
+            for edges,bad,mass in pool:
+                hist[bad.bit_count(),count(edges,bad)]+=mass
+            return np.array([sum(hist.values()),0,0,0,0]),hist
+        # First branch always uses the highest remaining error probability.
+        policy=None
+        for bit in remaining:
+            children=defaultdict(list)
+            for edges,bad,mass in pool:
+                old=count(edges,bad)
+                trial=count(edges,bad^bit)
+                children[old,trial].append((edges,(bad^bit) if trial>old else bad,mass))
+            labels=np.zeros(5,int)
+            hist=Counter()
+            for (old,trial),updated in children.items():
+                sub,h=check(updated,[a for a in remaining if a!=bit],product_prior)
+                hist+=h
+                labels+=sub if old==trial else np.r_[sub[0],sub[:-1]]
+            if policy is None:
+                policy=labels,hist
+            assert policy[1]==hist
+            if product_prior:
+                assert (policy[0]>=labels).all()
+        return policy
+
+    fields=[1,2,4,8]
+    edges=[a+b for a,b in combinations(fields,2)]
+    for product_prior in (True,False):
+        worlds=defaultdict(list)
+        for subset in combinations(edges,3):
+            for bad in range(16):
+                w=prod(p if bit&bad else 5-p for bit,p in zip(fields,[4,3,2,1],strict=True))
+                if not product_prior:
+                    w=(bad**2+11)%31
+                worlds[count(subset,bad)].append((subset,bad,w))
+        for block in worlds.values():
+            check(block,fields,product_prior)

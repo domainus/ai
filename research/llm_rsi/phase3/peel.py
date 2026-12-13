@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from math import comb
+from operator import index
 
 import numpy as np
 
@@ -29,9 +30,11 @@ def C(n,k):
     return comb(n,k) if 0<=k<=n else 0
 
 
-def validate(n,k,m,e):
+def _sizes(n,k,m,e):
+    n,k,m,e=map(index,(n,k,m,e))
     if not 1<=k<=n or not 0<=e<=n or not 0<=m<C(n,k):
         raise ValueError("need at least one untested report")
+    return n,k,m,e
 
 
 @dataclass(frozen=True)
@@ -43,7 +46,7 @@ class Counts:
 
 def terminal(n,k,m,e):
     """Exact residual counts. Sum distinct certified fields and unused passing reports."""
-    validate(n,k,m,e)
+    n,k,m,e=_sizes(n,k,m,e)
     h=n-e
     def full(base):
         # Row r counts complete recovery on base correct and r incorrect fields.
@@ -119,6 +122,8 @@ class Once:
         e=len(self.residual)-1
         for flag in wrong:
             if flag:
+                if h==e:
+                    raise ValueError("error count")
                 h+=1
             else:
                 total+=self.correct_at[h]
@@ -129,7 +134,7 @@ class Once:
 
 def once(n,k,m,e):
     """One scan. Row r after i wrong visits has made r successful corrections."""
-    validate(n,k,m,e)
+    n,k,m,e=_sizes(n,k,m,e)
     h=n-e
     total=C(n,k)
     base=[C(total,t) for t in range(m+1)]

@@ -67,7 +67,9 @@ adapt the order using its earlier trials and any aggregate scores
 The objective is the number of distinct certified fields.
 
 **Order law.** Test in decreasing pᵢ. This maximizes expected labels
-even against adaptive orders. Every admissible order has the same
+even against adaptive orders. In fact the count first-order
+stochastically dominates all alternatives. Every admissible order
+has the same
 law for the final number of mistakes and for the number of clients
 passing. The latter statement concerns counts after one scan,
 not which fields were taught. Ties and probabilities 0,1 are allowed.
@@ -97,13 +99,22 @@ first choice and observed history the rest can be sorted by the
 same original p values. This gives a fixed suffix after each first
 choice, to which the swap argument applies. For terminal counts
 apply the same induction to indicators of each possible pair
-of counts. Randomized choices mix these cases.
+of counts. For labels use any increasing utility of the total
+(in particular each upper-tail indicator). Earlier labels have
+the same count in the paired histories. The mixed-world comparison
+still has equal and opposite changes in utility. This also works
+conditional on any given number of initial errors of positive
+probability. Relabeling preserves that number. Randomized choices mix these cases.
 
-Without independence of the bits, the count invariance for
-**fixed** orders still holds under independent symmetric reports.
-Condition on the full starting error set. Only the relative
-order on errors changes the final word. Permuting error names
-within that set preserves the distribution. Without symmetric
+Without independence of the bits the terminal-count invariance
+still holds for **adaptive** orders under independent symmetric
+reports. Condition on the full starting error set as well as the
+history. In a mixed swap the final word is identical within the
+same world. For two wrong fields relabel them within the error set,
+which preserves that history and the conditional distribution.
+Use the same backward induction. This part applies to client and
+error counts. It gives no rule for maximizing the labels under
+an arbitrary correlated prior. Without symmetric
 reports even the count conclusion can fail. With errors a,b,
 correct c, reports {a,c} and {a,b}, order a,b,c fixes both
 and b,a,c leaves b. Conditioning on earlier probes from related
