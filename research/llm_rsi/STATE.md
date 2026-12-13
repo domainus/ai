@@ -9,6 +9,19 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 35C · Correct but selective labels can entrench the worse policy
+
+[Law](phase3/DISPUTE.md) · [prospective public result](phase3/DISPUTE_RESULT.md).
+A later solver was right on 51.86% of 103,207 disagreements.
+The learner gave it 42.97% of final training weight from a cold
+start and 63.11% after one early pulse. Splitting the scheduled
+exploration four ways yielded 42.97%. Balanced fixed testing
+already got the majority right and estimated the base rate better.
+All registered public checks passed, including the stronger signal
+control. This concerns arbitration, with frozen solvers. Review
+pending, no promotion. Ledger 287, public 9075. Next judge an
+update by its effect on a separate learner's future work.
+
 ### 35B · The solver improved more than its ability to teach
 
 [Eight paired public resets](phase3/PEEL_RESET.md). G6 recipient
