@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 34G · Smaller edits help once but miss the margin
+
+[Eight alternatives](phase3/WRITE_SMALL.md) on the six existing
+public starts. At best a single installed sparse choice got 33.06%
+Strong or 19.00% Blind on recipient @1. Both below fixed ridge plus
+a point. New paths and new experiment designs remain open. Ledger
+284. Next give the learner the full sequence of trial feedback and
+test whether its own experiments teach a fresh learner better.
+
 ### 34F · Active experiments changed, editor quality did not compound
 
 [Results and adversarial checks](phase3/WRITE_RESULT.md). On new

@@ -91,3 +91,13 @@ def test_merge_cannot_break_a_solved_report():
         diff=row[12:]^lead
         assert (diff.sum(1)==1).all() and diff.sum(0).max()==1
         assert np.array_equal(answer,lead|diff.any(0))
+
+
+def test_prefixes_only_touch_nonzero_disagreements():
+    from research.llm_rsi.phase3 import write_small as u
+    start=np.array([1,0,0,1,1,0,0],bool)
+    z=np.array([0,0,1,1,-2,-5,4])
+    rows=u.prefixes(start,z,np.argsort(-abs(z)))
+    assert np.array_equal(rows[0]^start,[0,0,0,0,0,0,1])
+    assert np.all(rows[1:]==[1,0,1,1,0,0,1])
+    assert np.array_equal(start,[1,0,0,1,1,0,0])
