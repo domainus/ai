@@ -107,3 +107,76 @@ def test_two_ordered_scores_match_explicit_pairs():
         goal = s.matrix_target(inputs,q,judge,labels)
         T.testing.assert_close((mat*goal).sum().double(),(1-p)*(w*y).sum(),
                                atol=.0003,rtol=1e-5)
+
+
+def test_deployment_recount_and_forks():
+    import json
+    from math import comb
+    from hashlib import sha256
+    from research.llm_rsi.phase3 import split_reset as trial
+
+    main,extras = trial.f.OUT.read_bytes(),trial.ctrl.OUT.read_bytes()
+    result = json.loads(trial.OUT.read_bytes())
+    assert result["fit"]==sha256(main).hexdigest()==json.loads(extras)["lock"]
+    assert result["controls"]==sha256(extras).hexdigest()
+    names,rules = trial.recipes(json.loads(main),json.loads(extras))
+    assert all(result["ids"][name]==j for name,j in names.items())
+    assert len(rules)+len(trial.LONG)==len(result["rows"])
+    for entry in result["rows"]:
+        h,q = np.array(entry["valid"]),np.array(entry["preferred"])
+        assert h.shape==q.shape==(7,64) and (0<=q).all() and (q<=h).all() and (h<=16).all()
+        assert h.sum()==entry["hits"] and entry["total"]==h.size*16
+        assert np.isclose(entry["target_gap"],(h-q).mean()/16)
+        for j,k in enumerate((1,4,16)):
+            table = np.array([1-comb(16-l,k)/comb(16,k) for l in range(17)])
+            means = table[h].mean(1)
+            np.testing.assert_allclose(means,entry["rung"][j])
+            assert np.isclose(means.mean(),entry["pooled"][j])
+            assert max([0]+[w for w,a in zip(trial.u.WIDTHS,means) if a>=.5])==entry["depth"][j]
+    for mode in trial.f.MODES:
+        assert trial.screen(result,mode)==result["gates"][mode]
+        assert result["ids"][mode+".self.1"]==result["ids"][mode+".first.1"]
+        assert result["ids"][mode+".self.2"]==result["ids"][mode+".first.2"]
+        for i in range(1,7):
+            data = np.array(result["brier"][f"{mode}.{i}"])
+            assert data.shape==(64,3) and np.isfinite(data).all()
+            if json.loads(main)["history"][mode][i-1]["self"]["selected"]==v.DEFAULT:
+                np.testing.assert_array_equal(data[:,0],data[:,1])
+
+
+def test_degree_replaces_only_gradient_target():
+    from research.llm_rsi.phase3 import split_controls as ctrl
+
+    assert s.N%v.FIT==0
+    data = v.school(2133)
+    proxy = ctrl.unlabelled(2133,data)
+    assert proxy.lesson is data.lesson and not T.equal(proxy.ideal,data.ideal)
+    assert not hasattr(data.lesson,"truth") and not hasattr(data.lesson,"ideal")
+    assert not hasattr(data.lesson,"judge")
+
+
+def test_current_and_inherited_effects():
+    import json
+    from research.llm_rsi.phase3 import split_reset as trial
+
+    d = json.loads(trial.OUT.read_bytes())
+    def units(k):
+        return trial.u.units(d["rows"][d["ids"][k]])[:2]
+
+    totals = []
+    for mode in trial.f.MODES:
+        for g in d["gates"][mode]["productive"]:
+            def counts(arm):
+                return np.array(d["rows"][d["ids"][f"{mode}.{arm}.{g}"]]["valid"])
+            for k in (1,4):
+                table = trial.u.clinic.retries(16,k)
+                for arm in ("fork0","fork1"):
+                    gains = table[counts("self")]-table[counts(arm)]
+                    assert gains.sum()-gains.sum(0).max()>1e-8
+    for g in range(3,7):
+        now,off,old = (units(f"blind.{k}.{g}") for k in ("self","fork1","first"))
+        totals.append(np.stack((now-off,off-old,now-old)).T.tolist())
+    assert totals==[[[36,0,36],[-176,0,-176]],[[26,9,35],[2781,4160,6941]],
+                    [[28,20,48],[7853,7764,15617]],[[41,-47,-6],[3603,-939,2664]]]
+    assert all(d["ids"][f"blind.{k}.6"]==d["ids"]["blind.self.5"]
+               for k in ("fork0","fork1","fork_code","fork_source"))

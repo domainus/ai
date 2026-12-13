@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[27D · one-step gains reversed over the full history](phase3/SPLIT_RESULT.md).**
+Six Blind joint pass@1 and @4 increases after reset. Three late
+steps beat both one-step teacher replacements. At G6 the current
+change added 41 starts, the prior history cost 47, net −6 against
+freezing the teacher at G1. Static and hand controls remained close.
+G0 with extra search beat all learners within the time allowance.
+Both screens failed. A numerical stop before scoring is documented.
+Next test whether changing the teacher can improve subsequent
+updates at equal budget. Public 8311–12, ledger 257.
+
 **[27C · when self-grading rewards copying](phase3/CROSSINGS_RESULT.md).**
 A hard edit had positive residual information. At the smallest
 perturbation the teacher chose it just 10/512 times. All eight
