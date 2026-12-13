@@ -16,7 +16,7 @@ def kernel():
         subprocess.run(["c++", "-std=c++17", "-fPIC", "-O3", "-shared",
                         str(HERE/"crew.cpp"), "-o", lib], check=True)
         run = ct.CDLL(lib).crews
-    run.argtypes = [ct.c_int]*4+[ct.c_void_p]*2+[ct.c_int]*2+[ct.c_void_p]*3
+    run.argtypes = [ct.c_int]*4+[ct.c_void_p]*2+[ct.c_int]*2+[ct.c_void_p]*4
     run.restype = ct.c_int
     return run
 
@@ -32,7 +32,7 @@ def rows_of(matrix):
     return np.ascontiguousarray(np.nonzero(matrix)[1].reshape(len(matrix), r), np.int32)
 
 
-def attempt(matrix, keys, turns, extra=0, log_prior=None):
+def attempt(matrix, keys, turns, extra=0, log_prior=None, *, record=False):
     """Independent checker sees the original matrix and returned rows only."""
     rows = rows_of(matrix)
     m, r = rows.shape
@@ -50,8 +50,10 @@ def attempt(matrix, keys, turns, extra=0, log_prior=None):
     if np.shape(log_prior) != (m,) or not np.isfinite(log_prior).all():
         raise ValueError("invalid prior")
     prior = np.ascontiguousarray(np.exp(np.clip(log_prior, -6., 6.)), np.float64)
+    log = np.empty((b+extra, 3), np.int32) if record else None
     if kernel()(n, m, r, len(keys), rows.ctypes.data, prior.ctypes.data, turns, b+extra,
-                keys.ctypes.data, out.ctypes.data, meta.ctypes.data):
+                keys.ctypes.data, out.ctypes.data, meta.ctypes.data,
+                log.ctypes.data if record else None):
         raise ValueError("bad kernel arguments")
     claimed = meta[:, 0].astype(bool)
     w = out[claimed]
@@ -59,4 +61,6 @@ def attempt(matrix, keys, turns, extra=0, log_prior=None):
             or np.any(meta[:, 1] > b+extra)):
         raise ArithmeticError("invalid assignment or budget")
     out[~claimed] = -1
+    if record:
+        return out, meta, log[:meta[0, 1]]
     return out, meta

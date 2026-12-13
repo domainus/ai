@@ -9,6 +9,13 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[18D · learning from a timeout](phase3/BLOCKER_RESULT.md).**
+Public 7402. In 284 markets with no successful practice searches,
+the same two actions gave 537/2,272 fresh starts using win counts,
+623 using verified conflicts, 661 using the choices on misses.
+Every larger miss yielded a checkable contradiction. No case for
+specializing in proof summaries. No sealed access. Ledger 227.
+
 **[18C · local learning helped, teaching barely moved](phase3/MARKET_RESULT.md).**
 Public 7401. Full Self improved from 2,951 to 3,455/6,144
 Direct. Keeping the first generator got 3,490. Rebuild Self

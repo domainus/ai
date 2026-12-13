@@ -27,6 +27,7 @@ struct Solver {
     Stream rng;
     int cap, steps=0, scans=0, forks=0;
     int* witness;
+    int* trace=nullptr; // Optional (depth, worker, dead job) per selection.
     vector<int> degree, ties, used;
     vector<double> msg, sums, out, logs;
     Solver(int n, int m, int r, int turns, const int* rows, const double* weight,
@@ -75,7 +76,10 @@ struct Solver {
         for (int i:alive) for (int j=i*r; j<(i+1)*r; j++) degree[rows[j]]++;
         int best=m+1,len=0;
         for (int a=0; a<n; a++) if (!used[a]) {
-            if (!degree[a]) return false;
+            if (!degree[a]) {
+                if (trace && steps) trace[3*steps-1]=a;
+                return false;
+            }
             if (degree[a]<best) { best=degree[a]; len=0; }
             if (degree[a]==best) ties[len++]=a;
         }
@@ -96,6 +100,11 @@ struct Solver {
         for (auto option:order) {
             if (steps>=cap) return false;
             int i=option.second;
+            if (trace) {
+                trace[3*steps]=depth;
+                trace[3*steps+1]=i;
+                trace[3*steps+2]=-1;
+            }
             steps++;
             witness[depth]=i;
             for (int j=i*r; j<(i+1)*r; j++) used[rows[j]]=1;
@@ -114,9 +123,9 @@ struct Solver {
 }
 
 extern "C" int crews(int n, int m, int r, int count, const int* rows, const double* weight, int turns,
-                      int cap, const uint64_t* keys, int* result, int* meta) {
+                      int cap, const uint64_t* keys, int* result, int* meta, int* trace) {
     if (r<2 || r>6 || n<r || n>512 || n%r || m<1 || m>8192 ||
-        cap<0 || cap>100000 || count<1 || turns < -2 || turns>16) return 1;
+        cap<0 || cap>100000 || count<1 || turns < -2 || turns>16 || (trace && count!=1)) return 1;
     for (int i=0; i<m; i++) if (!(weight[i]>0.0001 && weight[i]<10000.)) return 2;
     for (int i=0; i<m; i++) for (int j=i*r; j<(i+1)*r; j++) {
         if (rows[j]<0 || rows[j]>=n || (j>i*r && rows[j]<=rows[j-1])) return 2;
@@ -125,6 +134,7 @@ extern "C" int crews(int n, int m, int r, int count, const int* rows, const doub
     std::iota(all.begin(),all.end(),0);
     for (int k=0; k<count; k++) {
         Solver s(n,m,r,turns,rows,weight,keys[k],cap,result+k*(n/r));
+        s.trace=trace;
         meta[4*k]=s.solve(all,0);
         meta[4*k+1]=s.steps;
         meta[4*k+2]=s.scans;
