@@ -9,6 +9,13 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[18A · ceiling on using a solver to select its own portfolio](phase3/COVER_SCREEN.md).**
+Treat supported jobs as requirements, then each solver as a
+provider of successful tasks. Four fixed rules found 1,186
+complete portfolios. Exact search found 1,194/1,536. The gap on
+these tables cannot reach two points. This measures feasibility
+only. No training or private access. Ledger 224.
+
 **[17C · credit after the remaining course](phase3/TERMINAL.md).**
 Retired public traces. Of 409 Double Full substitutions with a
 nonzero effect both immediately and at graduation versus G0,
