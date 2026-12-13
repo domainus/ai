@@ -1,0 +1,212 @@
+{
+  "acceptance_head": "026fb965e3b445cb2bb7611dbf10de8d159373b3da43ff4b1915c075c90def5f",
+  "acceptance_prefix_sha256": "d2acee7e29ab680b23e7b36021fcfab8e5b90e4909aed4dd401b79bf8fd0cf33",
+  "observed_utc": "2026-12-13T00:20:51Z",
+  "scope": "Supplementary readback after acceptance. Each archived log matched the local copy and the SHA-256 taken on the GPU host. No model output or exam inputs are included.",
+  "suffix_parts": [
+    {
+      "bytes": 216,
+      "sha256": "ba9b7867df903c7723bbbf62c39caf21794f9cdd0e95a5830a967a4c142d3d4d"
+    },
+    {
+      "bytes": 648,
+      "sha256": "2678b5d4dae6bb1c2b02e006cfdc57ec246db74d3119600d1ec60dda3de1e8b6"
+    }
+  ],
+  "ticket_sha256": "3707a07fdbdff1676eb1ca4d1199da9185e5b8cd1b9283c84aedd5e469c929ab",
+  "transport_sha256": "a2ed110e747540e200f6fc6e1387f797f2b0bca822896c9230bf478f631c5b92",
+  "workers": {
+    "3101.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3101 1 49.45\nblind 3101 6 86.67\nblind 3101 11 124.35\nblind 3101 16 162.97\nblind 3101 21 201.31\nblind 3101 26 238.77\nblind 3101 31 276.98\nblind 3101 36 315.44\nblind 3101 41 353.96\nblind 3101 46 392.6\ninference 3101 224edc5a1920d3f2ea26758f10ee18137933e77237cc4f6fc9d9999e06b8a96a 4380950528\n",
+      "stdout_sha256": "fa02f1021c5dc54835bedd2ef664b9474f1b4ff2958a00ce1869fcd52a37fcc9"
+    },
+    "3101.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3101 1 49.61\nblind 3101 6 86.3\nblind 3101 11 123.82\nblind 3101 16 161.18\nblind 3101 21 198.47\nblind 3101 26 236.4\nblind 3101 31 273.41\nblind 3101 36 311.59\nblind 3101 41 349.19\nblind 3101 46 386.5\ninference 3101 224edc5a1920d3f2ea26758f10ee18137933e77237cc4f6fc9d9999e06b8a96a 4380950528\n",
+      "stdout_sha256": "d991cc52cf70a8fc11b698c9c9bc03227baac49491f7214155e36da8e4d8b6ca"
+    },
+    "3102.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3102 1 41.76\nblind 3102 6 79.33\nblind 3102 11 116.09\nblind 3102 16 153.32\nblind 3102 21 191.54\nblind 3102 26 229.92\nblind 3102 31 268.06\nblind 3102 36 307.28\nblind 3102 41 345.52\nblind 3102 46 383.81\ninference 3102 06a86235d2db6eefe85fa1dcddcb1e3282a8903d80f8573e9e6a91b9136cec43 4380950528\n",
+      "stdout_sha256": "b887228bfb6230f9b1b2d772f65b9936d8f5af161c522c678550f28e1df774a0"
+    },
+    "3102.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3102 1 36.47\nblind 3102 6 75.36\nblind 3102 11 114.37\nblind 3102 16 151.85\nblind 3102 21 189.28\nblind 3102 26 226.97\nblind 3102 31 264.01\nblind 3102 36 301.97\nblind 3102 41 340.57\nblind 3102 46 378.99\ninference 3102 06a86235d2db6eefe85fa1dcddcb1e3282a8903d80f8573e9e6a91b9136cec43 4380950528\n",
+      "stdout_sha256": "ff87014add5aacbf56b36c4bb4959dfe5c69bd562807f61e39518121cf68013d"
+    },
+    "3103.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3103 1 36.35\nblind 3103 6 74.61\nblind 3103 11 113.09\nblind 3103 16 150.56\nblind 3103 21 188.0\nblind 3103 26 226.66\nblind 3103 31 264.68\nblind 3103 36 302.63\nblind 3103 41 340.48\nblind 3103 46 378.84\ninference 3103 dd01fbcf713e0297814fa05d762858e5dc180495bd8f7a5a97ab4b57083a054c 4380950528\n",
+      "stdout_sha256": "8d5298610d2d8c7042d6f2f061d0012bb49189e12fb57a662776ca4b9846e564"
+    },
+    "3103.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3103 1 36.06\nblind 3103 6 73.89\nblind 3103 11 112.64\nblind 3103 16 150.73\nblind 3103 21 188.38\nblind 3103 26 225.67\nblind 3103 31 263.97\nblind 3103 36 302.35\nblind 3103 41 341.43\nblind 3103 46 379.58\ninference 3103 dd01fbcf713e0297814fa05d762858e5dc180495bd8f7a5a97ab4b57083a054c 4380950528\n",
+      "stdout_sha256": "025d95f92d2724503304c2a460758253d64e035061d3186d732f2b34a36338e7"
+    },
+    "3104.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3104 1 35.01\nblind 3104 6 71.97\nblind 3104 11 110.15\nblind 3104 16 147.43\nblind 3104 21 184.59\nblind 3104 26 222.09\nblind 3104 31 259.27\nblind 3104 36 296.17\nblind 3104 41 333.59\nblind 3104 46 370.38\ninference 3104 96257f9fff4e059c6da88d7677b370c0c776984b24743d49b0a7c6f4f7db3999 4380950528\n",
+      "stdout_sha256": "8c719be3c8bf07383b2d9730712a889f45a6937a440ca65b65f7f806cb30fd52"
+    },
+    "3104.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3104 1 35.26\nblind 3104 6 72.12\nblind 3104 11 109.11\nblind 3104 16 147.72\nblind 3104 21 186.16\nblind 3104 26 224.91\nblind 3104 31 262.78\nblind 3104 36 300.0\nblind 3104 41 336.88\nblind 3104 46 374.65\ninference 3104 96257f9fff4e059c6da88d7677b370c0c776984b24743d49b0a7c6f4f7db3999 4380950528\n",
+      "stdout_sha256": "52c5cc9340175e27828bd0557f7f76c02eb838598fc5ee7d22712a86408d8356"
+    },
+    "3105.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3105 1 36.22\nblind 3105 6 74.42\nblind 3105 11 111.44\nblind 3105 16 149.37\nblind 3105 21 187.83\nblind 3105 26 225.41\nblind 3105 31 262.5\nblind 3105 36 301.17\nblind 3105 41 339.22\nblind 3105 46 376.67\ninference 3105 3978bf59c852a235b1f7203a4091e1c7948849c929e4a8663edbcf2a50b1e2d6 4380950528\n",
+      "stdout_sha256": "c918b5a2a3f56ce40fb9bb9b32cbbb2f74a174bb88b2749fa2ceb6bee66c7a99"
+    },
+    "3105.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3105 1 35.39\nblind 3105 6 74.1\nblind 3105 11 111.71\nblind 3105 16 148.8\nblind 3105 21 186.48\nblind 3105 26 224.64\nblind 3105 31 261.54\nblind 3105 36 298.06\nblind 3105 41 335.47\nblind 3105 46 373.43\ninference 3105 3978bf59c852a235b1f7203a4091e1c7948849c929e4a8663edbcf2a50b1e2d6 4380950528\n",
+      "stdout_sha256": "3cb4b0046e9c2c07082df2b8f131018284533b837fd6dd39540fd0c52ab3929f"
+    },
+    "3106.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3106 1 36.36\nblind 3106 6 74.56\nblind 3106 11 112.6\nblind 3106 16 150.8\nblind 3106 21 189.1\nblind 3106 26 226.59\nblind 3106 31 263.68\nblind 3106 36 300.8\nblind 3106 41 337.74\nblind 3106 46 374.83\ninference 3106 6f7d11ea36a0543ebfa587237a764fa5d9e269c83befc730b671f70be2405c71 4380950528\n",
+      "stdout_sha256": "6ec388d177c45b67dd0aeff7817aa67cd615b652ece287f7082dbdf00aaf9dd1"
+    },
+    "3106.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3106 1 35.15\nblind 3106 6 72.18\nblind 3106 11 109.12\nblind 3106 16 146.81\nblind 3106 21 184.59\nblind 3106 26 222.58\nblind 3106 31 260.06\nblind 3106 36 297.42\nblind 3106 41 335.33\nblind 3106 46 374.12\ninference 3106 6f7d11ea36a0543ebfa587237a764fa5d9e269c83befc730b671f70be2405c71 4380950528\n",
+      "stdout_sha256": "208f8717412ad79b78eeaa1a33a35350cc6f0d448fd74ce2b4ebd7aa8517791a"
+    },
+    "3107.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3107 1 36.26\nblind 3107 6 74.83\nblind 3107 11 113.44\nblind 3107 16 152.19\nblind 3107 21 190.23\nblind 3107 26 228.46\nblind 3107 31 267.54\nblind 3107 36 306.05\nblind 3107 41 344.5\nblind 3107 46 383.14\ninference 3107 16822be5c3bef52d486e10605d7685e131c5deea5e1c8aac2ab0dec2d9b72ffb 4380950528\n",
+      "stdout_sha256": "1b920c0135404895a25074e97ee34d4e4efce8811515dc0edfca102daee7d977"
+    },
+    "3107.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3107 1 36.14\nblind 3107 6 74.26\nblind 3107 11 111.98\nblind 3107 16 150.04\nblind 3107 21 188.28\nblind 3107 26 227.37\nblind 3107 31 265.74\nblind 3107 36 303.86\nblind 3107 41 342.16\nblind 3107 46 379.56\ninference 3107 16822be5c3bef52d486e10605d7685e131c5deea5e1c8aac2ab0dec2d9b72ffb 4380950528\n",
+      "stdout_sha256": "3fc755aadd5473ff5d2774285d001d7e2611228715ce0b1a89d28266925fde59"
+    },
+    "3108.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3108 1 36.71\nblind 3108 6 75.99\nblind 3108 11 113.84\nblind 3108 16 152.12\nblind 3108 21 190.45\nblind 3108 26 229.01\nblind 3108 31 267.95\nblind 3108 36 306.43\nblind 3108 41 344.72\nblind 3108 46 383.39\ninference 3108 7383849aaa0b830a7d8f2b25f90db7f2c6d3b28dd54d8265343516e710c0ae52 4380950528\n",
+      "stdout_sha256": "4bea8d756321f2ccea404bd157277eacd3609299d719c995054c53f5762c60d4"
+    },
+    "3108.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3108 1 36.36\nblind 3108 6 75.02\nblind 3108 11 112.74\nblind 3108 16 149.88\nblind 3108 21 187.14\nblind 3108 26 224.2\nblind 3108 31 261.57\nblind 3108 36 298.15\nblind 3108 41 334.9\nblind 3108 46 372.06\ninference 3108 7383849aaa0b830a7d8f2b25f90db7f2c6d3b28dd54d8265343516e710c0ae52 4380950528\n",
+      "stdout_sha256": "6ac35f9913bde8e1687583121cf0d3e8dfee82e5ae9f3a478f5fcfafd5355cc6"
+    },
+    "3109.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3109 1 34.8\nblind 3109 6 72.28\nblind 3109 11 108.99\nblind 3109 16 146.06\nblind 3109 21 183.67\nblind 3109 26 221.77\nblind 3109 31 259.76\nblind 3109 36 298.55\nblind 3109 41 336.91\nblind 3109 46 375.57\ninference 3109 2029329b6458be4c355a006548f69f4cabd76943d73c9a3a06b1a25af1589914 4380950528\n",
+      "stdout_sha256": "d3d854043aed25f4f7fe5c849a8bb74723fa404dd1468136185b0e62992fa04a"
+    },
+    "3109.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3109 1 36.09\nblind 3109 6 74.68\nblind 3109 11 113.27\nblind 3109 16 152.21\nblind 3109 21 190.67\nblind 3109 26 228.85\nblind 3109 31 266.84\nblind 3109 36 305.4\nblind 3109 41 343.6\nblind 3109 46 381.91\ninference 3109 2029329b6458be4c355a006548f69f4cabd76943d73c9a3a06b1a25af1589914 4380950528\n",
+      "stdout_sha256": "eb72eaae7e38b74fcead3c4147750a5c540ae2273d70b98026dad6f47dcaae75"
+    },
+    "3110.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3110 1 35.78\nblind 3110 6 74.13\nblind 3110 11 112.12\nblind 3110 16 149.79\nblind 3110 21 188.16\nblind 3110 26 225.41\nblind 3110 31 262.76\nblind 3110 36 301.17\nblind 3110 41 339.81\nblind 3110 46 378.55\ninference 3110 45983b0931dbd073b60054359c396f1b72889cf6593349eee3294cd2b6de6e7f 4380950528\n",
+      "stdout_sha256": "5c1e0465f2251e55b91fb158067444292d27dbe0f229dfb83879914b61481857"
+    },
+    "3110.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3110 1 35.89\nblind 3110 6 73.97\nblind 3110 11 112.95\nblind 3110 16 151.56\nblind 3110 21 190.53\nblind 3110 26 227.27\nblind 3110 31 264.14\nblind 3110 36 300.85\nblind 3110 41 337.72\nblind 3110 46 374.59\ninference 3110 45983b0931dbd073b60054359c396f1b72889cf6593349eee3294cd2b6de6e7f 4380950528\n",
+      "stdout_sha256": "0f60380f53fdabe4a1a49fa516ae894912e8be5efe4c4157a1eeac215a8ba1db"
+    },
+    "3111.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3111 1 35.24\nblind 3111 6 72.78\nblind 3111 11 110.61\nblind 3111 16 148.9\nblind 3111 21 187.2\nblind 3111 26 225.43\nblind 3111 31 263.27\nblind 3111 36 301.6\nblind 3111 41 340.28\nblind 3111 46 378.72\ninference 3111 922966fbf30323bd7306dea20f2acabd7784d9009055876d77eec530b865512c 4380950528\n",
+      "stdout_sha256": "50441860cb4ac40b5890cfac7548620807544d15a900f8985b8754c17194b27f"
+    },
+    "3111.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3111 1 36.46\nblind 3111 6 74.51\nblind 3111 11 111.63\nblind 3111 16 149.85\nblind 3111 21 188.69\nblind 3111 26 226.67\nblind 3111 31 263.82\nblind 3111 36 300.95\nblind 3111 41 338.29\nblind 3111 46 376.46\ninference 3111 922966fbf30323bd7306dea20f2acabd7784d9009055876d77eec530b865512c 4380950528\n",
+      "stdout_sha256": "a7b360ab8255232c301883f61487db5a1bd4ae156a2f1da4ad54abeb256e901f"
+    },
+    "3112.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3112 1 36.41\nblind 3112 6 74.72\nblind 3112 11 113.71\nblind 3112 16 151.96\nblind 3112 21 190.65\nblind 3112 26 229.15\nblind 3112 31 267.8\nblind 3112 36 306.51\nblind 3112 41 345.25\nblind 3112 46 383.68\ninference 3112 350259286146621886655306fed71655531a4350dffdb18fd020cadf7e91419a 4380950528\n",
+      "stdout_sha256": "f65cd0f60bb15620be90d784264212bbede33529a0f3dc5dab688db511c92f15"
+    },
+    "3112.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3112 1 35.31\nblind 3112 6 73.51\nblind 3112 11 111.83\nblind 3112 16 150.1\nblind 3112 21 188.65\nblind 3112 26 227.21\nblind 3112 31 265.79\nblind 3112 36 304.27\nblind 3112 41 342.84\nblind 3112 46 380.65\ninference 3112 350259286146621886655306fed71655531a4350dffdb18fd020cadf7e91419a 4380950528\n",
+      "stdout_sha256": "d1e3f74b361e2d1908c9e4052e7b7ea235aebd018990136df04a0014cd0a97d8"
+    },
+    "3113.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3113 1 36.41\nblind 3113 6 74.52\nblind 3113 11 112.57\nblind 3113 16 150.15\nblind 3113 21 188.2\nblind 3113 26 226.93\nblind 3113 31 266.38\nblind 3113 36 305.13\nblind 3113 41 344.01\nblind 3113 46 382.34\ninference 3113 81985d5db13215ae9e4dac7444d068226bbe4a086ac24feaa19ac37a75ccee68 4380950528\n",
+      "stdout_sha256": "1a171c40c2f9cf14066426707bc985938141a1def93d4bc36cb6d546dc9c2bc1"
+    },
+    "3113.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3113 1 35.76\nblind 3113 6 74.17\nblind 3113 11 112.88\nblind 3113 16 150.58\nblind 3113 21 189.03\nblind 3113 26 227.62\nblind 3113 31 266.22\nblind 3113 36 304.77\nblind 3113 41 343.27\nblind 3113 46 380.9\ninference 3113 81985d5db13215ae9e4dac7444d068226bbe4a086ac24feaa19ac37a75ccee68 4380950528\n",
+      "stdout_sha256": "3c1a3cb84af6dcdf7afd992e00f73877412c5192788c8dc69058709dbe0b3d58"
+    },
+    "3114.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3114 1 35.14\nblind 3114 6 72.59\nblind 3114 11 110.85\nblind 3114 16 148.94\nblind 3114 21 187.27\nblind 3114 26 225.46\nblind 3114 31 264.45\nblind 3114 36 302.01\nblind 3114 41 339.14\nblind 3114 46 376.63\ninference 3114 4ef3b3c8b13a6f21de1bf7cf67f0667e5dbae7db70e19022d53f40465ce253f0 4380950528\n",
+      "stdout_sha256": "177ea586f59a26fb93942350b22ba00e00f1ddcfc45893cb79abad60f8b9567a"
+    },
+    "3114.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3114 1 35.48\nblind 3114 6 74.1\nblind 3114 11 112.73\nblind 3114 16 150.65\nblind 3114 21 187.88\nblind 3114 26 225.08\nblind 3114 31 263.21\nblind 3114 36 301.61\nblind 3114 41 339.9\nblind 3114 46 377.37\ninference 3114 4ef3b3c8b13a6f21de1bf7cf67f0667e5dbae7db70e19022d53f40465ce253f0 4380950528\n",
+      "stdout_sha256": "ccfb292f7553ac744f3fe530baa8cad699ba5240f60affe4f5d929c92a9b7014"
+    },
+    "3115.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3115 1 35.18\nblind 3115 6 73.73\nblind 3115 11 112.32\nblind 3115 16 151.11\nblind 3115 21 189.89\nblind 3115 26 228.8\nblind 3115 31 267.39\nblind 3115 36 305.48\nblind 3115 41 343.14\nblind 3115 46 381.33\ninference 3115 c225fa44422dda77dd4c68b80d609020b95b4e6531ce4ca5bd843203827631e3 4380950528\n",
+      "stdout_sha256": "57234ad53c4e9b6bd2c1f27ce98a783101a8086d299787188bce0d133260bec8"
+    },
+    "3115.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3115 1 36.47\nblind 3115 6 75.38\nblind 3115 11 113.73\nblind 3115 16 152.25\nblind 3115 21 190.47\nblind 3115 26 228.39\nblind 3115 31 265.61\nblind 3115 36 302.64\nblind 3115 41 339.56\nblind 3115 46 377.18\ninference 3115 c225fa44422dda77dd4c68b80d609020b95b4e6531ce4ca5bd843203827631e3 4380950528\n",
+      "stdout_sha256": "5e5fd0e69b2a490ec7f3f127c7213bc19ead238e84fd2c750a2411722fb8461c"
+    },
+    "3116.primary": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3116 1 34.86\nblind 3116 6 72.15\nblind 3116 11 109.8\nblind 3116 16 147.65\nblind 3116 21 186.33\nblind 3116 26 224.87\nblind 3116 31 263.26\nblind 3116 36 301.52\nblind 3116 41 339.48\nblind 3116 46 377.16\ninference 3116 c82d98181b87558a191809a05c26937da8cf42a9c805365c69c50ec6f8b97063 4380950528\n",
+      "stdout_sha256": "04ec5ab9eba5963db2de03beedb6a2ebf9f7edcacc1d52d57c0a5d0cf6925fd7"
+    },
+    "3116.repeat": {
+      "stderr_bytes": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "blind 3116 1 36.15\nblind 3116 6 74.01\nblind 3116 11 111.74\nblind 3116 16 149.94\nblind 3116 21 189.39\nblind 3116 26 228.03\nblind 3116 31 266.74\nblind 3116 36 305.39\nblind 3116 41 344.17\nblind 3116 46 382.43\ninference 3116 c82d98181b87558a191809a05c26937da8cf42a9c805365c69c50ec6f8b97063 4380950528\n",
+      "stdout_sha256": "2eb22ee7c4693d779d2757308bf61f2f02b2dafcac4ce0be90b5031fa61bef95"
+    }
+  }
+}
