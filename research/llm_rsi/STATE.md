@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 30B · A sharp one-step rule can fail after six revisions
+
+[Law](phase3/RESIDUAL.md) and [public result](phase3/RESIDUAL_RESULT.md).
+All nine conditional predictions held. A direct fit with the same number
+of tests beat every incremental update on fresh noisy trajectories.
+The independent reviewer found that a single pilot nearly matches a
+stronger adaptive design at these noise levels. Next measure how much
+room remains after one pilot and test the correct likelihood against
+that frozen design. Public 8611 only, ledger 268.
+
 ## Phase III · 30A · Reset succeeds, changing the teacher adds little
 
 [Result](phase3/REBUILD_RESULT.md), ledger 267. Qwen supplied update
