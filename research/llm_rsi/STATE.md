@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 3A · reset both learner and solver](phase3/TEACHING.md).**
+The later recipe gained 863 of 31,104 shifted starts over the first
+on 5601 and lost 887 on 5602. A fixed practice direction reproduced
+50 and 49 of 54 final choices and scored higher on both. The learned
+update changed, but no reliable evidence that it taught a new learner
+better. Both gates failed. [Paired public screen](phase3/MODULES.md)
+leaves 62 of 1,296 starts between the best common and separate edits.
+Next, vary the outcome of the same offered edits across two deployments
+and test against a fixed learner that can infer the deployment.
+No private tasks. Ledger entries 186–187.
+
 **Cycle 2B · two public seeds, no promotion.** Continuing to
 propose after the first accepted editor added 132 and 156 successes
 over freezing. Also allowing later promotions added 150 and 119
