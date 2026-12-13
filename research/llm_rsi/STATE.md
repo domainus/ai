@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[18C · local learning helped, teaching barely moved](phase3/MARKET_RESULT.md).**
+Public 7401. Full Self improved from 2,951 to 3,455/6,144
+Direct. Keeping the first generator got 3,490. Rebuild Self
+beat Static by 10 starts Full and 43 Small. On every jointly
+solved example, both taught identical qualifications. Changing
+only the success mask reproduced the entire gap. Even all 128
+known training assignments lost to spending more on search.
+Failed. No sealed access. Ledger 226.
+
 **[18B · evidence that a solver can adapt](phase3/CREW_SCREEN.md).**
 Four small practice problems gave 628 verified assignments
 across 256 public markets. One fixed update solved 1,733/3,072
