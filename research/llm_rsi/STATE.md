@@ -7,7 +7,19 @@ ungraded crossover and redirected work to a pretrained system that
 changes its own improvement loop. Keep all prior ladders retired.
 
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
-· [public editor reset](phase3/RESET.md)
+· [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
+
+**Cycle 2B · two public seeds, no promotion.** Continuing to
+propose after the first accepted editor added 132 and 156 successes
+over freezing. Also allowing later promotions added 150 and 119
+more, out of 3,456 per endpoint. The adaptive loop tied static D*
+at 88 both times. After resetting the solver, the latest editor
+gained just 80 and 85 of 6,912 starts over the first. Adaptive
+trials solved more practice problems but trained a worse fresh
+editor than paired uniform trials on both seeds. A Gaussian probe
+policy also missed its public prediction. Test the update rule by
+resetting both the solver and the learner. No private fixtures.
+Ledger entries 184–185.
 
 **Cycle 2A · reset gate failed.** Six Qwen-written changes each won
 their own practice contest. On twelve fresh starting solvers with
