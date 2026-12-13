@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[21B · better tests, no gain on its own choices](phase3/ADVISERS_RESULT.md).**
+Public 7702. Qwen changed which advisers to consult. Direct
+improved 10,507 → 12,387/18,432 vs 13,349 for Hand. After the
+second reset Self6 beat Static6 by 18 starts and lost to Race6 by
+70. On the reviewer's fixed-menu replay even the starting rule
+chose a maximum on every later Self menu. Both modes failed both
+resets. Next test the proposals before selection. No sealed access.
+Ledger 235.
+
 **[21A · better teaching lost to two fixed passes](phase3/UPDATER_RESULT.md).**
 Public 7701. Train another verifier from zero and discard its teacher
 before fitting the solver. Six gains each at @1, @4 and @16. G6
