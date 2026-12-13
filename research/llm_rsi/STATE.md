@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 29A · A productive lever, still below the frontier
+
+[Verified demonstrations](phase3/WITNESS_RESULT.md). At a
+64-assignment cap, G6 generated 1,945 examples vs 388 from G0.
+Students reached 25.29% vs 5.09% @1. Cutting G6 to matched
+counts erased the gain. Neither reached D* 12. Investigate how
+much new information each example can teach and how the system
+can change its own curriculum to increase that quantity. Public
+8501 only. No update or sealed access. Ledger 263.
+
 ### 28B · Too little authority to improve the loop
 
 [Result and finite path bound](phase3/REUSE_RESULT.md). A single
