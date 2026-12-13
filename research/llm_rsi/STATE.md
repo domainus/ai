@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[11B · edit the rule for training the next solver](phase3/SHORTLIST_RESULT.md).**
+Public 6702 failed. Of 3,360 starts Full G6 solved 2,207 vs
+2,378 for a fixed teacher, 2,358 for extra search and 2,316 for
+edits judged separately. Rotation of outcome labels cost 94.
+All five swaps of equally sized fresh tables between builds beat
+Full using its own observations at pass@1. Next test which feedback
+is useful within the changing graph. No private access. Ledger 208.
+
 **[11A · anonymous tactic selection](phase3/PORTFOLIO_RESULT.md).**
 Public 6701. From the same pools, greedy coverage of endpoints
 in productive probes solved 1,690/2,016 starts vs 1,430 unranked.

@@ -105,3 +105,11 @@ def test_tournament_reset_and_price(bank):
     assert price["total"] == 12*36+6*7*12*6+6*5*7*16*6
     assert 0 <= price["pool"]-price["total"] < price["attempts"]
     assert price["forward"] == 144*332+36*478
+
+
+def test_two_points_is_an_inclusive_boundary():
+    def starts(hits):
+        return np.arange(16)[None, :] < np.array(hits)[:, None]
+
+    rows = [dict(control=starts([16]*149+[13, 1]+[0]*59), live=starts([16]*154+[2]+[0]*55))]
+    assert trial.pass_rate(rows, "live", 4)-trial.pass_rate(rows, "control", 4) == Fraction(1, 50)

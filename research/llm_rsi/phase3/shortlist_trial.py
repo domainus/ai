@@ -2,7 +2,8 @@
 from argparse import ArgumentParser
 from concurrent.futures import ProcessPoolExecutor
 import json
-from math import ceil
+from fractions import Fraction
+from math import ceil, comb
 from time import perf_counter
 
 import numpy as np
@@ -53,24 +54,33 @@ def graduates(history, training, bank):
     return systems
 
 
+def pass_rate(tables, name, k):
+    trials = np.vstack([b[name] for b in tables])
+    if trials.dtype != np.bool_ or trials.shape[1] != ATTEMPTS or not 1 <= k <= ATTEMPTS:
+        raise ValueError("start matrix")
+    denom = comb(ATTEMPTS, k)
+    total = sum(denom-comb(ATTEMPTS-int(n), k) for n in trials.sum(axis=1))
+    return Fraction(total, denom*len(trials))
+
+
 def verdict(history, tables):
     results = pt.summary(tables)
-    def value(name, k="1"):
-        return results[name][k]["mean"]
+    def value(name, k=1):
+        return pass_rate(tables, name, k)
 
     checks = {}
     for view in s.VIEWS:
         path = ["G0"]+[f"{view}.{j}" for j in range(1, s.STEPS+1)]
         end = path[-1]
         tests = dict(progress=sum(value(a) < value(b) for a, b in zip(path, path[1:])) >= 3,
-                     retained=value(end, "16") >= value("G0", "16"),
+                     retained=value(end, 16) >= value("G0", 16),
                      changed=any(row["review"][view+".bank"]["choice"] !=
                                  row["review"][view+".live"]["choice"] for row in history[1:]))
         for ctrl in ("old", "G0", "hand", "pool", view+".bank", view+".flat"):
-            tests[ctrl] = (all(value(end, k) >= .02+value(ctrl, k) for k in ("1", "4"))
+            tests[ctrl] = (all(value(end, k)-value(ctrl, k) >= Fraction(1, 50) for k in (1, 4))
                            and results[end]["1"]["d"] > results[ctrl]["1"]["d"])
         for ctrl in (view+".archive", view+".rotate", view+".1"):
-            tests[ctrl] = all(value(end, k) > value(ctrl, k) for k in ("1", "4"))
+            tests[ctrl] = all(value(end, k) > value(ctrl, k) for k in (1, 4))
         checks[view] = tests
     return dict(passed=all(all(x.values()) for x in checks.values()), checks=checks)
 
