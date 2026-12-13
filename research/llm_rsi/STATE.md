@@ -1668,3 +1668,13 @@ the Trial 1 recount, all 3,022 journal entries and the post-hoc
 contrast replay. The public count archive excludes prompts,
 programs, checkpoints, logits and key material. Keep the raw
 evidence on the original hosts. Do not reopen or tune on this exam.
+
+## Phase II · paired public panel experiment · preregistered
+
+Keep the Trial 1 decision closed. The [public plan](phase2/crossover/PLAN.md)
+separates the wrong admissions specific to a teaching panel from those
+that survive a swap of judges, with an anchors-only control. It fixes
+eight disjoint judge pairs, 16 starting generators, 48 five-round
+trajectories and three signed forecasts. Only fresh training streams
+and public development tasks are eligible. This diagnostic cannot
+promote an RSI mechanism.
