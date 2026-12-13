@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[11A · anonymous tactic selection](phase3/PORTFOLIO_RESULT.md).**
+Public 6701. From the same pools, greedy coverage of endpoints
+in productive probes solved 1,690/2,016 starts vs 1,430 unranked.
+Choosing the best of 15 after seeing each pool's final scores
+could add only 25, below the 41 required. Keep the best simple rule
+as a static control. Give future learners the ability to make new
+combinations from probe outcomes. No private access. Ledger 207.
+
 **[10C · erase the update too](phase3/ATTEMPT_RESULT.md).**
 Full's fixed 6602 rule gained 4.35, 6.58, 2.29 and 2.96 pass@1
 points over its attempt-only part on two new seeds × two menus.
