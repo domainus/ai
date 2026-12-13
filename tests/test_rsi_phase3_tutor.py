@@ -51,3 +51,23 @@ def test_forks_use_snapshot_for_student_and_teacher(monkeypatch):
             for fork in ("Fork0","Fork1"):
                 assert calls[fork][0] is calls["Live"][0]
                 assert calls[fork][2]==g*4
+
+
+def test_client_decisions_distinguish_growth_and_forks():
+    from research.llm_rsi.phase3 import tutor_clients as clients
+    ids = {}
+    samples = [{"valid":[[n]]} for n in range(12)]
+    ids["blank"] = 0
+    for g in range(1,7):
+        ids[f"Live.{g}"] = g
+        if g>=2:
+            ids[f"Fork0.{g}"] = g-1
+            ids[f"Fork1.{g}"] = g-int(g in (3,6))
+    for n,i in zip(("G0","G1","G3","G6","First6","Sep0","Sep6","First"),
+                   (2,3,4,6,6,2,5,7),strict=True):
+        ids[f"{n}.6"] = i
+    report = clients.score(ids,samples)
+    assert report["rising"]==list(range(1,7))
+    assert report["forks"]==[3,6] and not report["recursive"]
+    assert report["age"]==[True,True,True,False]
+    assert report["joint"]==[False,True]
