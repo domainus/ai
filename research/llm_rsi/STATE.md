@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[10B · evolve the search update](phase3/PROBE_RESULT.md).**
+Public 6602. All graph state erased before each attempt. Full
+went from 990 to 1,211 of 1,792 starts and Scout to 1,209.
+Reviewing each edit against G0 then stacking the winners got 1,108.
+Full gained 107 over hiding outcomes. Scout cleared every original
+check. Full got 127 of 256 at rung six, one short, so the joint
+gate failed. Keep the cutoff. Next tune the attempted-pair-only
+control under its own feedback and replicate prospectively on two
+fresh public seeds. No private access. Ledger 205.
+
 **[10A · facts from rejected probes](phase3/HARVEST_RESULT.md).**
 Public 6601. At 12 rounds the original solver proved 793 of 1,792
 starts, direct implications 818, and common implications 866.
