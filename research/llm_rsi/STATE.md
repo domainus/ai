@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[26B · learning from a second reset](phase3/TWINS_RESULT.md).**
+Two independent streams estimated the scale of a teacher without
+the intended assignments. Max scale error .00441 on the same panel.
+Failed measurements were useful. An independent counterexample
+shows that a larger matrix score can make every prediction worse.
+Grade normalized directions during development and require fresh
+client solves for transfer. No promotion. Ledger 251.
+
 **[26A · six increases from a fixed rule](phase3/FRAME_RESULT.md).**
 Replacing the data producer with its student after each wave
 yielded 97.35% vs 28.27% exact measurement recovery with frozen
