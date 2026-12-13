@@ -74,3 +74,78 @@ def test_blind_labels_and_fresh_code():
     assert stats["true"] == stats["copy"]
     np.testing.assert_array_equal(task[2]["true"],task[2]["copy"])
     assert task[2]["true"].shape == (12,) and task[3]==t.RUNGS
+
+
+def test_grade_from_saved_children(tmp_path, monkeypatch):
+    from hashlib import sha256
+    import json
+    from research.llm_rsi.phase3 import catalogue
+
+    # Prefixes before raising the cap. Original matrix and planted row numbers.
+    hashes = ("ec2a8a1c94ec6cd6 525be31e18940eb8 402c2477f75cf98f "
+              "2b6ef1a5a5cfce76 f54c9465feec1c86").split()
+    for k,expected in zip(t.RUNGS[:-1],hashes,strict=True):
+        x,p = catalogue.supply(375,28,5,k,0.)
+        assert sha256(x.tobytes()+p.astype("<i8").tobytes()).hexdigest().startswith(expected)
+    x,p = catalogue.supply(375,28,5,t.RUNGS[-1],0.)
+    assert x.shape==(1008,140) and (x[p].sum(0)==1).all()
+
+    # Independent of any scores in the saved experiment.
+    key = 556
+    monkeypatch.setattr(t,"SCHOOLS",1)
+    arms = {f"{m}/G{i}" for m in l.MODES for i in range(1,7)}
+    arms.update(t.CONTROLS)
+    arms.add("true")
+    programs = {name:[r.targets(key)] for name in arms}
+    fake = {"live":{"fidelity":.5},"start":{"fidelity":.5}}
+    info = dict(programs=programs, forks={m:[fake]*5 for m in l.MODES})
+    path, dest = tmp_path/"freeze.json",tmp_path/"grade.json"
+    path.write_text(json.dumps(info))
+    def mock_solve(pool,fields,rungs):
+        assert len(fields)==1 and rungs==t.RUNGS
+        return {a:dict(work=[0],passes=t.gt.measure([[0]*6],rungs)) for a in arms}
+    monkeypatch.setattr(t.gt,"solve",mock_solve)
+    monkeypatch.setattr(t.crew,"kernel",lambda:None)
+    t.score_file(key,path,dest)
+    result = json.loads(dest.read_text())
+    assert all(not x["passed"] for x in result["gates"].values())
+
+
+def test_public_jury_alone_fits_every_original_rule_without_feedback():
+    """Post hoc counterexample. Use only G0, then compare programs to the record."""
+    from hashlib import sha256
+    import json
+    from research.llm_rsi.phase3.domain import HERE
+    from research.llm_rsi.phase3.pilot import digest
+
+    fit,jury,_ = l.exercise(l.KEY)
+    y,v = l.evidence(l.EMPTY,fit,jury,None)
+    one = c.compile_all(jury.word,v)
+    assert abs(v).sum(1).tolist() == [37,37,27,40,27,26]
+    assert one == c.compile_all(np.hstack([fit.word,jury.word]),np.hstack([y,v]))
+    assert (c.fidelity(r.targets(l.KEY),one)==1).all()
+    def read(stage):
+        return json.loads((HERE/f"recode-{stage}-{l.KEY}.json").read_text())
+    lib,children,hits,fix = map(read,("library","children","hits","repair"))
+    assert list(one)==lib["joint"][-1]
+    assert digest(lib)==children["parent"] and digest(children)==hits["lock"]
+    assert digest(hits)==fix["parent"]
+    assert sha256((HERE/"recode_repair.py").read_bytes()).hexdigest()==fix["code"]
+    from research.llm_rsi.phase3 import recode_bypass as b
+    cut = read("bypass")
+    assert digest(children)==cut["parent"]
+    for i in (0,9):
+        truth = tuple(children["programs"]["true"][i])
+        _, audit, _, _ = t.lesson(t.seed(l.KEY,"challenge",i),t.cv.DEPTHS[i%3],truth)
+        book,votes = b.bypass(audit)
+        case = cut["cases"][i]
+        assert list(book)==case["book"] and votes==case["votes"]
+        assert b.found(truth,book)==case["found"]
+    for mode in l.MODES:
+        assert not hits["gates"][mode]["passed"]
+        assert fix["reuse"][mode+"/live/patch"]=="joint"
+        assert fix["children"][mode+"/live/patch"]==digest(children["programs"]["joint"])
+        for g in range(1,7):
+            row = hits["summary"][f"{mode}/G{g}"]
+            assert row["passes"]==t.gt.measure(row["counts"],t.RUNGS)
+            assert row["work"][0]==np.sum(row["counts"])

@@ -152,6 +152,11 @@ def main():
                     language=language, forks=forks, programs=programs, metrics=summary,
                     seconds=perf_counter()-tic))
     print("committed",round(perf_counter()-tic,2))
+    score_file(key,lock,dest)
+
+
+def score_file(key, lock, dest):
+    tic = perf_counter()
     payload = json.loads(lock.read_text())
     states = payload["programs"]
     fields, diagnostics = [], []
@@ -163,13 +168,23 @@ def main():
     crew.kernel()
     with ThreadPoolExecutor(7) as pool:
         scores = gt.solve(pool,fields,RUNGS)
-    verdicts = {m:screen(m,scores,forks[m]) for m in l.MODES}
-    save(dest,dict(lock=digest(payload),summary=scores,keys=["issued","errors","sources","wrong"],
+    verdicts = {m:screen(m,scores,payload["forks"][m]) for m in l.MODES}
+    grading = {n:sha256((HERE/n).read_bytes()).hexdigest()
+               for n in ("recode_transfer.py","catalogue.py")}
+    save(dest,dict(lock=digest(payload),grading=grading,summary=scores,keys=["issued","errors","sources","wrong"],
                    recodings=diagnostics, gates=verdicts, seconds=perf_counter()-tic))
     for a,row in scores.items():
         print(a,row["work"][0],[round(p["mean"],4) for p in row["passes"].values()],
               row["passes"]["1"]["d"])
     print(verdicts,perf_counter()-tic)
+
+
+def finish_7902():
+    """Only the preserved e131795 child programs. No training or selection."""
+    lock = HERE/"recode-children-7902.json"
+    if sha256(lock.read_bytes()).hexdigest() != "43d316902706302d0ca229221079b9db832e0ba39cef0378d571e7aeaf2bb6f4":
+        raise ArithmeticError("different children")
+    score_file(7902, lock, HERE/"recode-hits-7902.json")
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ from .crew import rows_of
 def supply(key, b, r, mult, local, width=2, exchange=0., whole=False):
     """Worker rows uniformly shuffled. Keep the known construction for public ceilings only."""
     if not (2 <= width <= b and 2 <= r <= 6 and b*r <= 512 and
-            1 <= mult <= 32 and b*mult <= 8192 and 0 <= local <= 1 and 0 <= exchange <= 1):
+            1 <= mult <= 36 and b*mult <= 8192 and 0 <= local <= 1 and 0 <= exchange <= 1):
         raise ValueError("catalogue parameters")
     rng = Random(key)
     groups = np.arange(b*r).reshape(b, r).tolist()

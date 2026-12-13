@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[23B · new tests changed the next edit](phase3/RECODE_RESULT.md).**
+7902, one public run. Holding Qwen's menus and incumbents fixed,
+new training tests improved three updates. After two resets @1
+rose 41.05% → 64.87%, D* 20 → 28. Both modes failed. A single
+fit to all starter tests got 70.44%. A reviewer's direct search
+skipped the teacher and reached 70.32%. The solver and downstream
+code reset left knowledge of the recording language intact.
+Next erase that language too. Keep only an algorithm for learning
+from new evidence. No sealed access. Ledger 239.
+
 **[23A · calibration can matter after erasing the solver](phase3/CONVENTION_RESULT.md).**
 Public 7901, assigned decoder accuracies only. 98% gave 10,721
 checked starts of 13,824 vs 4,715 swapped and 5,964 for double
