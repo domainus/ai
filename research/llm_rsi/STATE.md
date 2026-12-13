@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 7B · switch below the root](phase3/PREFIX_RESULT.md).**
+Public 6301 diagnostic. With hindsight, changing the first two
+levels and choosing a solver separately for each remaining subtree
+reached 1,210 starts at 24 returned splits. The fixed heuristic
+reached 1,379 within 48. Swapping only hard labels recovered 15
+of 44 stronger-teacher student gains. One of three forecasts held.
+No sealed access. Ledger entry 196.
+
 **[Cycle 7A · use the solver as its own teacher](phase3/BRANCH_RESULT.md).**
 Failed all three forecasts on public 6301. Strong Self G6 gained
 14 starts over Static out of 1,792. Its reset student lost seven
