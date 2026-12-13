@@ -1,0 +1,36 @@
+{
+  "post_hoc": true,
+  "source": "0a983193b176a4c3665a931050aea37b7eb06badcfe6012e175239b74a2e74b8",
+  "summary": {
+    "all": {
+      "changed_argmax": 709,
+      "greedy_conflict": 70479,
+      "max_abs": 0.09375,
+      "non_greedy_conflict": 0,
+      "root": 0,
+      "rows": 70656,
+      "second_token": 57627,
+      "strict_reversal": 849
+    },
+    "early5": {
+      "changed_argmax": 13,
+      "greedy_conflict": 1528,
+      "max_abs": 0.0625,
+      "non_greedy_conflict": 0,
+      "root": 0,
+      "rows": 1536,
+      "second_token": 1209,
+      "strict_reversal": 20
+    },
+    "initial": {
+      "changed_argmax": 15,
+      "greedy_conflict": 1536,
+      "max_abs": 0.09375,
+      "non_greedy_conflict": 0,
+      "root": 0,
+      "rows": 1536,
+      "second_token": 1265,
+      "strict_reversal": 20
+    }
+  }
+}
