@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 28B · Too little authority to improve the loop
+
+[Result and finite path bound](phase3/REUSE_RESULT.md). A single
+Qwen-authored planner chose the third experiment for a learner
+and for its own revision. Replacing it by the initial teacher
+changed two of 36 accepted updates. A fixed rule reproduced all
+36 states. Across every upper action history on these data,
+D* stayed at 12. Independent checks agree. Both public screens
+failed. Move control upstream to generating useful changes.
+Keys 8402–05, ledger 262. No sealed access.
+
 ### 28A · Scale choice on real updates (public)
 
 [Result](phase3/SCALE_RESULT.md). The best fixed multiplier on
