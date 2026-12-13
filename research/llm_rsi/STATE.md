@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[24A · when can reviewing the next test pay?](phase3/DIAGNOSIS.md)**
+With fixed binary shared errors and the first informative combination
+at g checks, exact simultaneous self-review first beats singleton
+queries at g−1 revisions, subject to at least 2g tests and room to
+improve. Updating only states visited can miss every gain.
+[Five successive gains](phase3/DIAGNOSTIC_DEPTH.md) are possible,
+yet a fixed sort matches all five for disjoint cycles. The general
+optimum contains clique search. Next test the continuation swap
+under bounded search on fresh overlapping instances. Analytic
+reference only. No private access or promotion. Ledger 240.
+
 **[23B · new tests changed the next edit](phase3/RECODE_RESULT.md).**
 7902, one public run. Holding Qwen's menus and incumbents fixed,
 new training tests improved three updates. After two resets @1
