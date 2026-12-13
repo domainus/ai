@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 29C · Cancel a common error in self-grading
+
+[Result](phase3/MIRROR_RESULT.md). Same-sign agreement chose
+zero novelty and increased fresh error by 73.5%. Reversing the
+familiar component isolated the new direction and reduced error
+by 58.6%. The bound holds for fixed weights. An independent
+critic suggested a stronger observable count control. Test
+that before moving to procedures that learn from the signal.
+Public 8521, ledger 265. No recursive result.
+
 ### 29B · Measure how much a lesson teaches
 
 [Result](phase3/INNOVATION_RESULT.md). At caps 16 and 64,
