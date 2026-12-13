@@ -81,7 +81,10 @@ def course(key, trace, old, fixed):
 
 def analyze(transfer):
     out = {}
-    picks = dict(zip(transfer["results"], np.array(transfer["picks"]), strict=True))
+    if (set(transfer["order"]) != set(transfer["results"])
+            or len(transfer["order"]) != len(transfer["results"])):
+        raise ValueError("invalid recorded solver order")
+    picks = dict(zip(transfer["order"], np.array(transfer["picks"]), strict=True))
     for r in s.REGIMES:
         for name in NAMES:
             prefix = f"{r}-{name}-"
@@ -115,8 +118,8 @@ def run():
     locked = digest(schools)
     print("frozen", locked, flush=True)
     transfer = s.exam([(p, s.target(seed(KEY, "exit", j), p)) for j, (p, _) in enumerate(cohorts)])
-    report = analyze(transfer)
     transfer["order"] = list(transfer["results"])
+    report = analyze(transfer)
     return dict(key=KEY, config=config, first=trace, setup=writer.setup,
                 seconds=perf_counter()-start, courses=schools, frozen=locked, transfer=transfer, report=report)
 

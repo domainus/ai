@@ -1,6 +1,13 @@
+import json
+
 import numpy as np
 
 from research.llm_rsi.phase3 import autodidact as u, transmit as t
+
+
+def test_replay_uses_recorded_order_in_sorted_json():
+    record = json.loads((t.HERE/"transmit-7002.json").read_bytes())
+    assert t.analyze(record["transfer"]) == record["report"]
 
 
 def test_default_and_identifiable_contrasts():

@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[14C · can an independent rehearsal predict a useful edit?](phase3/ROOT_VALUE_RESULT.md)**
+Public 7003 contradicted both forecasts. With the answers, one
+root per structure could add 7.73 pass@1 points over Extra. With
+one expensive rehearsal on another version it added 5.76. Next
+learn to recover that value from cheaper counterfactual tests.
+Fixed 14B replay order, original aggregates unchanged. No sealed
+access. Ledger 215.
+
 **[14B · did changing the update change decisions?](phase3/TRANSMIT_RESULT.md)**
 7002 failed. Preserving more directions at both teaching steps changed
 eight of 96 root choices relative to Static in each regime. Freezing the
