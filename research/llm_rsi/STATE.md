@@ -7,9 +7,16 @@ ungraded crossover and redirected work to a pretrained system that
 changes its own improvement loop. Keep all prior ladders retired.
 
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
-· [latest public stress test](phase3/STRESS.md)
+· [public editor reset](phase3/RESET.md)
 
-**Tier 1 complete for this design. No sealed run.** Across the two
+**Cycle 2A · reset gate failed.** Six Qwen-written changes each won
+their own practice contest. On twelve fresh starting solvers with
+identical proposals the final editor scored 2,046/6,912 versus 2,105
+for the first. Six returns differed. Two improved and four regressed.
+Both D* values were 64. Every learned version spent all 144 changes on
+repair. No evidence of compounding and no private access. Entry 183.
+
+**[Cycle 1 stress test](phase3/STRESS.md).** Across the two
 larger public seeds, the adaptive system beat flat G0 search and
 uniform editing on pooled pass@1 and pass@4. Neither achieved a
 strict difficulty win over both controls. On fresh seed 5301,
