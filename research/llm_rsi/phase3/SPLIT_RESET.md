@@ -41,3 +41,19 @@ quality of the selected program against E4 and the G1 program
 on that same teacher. Include the G1 teacher with its own code.
 This diagnostic is retrospective and cannot alter training,
 scoring, or gate decisions. No held-out sealed data.
+
+### Numerical interruption
+
+The first 8312 process at 8646a78 failed after printing 52, in
+the next four-world batch. No client episodes had been constructed
+and no reset data file had been created. Reproduced the error in
+isolation on the third matrix (world index 54), fifth polar call,
+Blind First G4. Single-precision SVD failed to converge on that
+row alone. Double-precision extreme singular values .1124536214,
+1.4725972814 show no near-zero denominator. The symmetric part
+was exactly .1 I in float32. The retry isolates nonconverging
+finite float32 rows, recomputes only those decompositions in
+float64, verifies reconstruction and casts the factors back.
+Tested on the original batch and an injected failure. Repeat the
+same reset with the same fits, cohorts and decisions. Training
+completed on the original implementation.

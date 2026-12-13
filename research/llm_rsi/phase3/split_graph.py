@@ -1,5 +1,6 @@
 """Two independent views of one unlabeled puzzle, and a differentiable update rule."""
 from dataclasses import dataclass
+import warnings
 
 import numpy as np
 import torch as T
@@ -43,11 +44,28 @@ def present(rows,p):
     return Lesson(*(T.from_numpy(v) for v in (x,z,solve)),p),T.from_numpy(judge)
 
 
+def factors(s):
+    """Retry only a nonconverging single-precision row, retaining its input."""
+    try:
+        return T.linalg.svd(s)
+    except T.linalg.LinAlgError:
+        if s.dtype!=T.float32 or not T.isfinite(s).all():
+            raise
+        if s.ndim>2:
+            rows = [factors(row) for row in s]
+            return tuple(T.stack(xs) for xs in zip(*rows,strict=True))
+        warnings.warn("retrying one polar decomposition in float64",RuntimeWarning)
+        w,d,v = T.linalg.svd(s.double())
+        if not T.allclose((w*d)@v,s.double(),rtol=1e-10,atol=1e-10):
+            raise ArithmeticError("polar reconstruction")
+        return w.float(),d.float(),v.float()
+
+
 class Polar(T.autograd.Function):
     """Polar factor on nonsingular square matrices, including tied singular values."""
     @staticmethod
     def forward(ctx,s):
-        u,d,v = T.linalg.svd(s)
+        u,d,v = factors(s)
         ctx.save_for_backward(u,d,v)
         return u@v
 

@@ -1,9 +1,27 @@
 from itertools import product
 
 import numpy as np
+import pytest
 import torch as T
 
 from research.llm_rsi.phase3 import split_graph as s, split_judge as v, twins as t
+
+
+def test_failed_polar_uses_double_only_for_failed_row(monkeypatch):
+    before = T.linalg.svd
+    double = []
+    def fail(m):
+        if m.dtype==T.float32 and (m.ndim==3 or m[0,0]==2):
+            raise T.linalg.LinAlgError("one row")
+        if m.dtype==T.float64:
+            double.append(m[0,0].item())
+        return before(m)
+    monkeypatch.setattr(T.linalg,"svd",fail)
+    a = T.stack([T.eye(3),2*T.eye(3),3*T.eye(3)])
+    with pytest.warns(RuntimeWarning,match="polar decomposition"):
+        q = s.Polar.apply(a)
+    assert double==[2.]
+    T.testing.assert_close(q,T.eye(3).expand_as(q))
 
 
 def test_splitting_law_and_no_shared_random_links():
