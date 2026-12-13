@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 8C · erase all proofs](phase3/PIVOT_BIT.md).**
+Public 6402. One extra rejection selected DHS over DHP in
+the fourth update. On disjoint practice its all-success
+probability over independent lookup ties rose from 1/6 to 1.
+Final live One beat delayed by 32 starts, all on two tasks in one
+line. Fixed neighbor degrees tied it. Extra search won by nine.
+Activation did nothing to the Strong graduate. The joint gate
+failed. Test the same learned bit unchanged on two new courses.
+No sealed access. Ledger entry 199.
+
 **[Cycle 8B · remove proof feedback](phase3/PREPLAN_RESULT.md).**
 On 6401, two practice jobs were duplicate statements. Full proved
 all 84 jobs, so planning every call before observing any outcome

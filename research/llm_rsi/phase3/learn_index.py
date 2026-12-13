@@ -73,7 +73,7 @@ def exports(history, key):
     return out
 
 
-def independent(key, past):
+def independent(key, past, distinct=False):
     """Exclude even unlabeled whole-statement overlap in the new discovery batch."""
     forbidden = p.Plan()
     for group in past:
@@ -91,6 +91,8 @@ def independent(key, past):
             raise ValueError("no disjoint practice")
         for j, crit in enumerate(seq):
             new[j].append(o.shuffle(crit.g, Random(seed(key, "shuffle", i, j))))
+            if distinct:
+                forbidden.assume(crit.g)
         origins.append(source)
     return new, origins
 
