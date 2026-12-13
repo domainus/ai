@@ -19,7 +19,7 @@ def labels(batches, first):
 
 
 def first_move(rows, reset, cap):
-    who = list(reset["students"])
+    who = t.RESET_ORDER
     i = [who.index("initial"), who.index("self.6")]
     w = np.array([t.ROOT, rows[-1]["policies"]["self"]])
     x = np.array([a["x"] for a in reset["examples"]])
@@ -48,7 +48,8 @@ def analyze(r):
                max_pass=measure(union.sum(axis=1), t.RUNGS))
     for reg, rows in h["school"].items():
         reset = h["resets"][reg]
-        for j, (arm, w) in enumerate(reset["students"].items()):
+        for j, arm in enumerate(t.RESET_ORDER):
+            w = reset["students"][arm]
             assert list(t.fit([(z["x"], z["costs"][j]) for z in reset["examples"]])) == w
         for j, arm in enumerate(t.ARMS):
             for i, row in enumerate(rows):

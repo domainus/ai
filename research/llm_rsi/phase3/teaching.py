@@ -14,6 +14,7 @@ REPEATS = 4
 WORLDS = 16
 BUDGET = 24
 STEPS = 6
+RESET_ORDER = ("initial", "heuristic", *(f"self.{k}" for k in range(1, STEPS+1)), "static", "first")
 REGIMES = {"strong": 32, "short": 12}
 ARMS = ("self", "static", "first", "expert")
 ROOT = (0,)*19+(1,)
@@ -180,10 +181,10 @@ def resets(key, trace, logs, pool):
             teachers[f"self.{k}"] = row["policies"]["self"]
         teachers["static"] = logs[reg][-1]["policies"]["static"]
         teachers["first"] = logs[reg][-1]["policies"]["first"]
-        tasks = [(p, menu, list(teachers.values()), cap, seed(root, "choice", j))
+        tasks = [(p, menu, [teachers[a] for a in RESET_ORDER], cap, seed(root, "choice", j))
                  for j, p in enumerate(problems)]
         trials = list(pool.map(lesson, tasks))
         students = {name: fit([(item["x"], item["costs"][j]) for item in trials
-                               if item is not None]) for j, name in enumerate(teachers)}
+                               if item is not None]) for j, name in enumerate(RESET_ORDER)}
         result[reg] = dict(students=students, examples=trials)
     return result

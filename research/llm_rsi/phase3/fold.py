@@ -80,14 +80,12 @@ def align(graph, h):
     return catalog.align(graph, h)
 
 
-class Library:
-    def __init__(self, facts=()):
+class Index:
+    """Graph lookup only. A provisional index is never evidence of a proof."""
+    def __init__(self):
         self.facts, self.index, self.sizes = [], {}, {}
-        for fact in facts:
-            self.add(fact)
 
-    def add(self, fact):
-        replay(fact.graph, fact.proof, self.facts)
+    def _record(self, fact):
         if self.match(fact.graph) is not None:
             return False
         self.index.setdefault(signature(fact.graph), []).append(len(self.facts))
@@ -104,6 +102,17 @@ class Library:
                 return ("call", i, order)
         return None
 
+
+class Library(Index):
+    def __init__(self, facts=()):
+        super().__init__()
+        for fact in facts:
+            self.add(fact)
+
+    def add(self, fact):
+        replay(fact.graph, fact.proof, self.facts)
+        return self._record(fact)
+
     def prefix(self, n):
         if not 0 <= n <= len(self.facts):
             raise ValueError("history length")
@@ -116,7 +125,7 @@ class Library:
         return copy
 
 
-def programs(g, library, narrow, rng, stats):
+def programs(g, library, narrow, rng, stats, matcher=None):
     """Full structural matching, or buy exactly one proposed premise per reduction."""
     out = []
     pairs = partitions(g)
@@ -125,6 +134,11 @@ def programs(g, library, narrow, rng, stats):
         available = [(o.size(p), j, side, i) for j, (_, a, b) in enumerate(pairs)
                      for side, p in enumerate((a, b))
                      for i in library.sizes.get((o.size(p), len(p)), ())]
+        if matcher is not None:
+            stats["pairs"] += len(available)
+            available = [x for x in available if matcher.test(
+                pairs[x[1]][1+x[2]], library.facts[x[3]].graph)]
+            stats["kept"] += len(available)
         if not available:
             return out
         rng.shuffle(available)
@@ -135,6 +149,8 @@ def programs(g, library, narrow, rng, stats):
         perm = align((a, b)[side], library.facts[i].graph)
         if perm is None:
             stats["rejected"] += 1
+            if matcher is not None:
+                matcher.reject((a, b)[side], library.facts[i].graph)
         else:
             call = ("call", i, perm)
             out.append((cut, None, call, a) if side else (cut, call, None, b))
@@ -147,10 +163,10 @@ def programs(g, library, narrow, rng, stats):
     return out
 
 
-def search(g, library, tactics, w, budget, key, narrow=False, stats=None):
+def search(g, library, tactics, w, budget, key, narrow=False, stats=None, matcher=None):
     """A learned fold spends one split. Calls are leaves. Cases consume all remaining fuel."""
     if stats is None:
-        stats = dict(cuts=0, offered=0, rejected=0, folds=0, maps=0)
+        stats = dict(cuts=0, offered=0, rejected=0, folds=0, maps=0, pairs=0, kept=0)
     rng = Random(key)
     goal, frames = g, []
     while True:
@@ -158,7 +174,7 @@ def search(g, library, tactics, w, budget, key, narrow=False, stats=None):
         if done is not None:
             code = done
             break
-        actions = programs(goal, library, narrow, rng, stats) if budget else ()
+        actions = programs(goal, library, narrow, rng, stats, matcher) if budget else ()
         if not actions:
             if budget < 1 or o.size(goal) > cases.LIMIT:
                 return None

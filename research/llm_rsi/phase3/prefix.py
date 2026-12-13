@@ -46,7 +46,7 @@ def best(problem, menu, bank, depth, cap, key):
 
 def refit(history, reg, source):
     reset = history["resets"][reg]
-    index = list(reset["students"]).index("self.6")
+    index = t.RESET_ORDER.index("self.6")
     return t.fit([(z["x"], z["costs"][index if (j % len(t.RUNGS) >= 3) == source else 0])
                   for j, z in enumerate(reset["examples"])])
 

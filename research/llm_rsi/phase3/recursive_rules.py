@@ -79,6 +79,8 @@ def score(task):
     key, r, i = task
     kind, direct, held = f.monitor(key, r, i)
     available = exposure(direct, practice)
+    if kind == "attached" and r <= f.STEPS and (r-1)*f.LINES+i not in available:
+        raise ValueError("missed generating premise")
     grades = {}
     for label, (lib, regime, reset, hand, cap) in deployed.items():
         graph = held if reset else direct
@@ -96,8 +98,8 @@ def score(task):
             stats["calls"] += len(used)
         grades[label] = (trace, stats, stream.hexdigest())
     if not available:
-        first = grades["full.g0"][0]
-        if any(grades[name][0] != first for name, (_, _, reset, hand, cap) in deployed.items()
+        first = grades["full.g0"][::2]
+        if any(grades[name][::2] != first for name, (_, _, reset, hand, cap) in deployed.items()
                if not reset and not hand and cap == f.FUEL):
             raise ValueError("direct effect without a possible call")
     return dict(kind=kind, graphs=f.fingerprint((direct, held)), grades=grades, overlap=available)
@@ -111,7 +113,8 @@ def metrics(panel):
         paths = np.array([a[0] for a in raw], dtype=np.uint8)
         hits = (paths > 0).sum(axis=1)
         cost = sum((a[1] for a in raw), Counter())
-        by_kind = {kind: int(hits[np.array(kinds) == kind].sum()) for kind in f.KINDS}
+        by_kind = ({"recombined": int(hits.sum())} if name.startswith("reset.") else
+                   {kind: int(hits[np.array(kinds) == kind].sum()) for kind in f.KINDS})
         summary[name] = dict(hits=hits.tolist(), attempts=paths.tobytes().hex(), cost=cost, gap=0,
                              passes=measure(hits, f.RUNGS), totals=by_kind,
                              proof_hash=digest([a[2] for a in raw]))
