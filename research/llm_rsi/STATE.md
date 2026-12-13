@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[14A · a rank learner updates its own coefficients](phase3/SELF_UPDATE_RESULT.md).**
+Public 7001 failed. Self first changed the update at revision two
+with identical feedback to Static. After using it to teach a new
+teacher, just one of 96 schools changed solver choice in either
+evidence regime. Self finished below its starting pass@1 in all
+four settings. Keep the first actor as a control. Next separate
+transfer of a modification from its value. No sealed access. Ledger 213.
+
 **[13B · judge the judge](phase3/ASSAY_RESULT.md).**
 Public 6901 failed. The big gain at round three used the same
 edit in every arm. The second reset still allowed reranking solver
