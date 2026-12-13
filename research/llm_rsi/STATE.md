@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[10C · erase the update too](phase3/ATTEMPT_RESULT.md).**
+Full's fixed 6602 rule gained 4.35, 6.58, 2.29 and 2.96 pass@1
+points over its attempt-only part on two new seeds × two menus.
+D* rose on one panel. Neither fresh learning process passed.
+A separately tuned attempt-only learner beat Scout by 102 on 6604.
+Some offers coincide after stripping the trigger. Test the outer
+chooser next with identical offers, discarding every solver edit
+before transfer. No private access. Ledger 206.
+
 **[10B · evolve the search update](phase3/PROBE_RESULT.md).**
 Public 6602. All graph state erased before each attempt. Full
 went from 990 to 1,211 of 1,792 starts and Scout to 1,209.
