@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[20A · feedback helped a fixed update](phase3/REWEIGHT_RESULT.md).**
+Public 7601 passed all eight mechanism checks. Same labels and
+examples. New solvers rose 4,513 → 6,219 checked starts of 9,216
+over six @1 and @4 gains. D* rose from 20 to 27 vs 24 for First
+and Static. The population rule stops changing after G1. These
+are finite-sample estimation gains with a fixed algorithm.
+Next wipe the weights and transfer only edits to the procedure.
+No sealed access. Ledger 231.
+
 **[19C · better lessons, weak transmission](phase3/LESSON_LINK_RESULT.md).**
 Public 7503. Blind supplied 2,050 → 2,701 correct training links
 of 3,072 and improved Direct @1 and @4 all six times. A fresh
