@@ -65,6 +65,9 @@ static int improve(int n, int m, const int *edges, int budget, uint64_t seed,
                 }
             }
         }
+#ifdef RSI_TRACE_STEP
+        RSI_TRACE_STEP(t, n, conflicts, best, stale, last[chosen], visits[chosen]);
+#endif
         if (conflicts) {
             left[chosen][color[chosen]]=t;
             last[chosen]=t;

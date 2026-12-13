@@ -9,6 +9,19 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 5A · review one's own replacement](phase3/REVIEW.md).**
+Public 6001 failed. A second panel let an initial reviewer select
+a replacement that gained 158 of 4,608 direct starts and 1,287 of
+55,296 teaching starts. Static installed the same winner. No later
+change survived. Among 180 later offers on the observed states, 14
+improved direct solving and 13 improved both measures. Neither
+practice jury would accept any of those 14. [Reusing the selection
+panel](phase3/VOTES.md) favors the incumbent. A separate repeatability
+forecast failed on one reference. Next, test revisions by the
+learning they cause on fresh public trials, and check if subsequent
+changes depend on who controls those trials. No sealed work.
+Ledger entry 191.
+
 **[Cycle 4B · learn to assign credit](phase3/LEARNING.md).**
 Public 5901 failed. Strong and noisy G6 retrained from scratch
 and beat G0 on direct hits, but both stopped at 88 vertices.
