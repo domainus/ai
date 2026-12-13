@@ -77,3 +77,46 @@ def test_npz_and_book_sources(tmp_path):
     info["sha256"]="wrong"
     with np.testing.assert_raises(ValueError):
         f.load("blind",dict(hashes=h,blind=dict(models=dict(test=info))),tmp_path)
+
+def test_fresh_panels_and_evaluator_shortcut():
+    from research.llm_rsi.phase3 import peel_check as c
+    reports=c.portfolios(120)
+    assert (np.bitwise_count(reports)==8).all()
+    assert (np.diff(np.sort(reports,axis=1),axis=1)!=0).all()
+    bad=np.random.default_rng(0).random((120,64))<.36
+    initial=s.mask(bad)
+    known=np.zeros(120,np.uint64)
+    for i in range(65):
+        w,k=c.one(bad,np.tile(np.arange(64),(len(bad),1)),reports[:,:32])
+        known|=k
+        if np.array_equal(w,s.mask(bad)):
+            break
+        bad=w[:,None]&s.bits(64)!=0
+    else:
+        raise AssertionError("did not converge")
+    assert np.array_equal((w,known),c.closure(initial,reports[:,:32]))
+    a=c.sample(dict(flags=["01a7"]),False,reports)
+    assert a["closure"]["remaining"]<=a["once"]["remaining"]
+
+
+def test_new_pupil_and_sql():
+    from research.llm_rsi.phase3 import peel_read as rr
+    r=rr.r
+    fresh=f.net.r.load("recipient")
+    donor=f.net.r.load("live")
+    lab=f.sql.school(111,56,[3,6]*8)
+    bank=f.sql.school(94,64,r.LADDER*r.PER,r.TRIES)
+    policy=f.net.Agent(f.net.Net(),"g0")
+    model,proof=r.teach(policy,donor,fresh,lab,7,"blind")
+    assert proof["certified"]>0
+    row=r.solve(model,fresh,bank,"blind",3)
+    hits=r.unpack(row["hits"])
+    assert row["feedback"]==row["practice"]/(hits.size*16)
+    days=[dict(index=i,scores={k:dict(recipient=row) for k in rr.ALL}) for i in range(r.DAYS)]
+    tab=rr.stats(days,"recipient")
+    assert tab["g6"]["p"][0]==hits.mean()/16
+    assert np.isclose(tab["g6"]["p"][2],(hits!=0).mean())
+    assert not rr.screen(tab,"recipient")["passed"]
+    del days[1]["scores"]["g1"]
+    with np.testing.assert_raises(ValueError):
+        rr.stats(days,"recipient")
