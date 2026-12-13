@@ -80,7 +80,7 @@ def contract(adj, u, v):
         adj[u].add(w)
 
 
-def normalize(adj):
+def normalize(adj, parent=None):
     """Prune low degree. Adjacent endpoints force all common neighbors to agree."""
     while adj:
         for i in sorted(adj):
@@ -95,6 +95,8 @@ def normalize(adj):
                         u, v = sorted(adj[i] & adj[j])[:2]
                         if u in adj[v]:
                             return True
+                        if parent is not None:
+                            parent[v] = u
                         contract(adj, u, v)
                         break
                 else:

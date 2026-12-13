@@ -36,7 +36,7 @@ struct Graph {
     }
 
     // 1 = contradiction. -1 = colorable. 0 = needs a split.
-    int close() {
+    int close(int *parent=nullptr) {
         while (alive) {
             bool change=false;
             for (Mask s=alive;s;s&=s-1) {
@@ -51,6 +51,7 @@ struct Graph {
                     if(!(common & (common-1))) continue;
                     int a=first(common), b=first(common&(common-1));
                     if(adj[a]&bit(b)) return 1;
+                    if(parent) parent[b]=a;
                     merge(a,b);
                     change=true;
                     break;
@@ -105,11 +106,18 @@ struct Offer {
     std::array<int,dims> f{};
 };
 
+// An optional consumer gets the already-paid reductions before they are discarded.
+struct Observer {
+    virtual void probe(int i, int a, int b, const Graph &left, const Graph &right,
+                       int ec, int qc, int *edge_parent, int *equal_parent)=0;
+};
+
 struct Alternatives {
     Offer items[width];
     int winner=-1;
 
-    Alternatives(const Graph &g, const int *tactics, const int *values, uint64_t key) {
+    Alternatives(const Graph &g, const int *tactics, const int *values, uint64_t key,
+                 Observer *observer=nullptr) {
         Selector sel(g);
         int best[width];
         std::fill_n(best,width,std::numeric_limits<int>::min());
@@ -142,7 +150,13 @@ struct Alternatives {
             Graph edge=g,equal=g;
             edge.add(a,b);
             equal.merge(a,b);
-            int ec=edge.close(),qc=equal.close();
+            int ep[limit], qp[limit];
+            if(observer) {
+                for(int j=0;j<limit;++j) ep[j]=qp[j]=j;
+                qp[b]=a;
+            }
+            int ec=edge.close(observer ? ep : nullptr),qc=equal.close(observer ? qp : nullptr);
+            if(observer) observer->probe(i,a,b,edge,equal,ec,qc,ep,qp);
             int left=ec==1?n:n-count(edge.alive);
             int right=qc==1?n:n-count(equal.alive);
             int closed=(ec==1)+(qc==1);
