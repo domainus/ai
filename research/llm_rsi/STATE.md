@@ -9,6 +9,19 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+## Phase III · 30A · Reset succeeds, changing the teacher adds little
+
+[Result](phase3/REBUILD_RESULT.md), ledger 267. Qwen supplied update
+instructions. The system fitted and stacked them, then learned from
+scratch in each of 64 fresh worlds. Pass@1 rose from 30.50% to 44.53%
+Strong and 42.76% Blind. Freezing the collector after one revision got
+44.68% and 42.80%. Zero later revisions beat both same-prefix swaps.
+The hand menu won and Live ended at the starting width of 16. The reviewer
+found identical selected instructions and acceptance under each teacher.
+Only the fitted coefficients differed. Tier 1 failed. Keep the exam closed.
+Next test whether the same learned procedure can directly improve how it
+selects and fits its own next change.
+
 ### 29D · Count-aware controls
 
 [Result](phase3/FLAGS_RESULT.md). At 32 attempts a fixed
