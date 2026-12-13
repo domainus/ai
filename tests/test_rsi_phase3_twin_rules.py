@@ -1,3 +1,6 @@
+import json
+from math import comb
+
 import numpy as np
 
 from research.llm_rsi.phase3 import twins as t, twins_learn as c, twins_transfer as v
@@ -66,3 +69,41 @@ def test_model_and_counterfactual_menus():
     for codes in book.values():
         assert len(codes)==7 and codes[0]==t.BASIC
         assert all(t.parse(z) for z in codes)
+
+
+def test_public_tape_and_vetoes():
+    record = json.loads(c.LOCK.read_bytes())
+    assert len(record["tape"])==c.STEPS
+    for mode,rows in record["history"].items():
+        state = dict.fromkeys(c.LINEAGES,t.ZERO)
+        for i,row in enumerate(rows):
+            menus = c.menus(c.KEY,i,record["tape"][i])
+            for name,res in row.items():
+                menu = menus.get(name,menus["model"])
+                assert [r["code"] for r in res["rules"]]==menu
+                baseline = state.get(name,state["self"])
+                best = int(np.argmax(res["scores"]))
+                assert res["winner"]==best
+                assert res["accepted"]==(res["scores"][best]>res["before"])
+                assert res["program"]==(res["rules"][best] if res["accepted"] else baseline)
+                assert len(res["checks"])==7
+                assert res["fit"][1]<=2*c.FIT*v.PRACTICE
+                for _,branches in [res["control"],*res["checks"]]:
+                    assert branches<=2*c.JURY*v.PRACTICE
+            if i<2:
+                assert row["first"]==row["self"]
+            if mode=="strong":
+                assert row["old_grade"]==row["self"]
+                assert row["old_source"]==row["fork_first"]
+            state = {arm:row[arm]["program"] for arm in c.LINEAGES}
+
+
+def numerators(hits):
+    return np.array([sum(comb(16,k)-comb(16-int(h),k) for h in np.ravel(hits))
+                     for k in (1,4,16)])
+
+
+def test_strict_counts_ignore_float_tie():
+    a,b = [numerators(np.repeat(x,64)) for x in
+           ([12,9,5,4,1,0,0],[13,10,4,3,2,0,0])]
+    assert b[0]>a[0] and b[1]==a[1]
