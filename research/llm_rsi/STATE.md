@@ -9,6 +9,13 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[26C · Qwen schedule held on a fresh reset](phase3/TWIN_RULES_RESULT.md#schedule-effect-on-8193).**
+Single secondary run. Qwen's four-step schedule gained 517 starts
+at fixed G5 weights and 526 against the refitted constant schedule.
+Ranks 1, 2 and 3 of 24 orderings at @1, @4, @16. Only 10 hits
+between the first two at @1. A useful edit on a shared tape.
+No evidence the system learned to propose it. Ledger 253.
+
 **[26C · the first teacher sufficed](phase3/TWIN_RULES_RESULT.md).**
 The blind rule improved from 513 to 3,694 of 7,168 starts after
 reset versus 3,181 with the offline branch caps spent on extra

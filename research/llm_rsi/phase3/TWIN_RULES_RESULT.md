@@ -92,3 +92,30 @@ to rank in the top six of 24 at @1 and @4, counting ties against
 it. The latter tests a specific order conditional on a particular
 set of steps and fitted weights. No replacement or further
 selection. Neither result can change 26C's conclusion.
+
+## Schedule effect on 8193
+
+Both secondary checks passed. [Raw counts](twin-order-8193.json)
+from one new 59.02 s pass after 9c64e85.
+
+| Schedule | Weights | Hits of 7,168 | @1 | @4 | @16 | D* |
+|---|---|---:|---:|---:|---:|---:|
+| Constant C4 | G1 | 3,030 | 42.27 | 57.10 | 67.41 | 16 |
+| Qwen | G1 | 3,457 | 48.23 | 64.69 | 75.89 | 16 |
+| Constant C4 | G5 | 3,003 | 41.89 | 57.79 | 68.53 | 12 |
+| Constant C4 | G5 C4 refit | 2,994 | 41.77 | 57.44 | 69.42 | 12 |
+| Qwen | G5 | 3,520 | 49.11 | 65.49 | 75.45 | 20 |
+
+At G5 weights the program beat C4 on 45 worlds and lost on 19 by
+total hits. Among 24 orders it ranked 1, 2 and 3 at @1, @4 and
+@16. Its lead at @1 over D3 C5 D8 F4 was only 10 hits. It won
+on 29 worlds and lost on 31 against that order. We cannot
+distinguish those near neighbors reliably. Moving F4 into the
+second position often hurt. Across six orders per position, mean
+@1 was 32.37%, 25.80%, 44.88%, 45.03% as F4 moved from first to
+last. This last split is exploratory.
+
+The given tape contained a useful edit. It appeared in a shared
+batch independent of the teacher. None of these comparisons
+establish that Qwen has a higher *rate* of useful proposals than
+other generators, or that the system learned how to generate them.

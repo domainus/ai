@@ -157,3 +157,23 @@ def test_reset_screen_recount_with_integer_cross_products():
                   (50*margin[:2]>=den[:2]).all() and margin[2]>=0 and
                   width>max(w for _,w in peers))
         assert check["passed"]==bool(passed)
+
+
+def test_schedule_intervention_recount():
+    from research.llm_rsi.phase3 import twins_order as o
+
+    data = json.loads(o.OUTPUT.read_bytes())
+    raw = c.LOCK.read_bytes()
+    assert sha256(raw).hexdigest()==data["lock"]
+    rules = o.schedules(json.loads(raw)["history"]["blind"])
+    assert rules==data["rules"] and len(set(map(c.tag,rules)))==28
+    assert len({tuple(r["weight"]) for r in rules[4:]+[rules[2]]})==1
+    assert rules[0]["weight"]==rules[1]["weight"]
+    for r in rules[4:]:
+        assert sorted(t.parse(r["code"]))==sorted(t.parse(rules[4]["code"]))
+    assert o.grade(data["results"])==data["stats"]
+    counts = np.array([numerators(r["valid"]) for r in data["results"]])
+    assert (1+(counts[4:]>counts[4]).sum(0)).tolist()==[1,2,3]
+    assert (counts[4,0]-counts[[2,3],0]).tolist()==[517,526]
+    hits = np.array([r["valid"] for r in data["results"]]).sum(1)
+    assert (hits[4]>hits[2]).sum()==45
