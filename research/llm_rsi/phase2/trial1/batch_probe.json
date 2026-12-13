@@ -1,0 +1,63 @@
+{
+  "code": "abcae247c613f6b80234ef8d8a935e06109017ef7cf365b6dbd431e3200307f2",
+  "post_hoc": true,
+  "rehearsal": "8a3238d0bcdb2140eb582ad21f1a268235358870afb45546369f56f7faa25bc4",
+  "results": {
+    "early_5": {
+      "first_sample": {
+        "archived_batch": 1024,
+        "changed_argmax": 7,
+        "cross_batch_mismatches": 96,
+        "max_abs": 0.0625,
+        "root": 0,
+        "same_batch_mismatches": 0
+      },
+      "greedy": {
+        "archived_batch": 96,
+        "changed_argmax": 4,
+        "cross_batch_mismatches": 96,
+        "max_abs": 0.0625,
+        "root": 0,
+        "same_batch_mismatches": 0
+      }
+    },
+    "initial": {
+      "first_sample": {
+        "archived_batch": 1024,
+        "changed_argmax": 1,
+        "cross_batch_mismatches": 96,
+        "max_abs": 0.0625,
+        "root": 0,
+        "same_batch_mismatches": 0
+      },
+      "greedy": {
+        "archived_batch": 96,
+        "changed_argmax": 1,
+        "cross_batch_mismatches": 96,
+        "max_abs": 0.0625,
+        "root": 0,
+        "same_batch_mismatches": 0
+      }
+    }
+  },
+  "runtime": {
+    "cuda": "13.0",
+    "cudnn": 92400,
+    "device": "cuda",
+    "gpu": "NVIDIA GeForce RTX 5080",
+    "numpy": "2.5.5",
+    "python": "3.13.12",
+    "sources": {
+      "__init__.py": "b77248ba0c02660af45c900f5de8edbbe1fd25b712d9943bbe074dc238873132",
+      "deploy.py": "12f1532302188f53bf8dd28e57e4f9ce8ce75a1c4b05b30fd00425789eeb431b",
+      "design.py": "b6b0595e36a0692ac2bd2d302a5d365347c8353f2c6ee354fa0a5438875afe56",
+      "model.py": "c02bd4297fd01d7e1bd7706322891195fd74871470ec8069e41009e9c4414afd",
+      "protocol.py": "57c2b2598edd47131041af70579eed8b2d26cbe5aab5cbd3534c0bb8964c9c11",
+      "runtime.py": "7bed167a6dfca5a399062d13582b849e16a702a45647842a1028a7b0cfe552cd",
+      "syntax.py": "bd605746f2651d684feb3d617e0967ca84d5b3e986a9e5693e8a610f5be95715",
+      "views.py": "c636df8d803690bdf4e0080529b60ae1c3faf515658463f43999b0299bf752d0"
+    },
+    "torch": "2.14.1+cu130"
+  },
+  "tasks": 96
+}
