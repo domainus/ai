@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 6B · buy distinguishing tests](phase3/GRADING.md).**
+The [common-order test](phase3/EXPOSURE.md) proved the 13 late
+Strong gains invisible on their original support for every restart.
+On fresh public 6202 data, buying disagreements increased expected
+correct practice choices from 85.5% to 98.2% on 15 non-ties. Both
+full-practice winners lost on transfer. Even the largest single
+fresh transfer win among 24 offers gained just 33 of 18,432.
+Three of four forecasts failed. Change the proof mechanisms that
+can be proposed, keeping the reset and distinguishing-test
+controls. No sealed work. Ledger entry 194.
+
 **[Cycle 6A · a compiler reviews its replacements](phase3/ACADEMY_RESULT.md).**
 Public 6201 failed. First edit improved pass@1 from 40.42% to
 59.33% on proof-library resets. A fixed future-use count reached
