@@ -86,3 +86,31 @@ def test_no_teacher_expanded_pool():
     w = law.binomial(law.D*law.N,law.P+(1-law.P)/law.D)
     strength = np.dot(v,w)
     assert .30065638<strength<.30065639 and strength>law.census()
+
+def test_forecast_on_independent_raw_panels():
+    from hashlib import sha256
+    import json
+    from research.llm_rsi.phase3 import nomination_trial as r
+
+    locked = r.f.OUT.read_bytes()
+    f,d = json.loads(locked),json.loads(r.OUT.read_bytes())
+    assert sha256(locked).hexdigest()==d["forecast"]
+    assert sha256(r.f.f.OUT.read_bytes()).hexdigest()==f["fit"]
+    counts = np.array(d["solved"])
+    assert counts.shape==(128,20,5) and (counts.sum(-1)==128).all()
+    table = counts.sum(0)
+    totals = {k:np.array([v@np.arange(5)/4,v[-1]])/16384
+              for k,v in zip(d["labels"],table,strict=True)}
+    for k,value in totals.items():
+        np.testing.assert_allclose(value,d["summary"][k])
+    a = law.census()
+    differences = list(totals["census"]-[a,a**4])
+    expected = np.mean(f["predictions"],0)
+    rates = np.sum(d["exposures"],0)/(16384*48)
+    for k,p,h in zip(r.f.NAMES,expected,rates,strict=True):
+        differences.extend([h,*totals[k+".nominee"]]-p[:3])
+    assert np.isclose(max(abs(np.asarray(differences))),d["max_error"])
+    assert d["in_band"] and d["max_error"]<=f["radius"]
+    assert (totals["source.nominee"]<totals["census"]).all()
+    for other in ("census","G1.nominee"):
+        assert (totals["G6.nominee"]>totals[other]).all()

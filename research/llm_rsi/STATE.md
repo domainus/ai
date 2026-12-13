@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[27E · using solver predictions as tests](phase3/NOMINATION_RESULT.md).**
+For 48 reference sites a single nominated choice overtakes
+counting all 16 columns at reliability .24705 per answer and
+.21996 for four answers sharing the references. Twenty conditional
+public forecasts held. G6 recovered 11,807 complete training labels
+against 11,437 with the First6 procedure. One history. Test whether
+the improved labels can change the next builder. No new training
+or private access. Keys 8321–22, ledger 258.
+
 **[27D · one-step gains reversed over the full history](phase3/SPLIT_RESULT.md).**
 Six Blind joint pass@1 and @4 increases after reset. Three late
 steps beat both one-step teacher replacements. At G6 the current
