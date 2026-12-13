@@ -14,7 +14,8 @@ def recount_edits(data):
     results, key = data["results"], data["seed"]
     dev = editing.graphs(key, "scout")+editing.graphs(key, "jury")
     assert data["per_arm"] == editing.work(dev, editing.graphs(key, "monitor"))
-    assert set(results) == set(ARMS)
+    expected = ARMS+("first",) if "editor_test" in data else ARMS
+    assert set(results) == set(expected)
     assert digest({a: dict(history=r["history"], seconds=r["seconds"]) for a, r in results.items()}) == data["history_sha256"]
     for arm, row in results.items():
         hist, metrics = row["history"], row["metrics"]
@@ -34,7 +35,9 @@ def recount_edits(data):
             assert masks == h["masks"]
             candidates = [v]+[e[1] for e in edits]
             assert editing.election(candidates, np.array(h["table"]), h["deleted"]) == h["merit"]
-            j = max(range(7), key=h["merit"].__getitem__) if arm in ("strong", "adaptive") else 0
+            revise = arm in ("strong", "adaptive") or (arm == "first" and not any(
+                earlier["teacher"] for earlier in hist[:g-1]))
+            j = max(range(7), key=h["merit"].__getitem__) if revise else 0
             full = arm in ("flat", "strong")
             scores = [[a+c, b+d] for (a, b), (c, d) in zip(h["scout"], h["jury"])] if full else h["scout"]
             i = max(range(7), key=scores.__getitem__)
@@ -49,6 +52,8 @@ def recount_edits(data):
             assert metrics[g]["lost"] == sum(a > 0 and b == 0 for a, b in
                                              zip(metrics[g-1]["hits"], metrics[g]["hits"]))
     assert data["gate"] == gate(results, "changed_editor", active=True)
+    if "first" in results:
+        assert data["editor_test"] == editing.editor_test(results, editing.check_prefix(results))
     return data["gate"]["passed"]
 
 

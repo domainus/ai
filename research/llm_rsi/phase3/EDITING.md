@@ -24,6 +24,8 @@ adaptive had 101 and flat had 100. At 160 **both had 66**. Flat missed
 the intermediate 112 rung with 77 hits. The recorded D* is the largest
 qualifying size, regardless of gaps. This definition stands. Each rung
 has only 12 graphs and its 192 starts are clustered by graph.
+Of the 66 additional hits over flat, 55 came at sizes 64–112,
+one at 136, none at 160 and ten at 192.
 
 The last adaptive edit gained 11 starts but lost one of the 72 graphs
 covered at G4. Pass@4 fell from 84.85% to 83.61%. Relative to G0 it
@@ -58,7 +60,8 @@ proposal three. [Raw comparison](decision.json) · [replay](decision.py).
 | Deletion hit change alone | 1, 2, 11 | 38 | 572 | 68 |
 
 Thus only 10 of the 102 additional successes separate the current
-editor from the first editor under this intervention. It added a
+editor from the first editor under this intervention. The current
+editor gained starts on 31 graphs, lost on 29 and tied on 12. It added a
 history-weighted repair term near the final clashes instead of changing
 the vertex order. We selected the largest gain after seeing the
 trajectory. The comparison conditions on the prompt and proposals
@@ -76,14 +79,23 @@ The separate intervention cost 720 extra scout and 2,304 extra
 monitor starts. It reused identical records and made no model calls.
 It did not change a primary result.
 
-The same fixed tokens, interpreter, public panels, ablation and
-mutation counts apply across arms. Flat makes no use of prior
+All arms use the same token budget, interpreter, public panels,
+deletions and six candidate evaluations per visit. Flat replaces
+all 72 term positions across its six proposals. Recurrent arms
+replace 28, carrying the other 44 from the parent. Flat makes no use of prior
 validation feedback in the next proposal. Static sees deletion
 results but keeps uniform placement. The stronger selector pools
 both public panels. The learned editor gets jury supervision while
-its solver is promoted on scouts only. Comparisons concern the
-entire systems. They do not isolate the value of the pretrained
-model against a random proposal generator.
+its solver is promoted on scouts only. The jury is a reused training
+signal. Editor updates affect both the next prompt and the placement
+of edits. Comparisons concern the entire systems. They do not isolate
+the value of the pretrained model against a random proposal generator.
+
+A read-only GPT-6.3 Astra review independently recomputed all 28
+public snapshots, confirmed the failed gate and found no path from
+monitor results back to selection. It identified the distinctions
+above. Only counts and programs are retained. The reviewer could
+inspect the validation code but could not recheck individual witnesses.
 
 From the repository root run
 `python -m research.llm_rsi.phase3.recount_edits` for the model-free

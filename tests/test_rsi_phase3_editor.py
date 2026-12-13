@@ -1,4 +1,5 @@
 import ctypes as ct
+from copy import deepcopy
 from hashlib import sha256
 import json
 from random import Random
@@ -123,3 +124,47 @@ def test_intervention_changes_only_editor():
     assert rows["learned"]["hits"] == result["metrics"][4]["hits"]
     assert rows["learned"]["scout"] == result["history"][3]["scout"]
     assert rows["uniform"]["hits"] == rows["hits"]["hits"]
+
+
+def test_freezing_editor_cannot_change_same_visit_candidates():
+    live = json.loads((d.HERE/"editing-5201.json").read_bytes())["results"]["adaptive"]
+    frozen = deepcopy(live)
+    rows = {"first": frozen, "adaptive": live}
+    for h in frozen["history"][1:]:
+        h["teacher"] = 0
+        h["v"] = frozen["history"][0]["v"]
+    assert editing.check_prefix(rows) == 3
+    frozen["history"][2]["masks"][0] = [-1]
+    with pytest.raises(ValueError, match="unpaired"):
+        editing.check_prefix(rows)
+
+
+def test_gate_rejects_unused_editor_and_difficulty_ties():
+    def row(p, size):
+        stats = {k: dict(mean=p, d=size) for k in ("1", "4", "16")}
+        return dict(metrics=[dict(passes=stats)])
+
+    rows = dict(adaptive=row(.6, 136), first=row(.5, 112))
+    assert editing.editor_test(rows, 2)["passed"]
+    assert not editing.editor_test(rows, editing.STEPS)["passed"]
+    assert not editing.editor_test(rows, None)["passed"]
+    rows["first"] = row(.5, 136)
+    assert not editing.editor_test(rows, 2)["passed"]
+
+
+def test_fresh_seed_revised_the_editor_but_kept_the_solver():
+    record = json.loads((d.HERE/"editing-5301.json").read_bytes())
+    assert not recount_edits.recount_edits(record)
+    assert record["editor_test"]["second"] == 5 and not record["editor_test"]["passed"]
+    live, fixed = (record["results"][name] for name in ("adaptive", "first"))
+    assert live["metrics"] == fixed["metrics"]
+    for a, b in zip(live["history"], fixed["history"], strict=True):
+        assert a["masks"] == b["masks"] and a["s"] == b["s"]
+    assert a["trace"]["input_sha256"] != b["trace"]["input_sha256"]
+    delta = []
+    for x, y, slots in zip(a["trace"]["raw"], b["trace"]["raw"], a["masks"], strict=True):
+        delta.append(sum(x.split()[i] != y.split()[i] for i in slots))
+    assert all(delta) and sum(delta) == 17
+    values = [e.priorities(h["v"], np.array(a["table"])) for h in (a, b)]
+    assert np.flatnonzero(e.weights(values[0]) != e.weights(values[1])).tolist() == [5, 6]
+    assert [max(row[0] for row in h["scout"][1:]) for h in (a, b)] == [37, 36]

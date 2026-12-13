@@ -6,6 +6,20 @@ Phase I and Phase II Trial 1 are closed. The user cancelled the
 ungraded crossover and redirected work to a pretrained system that
 changes its own improvement loop. Keep all prior ladders retired.
 
+[Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
+· [latest public stress test](phase3/STRESS.md)
+
+**Tier 1 complete for this design. No sealed run.** Across the two
+larger public seeds, the adaptive system beat flat G0 search and
+uniform editing on pooled pass@1 and pass@4. Neither achieved a
+strict difficulty win over both controls. On fresh seed 5301,
+freezing the first learned editor matched every deployed adaptive
+solver. The second editor changed all six next proposals. None
+beat the incumbent. Both paths finished at 550/1,152 starts,
+79.44% pass@4, 95.83% pass@16 and D* = 88. This leaves the value
+of repeated self-modification unproven. Preserve the misses.
+No Phase III private fixtures or access. Ledger entries 179–182.
+
 [Phase III Cycle 1](phase3/EDITING.md) showed a positive public slope
 but **failed the frontier gate**. In a single six-step run on larger
 graphs, Qwen3 4B wrote a rule that directs future edits using public
@@ -13,8 +27,10 @@ deletion tests. It reached 53.2% pass@1 and 83.6% pass@4, ahead of
 both controls. The strong and adaptive systems tied flat G0 at
 D* = 136. One covered graph was lost in the last adaptive edit.
 The [post-hoc G4 check](phase3/decision.json) isolates one decision,
-not the effect of the whole trajectory. No replication, sealed
-ladder, access or promotion. Keep Phase III at Tier 1.
+not the effect of the whole trajectory. A read-only GPT-6.3 Astra
+review reproduced the 28 snapshots for seed 5201. It identified
+the joint effect of prompt and edit changes, the reused jury and
+the greater number of replacement sites in the flat control.
 
 [Phase III Cycle 0](phase3/CYCLE0.md) failed the public growth gate.
 Qwen3 4B wrote both repair and test-selection programs on the M5 Max.

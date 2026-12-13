@@ -51,6 +51,36 @@ def election(choices, table, actual):
             for c in choices]
 
 
+def check_prefix(states):
+    """The first different editor can affect only the next round's solver."""
+    promoted = 0
+    for live, fixed in zip(states["adaptive"]["history"], states["first"]["history"], strict=True):
+        for key in ("s", "masks", "scout", "jury", "table", "deleted", "merit", "winner"):
+            if live[key] != fixed[key]:
+                raise ValueError("unpaired prefix at "+key)
+        for key in ("raw", "logp", "input_sha256"):
+            if live["trace"][key] != fixed["trace"][key]:
+                raise ValueError("unpaired proposals")
+        if promoted and fixed["teacher"]:
+            raise ValueError("the first editor changed")
+        if not promoted and live["teacher"] != fixed["teacher"]:
+            raise ValueError("different first choice")
+        promoted += int(live["teacher"] != 0)
+        if promoted == 2:
+            return live["g"]
+    return None
+
+
+def editor_test(results, second):
+    a, f = (results[arm]["metrics"][-1]["passes"] for arm in ("adaptive", "first"))
+    checks = dict(second_used=second is not None and second < STEPS,
+                  pass1=a["1"]["mean"]-f["1"]["mean"] >= .02,
+                  pass4=a["4"]["mean"]-f["4"]["mean"] >= .02,
+                  difficulty=a["1"]["d"] > f["1"]["d"],
+                  retention=a["16"]["mean"] >= f["16"]["mean"])
+    return dict(checks=checks, second=second, passed=all(checks.values()))
+
+
 def evolve(engine, pool, model, key, arm, public):
     start = perf_counter()
     history = []
@@ -75,7 +105,8 @@ def evolve(engine, pool, model, key, arm, public):
         candidates = [operator]+[e for _, e in proposals]
         actual = fitness(jury[1:])
         merit = election(candidates, table, actual)
-        teacher = int(np.argmax(merit)) if arm in ("adaptive", "strong") else 0
+        revise = arm in ("adaptive", "strong") or (arm == "first" and operator == NEUTRAL)
+        teacher = int(np.argmax(merit)) if revise else 0
         policy = ([policy]+trials)[winner]
         operator = candidates[teacher]
         row = dict(g=g, trace=trace, s=policy, v=operator, masks=masks,
@@ -101,18 +132,21 @@ def evaluate(engine, pool, panel, row):
     return dict(**row, metrics=metrics, monitor_seconds=perf_counter()-start)
 
 
-def run(key, out):
+def run(key, out, freeze_editor=False):
     start = perf_counter()
     with (MODEL/"model.safetensors").open("rb") as f:
         weights = file_digest(f, "sha256").hexdigest()
     if weights != json.loads((HERE/"inventory.json").read_bytes())["model"]["weights_sha256"]:
         raise ValueError("wrong weights")
     sources = {f.name: sha256(f.read_bytes()).hexdigest() for f in HERE.iterdir()
-               if f.suffix in {".py", ".cpp"} or f.name == "CYCLE1.md"}
+               if f.suffix in {".py", ".cpp"} or f.name in {"CYCLE1.md", "FREEZE_EDITOR.md"}}
     engine, model = Builder(), Writer()
     public = graphs(key, "scout")+graphs(key, "jury")
     with ThreadPoolExecutor(6) as pool:
-        states = {a: evolve(engine, pool, model, key, a, public) for a in ARMS}
+        arms = ARMS+("first",) if freeze_editor else ARMS
+        states = {a: evolve(engine, pool, model, key, a, public) for a in arms}
+        if freeze_editor:
+            second = check_prefix(states)
         lock = digest(states)
         print("Fixed histories", lock, flush=True)
         transfer = graphs(key, "monitor")
@@ -120,6 +154,9 @@ def run(key, out):
     report = dict(seed=key, weights=weights, sources=sources, runtime=model.setup,
                   history_sha256=lock, per_arm=work(public, transfer), results=results,
                   gate=gate(results, "changed_editor", active=True), total_seconds=perf_counter()-start)
+    if freeze_editor:
+        report["editor_test"] = editor_test(results, second)
+        print(report["editor_test"])
     for a, row in results.items():
         print(a, [(sum(m["hits"]), round(m["passes"]["4"]["mean"], 4), m["passes"]["1"]["d"])
                   for m in row["metrics"]])
@@ -132,8 +169,10 @@ def run(key, out):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("--seed", type=int, default=5201)
-    key = cli.parse_args().seed
+    cli.add_argument("--freeze-editor", action="store_true")
+    args = cli.parse_args()
+    key = args.seed
     out = HERE/f"editing-{key}.json"
     if out.exists():
         raise FileExistsError(out)
-    run(key, out)
+    run(key, out, args.freeze_editor)
