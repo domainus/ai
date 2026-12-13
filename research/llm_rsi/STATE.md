@@ -9,6 +9,19 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 4B · learn to assign credit](phase3/LEARNING.md).**
+Public 5901 failed. Strong and noisy G6 retrained from scratch
+and beat G0 on direct hits, but both stopped at 88 vertices.
+A fixed mixture of code features reached 112. When choosing
+an untried learner, their 4.28 and 4.72 point teaching lifts
+over uniform shrank to 0.15 and 0.70 points on new applications.
+Both [search curves](phase3/PRESSURE.md) reversed the predicted
+directions. The noisy static ranker installed the same winners.
+Next, test whether the system can improve the experiments it uses
+to learn. Keep the fixed controls, reset the student and check
+whether later choices cause better updates. No sealed work.
+Ledger entry 190.
+
 **[Cycle 4A · one program edited itself](phase3/SELF_REFERENCE.md).**
 Public 5801 failed. With 18 jury cases, Self changed five proposals
 but no winners versus the static controller. With six cases, only
