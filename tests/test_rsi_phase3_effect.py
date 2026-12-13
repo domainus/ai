@@ -90,3 +90,19 @@ def test_oracle_over_reached_edits():
                        for j,a in enumerate(path) for x in raw[a,:,j,:].flat)/24
         _,upper=bound.envelope(raw,k)
         assert upper==max(score(p) for p in product(range(3),repeat=4))
+
+
+def test_recipient_size_and_action_replay(monkeypatch):
+    from research.llm_rsi.phase3 import effect_repair as fix
+    from research.llm_rsi.phase3.domain import seed
+    monkeypatch.setattr(fix.r,"KEY",1709)
+    teacher=np.vstack([op.source("builder"),op.rules()])
+    for mode in fit.LEVELS:
+        old,old_book=panel.student(seed("recipient",1709,0),op.source("exam"),48,12,16,6,teacher,mode)
+        replica,previous,small=fix.recipient(0,mode,teacher,36,14)
+        planned,new,s=fix.recipient(0,mode,teacher)
+        assert np.array_equal(old_book,previous) and np.array_equal(previous,new)
+        assert np.array_equal(old.x,planned.x) and np.array_equal(old.y,replica.y)
+        assert np.array_equal(old.learner,replica.learner) and not np.array_equal(old.y,planned.y)
+        assert (small.n,small.cost)==(36,14)
+        assert (s.n,s.cost,s.start.shape)==(40,16,(16,40))
