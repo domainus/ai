@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 29B · Measure how much a lesson teaches
+
+[Result](phase3/INNOVATION_RESULT.md). At caps 16 and 64,
+the forecast matched both best grid settings for a single
+update with an exactly known plane. A teacher choosing from
+agreement alone retained 98.63% and 100% of those gains.
+An independent critic found that the same test can measure
+a shared error when prior knowledge is approximate. Test a
+randomized fix before trusting it as feedback. Public 8511–12,
+ledger 264. No claim about recursive performance.
+
 ### 29A · A productive lever, still below the frontier
 
 [Verified demonstrations](phase3/WITNESS_RESULT.md). At a
