@@ -63,3 +63,42 @@ def test_population_replay_and_recombination():
         assert np.array_equal(fitness,scores.max(2))
         assert np.array_equal(ans,np.take_along_axis(tests,scores.argmax(2,keepdims=True),2)[:,:,0])
         assert all(np.array_equal(u,v) for u,v in zip(inner.run(b,a,mode)[:2],(ans,fitness)))
+
+
+def test_independent_restarts_and_sqlite():
+    from research.llm_rsi.phase3 import breed_reset as r
+    s,h,d = r.restart(25,5)
+    assert len(set(h.tolist()))==2
+    assert len(set(d.tolist()))==2*r.TRIES
+    assert all((panel[:16]==panel[0]).all() and (panel[16:]==panel[16]).all()
+               for panel in (s.practice,s.client))
+    p = np.stack([op.static("G431"),op.static("G431")])
+    a,b,c,e = r.exam(s,h,d,p,"blind",541)
+    assert np.array_equal(a[0],a[1]) and a.shape==(2,2,32)
+    assert all(np.all((x>=0)&(x<=1)) for x in [b,c,e])
+    assert np.all(e<=c)
+    chosen = sql.choose(s.start[0:1],s.cost)[0]
+    for j in s.client[0]:
+        assert r.execute(s,chosen,h[0],d[0],j,100)==(j&~chosen&(h[0]^d[0])==0)
+
+
+def test_breed_ladder_and_gates():
+    from research.llm_rsi.phase3 import breed_gate as gate
+    r = gate.r
+    m = 8*32
+    row = dict(hits="".join(c*m for c in "g98100"),practice=.7,forecast=.65,certified=.05)
+    scores = gate.aggregate([dict(test=row)],"test")
+    assert scores["rung"]==[1,9/16,.5,1/16,0,0] and scores["d"]==4
+    assert np.allclose(gate.rates(np.array([0,1,16])),[[0,1/16,1],[0,.25,1],[0,1,1]])
+    names = [*r.G,*r.PATHS,*r.DIRECT,"unedited",
+             *(x+str(g) for x in r.fit.SWAPS for g in range(3,7))]
+    table = {n:dict(p=[.25,.5,1.],d=2,gap=0.) for n in names}
+    for g in range(1,7):
+        table[r.G[g]] = dict(p=[.25+g/64,.65,1.],d=3,gap=0.)
+    assert gate.screen(table,True)["passed"]
+    for g in range(3,6):
+        table["origin_mix"+str(g)] = table[r.G[g]]
+    assert not gate.screen(table,True)["passed"]
+    assert gate.screen(table,False)["passed"]
+    table["grid"] = table["g6"]
+    assert not gate.screen(table,False)["passed"]
