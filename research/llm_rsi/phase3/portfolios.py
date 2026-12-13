@@ -34,9 +34,7 @@ def build(pool, chosen):
     return PREFIX+tuple(pool[i] for i in sorted(chosen))
 
 
-def lesson(arg):
-    k, size, pool = arg
-    graph = ir.assemble(k, [15]*size)
+def inspect_graph(graph, k, pool):
     problem = cases.Problem(graph)
     log = []
     for j in range(0, COUNT, cases.WIDTH):
@@ -46,7 +44,13 @@ def lesson(arg):
         if not tape:
             raise ValueError("already closed exercise")
         log.extend(np.frombuffer(tape, dtype=np.int32).reshape(cases.WIDTH, 2).tolist())
-    return digest(graph), log
+    return log
+
+
+def lesson(arg):
+    k, size, pool = arg
+    graph = ir.assemble(k, [15]*size)
+    return digest(graph), inspect_graph(graph, k, pool)
 
 
 def exercise(pool, key, workers):

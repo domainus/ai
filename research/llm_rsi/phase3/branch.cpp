@@ -114,14 +114,14 @@ struct Observer {
 
 struct Bias {
     virtual int score(int a, int b, const std::array<int,features> &x) const=0;
+    virtual bool nominate(const Graph &, const int *, uint64_t, Offer *) const {return false;}
 };
 
 struct Alternatives {
     Offer items[width];
     int winner=-1;
 
-    Alternatives(const Graph &g, const int *tactics, const int *values, uint64_t key,
-                 Observer *observer=nullptr, const Bias *bias=nullptr) {
+    void first_choices(const Graph &g,const int *tactics,uint64_t key,const Bias *bias) {
         Selector sel(g);
         int best[width];
         std::fill_n(best,width,std::numeric_limits<int>::min());
@@ -147,6 +147,11 @@ struct Alternatives {
                 }
             }
         }
+    }
+
+    Alternatives(const Graph &g, const int *tactics, const int *values, uint64_t key,
+                 Observer *observer=nullptr, const Bias *bias=nullptr) {
+        if(!bias || !bias->nominate(g,tactics,key,items)) first_choices(g,tactics,key,bias);
         int64_t high=std::numeric_limits<int64_t>::min();
         for(int i=0;i<width;++i) {
             int move=items[i].move;
