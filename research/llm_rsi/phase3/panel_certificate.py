@@ -10,7 +10,7 @@ from . import panel_design as pd
 
 
 def variance(rows,u,r):
-    """Tight lower bound for a fixed list, fair unknown signs and random missing r-set."""
+    """Lower bound for fair unknown signs and a random r-set. Attainment needs a design."""
     if rows<2 or rows%2 or not 0<=r<=u:
         raise ValueError("panel dimensions")
     p=F(1,2**r)

@@ -9,6 +9,19 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 34E · Accurate tests can hide useful comparisons
+
+[Rank and noise law](phase3/PANEL.md) · [trial](phase3/PANEL_RESULT.md).
+One shared panel optimal on every trial hides at least six of
+47 contrasts. Switching once can expose all six. Four predictions
+passed, including the MSE law to within 1.36% in all noisy settings.
+At matched queries one to six partitions gained 2.13 points
+in expected client success. A fixed exchange schedule with a global
+code reached 45.58% and D* stayed at four in every noisy arm.
+Independent review reproduced the rank bounds. Fixed methods,
+no recursive gain claimed. Ledger 282, public 9040–41. Next let
+the algorithm write its own fallback tests and learn from them.
+
 ### 34D · Giving credit for the next optimizer
 
 [Paired goals and selection limit](phase3/EFFECT_RESULT.md).

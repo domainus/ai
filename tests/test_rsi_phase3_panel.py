@@ -62,3 +62,11 @@ def test_exchange_reduces_integer_cost():
         y=p.exchange(x.copy(),None)
         assert ((y.T@y)**2).sum()<(g**2).sum()
         assert (y.sum(1)==b).all()
+
+
+def test_pair_lower_bound_can_be_unattainable():
+    assert c.variance(6,5,2)==0
+    v=np.array([[j in b for j in range(6)] for b in list(combinations(range(6),3))[:5]],int)
+    for a,b in combinations(v,2):
+        assert sorted(np.bincount(a+2*b,minlength=4))==[1,1,2,2]
+    assert sum((F(t,6)-F(1,4))**2 for t in (1,1,2,2))/4==F(1,144)
