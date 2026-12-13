@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 35B · The solver improved more than its ability to teach
+
+[Eight paired public resets](phase3/PEEL_RESET.md). G6 recipient
+@1 reached 44.20% Strong and 21.91% Blind. The best fixed controls
+reached 44.85% and 22.03%. No late visit beat all same-state
+replacements. Every emitted training label was correct, but what
+could be certified depended on the guesses. Query frequencies
+also passed confidence to recipients. All four screens failed.
+Ledger 286, public 9074, one training seed. Next isolate how an
+initial choice changes the chance of certifying its own correction.
+No private access.
+
 ### 35A · More certificates at the same solve rate
 
 [Conditional law](phase3/PEEL.md) · [public predictions](phase3/PEEL_RESULT.md).
