@@ -58,3 +58,31 @@ def test_finite_interval_and_setup_switch():
     cuts = law.transitions()
     assert cuts["whole"][1]<cuts["single"][0]
     assert all(np.diff([v[0] for v in cuts["information"].values()])>0)
+
+def test_raw_link_alignment_and_eligibility():
+    from research.llm_rsi.phase3 import nomination_trial as study
+
+    rng = np.random.default_rng(221)
+    u = rng.normal(size=(4,40))
+    graph,t,word,nominees = study.table(rng,np.concatenate((u[:1],u)),3)
+    np.testing.assert_array_equal(t,nominees[:,:,0])
+    for i,j in np.ndindex(word.shape):
+        block = graph[i,j,word[i,j]]
+        assert block[np.arange(law.N),t[i]].all()
+    ties = rng.random((3,law.K,law.M))
+    answer = study.classify(graph,nominees,[1.,.5,.6,.3],ties)
+    assert answer.shape==(3,law.K,14)
+    for r,k in np.ndindex(3,law.K):
+        for arm in range(4):
+            indices = nominees[r,:,arm]
+            a = graph[r,k,:,np.arange(law.N),indices]
+            best = np.argmax(a.sum(0)+ties[r,k])
+            assert answer[r,k,2+3*arm]==best
+    np.testing.assert_array_equal(answer[:,:,2],answer[:,:,4])
+
+
+def test_no_teacher_expanded_pool():
+    v = law.top(law.M,law.D*law.N,law.P)
+    w = law.binomial(law.D*law.N,law.P+(1-law.P)/law.D)
+    strength = np.dot(v,w)
+    assert .30065638<strength<.30065639 and strength>law.census()

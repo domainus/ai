@@ -161,13 +161,77 @@ For the upper bound average over the true index. On low-score
 events change measure to all-null and bound the likelihood by
 $(m/k)e^{-a}$. At most $k$ of $m$ indices appear.
 
-Since $E Z\le RB$ and $\operatorname{Var} Z=O(B)$ uniformly
+First condition on a fixed design, including any independent design
+coins. Given that design $E Z\le RB$ and $\operatorname{Var} Z=O(B)$ uniformly
 (finitely many tests with finite log moments under their planted
 laws), the success probability tends to zero if
 $\liminf\log(m/k)/B>R$. Repeat the optimal endpoint up to budget
 to get $E Z=RB-O(1)$ and success tending to one if
 $\limsup\log(m/k)/B<R$. Take $a$ a small positive multiple of
-$B$ and apply Chebyshev. This is a sharp **asymptotic** boundary.
+$B$ and apply Chebyshev, then average the uniform error bound.
+The unconditional variance can be quadratic in $B$ if a coin
+chooses between two entire schedules with different rates.
+This is a sharp **asymptotic** boundary.
 It does not pick an exact finite-budget design. Adapting tests to
 the observed links, using score margins, sharing information
 across targets, and unknown reliability are outside this optimum.
+
+## Public forecast and experiment
+
+[Forecast](nomination_forecast.py), key 8321. Reset the public
+[27D](split-fit-8311.json) Blind recipes G0, G1, G3, G6 and First6
+in 32 new calibration worlds as before, with four fresh source
+directions each. Also use the raw source alone. Condition on all
+resulting directions. The evaluator knows the target direction
+$y=xQ$. Freeze the directions and predictions before 8322. No
+client results feed this public diagnostic.
+
+For each reference draw $d$ fresh independent standard Gaussian
+vectors. The correct option maximizes projection on $y$, the
+nomination on the teacher direction $w$. For fixed unit vectors
+these scores have the same law as $Z,cZ+\sqrt{1-c^2}E$ for
+$c=y\cdot w$ with independent standard normals $Z,E$. By label
+symmetry conditional on the nominee all other options have equal
+probability. Use 1,024 independent panels per direction in this
+two-dimensional representation. For each panel, count the
+correct nominations $j$ out of 48. Average $j/48$, $g_j$ and
+$g_j^4$. Also report the fourth power of the site mean within
+each direction as an independence shortcut.
+
+[Test](nomination_trial.py), key 8322. For each direction generate
+128 new panels from the 40-dimensional descriptors and raw links,
+with four uniform intended answers per panel. All procedures
+share the data. Measure mean nomination accuracy, recovered
+fraction and whole success. Use the exact parameters above.
+A shared tie priority per site is independent across sites.
+
+Test the 18 means and both Census rates simultaneously. Across
+directions and panels the draws are independent conditional on
+the locked calibration directions. Each **panel**, including all
+its shared references, contributes one value in $[0,1]$ per cell.
+For an independent bounded term with range length $b$ the centered
+log moment generating function has second derivative equal to
+a tilted variance at most $b^2/4$ by comparison with the midpoint.
+Integrating twice gives the bound $b^2 t^2/8$. Add across
+independent draws with weights plus and minus reciprocal sample
+size. Exponential Markov at $t=4a/\sum b^2$ gives a two-sided
+tail at most $2\exp(-2a^2/\sum b^2)$ at error $a$.
+Require max absolute error at most
+$\sqrt{\frac12\log(40/.01)(1/131072+1/16384)}$.
+This controls both forecast and test sampling in the ideal model,
+conditional on the directions **before** observing the Monte Carlo
+forecast. No independence between procedures assumed. Also require
+raw source below Census and Blind G6 above it at both endpoints,
+and G6 ahead of G1 on both. A failed ordering counts as a miss
+even inside the bands.
+
+Stronger controls, outside the twenty forecasts, use the full
+likelihood with $h=1/d$ (Flat, no teacher), $1/2$ (Half), or
+the forecast reliability per direction (Calibrated, privileged).
+These grade each target separately. They see 16 times as many
+columns as Nominee on the same set of references. The simulator
+materializes them for all arms. No equal-time claim. A reviewer
+also suggested 768 distinct independent references with only one
+uniformly random column each, matched to the 768 columns of Census
+if reference setup is free. Report its analytic rate separately.
+No private access. No new training claim.
