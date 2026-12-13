@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[27C · when self-grading rewards copying](phase3/CROSSINGS_RESULT.md).**
+A hard edit had positive residual information. At the smallest
+perturbation the teacher chose it just 10/512 times. All eight
+locked sign forecasts held. Forced ties recovered 509/512,
+scoring all options 512/512 with half the boards. A public
+diagnostic, no solver or LLM result. Test whether we can grade
+programs that already consume the same links. 8221–22, ledger 256.
+
 **[27B · two fragile effects from changing the teacher](phase3/ASSEMBLER_RESULT.md).**
 All public screens failed. Peer G3 and G6 beat a one-step reversion
 to the first teacher by only 26/7,168 starts each. One menu and its

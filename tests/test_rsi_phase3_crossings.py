@@ -1,4 +1,6 @@
 from math import asin, exp, pi, sqrt
+from pathlib import Path
+import json
 
 import numpy as np
 import pytest
@@ -61,3 +63,23 @@ def test_tied_maxima_and_integrated_margin():
         i = h[idx].argmax()
         threshold = (np.delete(y[idx],i).max()-a.C*h[idx][i])/sqrt(1-a.C**2)
         assert phi[idx]==pytest.approx(exp(-threshold**2/2)/sqrt(2*pi))
+
+
+def test_unchanged_option_cancels_noise_before_scaling():
+    h = np.array([[[1.,-1.]]])
+    score,changed = a.gamma_pair(h,h,h!=0,2.**-55)
+    assert not changed.any() and score.item()==-1
+
+
+def test_locked_public_panels():
+    trial = json.loads(Path(a.__file__).with_name("crossings-8222.json").read_text())
+    panels = np.array(trial["values"])
+    flips = np.array(trial["changed"])
+    assert panels.shape==(9,512) and flips.shape==(4,512)
+    np.testing.assert_array_equal((panels>0).sum(1),[0,512,509,512,512,10,243,326,478])
+    np.testing.assert_array_equal(flips.sum(1),[15,1032,16082,229327])
+    assert np.all(panels[-4:][flips==0]<=0)
+    assert np.all(abs(panels[:4].mean(1)-[-.8900,.0760,.0862,.3336])<=.012)
+    assert np.all(abs((panels[-4:]>0).mean(1)-[.0217,.4619,.6181,.9201])<=.08)
+    counts = np.array([v["count"] for v in trial["scalar"]])
+    assert np.all(abs(counts/4096-[.0764,.4498,.7611,.9549])<=.035)

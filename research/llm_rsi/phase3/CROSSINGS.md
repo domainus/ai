@@ -191,7 +191,7 @@ a crossing tends to the vertical axis, so the normalized loss per
 crossing tends to $L_j/\lambda$. The threshold is positive and the
 only atom of the sum is zero.
 
-## A real branch of the network learner
+## A new teaching decision on the network generator
 
 Take a [16-site board](TWINS.md), $m=16$ options per site. For
 each site put $v_i=e_i-\mathbf1/m$ and $i=\arg\max H$. Compare
@@ -199,7 +199,8 @@ unconditional copying $v_i$ with abstaining (returning zero)
 when the chosen option's degree is below a threshold. Use *abstain
 minus copy*, $f=-B_i v_i$, with $B_j=1[d_j\le L]$. Average grades
 over sites. All options are scored, independent of success. This
-is a test of evidence acquisition, not a learned solver result.
+tests evidence acquisition. The solver in 26C used soft voting
+on timeouts and did not use this veto.
 
 Let $b_1$ and $b_0$ be the probability of a low degree for a
 preferred and another option respectively. Given all true and

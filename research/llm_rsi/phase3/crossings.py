@@ -96,13 +96,15 @@ def gamma_pair(h,z,mask,g):
     a = sqrt(1-g*g)
     x = h-h.mean(-1,keepdims=True)
     d = z-z.mean(-1,keepdims=True)
-    def grade(sign):
+    def pick(sign):
         top = (a*h+sign*g*z).argmax(-1,keepdims=True)
-        y = mask*((a/g)*sign*d-x)
-        return np.take_along_axis(y,top,axis=-1)[...,0],top[...,0]
-    p,i = grade(1.)
-    q,j = grade(-1.)
-    return .5*(p+q),i!=j
+        def take(row):
+            return np.take_along_axis(row,top,axis=-1)[...,0]
+        return top[...,0],take(mask*x),take(mask*d)
+    i,p,u = pick(1.)
+    j,q,v = pick(-1.)
+    # Cancel the two noise terms before scaling, exact on unchanged choices.
+    return .5*((u-v)*(a/g)-(p+q)),i!=j
 
 
 def other(h,mask,e,y):
