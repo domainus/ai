@@ -76,3 +76,17 @@ def test_choices_and_public_screen(monkeypatch):
             assert ("unedited" in stats["direct"])==(label=="recipient")
             assert len(result["gate"]["swaps"])==4
             assert len(result["gate"]["gains"])==6
+
+
+def test_oracle_over_reached_edits():
+    from fractions import Fraction
+    from itertools import product
+    from math import comb
+    from research.llm_rsi.phase3 import effect_bound as bound
+    raw=np.random.default_rng(11).integers(0,17,(3,2,4,3))
+    for k in (1,4,16):
+        def score(path):
+            return sum(1-Fraction(comb(16-int(x),k),comb(16,k))
+                       for j,a in enumerate(path) for x in raw[a,:,j,:].flat)/24
+        _,upper=bound.envelope(raw,k)
+        assert upper==max(score(p) for p in product(range(3),repeat=4))
