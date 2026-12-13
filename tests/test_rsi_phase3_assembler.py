@@ -61,3 +61,27 @@ def test_peer_residual_and_split():
     assert np.allclose(m,f.ALPHA*x+f.NOISE*noise)
     assert np.allclose((y*np.sqrt(1-p[0]**2)+p[0]*m),t.scoring(z.field,v))
     assert np.allclose(f.lesson(x,noise,None,z.edges)[2],f.NOISE*x-f.ALPHA*noise)
+
+
+def test_assembly_recount_and_branch_crossover():
+    from hashlib import sha256
+    import json
+    from research.llm_rsi.phase3 import assembly_cost
+    book,seen = json.loads(f.OUT.read_bytes()),json.loads(b.OUT.read_bytes())
+    assert seen["lock"]==sha256(f.OUT.read_bytes()).hexdigest()
+    assert [n for n,d in book["sources"].items() if seen["sources"][n]!=d]==["network.py"]
+    jobs,ids = b.registry(book)
+    assert ids.items()<=seen["ids"].items() and len(jobs)==len(seen["work"])==79
+    assert len(seen["metrics"])==81
+    for row in seen["metrics"]:
+        hit = np.array(row["valid"])
+        assert hit.shape==(len(b.u.WIDTHS),b.COUNT) and (hit>=row["preferred"]).all()
+        report = b.u.clinic.summarize(b.u.WIDTHS,hit)
+        assert report["depth"]==row["depth"] and np.allclose(report["pooled"],row["pooled"])
+    assert {m:b.screen(seen,m) for m in f.MODES}==seen["checks"]
+    assert all(not v["passed"] for v in seen["checks"].values())
+    assert seen["checks"]["peer"]["productive"]==[3,6]
+    more = json.loads(assembly_cost.OUT.read_bytes())
+    assert more["lock"]==sha256(b.OUT.read_bytes()).hexdigest()
+    assert assembly_cost.match(seen,np.array(more["path"]))==more["first_match"]
+    assert more["first_match"]["peer.6.self"]==[157,211,227]

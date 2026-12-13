@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[27B · two fragile effects from changing the teacher](phase3/ASSEMBLER_RESULT.md).**
+All public screens failed. Peer G3 and G6 beat a one-step reversion
+to the first teacher by only 26/7,168 starts each. One menu and its
+worlds reverse both. G0 with 227 branches matched or beat Peer G6
+at 64 on all three pass rates for 24.76% of the offline allowance
+in extra caps. Fixed partial-row guard before reset. 8211–12.
+Next test whether self-grading systematically rewards copying
+when the solver makes discrete choices. Ledger 255.
+
 **[27A · when a solver can grade proposed updates](phase3/ROTATION_RESULT.md).**
 One set of scores can supply inputs of lower correlation and an
 independent noise component for grading. Locked 12 predictions
