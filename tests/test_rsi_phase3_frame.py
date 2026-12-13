@@ -1,3 +1,4 @@
+from hashlib import sha256
 import json
 from math import comb
 
@@ -86,3 +87,22 @@ def test_recompute_forecast_and_tiny_full_dimension_trial():
     assert sample[0]["live"]==sample[0]["static"]
     assert sample[1]["live"]==sample[1]["static"]
     assert sample[1]["live"]["planes"]==sample[0]["initial"]["exact"]
+
+
+def test_frame_receipts_are_prior_to_updates():
+    d = json.loads(trial.OUTPUT.read_bytes())
+    assert d["sha256"]==sha256(law.OUTPUT.read_bytes()).hexdigest()
+    assert len(d["rows"])==trial.WORLDS
+    for history in d["rows"]:
+        assert len(history)==law.WAVES+1
+        for t,row in enumerate(history):
+            for v in row.values():
+                assert 0<=v["exact"]<=v["reported"]<=law.COUNT
+                assert f.SITES*law.COUNT<=v["branches"]<=f.CAP*law.COUNT
+            for arm,source in (("live","live"),("static","initial")):
+                assert row[arm]["planes"]==min(f.D//2,sum(
+                    old[source]["exact"] for old in history[:t]))
+        assert history[0]["live"]==history[0]["static"]
+        assert history[1]["live"]==history[1]["static"]
+    recounted = trial.assess(d["rows"],json.loads(law.OUTPUT.read_bytes()))
+    assert recounted["held"] and all(d[k]==v for k,v in recounted.items())

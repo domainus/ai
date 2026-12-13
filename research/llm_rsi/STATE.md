@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[26A · six increases from a fixed rule](phase3/FRAME_RESULT.md).**
+Replacing the data producer with its student after each wave
+yielded 97.35% vs 28.27% exact measurement recovery with frozen
+collection. Forecast from single-board solves missed by 1.38
+points on average. Only 6/128 worlds improved every wave. Exact
+vectors on success, fixed update throughout. This is the effect
+the next test must separate from improving the rule itself.
+Public 8171/8172. No promotion. Ledger 250.
+
 **[25E · changing the experiment beat selecting the old ones](phase3/POSTERIOR_RESULT.md).**
 Degree plus fixed Share recovered 26,377 exact words in 6,144
 fresh public labs. The conditional bound on the separate-path
