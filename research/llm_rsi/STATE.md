@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[24C · a failed joint edit](phase3/ROLLOUT_RESULT.md).**
+8002, Qwen3-4B, 96 fresh labs and reset rankings. The live teacher
+helped the next edit twice with privileged grading and zero times
+with blind grading. G1-frozen control beat Strong @1 by 1.49 points
+and tied Blind. Each of six rejected Blind G3 changes helped on its
+jury alone. All six together cost .11593 true alignment. Test how
+the learner assembles edits. No sealed access or promotion. Ledger 243.
+
 **[24B · a fixed update reached the last rung](phase3/CLINIC.md).**
 Public 8001. Each of 96 new labs needs a new instrument ranking.
 Three unsolved boards, six rounds of a single fixed rule and new
