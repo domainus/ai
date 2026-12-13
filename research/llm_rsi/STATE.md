@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 9A · exact allocation screen](phase3/ROOM_RESULT.md).**
+Public 6500. With the cost laws known, optimal adaptive work
+added 0.054 points over best fixed order. All of it came from a
+single portfolio. Pausing after a failure added nothing in any of
+24. Knowing the laws bought 4.22 points over a vertex-count
+heuristic. Next focus on learning how to estimate cost across
+graphs. No training or sealed access. Ledger 202.
+
 **[Frozen 8C transfer](phase3/CARRY_RESULT.md).** Both fresh
 courses falsified the portable advantage of the extra rejection.
 Final live and delayed calls yielded identical proof digests on
