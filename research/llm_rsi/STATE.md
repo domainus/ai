@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 35D · An early burst changed which solver the learner favored
+
+[Public result](phase3/PULSE_RESULT.md) · [35C independent review
+and scope correction](phase3/PULSE.md). The same 25,600 forced
+choices early vs spread yielded 62.13 vs 42.97% fitted New weight
+and 61.12 vs 42.23%. Half-weight retention blocked the reversal.
+Late missed by 10.36 and 6.32 points. Both screens failed. A fixed
+inverse-probability rule picked the better solver on every visit.
+Same frozen solvers. No private access. Ledger 288, keys 9076–77.
+Next compare candidate training tests on an independent learner.
+
 ### 35C · Correct but selective labels can entrench the worse policy
 
 [Law](phase3/DISPUTE.md) · [prospective public result](phase3/DISPUTE_RESULT.md).
