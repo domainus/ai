@@ -7,6 +7,27 @@ import numpy as np
 from research.llm_rsi.phase3 import inquiry_rule as q, singleton as st
 
 
+def test_binary_capacity_is_tight_by_exhausting_two_child_sizes():
+    best = [int(m == 1) for m in range(66)]
+    for depth in range(7):
+        assert best == [st.capacity(m, depth) for m in range(len(best))]
+        best = [max(best[i]+best[m-i] for i in range(m+1)) for m in range(len(best))]
+
+
+def test_sorted_ties_allow_full_census_without_permutation_labels():
+    kernel = q.Histograms()
+    for n in range(3, 7):
+        depth = (factorial(n)-1).bit_length()
+        result = st.census(kernel, n, depth, "capacity")
+        assert not result["extra"] and not result["changes"]
+        paths = Counter()
+        for profile in permutations(range(1, n+1)):
+            trace = st.plan(kernel, n, depth, lambda i, t: profile[i] <= t)
+            assert len(trace) == depth
+            paths[tuple(trace)] += 1
+        assert result["cells"] == Counter(paths.values())
+
+
 def test_one_question_optimizes_number_of_identified_profiles():
     # 123, 132, 213, 231 after the first kernel tested <= 2.
     h = np.array([[2, 2, 0], [1, 1, 2], [1, 1, 2]])

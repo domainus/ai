@@ -33,7 +33,46 @@ def isolate(h, preferred):
     return int(row), int(col)+1
 
 
+def capacity(size, levels):
+    """Maximum singletons if any binary question is permitted."""
+    limit = 1 << levels
+    return size if size <= limit else limit-1
+
+
+def split(h, levels, cap=True):
+    """Prefer preserving singleton capacity, then balance. Tie by posterior rank mask."""
+    total = int(h[0].sum())
+    rows = (h > 0) @ (1 << np.arange(len(h)))
+    choices = []
+    for i, mask in enumerate(rows):
+        left = 0
+        for t, value in enumerate(h[i], 1):
+            if not value:
+                continue
+            left += int(value)
+            if left == total:
+                break
+            right = total-left
+            score = capacity(left, levels-1)+capacity(right, levels-1) if cap else 0
+            choices.append((-score, abs(right-left), int(mask), i, t))
+    return min(choices)[-2:] if choices else None
+
+
+def plan(kernel, n, steps, ask):
+    masks = ((1 << n)-1,)*n
+    trace = []
+    for k in range(steps, 0, -1):
+        i, t = split(kernel.counts(masks), k) or (0, n)
+        yes = ask(i, t)
+        masks = q.update(masks, i, t, yes)
+        trace.append((i, t, yes))
+    return trace
+
+
 def census(kernel, n, steps, policy):
+    if policy not in (q.BASE, "capacity", "sorted"):
+        raise ValueError("unsupported tie order")
+
     @lru_cache(None)
     def sub(masks, k):
         if not masks:
@@ -42,15 +81,21 @@ def census(kernel, n, steps, policy):
         size = int(h[0].sum())
         if not k:
             return Counter({size: 1}), 0, 0
-        slots = np.zeros((len(masks), n), dtype=np.int64)
-        slots[:, :len(masks)] = h
-        i, t = q.decide(slots, k, policy)
+        if policy == q.BASE:
+            slots = np.zeros((len(masks), n), dtype=np.int64)
+            slots[:, :len(masks)] = h
+            i, t = q.decide(slots, k, policy)
+        else:
+            i, t = split(h, k, policy == "capacity")
         cells, extra, changes = Counter(), 0, 0
         if k == 1 and isolate(h, (i, t)) != (i, t):
             extra, changes = 1, size
         for yes in [False, True]:
             x = kernel.counts(q.update(masks, i, t, yes))
-            child, delta, edits = sub(pack(x), k-1)
+            nxt = pack(x)
+            if policy != q.BASE:
+                nxt = tuple(sorted(nxt))
+            child, delta, edits = sub(nxt, k-1)
             cells.update(child)
             extra += delta
             changes += edits
@@ -65,4 +110,6 @@ def census(kernel, n, steps, policy):
 
 if __name__ == "__main__":
     import json
-    print(json.dumps(census(q.Histograms(), 12, 29, q.BASE)))
+    engine = q.Histograms()
+    for name, method in [("capacity", "capacity"), ("sorted", "sorted"), ("median", q.BASE)]:
+        print(json.dumps({name: census(engine, 12, 29, method)}), flush=True)

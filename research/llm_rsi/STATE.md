@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[16C · exact failure of the training signal](phase3/SINGLETON.md).**
+A final-cut edit identifies 21,760,324 more of the 479,001,600
+profiles while leaving the guessing reward unchanged. Its first
+votes are identical, so it can never beat its incumbent under
+16B. Independent enumeration agrees. Applying the binary
+capacity bound at every question is a stronger fixed baseline,
+80.67% identified. No training or private access. Ledger 220.
+
 **[16B · test selection changed, teaching failed](phase3/TEACH_QUERIES_RESULT.md).**
 Public 7202. Updating the rule for choosing experiments changed
 the sixth Full revision and added 279 direct certified starts.
