@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[16B · test selection changed, teaching failed](phase3/TEACH_QUERIES_RESULT.md).**
+Public 7202. Updating the rule for choosing experiments changed
+the sixth Full revision and added 279 direct certified starts.
+After teaching a new teacher, all 12 resulting solvers matched
+Static exactly in both feedback regimes. Even choosing any of
+seven intermediate teachers with hindsight reached only 7,439
+Full vs 7,503 for Median. A last-test edit added 460 Median
+certificates but lost 146 valid schedules. Use both metrics.
+No private access. Ledger 219.
+
 **[16A · calibration has a measurable cost](phase3/SCHEDULING_RESULT.md).**
 Public 7201. Before scheduling fresh job graphs, choosing the next
 two-job test from its predecessors made a large difference. With
