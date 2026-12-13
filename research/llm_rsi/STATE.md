@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[25B · forecasting whole-word recovery](phase3/CALIBRATION_RESULT.md).**
+Lock a3a1ba7. Two local counts and four null-graph forecasts at two
+caps. All public 8122 bands held, mean absolute error .2252 pp.
+At 256 branches .615 → .655 yielded 1,094 → 3,478 valid answers
+but 204 → 15 correct labels. The mask must add no information given
+the graph. Independent counterexample and secondary KL check included.
+Next use the same estimator to grade the procedure that collects
+new training evidence. No sealed access or promotion. Ledger 246.
+
 **[25A · choosing what to calibrate](phase3/NETWORK.md).**
 Use verified networks to teach an entirely new lab its ranking.
 At .65 density 808 of 1,024 probes found a feasible solution, six

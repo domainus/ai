@@ -74,3 +74,26 @@ def test_numerical_bounds_and_edges():
     a = (g[...,None]>>np.arange(64,dtype=np.uint64))&1
     assert np.array_equal(a,a.transpose(0,3,4,1,2))
     assert .49<a[:,0,:,1].mean()<.52
+
+
+def test_marginally_independent_mask_is_insufficient():
+    joint = {}
+    hit = 0
+    for x,y,r,s,t,z in product(range(2),repeat=6):
+        graph = iter([r,s,t])
+        board = [1 if (i,j)==(x,y) else next(graph) for i,j in product(range(2),repeat=2)]
+        mask = (sum(board)%2^x,z)
+        key = x,y,mask
+        joint[key] = joint.get(key,0)+1
+        row = mask[0]^(sum(board)%2)
+        guess = board[row*2:row*2+2].index(1)
+        hit += (row,guess)==(x,y)
+    assert len(joint)==16 and set(joint.values())=={4}
+    assert F(hit,64)==F(3,4)>F(15,32)
+
+
+def test_forecast_and_secondary_recount():
+    from research.llm_rsi.phase3.network_check import check
+    rows = check()
+    assert all(a and b for _,_,_,_,a,b in rows)
+    assert rows[-1][3]==(3,35) and rows[1][3]==(3697,3951)
