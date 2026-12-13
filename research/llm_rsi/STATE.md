@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[19B · the reset erased the advantage](phase3/PROFILE_RESULT.md).**
+Public 7502. Checked Self lost 1,191 to 1,202 vs Static.
+They taught different intermediate states with identical answers.
+The new students matched on all 112 tasks. Even choosing the best
+scored student per task with hindsight adds only 17 starts in
+each mode. G0 already reached the last rung. Failed independently
+on growth and matched controls. No private access. Ledger 229.
+
 **[19A · six gains from a fixed learner](phase3/DIALECT_RESULT.md).**
 Public 7501. On 24 independent profile systems, refreshing the
 collector improved at every block from 159 to 1,173 verified
