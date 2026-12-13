@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[16A · calibration has a measurable cost](phase3/SCHEDULING_RESULT.md).**
+Public 7201. Before scheduling fresh job graphs, choosing the next
+two-job test from its predecessors made a large difference. With
+33 tests, hand-coded halving got 4,935 valid plans vs 6 for a
+fixed list out of 6,144. At 29 tests it got 3,526 and falsely
+accepted 1,405. The first six threshold choices alone make
+perfect identification impossible at 29. This is a capacity result,
+with no learned updater or sealed access. Ledger 218.
+
 **[15B · the value of choosing a second question](phase3/DECISION_VALUE.md)**
 Retired 7003. With three binary tests of six candidate roots, the
 best adaptive policy gained 0.388 points over a fixed test set with

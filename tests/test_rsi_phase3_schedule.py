@@ -4,6 +4,7 @@ from random import Random
 
 from research.llm_rsi.phase3 import schedule as s
 from research.llm_rsi.phase3.calibration import code_bound
+from research.llm_rsi.phase3.profile_bound import bisect_cells, fixed_cells, leaf_depths
 
 
 def test_all_small_profiles_and_exact_conditioning():
@@ -18,6 +19,7 @@ def test_all_small_profiles_and_exact_conditioning():
                     assert len(replies) == budget
                     cells.setdefault(replies, set()).add(profile)
                 assert len(cells) <= (code_bound(n, budget) if strategy == "fixed" else 2**budget)
+                assert len(cells) == (fixed_cells if strategy == "fixed" else bisect_cells)(n, budget)
                 for replies, compatible in cells.items():
                     size, decode = s.matching(n, replies)
                     assert size == len(compatible)
@@ -26,6 +28,9 @@ def test_all_small_profiles_and_exact_conditioning():
                         assert size == 1
     assert code_bound(12, 33) == 7077888 < .0148*factorial(12)
     assert sum(i.bit_length() for i in range(12)) == 33
+    assert sum(leaf_depths(12).values()) == factorial(12)
+    assert bisect_cells(12, 29) == 336182272
+    assert fixed_cells(12, 33) == 789600
 
 
 def test_slack_equality_and_bad_witnesses():
