@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[12A · combine conditional evidence](phase3/LINK_RESULT.md).**
+Public 6801. Holding the teaching rule fixed, Joint gained 39 starts
+out of 2,016 at six rounds and took rung seven. That missed the
+two-point forecast by two. One extra ordinary round gained 134.
+Seven-round Joint lost one covered graph against seven-round Agree.
+New fixed inference for testing how the solver learns which
+experiment to do next. No private access. Ledger 209.
+
 **[11B · edit the rule for training the next solver](phase3/SHORTLIST_RESULT.md).**
 Public 6702 failed. Of 3,360 starts Full G6 solved 2,207 vs
 2,378 for a fixed teacher, 2,358 for extra search and 2,316 for
