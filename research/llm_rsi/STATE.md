@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[24B · a fixed update reached the last rung](phase3/CLINIC.md).**
+Public 8001. Each of 96 new labs needs a new instrument ranking.
+Three unsolved boards, six rounds of a single fixed rule and new
+14-site networks gave 79.82% @1, D* 48. Rotating the rankings
+between labs gave 2.26%. No self-modification, no model or sealed
+trial. Keep this strong control, reduce calibration data before
+testing the update procedure on new labs. Ledger 242.
+
 **[24A · when can reviewing the next test pay?](phase3/DIAGNOSIS.md)**
 With fixed binary shared errors and the first informative combination
 at g checks, exact simultaneous self-review first beats singleton
