@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 28A · Scale choice on real updates (public)
+
+[Result](phase3/SCALE_RESULT.md). The best fixed multiplier on
+48 recorded revisions achieved .78946 alignment. A three-point
+quadratic reached .80538, against a per-world ceiling of .83431.
+A stronger post hoc fixed triple reached .82597. Carry it forward.
+Fresh tests must distinguish improvement over a weak probe set
+from better updates to the controller itself. No private access.
+
 **[27G · train new procedures from the generated lessons](phase3/TUTOR_RESULT.md).**
 Four gains and two positive one-step teacher interventions.
 The last Live step used 989 correct sites vs 422 with the
