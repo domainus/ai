@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 31C · A sharp price for one fewer revision
+
+[Evidence](phase3/TRACKING_RESULT.md) · [bounds](phase3/SIX.md).
+At 72 readings in the constructed six-link model, five rounds give
+prior success below .007796. A fixed algorithm using six has success
+above .99565. Its simulated rate was 65,493/65,536. The one-round
+benchmark even permits unlimited local work and adaptive solver probes.
+All public predictions passed. This establishes a value of feedback,
+not learned improvement of the feedback rule. Next give fixed and
+learned procedures equal rights to adapt. Ledger 273, public 8711.
+
 ### 31B · A fixed collector nearly closes the gap
 
 [Result](phase3/DIRECT_RESULT.md). A single joint fit after 15 G0
