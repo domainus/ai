@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[13B · judge the judge](phase3/ASSAY_RESULT.md).**
+Public 6901 failed. The big gain at round three used the same
+edit in every arm. The second reset still allowed reranking solver
+IDs. Sending a chosen teacher to different schools gave 2,909
+of 6,144 starts for Strong Self vs 2,919 for a fixed mean and
+2,924 for independent edits. Even choosing a Direct plan separately
+per school and rung with answers misses the Extra target by four.
+Next change which solvers can be built. No sealed access. Ledger 212.
+
 **[13A · necessary steps can hide a fixed procedure](phase3/DERIVATION.md).**
 On a constructed public family, dropping the latest rule blocks the
 next deduction at every depth in the growing library. Eleven links

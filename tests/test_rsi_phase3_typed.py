@@ -3,7 +3,7 @@ from itertools import permutations, product
 import numpy as np
 import pytest
 
-from research.llm_rsi.phase3 import assay as a, self_assay as r, typed
+from research.llm_rsi.phase3 import assay as a, exchange, self_assay as r, typed
 
 TRI = ((0, 1), (0, 2), (1, 2))
 
@@ -85,3 +85,13 @@ def test_deterministic_public_build():
     (x, u), (y, v) = once(), once()
     assert np.array_equal(x, y) and np.array_equal(u, v)
     assert x.shape == (16, 18) and u.shape == (2, 2, 16)
+
+
+def test_only_the_other_half_chooses_the_teacher():
+    x = np.zeros((16, 6, 2), int)
+    x[:4, 2] = x[4:8, 1] = x[8:12, 4] = x[12:16, 3] = 1
+    before = exchange.send(x)
+    assert before[:, 0].tolist() == [1]*4+[2]*4+[3]*4+[4]*4
+    x[:4, 5, 1] = 99
+    after = exchange.send(x)
+    assert np.flatnonzero(before[:, 1] != after[:, 1]).tolist() == [4, 5, 6, 7]
