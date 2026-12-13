@@ -9,6 +9,13 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[23A · calibration can matter after erasing the solver](phase3/CONVENTION_RESULT.md).**
+Public 7901, assigned decoder accuracies only. 98% gave 10,721
+checked starts of 13,824 vs 4,715 swapped and 5,964 for double
+local search. 80% lost to ignoring advice. Next make the system
+learn the recoding rules from composite records and use them
+to test its own next rule. No model or sealed trial. Ledger 238.
+
 **[22B · training a successor on independent panels](phase3/CREDIT_STEP_RESULT.md).**
 Public 7802–03. Explicit credit through two optimizer updates
 still lost to the starting procedure after six rounds. Blind
