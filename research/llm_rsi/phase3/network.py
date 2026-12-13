@@ -79,7 +79,8 @@ def solve(masks, order, priority, budget=LIMIT):
                 np.ascontiguousarray(priority,np.int32),choices,used):
         raise ValueError("search shape")
     success = approved(masks,choices)
-    if (not np.array_equal(success,(choices>=0).all(-1)) or
+    # A failed search must clear the entire row, including the first hit flag.
+    if (not np.array_equal(success,(choices!=-1).any(-1)) or
             not ((used>=1)&(used<=budget)).all()):
         raise ArithmeticError("certificate or budget mismatch")
     return choices,used

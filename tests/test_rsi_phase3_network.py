@@ -29,6 +29,18 @@ def test_forward_search_matches_python(width):
         net.solve(masks,order*0,priority,512)
 
 
+@pytest.mark.parametrize("bad",[[0,-1],[-1,0],[-2,-2],[0,2]])
+def test_reject_malformed_partial_witness(monkeypatch,bad):
+    def malformed(*args):
+        args[-1][:] = 1
+        args[-2][:] = bad
+        return 0
+    monkeypatch.setattr(net,"kernel",lambda:malformed)
+    masks = net.draw(np.random.default_rng(3),np.zeros((1,2),int),2,1.)
+    with pytest.raises(ArithmeticError):
+        net.solve(masks,np.broadcast_to(np.arange(2),(1,1,2,2)),np.zeros((1,1,2),int))
+
+
 def test_probe_mask_and_role_permutations():
     pairs = np.array([[[0,3],[1,3],[0,2],[1,2]]])
     batch = relations.Graphs(pairs,np.zeros((1,4),int),4,2)
