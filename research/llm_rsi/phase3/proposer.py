@@ -31,6 +31,11 @@ Propose a revised S then a revised V. Use each feature at most once per program.
 
 
 class Proposer:
+    grammar = GRAMMAR
+    distinct = (FEATURES, TEST_FEATURES)
+    batch = BATCH
+    window = PROMPT
+
     def __init__(self):
         import mlx.core as mx
         import mlx_lm
@@ -38,7 +43,7 @@ class Proposer:
         self.model, self.tokenizer = mlx_lm.load(str(MODEL))
         mx.eval(self.model.parameters())
         self.ids = {}
-        for char in set("".join(GRAMMAR)):
+        for char in set("".join(self.grammar)):
             token, = self.tokenizer.encode(char, add_special_tokens=False)
             self.ids[char] = token
         self.setup = dict(mlx=mx.__version__, mlx_lm=mlx_lm.__version__,
@@ -52,15 +57,15 @@ class Proposer:
         chat = self.tokenizer.apply_chat_template([{"role": "user", "content": text}],
                                                    tokenize=False, add_generation_prompt=True)
         prefix = self.tokenizer.encode(chat, add_special_tokens=False)
-        if len(prefix) > PROMPT:
+        if len(prefix) > self.window:
             raise ValueError(f"oversized prompt {len(prefix)}")
-        padded = [self.ids[" "]]*(PROMPT-len(prefix)) + prefix
-        tokens = mx.array([padded]*BATCH)
+        padded = [self.ids[" "]]*(self.window-len(prefix)) + prefix
+        tokens = mx.array([padded]*self.batch)
         cache = make_prompt_cache(self.model)
         rng = np.random.default_rng(seed("draw", key, g))
-        outputs, logps = [""]*BATCH, [[] for _ in range(BATCH)]
-        used = {a: np.zeros((BATCH, len(a)), bool) for a in (FEATURES, TEST_FEATURES)}
-        for alphabet in GRAMMAR:
+        outputs, logps = [""]*self.batch, [[] for _ in range(self.batch)]
+        used = {a: np.zeros((self.batch, len(a)), bool) for a in self.distinct}
+        for alphabet in self.grammar:
             logits = self.model(tokens, cache=cache)[:, -1, :]
             valid = mx.array([self.ids[c] for c in alphabet])
             scores = np.asarray(logits[:, valid].astype(mx.float32)).astype(float)
@@ -70,10 +75,12 @@ class Proposer:
             probs = weights/weights.sum(axis=1, keepdims=True)
             if not np.isfinite(probs).all():
                 raise ArithmeticError("invalid generator probabilities")
-            draws = rng.random((BATCH, 1))
-            indexes = (probs.cumsum(1) < draws).sum(1).clip(max=len(alphabet)-1)
+            draws = rng.random((self.batch, 1))
+            cdf = probs.cumsum(1)
+            cdf[:, -1] = 1
+            indexes = (cdf <= draws).sum(1)
             if alphabet in used:
-                used[alphabet][np.arange(BATCH), indexes] = True
+                used[alphabet][np.arange(self.batch), indexes] = True
             chars = [alphabet[j] for j in indexes]
             for i, char in enumerate(chars):
                 outputs[i] += char

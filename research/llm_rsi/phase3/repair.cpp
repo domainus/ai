@@ -12,12 +12,15 @@ uint64_t mix(uint64_t z) {
 }
 }
 
-extern "C" int repair(int n, int m, const int *edges, int budget, uint64_t seed,
-                      const int *code, int *best_colors) {
+static int improve(int n, int m, const int *edges, int budget, uint64_t seed,
+                   const int *code, int *best_colors, const int *start) {
     using Triple = std::array<int, 3>;
     std::vector<int> color(n), visits(n), last(n, -100000), degree(n), heat(m);
     std::vector<Triple> count(n), penalty(n), left(n, Triple{-100000,-100000,-100000});
-    for (int v=0; v<n; ++v) color[v] = mix(seed + v) % 3;
+    for (int k=0; k<6; ++k)
+        if (unsigned(code[3*k+1])>=12 || unsigned(code[3*k+2])>=8 ||
+            code[3*k]<-9 || code[3*k]>9) return -1;
+    for (int v=0; v<n; ++v) color[v] = start ? start[v] : int(mix(seed + v) % 3);
     for (int j=0; j<2*m; ++j) ++degree[edges[j]];
     int best=m+1, stale=0;
     for (int t=0; t<budget; ++t) {
@@ -71,4 +74,9 @@ extern "C" int repair(int n, int m, const int *edges, int budget, uint64_t seed,
         ++stale;
     }
     return best;
+}
+
+extern "C" int repair(int n, int m, const int *edges, int budget, uint64_t seed,
+                      const int *code, int *best_colors) {
+    return improve(n, m, edges, budget, seed, code, best_colors, nullptr);
 }

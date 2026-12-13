@@ -71,23 +71,28 @@ def oracle(graph, colors):
 
 
 class Engine:
+    source = "repair.cpp"
+    words = 3*SLOTS
+
     def __init__(self):
         with tempfile.TemporaryDirectory() as work:
             so = Path(work)/"repair.so"
-            subprocess.run(["c++", "-std=c++17", "-O3", "-fPIC", "-shared", str(HERE/"repair.cpp"),
+            subprocess.run(["c++", "-std=c++17", "-O3", "-fPIC", "-shared", str(HERE/self.source),
                             "-o", str(so)], check=True)
-            self.run = ct.CDLL(str(so)).repair
+            self.run = getattr(ct.CDLL(str(so)), Path(self.source).stem)
         ptr = ct.POINTER(ct.c_int)
         self.run.argtypes = [ct.c_int, ct.c_int, ptr, ct.c_int, ct.c_uint64, ptr, ptr]
         self.run.restype = ct.c_int
         self.arrays = {}
 
     def solve(self, graph, code, key, sweeps):
-        if not 1 <= sweeps <= 512 or not isinstance(code, ct.c_int*(3*SLOTS)):
+        if not 1 <= sweeps <= 512 or not isinstance(code, ct.c_int*self.words):
             raise ValueError("repair budget or code")
         if graph not in self.arrays:
             raw = [v for pair in graph.edges for v in pair]
             self.arrays[graph] = (ct.c_int*len(raw))(*raw)
         out = (ct.c_int*graph.n)()
         bad = self.run(graph.n, len(graph.edges), self.arrays[graph], graph.n*sweeps, key, code, out)
+        if bad < 0:
+            raise ValueError("bad instruction")
         return bad, tuple(out)

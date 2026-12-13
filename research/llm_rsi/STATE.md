@@ -6,6 +6,16 @@ Phase I and Phase II Trial 1 are closed. The user cancelled the
 ungraded crossover and redirected work to a pretrained system that
 changes its own improvement loop. Keep all prior ladders retired.
 
+[Phase III Cycle 1](phase3/EDITING.md) showed a positive public slope
+but **failed the frontier gate**. In a single six-step run on larger
+graphs, Qwen3 4B wrote a rule that directs future edits using public
+deletion tests. It reached 53.2% pass@1 and 83.6% pass@4, ahead of
+both controls. The strong and adaptive systems tied flat G0 at
+D* = 136. One covered graph was lost in the last adaptive edit.
+The [post-hoc G4 check](phase3/decision.json) isolates one decision,
+not the effect of the whole trajectory. No replication, sealed
+ladder, access or promotion. Keep Phase III at Tier 1.
+
 [Phase III Cycle 0](phase3/CYCLE0.md) failed the public growth gate.
 Qwen3 4B wrote both repair and test-selection programs on the M5 Max.
 All arms discovered the same first solver. The adaptive tester ended
@@ -13,7 +23,7 @@ at 998/1,152 single-start hits, behind the static tester at 1,029.
 All arms saturated pass@16 at the first step. No sealed exam.
 Continue only on fresh public problems with headroom at larger sizes.
 
-Five GPU updates under three neural judges raised the one-draw
+In Phase II, five GPU updates under three neural judges raised the one-draw
 estimate from 3.12% to 3.34%. The 64-draw estimate went from
 54.19% to 53.14%. The timing, sustained growth, compute controls
 and safety requirements failed. **No mechanism is VERIFIED.**

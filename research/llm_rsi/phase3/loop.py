@@ -22,9 +22,9 @@ def panel(key, role):
             for i in range(12 if role == "monitor" else 6) for n in SIZES]
 
 
-def play(engine, rule, graphs, attempts):
+def play(engine, rule, graphs, attempts, compile_program=compile_rule):
     """Return minimum clash counts. Refuse any disagreement with the independent scan."""
-    code = compile_rule(rule)
+    code = compile_program(rule)
     counts = np.empty((len(graphs), attempts), dtype=int)
     for i, graph in enumerate(graphs):
         for j in range(attempts):

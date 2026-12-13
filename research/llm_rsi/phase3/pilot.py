@@ -45,7 +45,7 @@ def monitor(engine, graphs, history):
     return dict(metrics=metrics, seconds=perf_counter()-start)
 
 
-def gate(results):
+def gate(results, change="changed_tests", active=False):
     def series(arm, k="1", field="mean"):
         return [m["passes"][k][field] for m in results[arm]["metrics"]]
 
@@ -59,8 +59,9 @@ def gate(results):
             for k in ("1", "4"):
                 checks[arm][f"pass{k}_vs_{control}"] = series(arm, k)[-1]-series(control, k)[-1] >= .02
             checks[arm][f"d_vs_{control}"] = series(arm, "1", "d")[-1] > series(control, "1", "d")[-1]
-    checks["adaptive"]["uses_new_tests"] = any(
-        h["changed_tests"] for h in results["adaptive"]["history"][:-1])
+    history = results["adaptive"]["history"]
+    checks["adaptive"]["uses_new_"+change.removeprefix("changed_")] = any(
+        h[change] for h in (history[1:] if active else history[:-1]))
     return dict(checks=checks, passed=all(all(row.values()) for row in checks.values()))
 
 
