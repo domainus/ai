@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 33A · The self-update helped once
+
+[Hypergradient intervention](phase3/HYPER_RESULT.md). At G3, holding
+the entire incoming state fixed, Blind reached 3,431/5,376 vs 3,286
+with G0 and 3,364 with G1. No subsequent gain. A fixed threshold
+scored 4,341. Both screens failed. A post-fit exhaustive single-column
+challenge got 4,371. No private access. Ledger 277, public 8903–04.
+Next require gains on the ability to discover future improvements,
+including a comparison with teacher schedules from a different fit.
+
 ### 32C · Irreversible edits erased useful evidence
 
 [Program reset](phase3/SYMMETRY_RESULT.md). Blind suppressed 15 of
