@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 34B · Teacher swaps alone can give a false positive
+
+[Exact scheduling control](phase3/WORKLOAD.md). A fixed planning
+algorithm grows from four to ten groups, increases all three pooled
+retry rates at every revision and needs the current continuation on
+each new rung after G1. A simpler fixed strategy matches G6 at once.
+At each crossing singleton success halves. On another installation
+G2–G4 tie before a small G5 gain. A second rational implementation
+reproduced its values. Independent review found no refutation. Ledger
+279, public screens only. Next give each procedure an externally
+supplied planner to improve and hold its starting state fixed.
+
 ### 34A · Single-group SQL probes saturate
 
 [Public database check](phase3/REPORTING.md). A fixed writer using the

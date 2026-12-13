@@ -90,8 +90,20 @@ def test_crossing_and_interventions():
         # Substituting the old teacher into the backup at the changing rung.
         if g>0:
             r = g+5
-            for h in (0,g-1):
+            for h in range(g):
                 teacher = roll.policy(r,17,[1]*h)[-1]
                 val = [roll.gain(r,j+teacher[r-j,r-1],17) for j in (0,1)]
                 assert val[1]<val[0]
     assert [v["frontier"] for v in roll.curve(high=16,lengths=(4,8))]==[4,8,16]
+
+
+def test_long_retry_gain_and_stored_witness():
+    import json
+    from research.llm_rsi.phase3 import workload_witness as witness
+    for h in range(4,10):
+        weight = 2**h+1
+        for d in range(h+1,weight):
+            for a in (1,4,16):
+                assert roll.truth(d,weight,d,a)[1]>roll.truth(d,weight,0,a)[1]
+    data = json.loads((witness.HERE/"workload-witness.json").read_text())
+    assert data["values"]==witness.check(data)

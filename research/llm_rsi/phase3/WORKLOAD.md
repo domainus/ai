@@ -63,7 +63,7 @@ success. The weighted numerator after choosing i is m_i[t] times the
 success-child numerator plus the miss-child numerator. The success
 child drops i's factor, and the miss child already contains M_i[t+1].
 The denominator is common across choices. Keep the earliest maximizing
-stream. The independent optimum maximizes the same integer expression
+stream. The direct Bellman optimum maximizes the same integer expression
 using optimal child values. No floating decisions.
 
 ### Small workload results
@@ -87,7 +87,13 @@ So b − 1 is attained for b = 6. Across 405,187 distinct states
 in 32 installations the algorithm enforced monotonicity and exact
 attainment. The full table includes a redundant G6 as a consistency
 check. Most of the available gain comes from just one update.
-Computing the optimum directly is cheaper than all revisions together.
+The direct optimum shares the transition generator but requires only
+one maximization per state. We did not time the recurrences separately.
+A second [rational implementation](workload_witness.py) tracks whole
+posterior vectors and reproduces the [sharp example](workload-witness.json).
+Its G2, G3 and G4 values at the root are exactly equal. Improvements
+away from the root can matter later. Requiring strict improvement at
+the root before retaining a revision would prevent this trajectory.
 
 ## An arbitrarily long, causally convincing false positive
 
@@ -152,6 +158,15 @@ distance doubles the threshold per revision. For W = 17, lengths
 4 then 8 reach 4 → 8 → 16. This trades off larger comparisons and
 does not establish an advantage over a fixed schedule.
 
+This construction also permits arbitrarily many strict retry gains.
+Let W = 2^h + 1 for h ≥ 4 and take d uniformly from h through W−1.
+For any crossing at d > h the change in the weighted numerator at
+a tries is W (1 − 2^(−d))^a − 2d/2^a. At a = 1 it is positive
+by the strict optimum above. For a = 4 or 16, the power is at least
+1 − a/2^d ≥ .5 by repeated multiplication, and the subtracted term
+is at most d/8. The other sizes are unchanged at that revision.
+Only the algebra is unbounded. The SQLite checks use small d.
+
 ### Exact retry curves and forgetting
 
 Use W = 17 and average uniformly over d = 4,…,10. Each restart sees
@@ -183,6 +198,10 @@ Run `python -m research.llm_rsi.phase3.workload_measure` in a copy
 without the output file. The [fixed controls](workload_fixed.py)
 also support larger vectorized screens. An independent reviewer of
 34A reproduced the prior and found all 48 documents covered in at most
-seven requests per stream by fixed greedy. The count and the fixed
+seven requests per stream by fixed greedy. A second independent gpt-6.3-astra review checked the threshold and
+older-teacher proofs, the stored integer values, frontier and retry
+fractions, and the single positive G5 difference. It did not execute
+the simulator. Its request for reproducible inputs prompted the
+separate posterior check. The count and the fixed
 seed are public. No bound applies to reading hidden draws from the
 generator instead of using just the specified information.
