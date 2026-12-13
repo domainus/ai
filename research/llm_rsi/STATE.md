@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[17B · reached all students, helped too few](phase3/SWAP_RESULT.md).**
+Public 7301. Changing the rule that buys teaching experiments
+changed all 48 pupils' lesson sequences after both resets. Final
+Double Self vs Static gained 71 issued schedules in Full and
+lost 129 in Four out of 18,432. Both lost to G0 and Local.
+All four paths improved at only one step. Two promotions each.
+No private access. Ledger 222.
+
 **[17A · teach by intervening on public schedules](phase3/SWAP_SCREEN.md).**
 A single retimed swap after three drafts reduced total delay to
 310 ticks vs 694 from restarting over 1,024 public blocks.
