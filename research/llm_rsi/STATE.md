@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 7A · use the solver as its own teacher](phase3/BRANCH_RESULT.md).**
+Failed all three forecasts on public 6301. Strong Self G6 gained
+14 starts over Static out of 1,792. Its reset student lost seven
+to the Static graduate. Short won on that reset contrast but lost
+eight to G1. The union over all 40 complete 24-split policies
+solved 1,173 starts, below G0 with matched budgets at 1,177
+and 1,344. Test which shorter proofs become available by changing
+actions inside the tree. No sealed access. Ledger entry 195.
+
 **[Cycle 6B · buy distinguishing tests](phase3/GRADING.md).**
 The [common-order test](phase3/EXPOSURE.md) proved the 13 late
 Strong gains invisible on their original support for every restart.
