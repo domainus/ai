@@ -61,3 +61,26 @@ def test_blind_selects_without_oracle_or_training_so_far():
     assert not state.program
     rejected,r = fit.improve("blind",state,a,a,opts,f,np.zeros_like(paper))
     assert not rejected.program and not r["accepted"]
+
+
+def test_rotation_is_a_common_feature_draw():
+    from research.llm_rsi.phase3 import contrast_reset as s
+    truth = c.law(471)
+    programs = {c.tag({}):{},c.tag(truth):truth}
+    key, n = ("reset-smoke",9), 2
+    matrix, corr, overlap = s.load_batch(key,n,programs,c.tag(truth))
+    assert s.EXTRA*n == 36 and s.EXTRA*s.N==fit.STEPS*c.TRAIN*2*(c.READS+1)
+    target, initial = c.directions(key,n)
+    direct = np.stack([target, *[c.learn(key,target,initial,np.array(val),
+                                        c.CLIENT+s.EXTRA*(k=="extra")) for k,val in corr.items()]],2)
+    np.testing.assert_allclose(matrix.transpose(0,2,1)@matrix,direct.transpose(0,2,1)@direct,
+                               atol=1e-12)
+    np.testing.assert_allclose(matrix[:,0,1:]**2, np.array(list(overlap.values())).T,atol=1e-12)
+
+
+def test_joint_gates_use_exact_subsets():
+    from research.llm_rsi.phase3 import contrast_reset as s
+    counts = [[0,3,7,16],[1,8,9,16]]
+    r = s.clinic.summarize((12,20),counts)
+    den = np.array([s.comb(16,k)*8 for k in (1,4,16)])
+    np.testing.assert_allclose(r["pooled"],s.successes(dict(valid=counts))/den)
