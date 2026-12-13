@@ -6,6 +6,7 @@ struct Intersection : Observer {
     const Graph &g;
     bool full, winner_only;
     Mask same[limit]={}, different[limit]={};
+    bool productive[width]={};
     int forced=0, shared=0;
     bool done=false;
 
@@ -24,7 +25,7 @@ struct Intersection : Observer {
         mask|=bit(b);
     }
 
-    void probe(int, bool leading, int a,int b,const Graph &e,const Graph &q,int ec,int qc,
+    void probe(int slot, bool leading, int a,int b,const Graph &e,const Graph &q,int ec,int qc,
                int *ep,int *qp) override {
         if(winner_only) {
             if(!leading) return;
@@ -34,6 +35,7 @@ struct Intersection : Observer {
             forced=shared=0;
             done=false;
         }
+        productive[slot]=ec==1 || qc==1;
         if(ec==1 && qc==1) {done=true;return;}
         if(ec==1 || qc==1) {
             add(a,b,ec==1?1:-1,forced);
@@ -55,7 +57,10 @@ struct Intersection : Observer {
             for(Mask t=(s&(s-1))&~g.adj[i];t;t&=t-1) {
                 int j=first(t);
                 int rel=relation(e,ep[i],ep[j]);
-                if(rel && rel==relation(q,qp[i],qp[j])) add(i,j,rel,shared);
+                if(rel && rel==relation(q,qp[i],qp[j])) {
+                    productive[slot]=true;
+                    add(i,j,rel,shared);
+                }
             }
         }
     }
@@ -84,17 +89,23 @@ struct Intersection : Observer {
     }
 };
 
+struct Learner : Bias {
+    virtual void update(const Alternatives &menu,const Intersection &facts)=0;
+};
+
 struct Deduce {
     const int *tactics,*w;
     int mode,cap;
     uint64_t key;
     int *rows,*stats;
     int used=0;
+    Learner *learner=nullptr;
 
     // -2 = refuted. -1 = more facts. Otherwise return the branching move.
     int step(Graph &g) {
         Intersection facts(g,mode>=2,mode==3);
-        Alternatives menu(g,tactics,w,key,mode?&facts:nullptr);
+        Alternatives menu(g,tactics,w,key,mode?&facts:nullptr,learner);
+        if(learner) learner->update(menu,facts);
         int *row=rows+(width+1)*used++;
         for(int i=0;i<width;++i) row[i+1]=menu.items[i].move;
         if(mode && (facts.done || facts.forced || facts.shared)) {

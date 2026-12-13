@@ -112,12 +112,16 @@ struct Observer {
                        int ec, int qc, int *edge_parent, int *equal_parent)=0;
 };
 
+struct Bias {
+    virtual int score(int a, int b, const std::array<int,features> &x) const=0;
+};
+
 struct Alternatives {
     Offer items[width];
     int winner=-1;
 
     Alternatives(const Graph &g, const int *tactics, const int *values, uint64_t key,
-                 Observer *observer=nullptr) {
+                 Observer *observer=nullptr, const Bias *bias=nullptr) {
         Selector sel(g);
         int best[width];
         std::fill_n(best,width,std::numeric_limits<int>::min());
@@ -127,10 +131,11 @@ struct Alternatives {
             for(Mask t=(s&(s-1))&~g.adj[a];t;t&=t-1) {
                 int b=first(t), move=limit*a+b;
                 auto x=sel.data(a,b);
+                int shift=bias ? bias->score(a,b,x) : 0;
                 Stream rng{key ^ uint64_t(move)};
                 for(int i=0;i<width;++i) {
                     const int *w=tactics+i*features;
-                    int score=0;
+                    int score=shift;
                     for(int j=0;j<features;++j) score+=x[j]*w[j];
                     uint64_t coin=rng.next();
                     if(score>best[i] || (score==best[i] && coin>ties[i])) {
