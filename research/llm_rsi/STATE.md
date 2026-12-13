@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 34A · Single-group SQL probes saturate
+
+[Public database check](phase3/REPORTING.md). A fixed writer using the
+documented contracts and the known simulator law hit all 48 services
+in 16 requests each. Qwen alone hit two, with projection 38. Equal
+request cap only. A terminal bit gives no adaptive advantage before
+the first success on an isolated report. Next test changes to the
+procedure that learns from related reports. Ledger 278, key 9001.
+No private access.
+
 ### 33A · The self-update helped once
 
 [Hypergradient intervention](phase3/HYPER_RESULT.md). At G3, holding
