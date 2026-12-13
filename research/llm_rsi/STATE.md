@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[27G · train new procedures from the generated lessons](phase3/TUTOR_RESULT.md).**
+Four gains and two positive one-step teacher interventions.
+The last Live step used 989 correct sites vs 422 with the
+original teacher but lost 131 starts to it. Always using the
+original teacher beat Live 3,305 to 3,101 after reset. The
+simpler separate decoder reached 3,393. Public hypotheses
+failed. Next change the rule that proposes updates and test
+its effect on future training. 8341–42, ledger 260.
+
 **[27F · shared references change the recovery boundary](phase3/CONSENSUS_RESULT.md).**
 A fixed likelihood decoder needs no common accuracy estimate.
 G6 complete words rose from 11,846 to 15,145 of 16,384 on the

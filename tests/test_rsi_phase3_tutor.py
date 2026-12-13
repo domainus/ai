@@ -71,3 +71,33 @@ def test_client_decisions_distinguish_growth_and_forks():
     assert report["forks"]==[3,6] and not report["recursive"]
     assert report["age"]==[True,True,True,False]
     assert report["joint"]==[False,True]
+
+
+def test_public_reset_receipt():
+    from hashlib import sha256
+    from math import comb
+    from research.llm_rsi.phase3 import tutor_clients as x
+    raw = r.OUT.read_bytes()
+    book = json.loads(raw)
+    d = json.loads(x.OUT.read_bytes())
+    assert d["fit"]==sha256(raw).hexdigest() and d["screen"]==x.score(d["ids"],d["rows"])
+    history = book["history"]
+    for i,row in enumerate(history,1):
+        for k,e in row.items():
+            assert e["count"]==4*i
+            if k in ("Matrix","True"):
+                continue
+            hits = np.asarray(e["stats"])
+            assert hits.shape==(4,3)
+            assert np.all((hits>=0)&(hits<=[3072,256,64]))
+            assert np.all(4*hits[:,2]<=hits[:,1])
+        if i<=2:
+            assert row["Live"]["theta"]==row["First"]["theta"]
+        if i==2:
+            assert row["Fork1"]["theta"]==row["Live"]["theta"]
+    for result in d["rows"]:
+        hit = np.array(result["valid"])
+        assert hit.shape==(7,64) and 0<=hit.min()<=hit.max()<=16
+        assert hit.sum()==result["hits"] and (hit>=np.array(result["preferred"])).all()
+        for k,p in zip((1,4,16),result["pooled"],strict=True):
+            assert abs(1-sum(comb(16-n,k) for n in hit.flat)/(hit.size*comb(16,k))-p)<1e-12
