@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 32B · The graph shortcut worked
+
+[Fixed inference challenge](phase3/BELIEF_RESULT.md). Static messages
+plus the confidence gap produced 557 legal lessons and 7,107/10,752
+reset hits vs 226 and 5,457 for the plain evolving collector. Updating
+the message-assisted collector reached 7,689. Same branch caps,
+additional graph work. Keep these controls in the algorithm test.
+Ledger 275, public 8811–12. No private access.
+
 ### 32A · Reset gains survive, the fixed optimizer still explains them
 
 [Result](phase3/CURATOR_RESULT.md). Blind grew at all six revisions
