@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[20B · the code transferred, the conditionals did little](phase3/PROCEDURE_RESULT.md).**
+Public 7602. Reset both the correction and the solver. Blind
+edits improved 10,805 → 11,810/18,432. A schedule learned with
+no conditionals got 12,003. Swapping entire schedules across
+panels got 11,858. Informed also lost to swapping. Both modes
+failed both screens. Next test the procedure that chooses the
+next edit. No private access. Ledger 232.
+
 **[20A · feedback helped a fixed update](phase3/REWEIGHT_RESULT.md).**
 Public 7601 passed all eight mechanism checks. Same labels and
 examples. New solvers rose 4,513 → 6,219 checked starts of 9,216
