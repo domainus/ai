@@ -47,6 +47,7 @@ def test_uninformative_and_ternary_cutoff():
 
 
 def test_capacity_and_independent_finite_panels():
+    assert cycle.play(0,(2,1),2)[0]==4
     assert cycle.verify(4,3,8)>1000
     assert [cycle.play(j,(3,4,5,6,7),64)[0] for j in range(7)]==[65,65,124,232,424,752,1280]
     assert mass_trials()==30

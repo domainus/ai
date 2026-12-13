@@ -102,7 +102,10 @@ class Game:
                 parts = [w&b for w in parts for b in question if w&b]
             value = sum(max((w&a).bit_count() for a in self.direct) for w in parts)
             best = max(best,value)
-        return best//self.copies
+        count,remainder = divmod(best,self.copies)
+        if remainder:
+            raise ArithmeticError("nonintegral fixed-list expectation")
+        return count
 
 
 def check(q,d,m,tests,limit,lists=0):

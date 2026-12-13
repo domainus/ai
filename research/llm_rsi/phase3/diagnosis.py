@@ -33,6 +33,9 @@ def step(amounts, pos):
 @lru_cache(None)
 def play(gen, amounts, t):
     """Actually iterate the greedy policies. No access to the optimum formula."""
+    if gen < 0 or t < 0 or any(r < 1 for r in amounts):
+        raise ValueError("invalid play parameters")
+    amounts = tuple(sorted(amounts))
     if not t:
         return 1, -1
     pick = 0 if amounts and amounts[0]==1 else -1

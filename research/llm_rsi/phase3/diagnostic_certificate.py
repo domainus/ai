@@ -49,6 +49,27 @@ def clique_check(n=6,k=5):
     return len(top),passes
 
 
+def overlapping():
+    """Two cancellations share a row. Force a strict onset, in different action orders."""
+    cases = [
+        (2,3,1,((1,0,0,1),(0,1,0,1),(0,0,1,1)),2),
+        (2,3,3,((0,0,1,1,0,0),(1,0,0,0,1,0),(0,1,0,0,0,1),
+                (0,1,1,1,1,0),(0,1,0,1,0,1)),3),
+        (3,2,1,((1,0,1),(0,1,1),(1,1,2)),2),
+        (3,2,2,((1,0,1,0),(0,1,0,1),(1,2,1,1),(0,1,1,2)),3),
+    ]
+    rows = []
+    for q,d,m,tests,girth in cases:
+        t = q*girth//(q-1)
+        for rotate in range(len(tests)):
+            order = tests[rotate:]+tests[:rotate]
+            before,after = g.check(q,d,m,order,t,lists=t)[-2:]
+            if before[1]!=t or after[3][girth-2]!=t+1 or after[3][girth-1]<=t+1:
+                raise ArithmeticError("did not cross the delayed threshold")
+        rows.append([q,girth,len(tests),t,before[1],after[3]])
+    return rows
+
+
 def check():
     raw = []
     for q,d,m,tests,t in ((2,2,1,3,3),(3,1,1,3,3),(2,2,2,3,3)):
@@ -67,7 +88,8 @@ def check():
     checks = {name:g.check(*args,lists=args[-1]) for name,args in rows.items()}
     powers = {b:[round(float(r.when_observed(6,128,b,t)),8) for t in (11,12,16)]
               for b in (4,16,64,256,1024)}
-    return dict(unordered=raw,examples=checks,balanced_cases=r.verify(),panels=mass_trials(),
+    return dict(unordered=raw,overlap=overlapping(),examples=checks,
+                balanced_cases=r.verify(),panels=mass_trials(),
                 reference=powers,cliques=clique_check(),history=[r.play(j,(3,4,5,6,7),64)[0]
                                                              for j in range(7)])
 

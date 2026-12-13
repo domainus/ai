@@ -104,7 +104,13 @@ enumerates all hidden vectors and their transcripts for 1,101
 unordered small games over prime fields including repeats, plus
 four larger examples. It checks both optima, every policy score
 against the simultaneous lower bound, monotonicity and the onset
-test. Focused tests also check clipped values on raw populations.
+test. None of the 1,101 tiny cases has enough checks and population
+to strictly benefit from a delayed experiment. The added overlap
+panel therefore tests **both** sides of the onset, moving each
+row to the front in turn. The four designs have 3, 5, 3 and 4
+orders. At the first strict horizon they cross from 5 to 8,
+7 to 8, 4 to 6 and 5 to 9, respectively. Focused tests also
+check clipped values on raw populations.
 
 With five cycles of lengths 3 through 7, 64 tests and L=65, scores
 are 65, 65, 124, 232, 424, 752, 1,280 out of 2,080. One fixed sort
@@ -113,3 +119,9 @@ continuation without a claim of beating a competent static planner.
 Two independent GPT-6.3-Astra reviewers checked the reasoning,
 including the strict interval at saturation and the possibility
 of attaining optimality earlier than the mask-rank bound.
+A separate GPT-6.3-Astra audit of the first certificate at
+`e987db9` reported 3,620 independent capacity checks and 115
+raw games (59 delayed gains). That reviewer identified the
+exhaustive panel's coverage limit and an undocumented sorted
+input assumption. The policy simulator now sorts remaining
+lengths at entry and checks divisibility in both raw counters.
