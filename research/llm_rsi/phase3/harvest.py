@@ -22,12 +22,12 @@ def fixed():
     return t.roster(data["histories"]["traces"][-1])
 
 
-def trial(args):
+def trial(args, methods=d.METHODS):
     graph, key, menu = args
     problem = cases.Problem(graph)
     d.kernel()
     rows = {}
-    for mode in d.METHODS:
+    for mode in methods:
         before = perf_counter()
         results = [d.solve(problem, menu, t.EXPERT, STOP, seed(key, j), mode)
                    for j in range(ATTEMPTS)]

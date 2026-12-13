@@ -76,3 +76,31 @@ def test_reject_spurious_deductions_and_false_statements():
             d.verify(o.K4[:-1], (), 3, mode)
         with pytest.raises(ValueError):
             d.solve(c.Problem(o.K4), foundry.HAND, t.EXPERT, 97, 0, mode)
+
+
+def test_winner_follows_the_actual_leader_even_when_it_changes():
+    p = c.Problem(ir.assemble(4, [15]*4))
+    z, _ = d.solve(p, foundry.HAND, t.EXPERT, 48, 4, "winner")
+    row = p.teach(foundry.HAND, t.EXPERT, 1, 4)
+    assert row["best"] == 5
+    original = p.solve(foundry.HAND, t.EXPERT, 48, 4)
+    assert z[0] == (9,)+(original[0],)*8
+    assert d.verify(p.graph, z, 48, "winner") == len(z)
+    combined, _ = d.solve(p, foundry.HAND, t.EXPERT, 48, 4, "agree")
+    with pytest.raises(ValueError, match="single probe"):
+        d.verify(p.graph, combined, 48, "winner")
+
+
+def test_agreement_can_win_even_with_no_rejected_alternative():
+    graph = ((0, 2), (0, 10), (0, 11), (1, 3), (1, 5), (1, 11), (2, 5), (2, 10),
+             (3, 4), (3, 6), (4, 7), (4, 8), (4, 11), (5, 6), (5, 7), (5, 8),
+             (6, 7), (6, 9), (7, 11), (8, 9), (9, 10))
+    g = {i: set(v) for i, v in enumerate(o.neighbors(graph))}
+    assert not c.normalize(g)
+    assert d.consequences(g, [(2, 6)], True) == (set(), {(9, 11)})
+    assert d.consequences(g, [(2, 6)], False) == (set(), set())
+    proof = ((9,)+(262,)*8, (9,)+(5,)*8)
+    assert d.verify(graph, proof, 2, "winner") == 2
+    for flag in (False, True):
+        h = d.branch(g, 2, 6, flag)
+        assert not c.normalize(h) and len(h) == 9

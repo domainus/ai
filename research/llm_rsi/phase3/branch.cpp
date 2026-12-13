@@ -108,7 +108,7 @@ struct Offer {
 
 // An optional consumer gets the already-paid reductions before they are discarded.
 struct Observer {
-    virtual void probe(int i, int a, int b, const Graph &left, const Graph &right,
+    virtual void probe(int i, bool leading, int a, int b, const Graph &left, const Graph &right,
                        int ec, int qc, int *edge_parent, int *equal_parent)=0;
 };
 
@@ -156,7 +156,6 @@ struct Alternatives {
                 qp[b]=a;
             }
             int ec=edge.close(observer ? ep : nullptr),qc=equal.close(observer ? qp : nullptr);
-            if(observer) observer->probe(i,a,b,edge,equal,ec,qc,ep,qp);
             int left=ec==1?n:n-count(edge.alive);
             int right=qc==1?n:n-count(equal.alive);
             int closed=(ec==1)+(qc==1);
@@ -167,6 +166,7 @@ struct Alternatives {
             int64_t score=0;
             for(int j=0;j<dims;++j) score+=int64_t(items[i].f[j])*values[j];
             if(score>high) {high=score; winner=i;}
+            if(observer) observer->probe(i,winner==i,a,b,edge,equal,ec,qc,ep,qp);
         }
     }
 };

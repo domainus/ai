@@ -10,6 +10,7 @@ import tempfile
 from . import cases as c, obstruction as o, refutation
 
 METHODS = ("branch", "force", "agree")
+OPTIONS = METHODS+("winner",)
 
 
 @lru_cache(1)
@@ -30,7 +31,7 @@ def solve(problem, tactics, w, budget, key, mode):
     args = problem.pack(tactics, w, budget, key)
     rows = ((ct.c_int*9)*budget)()
     stats = (ct.c_int*5)()
-    cost = kernel().agree(*args, METHODS.index(mode), rows, stats)
+    cost = kernel().agree(*args, OPTIONS.index(mode), rows, stats)
     used = stats[0]+stats[3]+stats[4]
     # A colorable branch can terminate the search before its cap.
     if not 0 <= used <= budget or cost not in (used, budget+1):
@@ -120,7 +121,7 @@ def verify(graph, proof, cap, mode):
     if (not refutation.valid(graph) or o.size(graph) > c.LIMIT or type(proof) is not tuple
             or type(cap) is not int or not 1 <= cap <= 96 or len(proof) > cap):
         raise ValueError("statement or length")
-    allowed = METHODS.index(mode)
+    allowed = min(OPTIONS.index(mode), 2)
     stack = [{i: set(ns) for i, ns in enumerate(o.neighbors(graph))}]
     j = 0
     while stack:
@@ -137,6 +138,8 @@ def verify(graph, proof, cap, mode):
         moves = [divmod(k, c.LIMIT) for k in row[1:]]
         if any(a not in g or b not in g or a >= b or b in g[a] for a, b in moves):
             raise ValueError("invalid probe")
+        if mode == "winner" and row[0] >= 8 and len(set(moves)) != 1:
+            raise ValueError("not a single probe")
         if row[0] < 8:
             u, v = moves[row[0]]
             stack.extend(branch(g, u, v, flag) for flag in (True, False))

@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[10A · facts from rejected probes](phase3/HARVEST_RESULT.md).**
+Public 6601. At 12 rounds the original solver proved 793 of 1,792
+starts, direct implications 818, and common implications 866.
+After independent review we also tested keeping implications only
+from the selected probe. This got 801. Keeping all eight added 81
+and lost 16. D* stayed at four. The original at 24 rounds got
+1,015 and D* five. One forecast missed. This is a fixed solver
+improvement. Next make the probe feedback rule itself editable
+with an identical cold start. No private access. Ledger 204.
+
 **[Cycle 9B · can a new learner use evidence better?](phase3/ADVICE.md)**
 Public 6501 failed. At one start Live lost 41 of 21,504 requests
 to the starter in each budget. Strong gained 380 by using real

@@ -4,12 +4,13 @@
 namespace {
 struct Intersection : Observer {
     const Graph &g;
-    bool full;
+    bool full, winner_only;
     Mask same[limit]={}, different[limit]={};
     int forced=0, shared=0;
     bool done=false;
 
-    Intersection(const Graph &state, bool both):g(state),full(both) {}
+    Intersection(const Graph &state, bool both, bool single=false):
+        g(state),full(both),winner_only(single) {}
 
     static int relation(const Graph &h, int u, int v) {
         if(!(h.alive&bit(u)) || !(h.alive&bit(v))) return 0;
@@ -23,8 +24,16 @@ struct Intersection : Observer {
         mask|=bit(b);
     }
 
-    void probe(int, int a,int b,const Graph &e,const Graph &q,int ec,int qc,
+    void probe(int, bool leading, int a,int b,const Graph &e,const Graph &q,int ec,int qc,
                int *ep,int *qp) override {
+        if(winner_only) {
+            if(!leading) return;
+            // Replace the provisional leader. No child is evaluated twice.
+            std::fill_n(same,limit,0);
+            std::fill_n(different,limit,0);
+            forced=shared=0;
+            done=false;
+        }
         if(ec==1 && qc==1) {done=true;return;}
         if(ec==1 || qc==1) {
             add(a,b,ec==1?1:-1,forced);
@@ -84,12 +93,13 @@ struct Deduce {
 
     // -2 = refuted. -1 = more facts. Otherwise return the branching move.
     int step(Graph &g) {
-        Intersection facts(g,mode==2);
+        Intersection facts(g,mode>=2,mode==3);
         Alternatives menu(g,tactics,w,key,mode?&facts:nullptr);
         int *row=rows+(width+1)*used++;
         for(int i=0;i<width;++i) row[i+1]=menu.items[i].move;
         if(mode && (facts.done || facts.forced || facts.shared)) {
-            row[0]=width+mode-1;
+            row[0]=width+(mode>=2);
+            if(mode==3) std::fill_n(row+1,width,menu.items[menu.winner].move);
             if(facts.done) {++stats[0];return -2;}
             stats[1]+=facts.forced;
             stats[2]+=facts.shared;
@@ -121,7 +131,7 @@ struct Deduce {
 extern "C" int agree(int n,int m,const int *edges,const int *tactics,const int *w,
                      int cap,uint64_t key,int mode,int *rows,int *stats) {
     Graph g;
-    if(!load(g,n,m,edges) || mode<0 || mode>2 || cap<1 || cap>96) return -1;
+    if(!load(g,n,m,edges) || mode<0 || mode>3 || cap<1 || cap>96) return -1;
     Deduce d{tactics,w,mode,cap,key,rows,stats};
     return d.visit(g)?d.used:cap+1;
 }
