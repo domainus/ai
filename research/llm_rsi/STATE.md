@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 8B · remove proof feedback](phase3/PREPLAN_RESULT.md).**
+On 6401, two practice jobs were duplicate statements. Full proved
+all 84 jobs, so planning every call before observing any outcome
+reproduced all proof hashes and all six gains. One benefited from
+feedback by 25 starts. A fixed neighbor-degree shortlist recovered
+all 737 Full successes without it. This defeats the interpretation
+that the strong solver improved its learning procedure. No new
+model or private access. Ledger entry 198.
+
 **[Cycle 8A · compile proofs into the next search](phase3/FOUNDRY_RESULT.md).**
 Public 6401. Full learned 82 of 84 vs 30 with storage only.
 Direct pass@1 rose on all six steps to 54.84%, D* 5. A hand

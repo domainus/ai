@@ -14,8 +14,11 @@ class Statement:
 
 class Plan(fold.Index):
     def assume(self, graph):
-        if not self._record(Statement(graph)):
-            raise ValueError("duplicate practice statement")
+        old = self.match(graph)
+        if old is not None:
+            return old[1]
+        self._record(Statement(graph))
+        return len(self.facts)-1
 
 
 @lru_cache(8192)
@@ -58,21 +61,27 @@ def remap(p, names):
     return "fold", p[1], remap(p[2], names), remap(p[3], names)
 
 
-def resolve(plans):
+def resolve(plans, index=None, slots=None):
     """Topological elimination of every proof with an unresolved parent."""
     library, names, installed = fold.Library(), {}, []
     for i, (g, p, used) in enumerate(plans):
         ok = p is not None and all(j in names for j in used)
         if ok:
-            names[i] = len(library.facts)
-            if not library.add(fold.Fact(g, remap(p, names))):
-                raise ValueError("duplicate fact")
+            slot = slots[i] if slots is not None else i
+            if slot not in names:
+                code = remap(p, names)
+                basis = g if index is None else index.facts[slot].graph
+                if g != basis:
+                    code = ("rename", fold.align(basis, g), code)
+                names[slot] = len(library.facts)
+                if not library.add(fold.Fact(basis, code)):
+                    raise ValueError("unregistered duplicate")
         installed.append(ok)
     return library, installed
 
 
 def plan(agenda, menus, key, mode, matcher=None):
-    index, jobs = Plan(), []
+    index, jobs, slots = Plan(), [], []
     stats = Counter()
     for j, group in enumerate(agenda):
         for i, g in enumerate(group):
@@ -81,9 +90,8 @@ def plan(agenda, menus, key, mode, matcher=None):
             jobs.append((g, p, deps))
             stats["local"] += cost
             stats["provisional"] += p is not None
-        for g in group:
-            index.assume(g)
-    lib, accepted = resolve(jobs)
+        slots.extend(index.assume(g) for g in group)
+    lib, accepted = resolve(jobs, index, slots)
     lost = 0
     rows = []
     for (g, p, deps), ok in zip(jobs, accepted, strict=True):
@@ -93,6 +101,7 @@ def plan(agenda, menus, key, mode, matcher=None):
             cost = f.FUEL
             lost += p is not None
         rows.append([cost, list(deps), ok, f.fingerprint(p)])
-    totals = [sum(accepted[:j*len(agenda[0])]) for j in range(len(agenda)+1)]
-    return lib, dict(limits=totals, blocked=lost, stats=stats, consumed=sum(x[0] for x in rows),
+    totals = [len({slot for slot, ok in zip(slots, accepted[:j*len(agenda[0])]) if ok})
+              for j in range(len(agenda)+1)]
+    return lib, dict(limits=totals, blocked=lost, slots=slots, stats=stats, consumed=sum(x[0] for x in rows),
                      traces=rows)

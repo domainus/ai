@@ -3,6 +3,7 @@ from collections import Counter
 import pytest
 
 from research.llm_rsi.phase3 import fold, foundry as f, preplan as p, prefix, teaching as t
+from research.llm_rsi.phase3 import obstruction as o
 
 
 def test_unresolved_parent_blocks_descendants():
@@ -18,6 +19,19 @@ def test_unresolved_parent_blocks_descendants():
     assert parent
     lib, mask = p.resolve([(g, parent, ()), (h, child, uses)])
     assert mask == [True, True] and lib.match(h) is not None
+
+
+def test_charge_duplicate_jobs_once_each_and_deduplicate_facts():
+    g = f.chain(522, 0)[0].g
+    h = o.relabel(g, list(range(o.size(g)))[::-1])
+    lib, log = p.plan([[g, h]], [f.HAND], 13, "full")
+    assert log["slots"] == [0, 0] and log["stats"]["provisional"] == 2
+    assert len(lib.facts) == 1 and log["consumed"] == sum(x[0] for x in log["traces"])
+    proof = p.candidate(h, fold.Library(), f.HAND, 12, "full", Counter(), None)[0]
+    index = p.Plan()
+    slots = [index.assume(g), index.assume(h)]
+    lib, ok = p.resolve([(g, None, ()), (h, proof, ())], index, slots)
+    assert ok == [False, True] and lib.facts[0].graph == g
 
 
 def test_colorable_near_misses():

@@ -27,8 +27,8 @@ def active(agenda, menus, key, code):
         index = lib.prefix(len(lib.facts))
         for i, g in enumerate(group):
             path, z = judge(g, index, menus[j], seed(key, "search", j, i), "one", code, stats)
-            if path and not lib.add(fold.Fact(g, path)):
-                raise ValueError("duplicate")
+            if path:
+                lib.add(fold.Fact(g, path))
             traces.append([z, f.fingerprint(path)])
         limits.append(len(lib.facts))
     return lib, dict(stats=stats, limits=limits, consumed=stats["work"], traces=traces)
