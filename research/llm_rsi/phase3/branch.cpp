@@ -108,6 +108,7 @@ struct Offer {
 
 // An optional consumer gets the already-paid reductions before they are discarded.
 struct Observer {
+    virtual void revise(int, Offer *) {}
     virtual void probe(int i, bool leading, int a, int b, const Graph &left, const Graph &right,
                        int ec, int qc, int *edge_parent, int *equal_parent)=0;
 };
@@ -154,6 +155,7 @@ struct Alternatives {
         if(!bias || !bias->nominate(g,tactics,key,items)) first_choices(g,tactics,key,bias);
         int64_t high=std::numeric_limits<int64_t>::min();
         for(int i=0;i<width;++i) {
+            if(observer) observer->revise(i,items);
             int move=items[i].move;
             if(move<0) return;
             int a=move/limit, b=move%limit, n=count(g.alive);

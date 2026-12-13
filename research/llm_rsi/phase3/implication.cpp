@@ -10,7 +10,7 @@ struct Intersection : Observer {
     int forced=0, shared=0;
     bool done=false;
 
-    Intersection(const Graph &state, bool both, bool single=false):
+    Intersection(const Graph &state, bool both, bool single=false, const Bias * = nullptr):
         g(state),full(both),winner_only(single) {}
 
     static int relation(const Graph &h, int u, int v) {
@@ -106,7 +106,7 @@ struct ProofSearch {
 
     // -2 = refuted. -1 = more facts. Otherwise return the branching move.
     int step(Graph &g) {
-        Evidence facts(g,mode>=2,mode==3);
+        Evidence facts(g,mode>=2,mode==3,learner);
         Alternatives menu(g,tactics,w,key,mode?&facts:nullptr,learner);
         facts.finish(mode);
         if(learner) learner->update(menu,facts);

@@ -110,12 +110,15 @@ def solve(problem, menu, tables, cap, key, distinct=True):
     return invoke(problem, menu, tables, cap, key, kernel().graduate, int(distinct))
 
 
-def invoke(problem, menu, tables, cap, key, search, mode):
+def invoke(problem, menu, tables, cap, key, search, mode, config=()):
     args = problem.pack(menu, t.EXPERT, cap, key)
     rows = ((ct.c_int*9)*cap)()
     tape = (ct.c_int*(cap*16))()
     stats, cold = (ct.c_int*5)(), (ct.c_int*64)()
-    cost = search(*args, r.compile_program(p.START), matrix(tables), mode, rows, stats, tape, cold)
+    lookup = matrix(tables)
+    if config:
+        lookup = c.vector(tables+config)
+    cost = search(*args, r.compile_program(p.START), lookup, mode, rows, stats, tape, cold)
     rounds = stats[0]+stats[3]+stats[4]
     if not 0 <= rounds <= cap or cost not in (rounds, cap+1):
         raise ValueError("invalid proof cost")
