@@ -9,6 +9,19 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 5B · teach the next teacher](phase3/STUDENT.md).**
+Public 6101 failed. The learned experiment buyer changed 30/30
+later purchases against fixed buying. Its students gained 767
+of 110,592 shifted starts with six grades and lost 123 with 18.
+Both stopped at 88 vertices. A [sign symmetry](phase3/CHANNEL.md)
+erased every first answer in the next teaching decision. A common
+reference restored sensitivity on 23 and 24 of 24 purchases, but
+neither lineage beat its original anchored teacher. Directly
+predicting student value also lost. Next, distinguish useful
+feedback from useful *choice of feedback* by measuring the value
+of each experiment on independent students. No sealed work.
+Ledger entry 192.
+
 **[Cycle 5A · review one's own replacement](phase3/REVIEW.md).**
 Public 6001 failed. A second panel let an initial reviewer select
 a replacement that gained 158 of 4,608 direct starts and 1,287 of
