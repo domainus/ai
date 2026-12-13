@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 35A · More certificates at the same solve rate
+
+[Conditional law](phase3/PEEL.md) · [public predictions](phase3/PEEL_RESULT.md).
+When all 32 tests use fresh uniform sets of eight fields, testing
+uncertain fields first yielded 33.67% certified at G6 vs 28.94%
+reversed. One-scan client pass stayed near 10.2%. Repeating until
+stable crossed 50% success between 23 and 24 initial errors as
+predicted. All 48 errors were below one point. This concerns the
+availability of supervision. The independent learner reset in
+[35B](phase3/PEEL_TRIAL.md) tests its value. No confirmation.
+Ledger 285, public 9071–73.
+
 ### 34G · Smaller edits help once but miss the margin
 
 [Eight alternatives](phase3/WRITE_SMALL.md) on the six existing
