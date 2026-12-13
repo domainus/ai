@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 32A · Reset gains survive, the fixed optimizer still explains them
+
+[Result](phase3/CURATOR_RESULT.md). Blind grew at all six revisions
+and beat all four teacher and reader swaps at G3–G6. G6 achieved
+50.54% @1 on new solvers. Refitting from scratch on that archive reached
+52.23% with extra optimization. Strong tied on the last rung and missed
+the gate. One shared source population, fixed algorithm. Next reset
+the source weights too and challenge collection using graph evidence.
+Ledger 274, public 8801–03. No private access.
+
 ### 31C · A sharp price for one fewer revision
 
 [Evidence](phase3/TRACKING_RESULT.md) · [bounds](phase3/SIX.md).
