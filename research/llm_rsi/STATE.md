@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 34F · Active experiments changed, editor quality did not compound
+
+[Results and adversarial checks](phase3/WRITE_RESULT.md). On new
+optimizers a first edit at G0 raised Strong @1 from 16.86% to
+31.80%. G6 reached 32.49%, fixed ridge 32.92%. Blind G0 / G6 /
+ridge scored 18.03 / 18.39 / 18.76%. No late step beat all four
+substitutions. Rewinding only the latest probe change helped once
+and hurt once across the two contributing pairs. All four screens
+failed. Ledger 283, public 9050–53, Qwen3-4B menus. No private
+access. Next test whether smaller edits preserve useful discoveries.
+
 ### 34E · Accurate tests can hide useful comparisons
 
 [Rank and noise law](phase3/PANEL.md) · [trial](phase3/PANEL_RESULT.md).

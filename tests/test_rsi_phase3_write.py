@@ -72,3 +72,22 @@ def test_no_feedback_at_start():
         a=r.tape(162,64,64)
         result,x,y=r.run(code,a,lambda z:z.mean(2))
         assert np.array_equal(x[:,:12],a.noise[:,:12]>0)
+
+
+def test_merge_cannot_break_a_solved_report():
+    from research.llm_rsi.phase3 import write_challenge as c
+    for mode in f.MODES:
+        leader,merged=c.direct(7,mode)
+        assert all(int(b,17)>=int(a,17) for a,b in zip(leader,merged,strict=True))
+    t=r.tape(62,2,64)
+    seen=[]
+    def score(x):
+        seen.append(x.copy())
+        return x.mean(-1)
+    a,x,y=c.merge(t,score)
+    assert len(seen)==4 and all(p.shape==(2,12,64) for p in seen)
+    for row,vals,answer in zip(x,y,a,strict=True):
+        lead=row[vals[:12].argmax()]
+        diff=row[12:]^lead
+        assert (diff.sum(1)==1).all() and diff.sum(0).max()==1
+        assert np.array_equal(answer,lead|diff.any(0))
