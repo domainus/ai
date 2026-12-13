@@ -34,13 +34,13 @@ def intervene(prev, j, word):
 
 
 def fit(db, cap, offers, arm):
-    current = rules.START
+    current = first = rules.START
     history = []
     for j, menu in enumerate(offers):
         if arm == "static":
             ref = rules.START
         elif arm == "first":
-            ref = intervene(rules.START, 0, current[0])
+            ref = first
         else:
             ref = current
         options = [ref, *((word,)*6 if arm == "flat" else intervene(ref, j, word) for word in menu)]
@@ -52,6 +52,8 @@ def fit(db, cap, offers, arm):
         pick = scores.index(max(scores))
         if pick:
             current = options[pick] if arm == "flat" else intervene(current, j, menu[pick-1])
+            if first == rules.START:
+                first = current
         history.append(dict(ref=ref, scores=scores, pick=pick, recipe=current))
     return history
 
@@ -59,7 +61,8 @@ def fit(db, cap, offers, arm):
 def assess(db, cap, recipe, control):
     budget = tasks.FUND
     if control == "pool":
-        score = db.target[..., 0]
+        score = np.rint(db.target[..., 0]*db.scale[:, None, None, 0]
+                        + db.center[:, None, None, 0])/6
         budget += ceil(12*cap/score.shape[1])
         pairs = np.full((len(score), 6, 2), -1)
     else:

@@ -4,7 +4,7 @@ from itertools import combinations
 import numpy as np
 import pytest
 
-from research.llm_rsi.phase3 import instruction as r, plan_test as p, proof_tape as t
+from research.llm_rsi.phase3 import advice, instruction as r, plan_test as p, proof_tape as t
 
 
 def example():
@@ -94,3 +94,25 @@ def test_controls_share_the_first_edit():
     assert all(x["recipe"] == y["ref"] for x, y in zip(tracks[0], tracks[0][1:]))
     with pytest.raises(ValueError):
         r.decode("NNHX2")
+
+
+def test_no_label_preselection_and_units():
+    a = example()
+    w = replace(a, y=np.ones_like(a.y))
+    score, pairs = advice.unpriced(w, RULE, 7)
+    _, other = advice.unpriced(a, RULE, 3)
+    assert np.array_equal(pairs, other)
+    assert np.array_equal(pairs, r.learn(w, RULE, 7)[1])
+    assert np.allclose(score+w.center[:, None, None, 0]/6, r.rank(w, RULE, 7)[0])
+    size = np.full_like(a.target, 0)
+    fake = replace(a, target=size, center=np.full_like(a.center, 24))
+    assert p.assess(fake, 3, r.START, "pool")[0]["forecast"] == 1/6
+
+
+def test_public_evidence_replay_and_limits():
+    import json
+    from research.llm_rsi.phase3.domain import HERE
+    record = json.loads((HERE/"instruction-6501.json").read_bytes())
+    limit = advice.ceiling(advice.load(record["transfer"]))
+    assert limit["hindsight"] == 8436 < limit["vertex"]["8"]
+    assert limit["thresholds"] == {"3": [89, 159], "7": [207, 370]}

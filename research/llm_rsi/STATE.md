@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 9B · can a new learner use evidence better?](phase3/ADVICE.md)**
+Public 6501 failed. At one start Live lost 41 of 21,504 requests
+to the starter in each budget. Strong gained 380 by using real
+labels, vs 771 for the original recipe. Even a planner told all
+costs could supply only 8,436 requests within seven splits.
+Vertex order at eight supplied 9,860. Extra search wins decisively.
+Next seek proof improvements that change the cost of an attempt
+and learn directly from already purchased work. No private access.
+Ledger 203.
+
 **[Cycle 9A · exact allocation screen](phase3/ROOM_RESULT.md).**
 Public 6500. With the cost laws known, optimal adaptive work
 added 0.054 points over best fixed order. All of it came from a
