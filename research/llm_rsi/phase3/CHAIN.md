@@ -256,9 +256,8 @@ $
  \frac{I_0+.7}{d/8-.7}<.008 .
 $
 Use $\log 2<.7$ and $\log(2T)<5$ by positive exponential series.
-At this same budget we will test **one** six-round strategy on
-public simulations. It needs eight aggregates and four diagnostics
-per link. Only the upper bound here is a finite theorem.
+[The finite constructive bounds](SIX.md) use the same budget with
+eight aggregates and four diagnostics per link, or ten and two.
 
 ## What would evade the separation?
 
