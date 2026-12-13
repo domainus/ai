@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 29D · Count-aware controls
+
+[Result](phase3/FLAGS_RESULT.md). At 32 attempts a fixed
+success-balancing rule reached .6204 error reduction in 512
+fresh groups. In the fitted model it is within .0023 of the
+upper bound for planners using flags alone. Give the system
+control of how it uses the solved records. Public 8522,
+ledger 266. No private access.
+
 ### 29C · Cancel a common error in self-grading
 
 [Result](phase3/MIRROR_RESULT.md). Same-sign agreement chose
