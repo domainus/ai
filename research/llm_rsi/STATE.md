@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 3B · paired feedback](phase3/PAIRED.md).** Public 5701
+failed. G6 gained 201 hits over G1 but lost 53 to fixed hits then
+fewest clashes in 20,736 shifted starts. The within-stage feedback
+advantage was larger for fixed. Swaps reduce to no-op by design.
+Neither rule could reach D* above 64 with these offers. Move the
+intervention up one level. Let the learner choose which revisions
+of itself to evaluate, then freeze just that choice in the control.
+No sealed work. Ledger entry 188.
+
 **[Cycle 3A · reset both learner and solver](phase3/TEACHING.md).**
 The later recipe gained 863 of 31,104 shifted starts over the first
 on 5601 and lost 887 on 5602. A fixed practice direction reproduced
