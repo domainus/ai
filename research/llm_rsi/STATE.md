@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 31B · A fixed collector nearly closes the gap
+
+[Result](phase3/DIRECT_RESULT.md). A single joint fit after 15 G0
+readings on each of 192 exercises got 8,405/21,504 vs 8,417 using
+the known law and 6,407 for the blind adaptive ranking. The predeclared
+static challenge succeeded under both observation caps. It uses extra
+regression work. Keep this control and bound how drift changes it.
+New public clients 8703, same training law. Ledger 272.
+
 ### 31A · Teacher changes help two later edits, the overall test fails
 
 [Public calibration reset](phase3/CONTRAST_RESULT.md). Blind G5 and G6
