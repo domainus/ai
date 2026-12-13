@@ -16,9 +16,9 @@ def system(program, mode="true", cap=s.ROUNDS):
     return program, mode, cap
 
 
-def school(key, menu, traces, pool):
+def school(key, menu, traces, pool, arms=s.ARMS):
     graphs = [ir.assemble(seed("practice", key, i), [15]*d) for i, d in enumerate(s.PRACTICE)]
-    current = s.pupils()
+    current = s.pupils(arms)
     history = []
     for g, trace in enumerate(traces):
         panel = s.contest(current, s.words(trace), g)

@@ -14,13 +14,10 @@ def audit(row, cap, size):
     assert sum(min(cap, v) for v in costs) == closed+joined+branched
 
 
-def replay(key):
-    data = json.loads((HERE/f"probe-{key}.json").read_bytes())
-    rows = data["practice"]["rows"]
-    assert key == data["seed"] and len(rows) == len(data["traces"]) == s.STEPS
-    assert data["charges"] == trial.charges()
-    current = s.pupils()
-    for i, (row, trace) in enumerate(zip(rows, data["traces"], strict=True)):
+def school(rows, traces, arms):
+    assert len(rows) == len(traces) == s.STEPS
+    current = s.pupils(arms)
+    for i, (row, trace) in enumerate(zip(rows, traces, strict=True)):
         panel = s.contest(current, s.words(trace), i)
         assert digest(panel) == digest(row["tables"])
         table = {}
@@ -31,14 +28,13 @@ def replay(key):
         assert set(table) == {p for batch in panel.values() for p in batch}
         current, log = s.select(current, panel, table)
         assert digest(log) == digest(row["choices"])
-    assert digest(trial.deploy(rows)) == digest(data["systems"])
-    assert data["lock"] == digest([data["sources"], data["menu"], data["traces"],
-                                   data["practice"], data["systems"], key])
-    panel = data["monitor"]
+
+
+def examine(panel, systems):
     hits = {}
-    assert set(data["systems"]) == set(panel["results"])
-    assert set(panel["receipts"]) == {digest(sys) for sys in data["systems"].values()}
-    for name, sys in data["systems"].items():
+    assert set(systems) == set(panel["results"])
+    assert set(panel["receipts"]) == {digest(sys) for sys in systems.values()}
+    for name, sys in systems.items():
         out = panel["results"][name]
         assert digest(sys) == out["data"]
         v = panel["receipts"][out["data"]]
@@ -48,7 +44,19 @@ def replay(key):
         assert ok.sum() == out["hits"]
         assert measure(ok.sum(axis=1), trial.t.RUNGS) == out["passes"]
         hits[name] = ok
-    assert trial.gate(panel["results"], rows) == data["gate"]
+    return hits
+
+
+def replay(key):
+    data = json.loads((HERE/f"probe-{key}.json").read_bytes())
+    rows = data["practice"]["rows"]
+    assert key == data["seed"] and data["charges"] == trial.charges()
+    school(rows, data["traces"], s.ARMS)
+    assert digest(trial.deploy(rows)) == digest(data["systems"])
+    assert data["lock"] == digest([data["sources"], data["menu"], data["traces"],
+                                   data["practice"], data["systems"], key])
+    hits = examine(data["monitor"], data["systems"])
+    assert trial.gate(data["monitor"]["results"], rows) == data["gate"]
     return data, hits
 
 

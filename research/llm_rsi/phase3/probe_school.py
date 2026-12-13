@@ -14,6 +14,7 @@ PRACTICE = (3, 4, 4, 5, 5, 6, 7)*2
 FLAT = (1, 1, 2, 3, 4, 6)
 ROUNDS, STEPS, POOL = 12, 6, 16
 VIEWS = {"full": len(PRACTICE), "scout": len(PRACTICE)//2}
+ARMS = ("live", "bank", "flat")
 
 
 class Writer(Author):
@@ -44,8 +45,8 @@ def words(trace):
     return samples
 
 
-def pupils():
-    return {view+"."+arm: BASE for view in VIEWS for arm in ("live", "bank", "flat")}
+def pupils(arms=ARMS):
+    return {view+"."+arm: BASE for view in VIEWS for arm in arms}
 
 
 def contest(current, samples, g):
@@ -56,6 +57,8 @@ def contest(current, samples, g):
         if method == "flat":
             lengths = FLAT[g:]+FLAT[:g]
             challengers = [BASE+p[:n] for p, n in zip(samples, lengths, strict=True)]
+        elif method == "attempt":
+            challengers = [incumbent+(p[0][:2]+"A"+p[0][3],) for p in samples]
         else:
             anchor = BASE if method == "bank" else incumbent
             challengers = [anchor+p[:1] for p in samples]

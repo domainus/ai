@@ -124,3 +124,25 @@ def test_bank_does_not_see_previous_changes_and_scout_cannot_see_second_half():
     assert log["full.live"]["choice"] == 2 and log["scout.live"]["choice"] == 0
     assert after["full.bank"] == after["scout.live"] == RECIPE[:2]
     assert after["full.live"] == RECIPE[:2]+("-2PV",)
+
+
+def test_paired_attempts_preserve_scope_strength_and_alter_only_trigger():
+    samples = s.words(dict(raw=[SAMPLE]*6))
+    for i in range(s.STEPS):
+        contest = s.contest(s.pupils(("live", "attempt")), samples, i)
+        assert len(contest["full.attempt"]) == 7
+        for a, b in zip(contest["full.live"][1:], contest["full.attempt"][1:], strict=True):
+            assert a[:-1] == b[:-1] == s.BASE
+            assert a[-1][2] != "A" and b[-1] == a[-1][:2]+"A"+a[-1][3]
+
+
+def test_6602_distilled_recipes_produce_identical_traces():
+    from research.llm_rsi.phase3 import probe_review as review
+    original, _ = review.replay(6602)
+    menu = harvest.fixed()
+    for i in (71, 73, 77, 79):
+        p = cases.Problem(ir.assemble(i, [15]*5))
+        for key, new in [("full.6", ("-1AV", "-4SK", "-4SV")),
+                         ("scout.6", ("-1FV", "-4SK", "-1FH"))]:
+            old = tuple(original["systems"][key][0])
+            assert r.run(p, menu, old, 12, 0) == r.run(p, menu, s.BASE+new, 12, 0)
