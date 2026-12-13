@@ -9,6 +9,12 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[15B · the value of choosing a second question](phase3/DECISION_VALUE.md)**
+Retired 7003. With three binary tests of six candidate roots, the
+best adaptive policy gained 0.388 points over a fixed test set with
+an optimal decoder. This is an exact result for that empirical
+decision table only. No model run or sealed access. Ledger 217.
+
 **[15A · exact credit, but one fit reproduced the reset](phase3/CREDIT_RESULT.md)**
 7101 failed all forecasts. All twelve local win probabilities
 rose. On transfer a direct fit to transformed responses recovered
