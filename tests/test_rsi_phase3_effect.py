@@ -51,3 +51,28 @@ def test_trial_is_shared_and_feedback_separate():
         pupil,book=panel.student(1,b,32,8,3,5,a,mode)
         assert np.array_equal(pupil.x[0],panel.starting(1,32,8))
         assert len(book)==32 and (pupil.revise(x).sum(1)==8).all()
+
+
+def test_choices_and_public_screen(monkeypatch):
+    from research.llm_rsi.phase3 import effect_reset as r,effect_score
+    import json
+    monkeypatch.setattr(r,"KEY",1540)
+    fit_data=json.loads(fit.LOCK.read_bytes())["trajectories"]["strong"]
+    lookup,menu=r.programs(fit_data)
+    for k in lookup:
+        for goal in fit.JOBS:
+            for g,step in enumerate(fit_data[k]["steps"],1):
+                assert fit.agenda(menu[lookup[k][goal]["g"+str(g)]])==step[goal]["live"]["program"]
+    monkeypatch.setattr(r,"COUNT",2)
+    monkeypatch.setattr(r,"LADDER",(3,7))
+    for mode in fit.LEVELS:
+        x=r.measure(fit_data,mode)
+        assert (np.array(x["recipients"]).shape==(2,len(menu)+1,12))
+        for label in r.JOBS:
+            result=effect_score.score(x,label)
+            stats=result["stats"]
+            assert stats["direct"]["g0"]==stats["edit"]["g0"]
+            assert all(stats["direct"]["fixed_"+n]==stats["edit"]["fixed_"+n] for n in op.HAND)
+            assert ("unedited" in stats["direct"])==(label=="recipient")
+            assert len(result["gate"]["swaps"])==4
+            assert len(result["gate"]["gains"])==6
