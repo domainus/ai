@@ -9,6 +9,13 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[24C review · static search bypass](phase3/ROLLOUT_RESULT.md#independent-objections-and-two-post-hoc-checks).**
+All 15 pairs improved true jury alignment but no five-sweep change did.
+Backtracking solved 192/192 practice boards with at most 398 branches.
+One centered average gave 79.33% @1 on reset and D* 48. Post hoc and
+outside the matched comparison. Keep backtracking in the next control.
+Ledger 244.
+
 **[24C · a failed joint edit](phase3/ROLLOUT_RESULT.md).**
 8002, Qwen3-4B, 96 fresh labs and reset rankings. The live teacher
 helped the next edit twice with privileged grading and zero times

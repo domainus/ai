@@ -100,3 +100,29 @@ def test_spent_key_recount_and_rejected_counterexample():
     assert np.allclose(diff["joint"],split["measured"]["blind"][2]["joint"],atol=1e-5)
     assert len(diff["each"])==6 and min(x[1] for x in diff["each"].values())>0
     assert diff["joint"][1]<-.11
+
+
+def test_backtrack_without_labels_and_round_three_subsets():
+    from itertools import product
+    from research.llm_rsi.phase3 import rollout_bypass as check
+    import json
+
+    for seed in range(20):
+        a = np.random.default_rng(seed).random((9,9)) < .3
+        a = a & a.T
+        candidates = [ids for ids in product(range(3),repeat=3)
+                      if all(a[3*i+ids[i],3*j+ids[j]] for i in range(3) for j in range(i))]
+        masks = (a.reshape(9,3,3) @ (1 << np.arange(3)))
+        path,steps = check.search(masks,39)
+        assert (path is None)==(not candidates)
+        assert path is None or tuple(path) in candidates
+        assert steps<=39 and check.search(masks,1)==(None,1)
+    data = json.loads((check.HERE/"rollout-bypass-8002.json").read_bytes())
+    assert len(data["visits"])==192 and max(data["visits"])==398
+    r = data["reset"]
+    assert clinic.summarize((6,9,14,22,32,48),r["counts"])["hits"]==7311
+    v = data["subsets"]
+    diffs = {k:np.subtract(z,v["000000"]) for k,z in v.items()}
+    assert [sum(z[1]>0 for k,z in diffs.items() if k.count("1")==i)
+            for i in range(7)]==[0,6,15,17,7,0,0]
+    assert (diffs["110111"]<0).all()

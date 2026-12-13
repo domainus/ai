@@ -68,3 +68,37 @@ tape and extra causal probes. Reset took 18.4 s with identical
 rankings deduplicated. Arms each paid 19,008 logical lab sweeps,
 3,072 prompt and 42 output positions per revision. Extra diagnostic
 calls never entered a selection.
+
+## Independent objections and two post hoc checks
+
+A read-only GPT-6.3 Astra reviewer reproduced all six changes and
+the joint loss independently. A change means replacing the pair of
+instructions used by one sweep. Self and First have identical teachers
+through revision two. Even when a substitution helps alignment, that
+need not help clients. Blind G2 lost .00189 true alignment on reset
+but gained 1.75 points of @1. Strong Self also beat First on alignment
+and lost on @1. One-step substitution effects alone cannot support
+the proposed causal interpretation of a frontier gain.
+
+We both tried every subset on the same spent jury. Of the subsets of
+sizes 1 to 6, respectively 6/6, 15/15, 17/20, 7/15, 0/6 and 0/1 beat
+the old true alignment. Take only the five sweeps that improve **both**
+scores alone. Together they lose .06244 blind and .04083 true alignment.
+Even testing all pairs against the original would miss the reversal.
+
+We also found a much stronger fixed solution. Take the most constrained
+site, try its options in index order, prune empty domains and backtrack.
+Accept the first complete feasible calibration. Pool the selected
+descriptors after subtracting their site means and normalize once.
+No direction, teacher, Qwen call or fine-tuning enters. Across the same
+192 boards this took 32,456 branch attempts (max 398, cap 20,000),
+recovered 2,293 of 2,304 preferred choices and got 7,311/9,216 on the
+same client starts. Rates were **79.33%, 90.57%, 95.14%** with D* 48.
+All calibration and client positives passed the same independent checks.
+The fit took .094 seconds here. Branch attempts and dense sweeps are
+different work units. This is a post hoc bypass, outside the matched
+comparison. Neither single-step edits nor a better grading proxy
+would justify a larger trial in this regime.
+
+[Code](rollout_bypass.py) · [subsets, complete calibration choices and
+counts](rollout-bypass-8002.json) · [tests](../../../tests/test_rsi_phase3_rollout.py)
