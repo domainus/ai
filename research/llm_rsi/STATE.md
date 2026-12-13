@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[22A · a better gradient rule trained a worse replacement](phase3/REFLEX_RESULT.md).**
+Public 7801. Direct alignment rose .0048 in both modes. After
+erasing the optimizer too it fell .00059 Full and .00184 Blind.
+Same-history interventions failed. A [source-flip symmetry](phase3/POLARITY.md)
+blocked learning the orientation prior. Fixed initialization
+alone gave +.01764. Next give explicit credit for training
+the successor. No cover trial or private access. Ledger 236.
+
 **[21B · better tests, no gain on its own choices](phase3/ADVISERS_RESULT.md).**
 Public 7702. Qwen changed which advisers to consult. Direct
 improved 10,507 → 12,387/18,432 vs 13,349 for Hand. After the
