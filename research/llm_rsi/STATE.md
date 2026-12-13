@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[19A · six gains from a fixed learner](phase3/DIALECT_RESULT.md).**
+Public 7501. On 24 independent profile systems, refreshing the
+collector improved at every block from 159 to 1,173 verified
+starts of 2,304. A fixed collector got 1,492. The reviewer's
+static fit using soft assignments alone got 1,546. This clears
+the feedback forecast only. No learner rewrite or sealed exam.
+Ledger 228.
+
 **[18D · learning from a timeout](phase3/BLOCKER_RESULT.md).**
 Public 7402. In 284 markets with no successful practice searches,
 the same two actions gave 537/2,272 fresh starts using win counts,
