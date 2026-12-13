@@ -1607,3 +1607,17 @@ local runtime and the four qualification receipts. SHA-256
 Training is over. No challenge access had occurred at freeze. Next,
 assess the stored public teaching slates, then issue the already
 committed challenge once under the journal. Keep every outcome.
+
+### All inference pairs closed before grading · 2026-12-13 00:08 UTC
+
+The first three [journal operations](phase2/trial1/access.jsonl)
+constructed the precommitted exam, counted solutions and issued
+the unlabeled inputs. The original RTX 5080 launcher completed
+two runs of all 736 policies. All 16 manifest pairs agree with
+the [captured receipts](phase2/trial1/transport.txt) and the local
+archives, 25,269,218,960 bytes including primary manifests.
+The [transport note](phase2/trial1/TRANSPORT.md) records the
+SSH interruptions and the one retransmission from pinned primary
+stdout. The 3114 repeat start time is unknown. No policy was rerun
+to recover the stream. The 90 frozen files and 123 tests passed
+in an isolated copy with no exam data. Local grading comes next.
