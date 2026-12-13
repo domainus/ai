@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[19C · better lessons, weak transmission](phase3/LESSON_LINK_RESULT.md).**
+Public 7503. Blind supplied 2,050 → 2,701 correct training links
+of 3,072 and improved Direct @1 and @4 all six times. A fresh
+student got 3,679/9,216 vs 3,627 for First and 4,405 for Extra.
+Ignoring transfer beat Direct. Both modes failed both screens.
+Next hold the lessons fixed and change how the student learns.
+No sealed access. Ledger 230.
+
 **[19B · the reset erased the advantage](phase3/PROFILE_RESULT.md).**
 Public 7502. Checked Self lost 1,191 to 1,202 vs Static.
 They taught different intermediate states with identical answers.
