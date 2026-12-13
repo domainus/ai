@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[25D · all-walk ceiling](phase3/REACH_RESULT.md).**
+Changing the training probe order yielded 17,700 correct words
+versus 15,414 from Index, below the predicted comparison with
+18,232 possible given all errors. Only five of the latter required
+cancellation. Extra search at cap 512 yielded 19,504. Original
+public prediction failed. Next separate knowing which probes
+return from knowing which returns are wrong. Ledger 248.
+
 **[25C · one productive later rewrite](phase3/ACQUIRE_RESULT.md).**
 Both versions learned to train a better solver at G2, using hand
 features. Against a teacher frozen after G1 only Strong G5 produced

@@ -1,4 +1,5 @@
 from itertools import combinations, product
+import json
 from math import exp
 
 import numpy as np
@@ -57,3 +58,12 @@ def test_search_prefix_and_control():
     for rows in result.values():
         assert rows.shape==(4,8)
         assert np.all(rows[:,4]<=rows[:,1])
+
+
+def test_public_failed_forecast():
+    data = json.loads((trial.HERE/"reach-8141.json").read_bytes())
+    result = data["results"]
+    diffs = [d[4]-i[1] for d,i in zip(result["degree"],result["index"],strict=True)]
+    assert reach.log_evidence(diffs)==pytest.approx(data["log_e"])
+    assert sum(diffs)==-532 and not data["passed"]
+    assert sum(i[1]-i[2] for i in result["index"])==5
