@@ -9,6 +9,12 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[12B · ask the next question](phase3/INQUIRY_RESULT.md).**
+Public 6802 closed. Allowing a different choice among 16 policies
+after seeing each individual result solved at most 994/1,344 starts
+in three rounds. A fixed planner at four solved 1,025. One of
+three forecasts held. No private access. Ledger 210.
+
 **[12A · combine conditional evidence](phase3/LINK_RESULT.md).**
 Public 6801. Holding the teaching rule fixed, Joint gained 39 starts
 out of 2,016 at six rounds and took rung seven. That missed the
