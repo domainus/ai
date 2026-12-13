@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[25A · choosing what to calibrate](phase3/NETWORK.md).**
+Use verified networks to teach an entirely new lab its ranking.
+At .65 density 808 of 1,024 probes found a feasible solution, six
+recovered the intended relation. Replanning raised @1 from Easy
+41.59% to Share 57.60%, D* 9 to 14. Direct got 31.30% reallocating
+all probes to backtracking. Static baselines only. Next test whether
+the system can calibrate its own certificates without truth labels.
+Public 8101/8110/8111. No promotion. Ledger 245.
+
 **[24C review · static search bypass](phase3/ROLLOUT_RESULT.md#independent-objections-and-two-post-hoc-checks).**
 All 15 pairs improved true jury alignment but no five-sweep change did.
 Backtracking solved 192/192 practice boards with at most 398 branches.
