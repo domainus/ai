@@ -1,13 +1,18 @@
 # LLM recursive self-improvement
 
-**Phase II · Trial 1 · preregistered GPU experiment** · 2026-12-12 UTC · branch `research/llm-rsi`
+**Phase II · Trial 1 retired · negative** · 2026-12-13 UTC · branch `research/llm-rsi`
 
-Can a causal Transformer expand its held-out reasoning frontier
-through recursive gradient updates under correlated neural
-verification? [Trial 1](phase2/TRIAL1.md) fixes the forecasts and tests after
-the [public pilot](phase2/PILOT.md). [Phase I](PHASE1_SYNTHESIS.md) closed after 17 retired
-ladders. The Cycle 18 trial is cancelled. No mechanism is VERIFIED.
-The [ledger](ledger.jsonl) is chronological and append-only.
+Five GPU updates under three neural judges raised the one-draw
+estimate from 3.12% to 3.34%. The 64-draw estimate went from
+54.19% to 53.14%. The timing, sustained growth, compute controls
+and safety requirements failed. **No mechanism is VERIFIED.**
+[Trial 1 results](phase2/REPORT.md) · [independent review](phase2/trial1/review.md)
+· [reproduce](phase2/EVIDENCE.md) · [append-only ledger](ledger.jsonl).
+
+[Phase I](PHASE1_SYNTHESIS.md) closed after 17 retired ladders.
+Cycle 18 remains cancelled. The CPU transducer track is closed.
+Entries below are chronological. The newest evidence supersedes
+earlier descriptions of pending experiments.
 
 ## Standing GitHub backup policy · effective 2026-12-12 16:48 UTC
 
@@ -1621,3 +1626,45 @@ SSH interruptions and the one retransmission from pinned primary
 stdout. The 3114 repeat start time is unknown. No policy was rerun
 to recover the stream. The 90 frozen files and 123 tests passed
 in an isolated copy with no exam data. Local grading comes next.
+
+### Trial 1 retirement · 2026-12-13 01:14 UTC
+
+The 56.79M causal model used full AdamW updates on the RTX 5080.
+All 16 seed pairs and all nine arms finished. Two independent
+interpreters agreed on 11,080,704 labels each. Both analyses,
+the compact release and all four supplements reproduced byte for
+byte. [The final journal entry](phase2/trial1/access.jsonl#L3022)
+binds the [review](phase2/trial1/review.md) and [release](phase2/trial1/results/manifest.json).
+Retirement commit `36f263d` closed this ladder permanently. The
+transport interruption and recovery of one receipt appear in
+[the note](phase2/trial1/TRANSPORT.md) and [ledger line 169](ledger.jsonl#L169).
+
+* **A.** All three shared-error tests passed. Measured pair
+  intersections predicted the initial .50 guard crossing at width
+  four. The rotated .70 guard reached 10.23% wrong admissions at
+  width 64. It missed the 10% limit. Rotation had no demonstrated
+  benefit. The 32-to-64 ranked accuracy decline was inconclusive.
+* **B.** Early exploration won 5, 6, 6 and 7 of 16 pairs against
+  late at 1, 4, 16 and 64 retries. No corrected timing win.
+* **C.** Zero of 26 growth comparisons and three of 23 matched
+  comparisons passed. All three wins were against frozen search.
+  Early lost 131 and gained 94 cells at two hits per 128 draws.
+  Nineteen of 279 safety checks failed. No measured entropy,
+  diversity or effective-rank collapse. Replay benefit remains
+  unresolved. [Full tests](phase2/trial1/results/decisions.json).
+
+The [teaching breakdown](phase2/trial1/contrast_audit.json) showed
+that only 1,003 of 2,482 programs taught on public arities 5–8
+were right. Across all arities updating the proposer produced 422
+more wrong and two fewer correct targets than freezing it. The
+open question is how much of this additional error transfers to
+independently trained judges. This comparison alone cannot answer it.
+The [public padding check](phase2/trial1/batch_probe.json) reproduced
+batch-sensitive logits. All order witnesses stay unavailable.
+
+A clean local clone of `36f263d` without private archives passed
+129 Phase II tests, the Phase I recount (1,955 paired tests),
+the Trial 1 recount, all 3,022 journal entries and the post-hoc
+contrast replay. The public count archive excludes prompts,
+programs, checkpoints, logits and key material. Keep the raw
+evidence on the original hosts. Do not reopen or tune on this exam.
