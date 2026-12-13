@@ -4,7 +4,7 @@ from fractions import Fraction as Q
 import numpy as np
 import pytest
 
-from research.llm_rsi.phase2.crossover import bind, counts, law, receipts, recount
+from research.llm_rsi.phase2.crossover import bind, capacity, counts, law, receipts, recount
 
 
 def synthetic_release(root):
@@ -58,6 +58,10 @@ def test_full_public_recount(tmp_path, monkeypatch):
     for k in ("arity_4", "arity_8"):
         assert report["descriptive"][k]["groups"] == 24_576
     assert len(report["seeds"]) == 16
+    result = capacity.report()
+    assert result["decision"] == "missed" and result["wins"] == 0
+    for rows in result["cohorts"].values():
+        assert all(row["groups"] == 24576 and row["upper"] == 1 for row in rows.values())
     (recount.RESULTS/"3102.txt").write_bytes(b"wrong")
     with pytest.raises(ValueError, match="changed count archive"):
         recount.report()
