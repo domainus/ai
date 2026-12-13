@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[17A · teach by intervening on public schedules](phase3/SWAP_SCREEN.md).**
+A single retimed swap after three drafts reduced total delay to
+310 ticks vs 694 from restarting over 1,024 public blocks.
+With 12 labels, a privileged rehearsal gave a new student 2,826
+lost ticks vs 3,160 with a fixed uncertainty bonus over 8,192
+pairs. It lost to the fixed bonus by 48 labels and to direct
+Local at every budget. Development only. No exam. Ledger 221.
+
 **[16C · exact failure of the training signal](phase3/SINGLETON.md).**
 A final-cut edit identifies 21,760,324 more of the 479,001,600
 profiles while leaving the guessing reward unchanged. Its first
