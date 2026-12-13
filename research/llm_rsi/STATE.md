@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 8A · compile proofs into the next search](phase3/FOUNDRY_RESULT.md).**
+Public 6401. Full learned 82 of 84 vs 30 with storage only.
+Direct pass@1 rose on all six steps to 54.84%, D* 5. A hand
+menu scored 55.43%. One proposed match reached 30.06%, below
+extra search at 32.44%, and lost the graduate test to Bank.
+The joint gate failed. No gain without an applicable premise.
+Next test preplanned dependencies and a matcher that can
+transfer without any stored proof. No sealed access. Ledger entry 197.
+
 **[Cycle 7B · switch below the root](phase3/PREFIX_RESULT.md).**
 Public 6301 diagnostic. With hindsight, changing the first two
 levels and choosing a solver separately for each remaining subtree
