@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 30C · Low-noise limit and a precision failure
+
+[One-pilot bound](phase3/SUBSPACE.md), [public screen](phase3/SUBSPACE_RESULT.md).
+The low-noise forecast held to 1.14%. At the strongest noise repeated
+test design recovered .8968 vs .3934 with tests fixed after the pilot.
+The full inverse still lost to no correction by 26.51× on squared error.
+Next bound how far *any* pilot-only strategy can get and how many
+feedback rounds help. This is a fixed algorithm. 8621, ledger 269.
+
 ### 30B · A sharp one-step rule can fail after six revisions
 
 [Law](phase3/RESIDUAL.md) and [public result](phase3/RESIDUAL_RESULT.md).
