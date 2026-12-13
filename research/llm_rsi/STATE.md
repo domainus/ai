@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[22B · training a successor on independent panels](phase3/CREDIT_STEP_RESULT.md).**
+Public 7802–03. Explicit credit through two optimizer updates
+still lost to the starting procedure after six rounds. Blind
+had small positive paired proposal effects, weaker at matched
+step lengths. One fixed recipe can match the population value
+of adaptation to independent data. Next test a persistent source
+of variation with fresh questions. No assignment or private trial.
+Ledger 237.
+
 **[22A · a better gradient rule trained a worse replacement](phase3/REFLEX_RESULT.md).**
 Public 7801. Direct alignment rose .0048 in both modes. After
 erasing the optimizer too it fell .00059 Full and .00184 Blind.
