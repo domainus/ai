@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 32C · Irreversible edits erased useful evidence
+
+[Program reset](phase3/SYMMETRY_RESULT.md). Blind suppressed 15 of
+16 useful directions. G6 had 169/5,376 legal starts vs 201 at G0
+and 2,294 for direct fitting on the static archive. Strong reached
+218. Both screens failed. All 24 direct fits recovered the correct
+operator. Next erase the common structure too, allow corrections and
+test the optimizer as the author of its own updates. Public 8821–23,
+ledger 276. The exam stays closed.
+
 ### 32B · The graph shortcut worked
 
 [Fixed inference challenge](phase3/BELIEF_RESULT.md). Static messages
