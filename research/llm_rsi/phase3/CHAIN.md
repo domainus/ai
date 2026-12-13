@@ -230,10 +230,41 @@ standardized signal tends to $8\sqrt{C/2}$. Choose $C$ sufficiently
 large and apply the variance bound for a binomial fraction. The
 correlation exceeds the desired fixed target with high probability.
 
+## A finite benchmark at six links
+
+For $d=262144$, $K=6$ and $T=72$, even five revision rounds
+have probability **below .008** of reaching absolute final correlation
+at least $1/2$. This includes fixed schedules, pooling and any
+one-round strategy from [the sharp static benchmark](STATIC.md).
+
+For the calculation keep a factor $1/4$ in (1). Indeed at any bit,
+with densities $p,q$ for the two alternatives put $m=(p+q)/2$,
+$t=(p-q)/(p+q)$. The information integrand divided by $m$ is
+$[(1+t)\log(1+t)+(1-t)\log(1-t)]/2$. It is even and its derivative
+is $\operatorname{atanh} t$. On $[0,1)$ that derivative is convex
+and starts at zero. Its integral is at most $t\operatorname{atanh}t/2$
+by the chord bound. This is one quarter of the average directed
+divergence integrand divided by $m$. The zero-density cases follow
+by limits.
+
+In (6) of the tracking proof $B<.51$ gives $\|R\|_2<10/d$.
+Thus the combined charge in (2) with the extra factor is at most
+$3200/d$ for either kind of reading. With $I_0=3200T/d$, the
+probability of any clip or of success without clipping is bounded by
+$
+ (K-1)\frac{I_0+.7}{d/256-5}+
+ \frac{I_0+.7}{d/8-.7}<.008 .
+$
+Use $\log 2<.7$ and $\log(2T)<5$ by positive exponential series.
+At this same budget we will test **one** six-round strategy on
+public simulations. It needs eight aggregates and four diagnostics
+per link. Only the upper bound here is a finite theorem.
+
 ## What would evade the separation?
 
-Changing the source mixture $h$ inside an experiment counts as another
-revision if it uses interim data. Merely giving the solver more
+Changing the source mixture $h$ from interim data in the same world
+is outside the model. Every new revision starts fresh worlds.
+Merely giving the solver more
 freedom over $x$ is already allowed. Revealing $v$, carrying a solver
 axis across worlds, or providing individual source gradients instead
 of the specified returned measurements changes the information bound.

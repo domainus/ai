@@ -287,13 +287,14 @@ $L^nR/(1+g R (L^n-1)/(L-1))$, by a geometric sum on reciprocals,
 also valid at zero by continuity. Take the dimension limit first and
 then $m\to\infty$. This proves (10), for instance on bounded Lipschitz
 test functions. The argument holds along converging parameter
-sequences inside the open supercritical region using their own $L$.
+sequences whose limit remains in the open supercritical region, using
+their own $L$.
 
 For $b=a$ take $t_0=\lfloor\log_\lambda d\rfloor$.
 Every subsequence has a further subsequence with $\lambda^{t_0}/d$
 converging in $[1/\lambda,1]$. The onset law has no atom at zero.
 To reach the optimal plateau switch to $b_* =a(1-r_*)$.
-Indeed for overlap $r$ before a measurement the deterministic odds
+Indeed for $0<r<1$ before a measurement the deterministic odds
 before drift become $r(1+ba)^2/(1-r+b^2)$. Cauchy maximizes these
 at $b=a(1-r)$ with value $r/(1-r)+Ar$. After multiplying the resulting
 **probability** by $\rho^2$ this gives exactly section 3's limiting
