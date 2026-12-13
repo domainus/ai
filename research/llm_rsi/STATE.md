@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 6A · a compiler reviews its replacements](phase3/ACADEMY_RESULT.md).**
+Public 6201 failed. First edit improved pass@1 from 40.42% to
+59.33% on proof-library resets. A fixed future-use count reached
+59.41% and the highest rung. Self changed zero shortlists against
+G0 in both regimes. Strong gained one step and lost 206 covered
+clients while gaining 120, with no certificate errors. All 13 of
+the later proposals that improved transfer tied the incumbent on
+practice. Next, select tests that expose actual disagreements and
+measure the value of buying that evidence. No sealed work.
+Ledger entry 193.
+
 **[Cycle 5B · teach the next teacher](phase3/STUDENT.md).**
 Public 6101 failed. The learned experiment buyer changed 30/30
 later purchases against fixed buying. Its students gained 767
