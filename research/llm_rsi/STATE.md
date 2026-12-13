@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[15A · exact credit, but one fit reproduced the reset](phase3/CREDIT_RESULT.md)**
+7101 failed all forecasts. All twelve local win probabilities
+rose. On transfer a direct fit to transformed responses recovered
+2,496/2,496 Double choices. Its strongest singular component retained
+2,455. First and Self6 matched all 192 Double choices. Next change
+which tests get run and compare to an independently learned schedule.
+No sealed access. Ledger 216.
+
 **[14C · can an independent rehearsal predict a useful edit?](phase3/ROOT_VALUE_RESULT.md)**
 Public 7003 contradicted both forecasts. With the answers, one
 root per structure could add 7.73 pass@1 points over Extra. With
