@@ -9,6 +9,19 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 34C · Direct gains failed the optimizer reset
+
+[Public SQL result](phase3/BREED_RESULT.md). Strong direct pass@1
+rose from 33.44% to 36.59%. A fixed ridge fit reached 48.65%.
+On new optimizers the fixed teacher beat the final editor in both
+modes. Zero of eight late edits beat every substitution. Dropping
+the Qwen portion of the final donor preserved or raised mean @1
+in all four comparisons. Independent reviewer reproduced the
+failures and identified the concentration on prewritten programs.
+All gates failed. Ledger 280, public 9021–24. No private access.
+Next test training an editor on what a different optimizer gains
+from its edits.
+
 ### 34B · Teacher swaps alone can give a false positive
 
 [Exact scheduling control](phase3/WORKLOAD.md). A fixed planning
