@@ -81,3 +81,16 @@ def test_forks_reset_only_teacher(monkeypatch):
     monkeypatch.setattr(f, "replay", lambda *args: (None, np.zeros((1, 2, 2, 39))))
     f.revision("strong", 2, trace, prev)
     assert records == [(2, 2), (2, 0), (2, 1), (2, 2), (0, 2), (2, 0), (2, 1)]
+
+def test_reset_prediction_and_caps():
+    from research.llm_rsi.phase3 import rebuild_reset as d
+    y = r.axes("monitor", 3)
+    w = d.scores(y)
+    np.testing.assert_allclose(w[:, 0, 1:], r.t.SINE*y[:, 0], atol=1e-6)
+    np.testing.assert_allclose(np.linalg.norm(w, axis=-1), 1., atol=1e-6)
+    bad = y.copy()
+    bad[:, 1] *= -1
+    np.testing.assert_array_equal(w, d.scores(bad))
+    assert d.caps("strong") == [147]*2+[146]*5
+    assert d.caps("blind") == [229]*4+[228]*3
+    np.testing.assert_array_equal(d.scores(np.zeros_like(y))[:, :, 0], 1.)
