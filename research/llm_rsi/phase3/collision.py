@@ -32,6 +32,8 @@ def probabilities(graph, library, menu, key, rules, stats):
     def visit(g, budget):
         if library.match(g) is not None:
             return overrides
+        if o.size(g) > cases.LIMIT:
+            raise ValueError("fair analysis requires all roots within the case bound")
         if not budget:
             return (Q(),)*count
         path = cases.Problem(g).solve(menu, t.EXPERT, budget, key)

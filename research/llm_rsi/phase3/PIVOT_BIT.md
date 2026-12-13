@@ -1,4 +1,4 @@
-# One extra rejection changed how an empty learner acquired proofs
+# The rejection and the proposed tests changed how a new learner acquired proofs
 
 **Cycle 8C · public 6402 · gate failed.**
 [Plan](BIT_TRANSFER.md) at `a1db888` · [measurements](matcher-6402.json)
@@ -41,7 +41,28 @@ one. On the live set DHS beat DHP by one. DHN tied DHS later
 in the menu. Removing just 428 with the live menu fixed selects
 DHP. Different prompts also changed another offered triple.
 Under the actual tie rule the two first-place contenders suffice
-to explain the change.
+to explain the change only **with the live menu fixed**.
+
+**Correction after independent review.** Crossing the two recorded
+menus with both error lists shows an interaction. An earlier version
+gave too much credit to the extra rejection. The delayed menu offered
+CHN instead of CHP in position three. With error 428 included, CHN
+gets two, ties DHS and wins on order. Without 428, DHP wins for both
+menus. The value in each cell below is the exact perfect-run chance
+after the fourth test on this course.
+
+| Remaining errors | Delayed menu | Live menu |
+|---|---|---|
+| 8 and 1882 | DHP, 1/6 | DHP, 1/6 |
+| Also 428 | CHN, 1/6 | DHS, 1 |
+
+Both interventions matter. This crossing holds the *recorded offers*
+fixed. It does not simulate generating a different prompt. Of the
+14 possible triples separating all three live errors, only VTS gives
+a perfect-run chance of one. Eight of 24 perfect choices have zero
+training score. Reproduce the [crossing](../../../tests/test_rsi_phase3_collision.py).
+Five bits is the width **per graph**. The ordered exported masks can
+encode up to log2(220^5) ≈ 38.9 bits before equivalent transformations.
 
 **Counterfactual.** Keep raw case keys fixed. Replace each shortlist
 shuffle by a fresh fair permutation. On an unresolved goal, compute
@@ -58,6 +79,11 @@ lookup. There are 84 distinct jobs. Multiply the conditional
 probabilities in order, with a frozen index within each wave.
 This computes the chance of **all** successes. It does not give the
 expected size after a miss.
+
+All practice goals start at most 6 × 14 + 1 = 85 vertices and a
+legal fold strictly shrinks them. The raw 128-vertex limit never
+binds. The counterfactual probabilities assume independent uniform
+tie orders, separately from the observed keyed solver.
 
 [Exact fractions](collision.py) give 1/12 after the three common
 bits. As the fourth bit, DHP gives 1/6 and DHS gives 1. Only 24 of

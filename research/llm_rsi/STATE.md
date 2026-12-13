@@ -16,8 +16,11 @@ Final live and delayed calls yielded identical proof digests on
 Extra search still won on retries. No sealed access. Ledger 200.
 
 **[Cycle 8C · erase all proofs](phase3/PIVOT_BIT.md).**
-Public 6402. One extra rejection selected DHS over DHP in
-the fourth update. On disjoint practice its all-success
+Public 6402. An extra rejection **and** Qwen's changed third
+offer jointly selected DHS. With delayed offers the same error
+selects CHN. With either menu the delayed errors select DHP.
+See the independent review correction at ledger entry 201.
+On disjoint practice the fourth update's all-success
 probability over independent lookup ties rose from 1/6 to 1.
 Final live One beat delayed by 32 starts, all on two tasks in one
 line. Fixed neighbor degrees tied it. Extra search won by nine.
