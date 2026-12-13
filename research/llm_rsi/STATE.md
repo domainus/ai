@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[13A · necessary steps can hide a fixed procedure](phase3/DERIVATION.md).**
+On a constructed public family, dropping the latest rule blocks the
+next deduction at every depth in the growing library. Eleven links
+also checked by exhaustive embedding search. From the first proof,
+subtracting the used edges and checking the opposite relation gave
+one reusable rule. It solved the 23 relabeled instances. A fixed
+acquisition method can mimic growing capability here. Compare
+learning procedures across fresh families after erasing all learned
+rules. No private access. Ledger 211.
+
 **[12B · ask the next question](phase3/INQUIRY_RESULT.md).**
 Public 6802 closed. Allowing a different choice among 16 policies
 after seeing each individual result solved at most 994/1,344 starts
