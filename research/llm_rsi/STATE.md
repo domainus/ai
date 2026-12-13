@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Cycle 4A · one program edited itself](phase3/SELF_REFERENCE.md).**
+Public 5801 failed. With 18 jury cases, Self changed five proposals
+but no winners versus the static controller. With six cases, only
+the last probe at visit six separated Self and the first learned
+controller. Self lost 344 solves. After resetting the student too,
+the final teachers earned 2,918 and 2,939 of 10,368 shifted hits,
+below both random expectation (2,945.49) and no update (3,024).
+One sampled random teacher would have reversed both comparisons.
+Next, test upgrades by the improvement they cause in a fresh
+learner. Make reusable evidence about code edits available to that
+learner. No sealed work. Ledger entry 189.
+
 **[Cycle 3B · paired feedback](phase3/PAIRED.md).** Public 5701
 failed. G6 gained 201 hits over G1 but lost 53 to fixed hits then
 fewest clashes in 20,736 shifted starts. The within-stage feedback
