@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[20C · a sharp bound on improving test choice](phase3/PIVOTAL.md).**
+One missing vote, active public labels. At d=10 with one known
+parity a fixed list is optimal through 12 queries. At 13 the
+exact feedback gain is 0.00605 points for 20% error, even if
+nothing is charged for planning. In the four-question case
+through six replies even perfect planning gains at most 9/8192
+over the best uncertainty split. Exact rule identification only.
+Independent checks, no sealed access or training. Ledger 233.
+
 **[20B · the code transferred, the conditionals did little](phase3/PROCEDURE_RESULT.md).**
 Public 7602. Reset both the correction and the solver. Blind
 edits improved 10,805 → 11,810/18,432. A schedule learned with
