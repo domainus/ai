@@ -106,3 +106,22 @@ def test_recipient_size_and_action_replay(monkeypatch):
         assert np.array_equal(old.learner,replica.learner) and not np.array_equal(old.y,planned.y)
         assert (small.n,small.cost)==(36,14)
         assert (s.n,s.cost,s.start.shape)==(40,16,(16,40))
+
+
+def test_simultaneous_recipient_holdout():
+    from research.llm_rsi.phase3 import effect_cross as c
+    from fractions import Fraction
+    raw=np.random.default_rng(91).integers(0,17,(5,3,7,4))
+    for k in (1,4,16):
+        scale=c.comb(16,k)
+        tab=[scale-c.comb(16-h,k) for h in range(17)]
+        for flexible in (False,True):
+            wins=0
+            for i in range(7):
+                for d in range(3):
+                    def criterion(a):
+                        return sum(tab[h] for e in ([d] if flexible else range(3))
+                                   for j in range(7) if j!=i for h in raw[a,e,j])
+                    idx=max(range(5),key=criterion)
+                    wins+=sum(tab[h] for h in raw[idx,d,i])
+            assert c.holdout(raw,k,flexible)==Fraction(wins,scale*7*3*4)

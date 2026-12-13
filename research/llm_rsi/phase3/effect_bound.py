@@ -32,11 +32,19 @@ def run(record):
     for k in (1,4,16):
         programs,any_choice=envelope(hits,k)
         fixed=programs[ref]
-        result[str(k)]={n:str(v) for n,v in dict(ridge=fixed,one=max(programs),
-                          adaptive=any_choice,deficit=fixed+Q(1,100)-any_choice).items()}
+        by_name={name:programs[row] for name,row in next(iter(record["lookup"].values()))["edit"].items()
+                 if name.startswith("fixed_")}
+        best=max(by_name,key=by_name.get)
+        _,by_size=envelope(hits.reshape(len(hits),1,-1,32),k)
+        values=dict(ridge=fixed,one=max(programs),adaptive=any_choice,by_size=by_size,
+                    deficit=fixed+Q(1,100)-any_choice,best_rule=best,fixed=by_name[best],
+                    fixed_deficit=by_name[best]+Q(1,100)-any_choice)
+        result[str(k)]={n:str(v) for n,v in values.items()}
     return result
 
 
 if __name__=="__main__":
-    for mode,path in r.PATHS.items():
-        print(mode,run(json.loads(path.read_bytes())))
+    from . import effect_repair
+    for index in (r.PATHS,effect_repair.PATHS):
+        for path in index.values():
+            print(path.name,run(json.loads(path.read_bytes())))
