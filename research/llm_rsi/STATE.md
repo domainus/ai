@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[17C · credit after the remaining course](phase3/TERMINAL.md).**
+Retired public traces. Of 409 Double Full substitutions with a
+nonzero effect both immediately and at graduation versus G0,
+107 changed sign. The immediate sum favored Self by 3,410 ticks.
+The exact telescoping sum favored G0 by 1,105. A privileged
+course optimizer beat Local but lost to direct use of its labels.
+No model run or private access. Ledger 223.
+
 **[17B · reached all students, helped too few](phase3/SWAP_RESULT.md).**
 Public 7301. Changing the rule that buys teaching experiments
 changed all 48 pupils' lesson sequences after both resets. Final

@@ -1,0 +1,378 @@
+{
+ "direct/four/g0": {
+  "both": 447,
+  "changed": 475,
+  "early": {
+   "by_position": [
+    -733,
+    1843,
+    2213,
+    1249,
+    2983,
+    1508,
+    864,
+    383,
+    1251,
+    -112,
+    -70,
+    994
+   ],
+   "magnitude": 44279,
+   "total": 12373,
+   "wins": 274
+  },
+  "erased": 2,
+  "final": 39456,
+  "initial": 39151,
+  "reversed": 125,
+  "silent": 26,
+  "terminal": {
+   "by_position": [
+    -301,
+    -1394,
+    -252,
+    1062,
+    -1673,
+    427,
+    694,
+    -312,
+    1065,
+    -46,
+    -569,
+    994
+   ],
+   "magnitude": 25103,
+   "total": -305,
+   "wins": 238
+  }
+ },
+ "direct/four/static6": {
+  "both": 336,
+  "changed": 351,
+  "early": {
+   "by_position": [
+    257,
+    -1649,
+    974,
+    -120,
+    1633,
+    1561,
+    25,
+    710,
+    0,
+    221,
+    439,
+    1130
+   ],
+   "magnitude": 29187,
+   "total": 5181,
+   "wins": 185
+  },
+  "erased": 4,
+  "final": 39456,
+  "initial": 40306,
+  "reversed": 67,
+  "silent": 9,
+  "terminal": {
+   "by_position": [
+    -982,
+    -1102,
+    -95,
+    -68,
+    540,
+    165,
+    125,
+    581,
+    -4,
+    241,
+    319,
+    1130
+   ],
+   "magnitude": 17500,
+   "total": 850,
+   "wins": 181
+  }
+ },
+ "direct/full/g0": {
+  "both": 482,
+  "changed": 512,
+  "early": {
+   "by_position": [
+    2493,
+    3491,
+    2168,
+    2973,
+    2010,
+    558,
+    1430,
+    531,
+    738,
+    92,
+    879,
+    407
+   ],
+   "magnitude": 44220,
+   "total": 17770,
+   "wins": 307
+  },
+  "erased": 7,
+  "final": 39387,
+  "initial": 39151,
+  "reversed": 161,
+  "silent": 23,
+  "terminal": {
+   "by_position": [
+    -112,
+    -1326,
+    102,
+    133,
+    -1594,
+    799,
+    282,
+    729,
+    217,
+    -56,
+    183,
+    407
+   ],
+   "magnitude": 29804,
+   "total": -236,
+   "wins": 271
+  }
+ },
+ "direct/full/static6": {
+  "both": 292,
+  "changed": 298,
+  "early": {
+   "by_position": [
+    760,
+    494,
+    -1004,
+    -254,
+    -127,
+    998,
+    1438,
+    382,
+    1205,
+    184,
+    -495,
+    426
+   ],
+   "magnitude": 24399,
+   "total": 4007,
+   "wins": 151
+  },
+  "erased": 2,
+  "final": 39387,
+  "initial": 40333,
+  "reversed": 68,
+  "silent": 4,
+  "terminal": {
+   "by_position": [
+    -933,
+    499,
+    342,
+    26,
+    -177,
+    -49,
+    587,
+    -238,
+    1264,
+    -33,
+    -768,
+    426
+   ],
+   "magnitude": 17156,
+   "total": 946,
+   "wins": 157
+  }
+ },
+ "double/four/g0": {
+  "both": 440,
+  "changed": 475,
+  "early": {
+   "by_position": [
+    -340,
+    616,
+    -277,
+    -2437,
+    176,
+    -945,
+    -1051,
+    -2205,
+    -1010,
+    -2329,
+    -1725,
+    -392
+   ],
+   "magnitude": 57949,
+   "total": -11919,
+   "wins": 187
+  },
+  "erased": 3,
+  "final": 48093,
+  "initial": 47169,
+  "reversed": 127,
+  "silent": 18,
+  "terminal": {
+   "by_position": [
+    -1156,
+    584,
+    1273,
+    -1127,
+    224,
+    582,
+    815,
+    331,
+    256,
+    -1207,
+    -1107,
+    -392
+   ],
+   "magnitude": 34860,
+   "total": -924,
+   "wins": 208
+  }
+ },
+ "double/four/static6": {
+  "both": 387,
+  "changed": 408,
+  "early": {
+   "by_position": [
+    -550,
+    -2395,
+    -1383,
+    -1172,
+    693,
+    -958,
+    -2223,
+    -874,
+    -3,
+    -1678,
+    -1214,
+    -810
+   ],
+   "magnitude": 48189,
+   "total": -12567,
+   "wins": 176
+  },
+  "erased": 3,
+  "final": 48093,
+  "initial": 47000,
+  "reversed": 120,
+  "silent": 18,
+  "terminal": {
+   "by_position": [
+    -231,
+    -346,
+    246,
+    58,
+    1013,
+    510,
+    -672,
+    810,
+    305,
+    -1423,
+    -553,
+    -810
+   ],
+   "magnitude": 30657,
+   "total": -1093,
+   "wins": 197
+  }
+ },
+ "double/full/g0": {
+  "both": 409,
+  "changed": 432,
+  "early": {
+   "by_position": [
+    652,
+    409,
+    1758,
+    930,
+    -476,
+    171,
+    1462,
+    -893,
+    248,
+    -566,
+    -244,
+    -41
+   ],
+   "magnitude": 45242,
+   "total": 3410,
+   "wins": 231
+  },
+  "erased": 2,
+  "final": 47407,
+  "initial": 46302,
+  "reversed": 107,
+  "silent": 21,
+  "terminal": {
+   "by_position": [
+    -323,
+    -341,
+    498,
+    -900,
+    -1046,
+    57,
+    862,
+    -446,
+    754,
+    18,
+    -197,
+    -41
+   ],
+   "magnitude": 29741,
+   "total": -1105,
+   "wins": 218
+  }
+ },
+ "double/full/static6": {
+  "both": 355,
+  "changed": 374,
+  "early": {
+   "by_position": [
+    -25,
+    -21,
+    122,
+    66,
+    -1016,
+    -54,
+    927,
+    -624,
+    223,
+    870,
+    -397,
+    -364
+   ],
+   "magnitude": 39691,
+   "total": -293,
+   "wins": 202
+  },
+  "erased": 2,
+  "final": 47407,
+  "initial": 48193,
+  "reversed": 93,
+  "silent": 16,
+  "terminal": {
+   "by_position": [
+    -44,
+    -317,
+    1190,
+    -313,
+    -918,
+    350,
+    263,
+    -321,
+    205,
+    1278,
+    -223,
+    -364
+   ],
+   "magnitude": 28490,
+   "total": 786,
+   "wins": 200
+  }
+ }
+}
