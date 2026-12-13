@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[18B · evidence that a solver can adapt](phase3/CREW_SCREEN.md).**
+Four small practice problems gave 628 verified assignments
+across 256 public markets. One fixed update solved 1,733/3,072
+fresh starts vs 949 for the better fixed pair preference.
+Changing just the sign lost to splitting four starts. The
+reviewer supplied a six-job case where adding a constant over
+complete covers changes a bounded search win to a miss. Ten
+focused tests pass. No learned loop or private access. Ledger 225.
+
 **[18A · ceiling on using a solver to select its own portfolio](phase3/COVER_SCREEN.md).**
 Treat supported jobs as requirements, then each solver as a
 provider of successful tasks. Four fixed rules found 1,186
