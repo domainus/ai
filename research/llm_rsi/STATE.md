@@ -9,6 +9,12 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**[Frozen 8C transfer](phase3/CARRY_RESULT.md).** Both fresh
+courses falsified the portable advantage of the extra rejection.
+Final live and delayed calls yielded identical proof digests on
+6403 and 6404. Fixed neighbor degrees acquired 84/84 on both.
+Extra search still won on retries. No sealed access. Ledger 200.
+
 **[Cycle 8C · erase all proofs](phase3/PIVOT_BIT.md).**
 Public 6402. One extra rejection selected DHS over DHP in
 the fourth update. On disjoint practice its all-success
