@@ -42,8 +42,8 @@ $$
 \|\textstyle\sum_I g_i-\lambda v\|^2+
 \sum_I p_i(1-p_i)\|x_i\|^2 .
 $$
-For fractional weights $0\le a_i\le1,\ \sum a_i=n$, the **population**
-loss has optimum $v$ iff, for every unit direction $u$,
+There exist fractional weights $0\le a_i\le1,\ \sum a_i=n$ for which
+the **population** loss has optimum $v$ iff, for every unit direction $u$,
 $$
 \lambda u^\top v\ \le\ {\rm sum\ of\ the\ }n{\rm\ largest\ }u^\top g_i.
 $$
@@ -85,7 +85,8 @@ $$
 R_r(n)\asymp H_r(n)=n^a(1+a\log n)^{1-a}.
 $$
 
-Constants are independent of $n,r$. Even past-dependent batch lengths
+Constants may depend on dimension, increment and initial bounds, the
+noise floor and radius, but are independent of $n,r$. Past-dependent batch lengths
 cannot beat this rate. Fixed lengths with adaptive questions suffice.
 Thus $r\ge\log_2\log n-O(1)$ is necessary and sufficient for bounded
 risk. For a fixed number of visits this includes a power of $\log n$.
@@ -129,7 +130,9 @@ this is at most $m/2$ and at least one further batch is allowed. Otherwise
 use all $m$. Enter a large stage with $\|S\|\le\gamma m/4$. In the
 batch track $u$, initially $S$, by adding the chosen means. Minimize
 $\|u+g_i\|^2$ at each selection, with no reply until the batch is full.
-This is at most $\|u\|^2-2\gamma\|u\|+M^2$. While
+This is at most $\|u\|^2-2\gamma\|u\|+M^2$. On a menu with no
+minimizer one can instead choose any mean whose projection on $u$
+is at most $-\gamma\|u\|$, which exists by the convex hull condition. While
 $\|u\|\ge M^2/\gamma$, its norm drops by at least $\gamma/2$.
 Thus after at least $m/2$ choices its norm is bounded by a constant.
 At a nonfinal stage the actual new residual exceeds the next entry
@@ -244,7 +247,9 @@ Unless individually observed from the start, the final quota $m$
 is also at least a positive constant times $L$. Couple the last
 online segment from the entering distance with one starting at the
 smallest possible distance of that parity (0 or 1). The second risk is
-at most $R_*(n)$ by monotonicity. When the larger walk hits zero they
+at most $R_*(n)$ by monotonicity in the **starting distance within
+one parity class**. Every state after $n-m$ online steps from zero
+has this parity. No monotonicity in $n$ is needed. When the larger walk hits zero they
 coalesce. Failure to hit zero by time $m$ requires the sum of $m$
 independent increments with mean $-\delta$ to exceed
 $-\delta m/4$, so costs $O(m^2 e^{-c_2 m})$ in expectation. This

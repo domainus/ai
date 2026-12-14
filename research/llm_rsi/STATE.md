@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 41B · The size of the feedback gain depends on the control
+
+[Reviewer challenge](phase3/STEER_RESULT.md#independent-challenge--post-hoc).
+Charging estimated reply variance changed the pass@1 gain of six
+batches over one to **.89 points clean and 10.06 noisy**. All
+128 original sets reproduced. Eight tests pass. No recursive win.
+Ledger 332. Next test a circuit synthesizer where every proposed
+solution can supply a checked demonstration for the next learner.
+
 ### 41B · Better control of the replacement fell short
 
 [Public results](phase3/STEER_RESULT.md). Six batches beat one by

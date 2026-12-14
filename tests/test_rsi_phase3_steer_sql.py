@@ -7,7 +7,8 @@ pytest.importorskip("scipy")
 from research.llm_rsi.phase3 import steer as st
 
 
-def test_blocks_only_see_the_past():
+@pytest.mark.parametrize("variance",[False,True])
+def test_blocks_only_see_the_past(variance):
     rng = np.random.default_rng(193)
     x = rng.normal(size=(92,7))
     p = rng.uniform(size=len(x))
@@ -17,7 +18,7 @@ def test_blocks_only_see_the_past():
     def ask(i):
         calls.append(i)
         return bits[i]
-    i, y = st.design(x,p,v,(35,28,1),ask)
+    i, y = st.design(x,p,v,(35,28,1),ask,variance=variance)
     assert [len(j) for j in calls]==[35,28,1]
     assert len(set(i))==64
     np.testing.assert_array_equal(y,bits[i])
@@ -29,12 +30,17 @@ def test_blocks_only_see_the_past():
         avail = np.ones(len(x),bool)
         avail[history] = False
         for h in block:
-            val = np.linalg.norm(z[None,:]+x*(p-mu)[:,None],axis=1)
+            if variance:
+                hit = ((z+x*(1.-mu)[:,None])**2).sum(1)
+                miss = ((z-x*mu[:,None])**2).sum(1)
+                val = p*hit+(1.-p)*miss
+            else:
+                val = np.linalg.norm(z[None,:]+x*(p-mu)[:,None],axis=1)
             assert h == np.argmin(np.where(avail,val,np.inf))
             avail[h] = False
             z += x[h]*(p[h]-mu[h])
         history.extend(block)
-    ii, _ = st.design(x,p,v,(35,28,1),lambda j:1-bits[j])
+    ii, _ = st.design(x,p,v,(35,28,1),lambda j:1-bits[j],variance=variance)
     np.testing.assert_array_equal(i[:35],ii[:35])
     assert (i[35:]!=ii[35:]).any()
     w = st.replace(x,i,y)

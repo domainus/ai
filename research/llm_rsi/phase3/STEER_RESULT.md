@@ -90,3 +90,35 @@ code digests against the worktree. The replacement received no coefficients or s
 the target, which could also be applied directly. These data do not
 show learning how to improve the question policy or a gain from
 replacing a capable parent.
+
+## Independent challenge · post hoc
+
+The Gemini 4 Neon High reviewer reproduced the exact table and found
+no counterexample to the three theorems. I clarified the fractional
+quantifier, the menu and the parity argument in [the proof](STEERING.md).
+The original one-batch rule omitted the variance cost of selecting
+each row. Add the estimated term $p(1-p)\|x\|^2$ at every choice,
+for both schedules. This greedily minimizes predicted squared error
+if the batch ended after that choice. It does not optimize the full
+schedule. [Replay](steer_variance.py) · [results](steer-variance-9173.json).
+The same pools, flip coins, splits and target .30. The replay
+checked that the old mode reproduced all 128 original selections
+of 64 rows for these arms.
+
+| Mode | Batches | Residual² | Error | @1 % | @4 % | @16 % | D* |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Clean | 1 | 10.05 | .263 | 43.02 | 47.77 | 51.17 | 8 |
+| Clean | 6 | 1.57 | .208 | 43.91 | 49.07 | 52.64 | 8 |
+| Flips | 1 | 37.29 | .381 | 31.65 | 35.72 | 38.82 | 6 |
+| Flips | 6 | 2.61 | .233 | 41.72 | 47.34 | 51.26 | 8 |
+
+The clean single batch cut its residual by a factor of twelve.
+Feedback retained a large residual advantage in both modes. Its
+pass@1 increment was now **.89 points clean and 10.06 noisy**.
+The clean two-point forecast fails under this change. Both new
+six-batch rules lost to the original six, both lost to Band and
+the noisy six even lost to random selection. The policy may correct
+miscalibration on a fixed graph. These runs cannot separate that
+effect from correcting label noise. Fitting scale and intercept may
+spend questions for no ranking benefit. Neither the size of the clean
+gain nor a general relationship between residual and transfer is robust.

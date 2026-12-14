@@ -22,7 +22,7 @@ def source(rooms, key, eps):
     return f.fit(x[:len(y)//f.STEPS,:13],y[:len(y)//f.STEPS]), f.fit(x,y), log
 
 
-def design(x, p, target, blocks, ask):
+def design(x, p, target, blocks, ask, *, variance=False):
     """Commit each block on predicted means, then correct with paid replies."""
     n, d = x.shape
     if (not blocks or sum(blocks) > n or any(type(b) is not int or b <= 0 for b in blocks)
@@ -32,6 +32,8 @@ def design(x, p, target, blocks, ask):
     err = -f.PRIOR*target
     means = (p-expit(x@target))[:,None]*x
     cost = (means*means).sum(1)
+    if variance:
+        cost += p*(1-p)*(x*x).sum(1)
     picks, bits = [], []
     for size in blocks:
         batch = np.empty(size, dtype=int)
