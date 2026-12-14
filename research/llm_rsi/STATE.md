@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 42F review · The choice of examples matters more than their count
+
+[Same-draw check](phase3/PROBE_TRANSFER_RESULT.md#follow-up-after-independent-review).
+Fixed cancellation in small suffixes. G6 unchanged. Tie changes moved
+G0 from 43.18 to 41.95 on pass@1. A fixed shortest-first code at reset
+gave **48.58** from 194 exact errors vs G6 **43.09** from 210,
+with 1.36% more proof nodes. Original six checks still fail.
+
 ### 42F · Improved localization did not survive a learner reset
 
 [One public pilot](phase3/PROBE_TRANSFER_RESULT.md). On 697 questions,

@@ -69,22 +69,23 @@ def charge(weights, fee):
 
 
 def optimal(prob):
-    """Minimum expected full localization cost and first cuts for each interval."""
+    """Complete ordered-code DP in float64. Near ties can round either way."""
     p = np.asarray(prob, float)
     if p.ndim != 2 or p.shape[1] < 1 or not np.isfinite(p).all() or np.any(p < 0):
         raise ValueError("expected nonnegative row probabilities")
     b, n = p.shape
-    s = np.zeros((b, n+1))
-    s[:, 1:] = p.cumsum(1)
-    if not np.allclose(s[:, -1], 1):
+    if not np.allclose(p.sum(1), 1):
         raise ValueError("row mass")
     c = np.zeros((b, n+1, n+1))
     k = np.zeros_like(c, int)
+    # Never subtract nearly equal prefixes. A very rare suffix needs its own code.
+    mass = p
     for w in range(2, n+1):
+        mass = mass[:, :-1]+p[:, w-1:]
         i = np.arange(n+1-w)
         j = i+w
         h = i[:, None]+np.arange(1, w)
         v = c[:, i[:, None], h]+c[:, h, j[:, None]]
-        c[:, i, j] = s[:, j]-s[:, i]+v.min(2)
+        c[:, i, j] = mass+v.min(2)
         k[:, i, j] = i+1+v.argmin(2)
     return c[:, 0, n], k

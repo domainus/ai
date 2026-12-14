@@ -75,3 +75,37 @@ The useful target now is a change in the *set of learnable examples*.
 A teacher that can synthesize a new certified continuation at a failure
 can provide different actions or different training problems to the next
 solver, even after matching the number of lessons.
+
+## Follow-up after independent review
+
+The table above is the original run at `29f9d37d`. A reviewer found that
+[subtracting cumulative masses](pooled.py) can erase a rare suffix.
+With one dominant location and 19 others at logit −38 the deepest
+leaf took 19 questions instead of six. The updated code sums within
+each interval. A regression test covers that case. This change can
+also break ties differently even for uniform codes.
+
+[Same public tasks](probe_sensitivity.py), [updated results](probe-sensitivity-9194.json).
+Rebuilt all teachers and recipients and rescored only changed solver
+coefficients and three extra static controls. Stored outputs of unchanged
+solvers and the original beam scores were reused. This is a sensitivity
+check, with no new independent draw. G6 is unchanged. G0 now diagnoses
+167 cases and gives 41.95/66.66/81.88. Uniform gives 208 and
+42.95/67.89/82.73. All six original gates still fail. In particular
+the apparent G6 advantage over G0 is sensitive to which boundary
+examples enter a book. We have no evidence the severe rare-tail case
+itself occurred in the original trial.
+
+| Additional fixed rule at reset | Exact | Proof nodes | @1 | @4 | @16 |
+|---|---:|---:|---:|---:|---:|
+| Test last cut once per failure | 61 | 11,553 | 30.64 | 51.99 | 69.22 |
+| Prior from proof support, distance and suffix length | 173 | 101,213 | 42.06 | 66.57 | 81.64 |
+| Shortest first, rotating pairs | 194 | 140,645 | **48.58** | **73.93** | **88.20** |
+| G6 | 210 | 138,755 | 43.09 | 68.00 | 83.59 |
+
+The third rule changes which cases are taught. It gives the learner
+16 fewer exact errors and 5.49 points more pass@1 with 1.36% more
+proof nodes. It still has D* 48 and does less well at teaching
+diagnosis (3.370 questions per new error). The pooled theorem concerns
+unit-priced complete diagnoses. It makes no prediction for learning
+from incomplete intervals or varying proof cost.

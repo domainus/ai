@@ -77,9 +77,14 @@ a case cannot improve this worst-case average either.
 
 **Hard cap.** For equal lengths, try the first $M=\min(N,\lfloor B/D_L\rfloor)$ cases using independent rotations. Stop before exceeding $B$.
 If their hypothetical full cost is $C$, at most $(C-B)_+$ integer cases
-are lost for integer $B$, since each costs at least one. The regret is
-at most $\sqrt M/2$ in expectation by $\mathbb E C\le B$ and
-$\operatorname{Var} C\le M/4$. For powers of two $C$ is deterministic.
+are lost for integer $B$, since each costs at least one. Relative to M, the expected shortfall is
+at most $\sqrt M/4$ since $\mathbb E C\le B$,
+$\operatorname{Var} C\le M/4$ and
+$\mathbb E(C-B)_+\le \tfrac12 \mathbb E|C-\mathbb E C|$.
+Relative to the fractional relaxation $\min(N,B/D_L)$ add its
+fractional part. This is a guarantee for this simple policy. For
+$L=5,B=2$ and one case, $M=0$ while the [fixed schedule](LOCATE.md)
+with two adaptive questions already guarantees $1/2$. For powers of two $C$ is deterministic.
 One test on a 3-position case illustrates the distinction. The expected
 budget value is $1/2$ by mixing skip and finish. A strict single-case
 cap of one guarantees zero.

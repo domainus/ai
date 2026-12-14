@@ -48,3 +48,15 @@ def test_optimal_expected_cost_is_achieved_by_its_answers():
             assert p.charge(row.tolist(), n) == total
             assert abs(value[h]-total/row.sum()) < 1.e-12
             assert value[h] <= float(p.price(n))+1.e-12
+
+
+def test_tiny_uniform_suffix_retains_balanced_subtree():
+    w = np.array([[1.] + [np.exp(-38)]*19])
+    _, cuts = p.optimal(w / w.sum())
+    def depth(i, j):
+        if j == i+1:
+            return 0
+        k = cuts[0, i, j]
+        return 1+max(depth(i, k), depth(k, j))
+    assert cuts[0, 0, 20] == 1
+    assert depth(0, 20) == 6
