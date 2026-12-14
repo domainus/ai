@@ -18,7 +18,7 @@ struct Rows {
     static Word bit(int i) { return Word(1) << (i%64); }
     void put(int i, int j) { row(i)[j/64] |= bit(j); }
 
-    bool apply(int a, int b, int c, int d) {
+    bool apply(int a, int b, int c, int d, const Word *keep) {
         if (!has(a,b)) return false;
         bool changed = !has(c,d);
         if (changed) {
@@ -27,6 +27,7 @@ struct Rows {
         Word *x=row(a), *y=row(b), *u=row(c), *v=row(d);
         for (int t=0; t<stride; ++t) {
             Word fresh = (x[t] & y[t]) & ~(u[t] & v[t]);
+            if (keep) fresh &= keep[t];
             if (t==a/64) fresh &= ~bit(a);
             if (t==b/64) fresh &= ~bit(b);
             if (!fresh) continue;
@@ -66,7 +67,33 @@ struct Support {
         }
         return false;
     }
-    bool exists(Event e, Rows &f, Rows &b, bool match) {
+    // Each placement in the frame needs a coexisting location for
+    // each of the other tokens. One round is sound, even using stale
+    // domains. The outer closure revisits every changed intersection.
+    void restrict_frame(Event e, Rows &f, Rows &b, Word *mask, bool &changed) {
+        for (int x:labels) choices[x].clear();
+        for (int t=0;t<f.stride;t++) {
+            Word z=mask[t];
+            while (z) {
+                int i=64*t+__builtin_ctzll(z);
+                choices[facts[i].token].push_back(i);
+                z &= z-1;
+            }
+        }
+        for (int x:labels) {
+            if (x==facts[e.a].token || x==facts[e.b].token ||
+                choices[x].empty() || choices[x].size()>4) continue;
+            for (int t=0;t<f.stride;t++) {
+                Word ok=0;
+                for (int i:choices[x]) ok|=f.row(i)[t]&b.row(i)[t];
+                if (mask[t]&~ok) {
+                    mask[t] &= ok;
+                    changed=true;
+                }
+            }
+        }
+    }
+    bool exists(Event e, Rows &f, Rows &b, bool match, const Word *mask) {
         ++epoch;
         int i=facts[e.a].token, j=facts[e.b].token;
         int u=facts[e.a].site, v=facts[e.b].site;
@@ -76,7 +103,7 @@ struct Support {
         }
         const Word *p=f.row(e.a), *q=f.row(e.b), *r=b.row(e.c), *s=b.row(e.d);
         for (int t=0;t<f.stride;++t) {
-            Word both=p[t]&q[t]&r[t]&s[t];
+            Word both=mask ? mask[t] : (p[t]&q[t]&r[t]&s[t]);
             while (both) {
                 auto [x,y]=facts[64*t+__builtin_ctzll(both)];
                 both &= both-1;
@@ -104,6 +131,7 @@ struct Filter {
     const Event *moves;
     std::vector<int> live;
     Rows pairs;
+    std::vector<Word> keep;
     std::vector<char> seen;
     Counts passes=0, visits=0, checks=0;
     Filter(int n, int k, int m, const int *x, const int *y, const Event *e)
@@ -131,7 +159,7 @@ struct Filter {
             for (int id:live) {
                 auto [a,b,c,d]=moves[id];
                 if (reverse) { std::swap(a,c); std::swap(b,d); }
-                if (width==2) changed |= pairs.apply(a,b,c,d);
+                if (width==2) changed |= pairs.apply(a,b,c,d,keep.empty()?nullptr:keep.data()+id*pairs.stride);
                 else if (seen[a] && seen[b] && !(seen[c] && seen[d])) {
                     changed=true; seen[c]=seen[d]=1;
                 }
@@ -146,18 +174,32 @@ struct Filter {
         }),live.end());
         return true;
     }
-    bool persist(Support &s, bool match) {
+    bool persist(Support &s, int width) {
         Rows forward(n);
+        if (width>=5) keep.assign((live.empty()?0:live.back()+1)*pairs.stride,~Word(0));
         for (;;) {
             auto before=live.size();
             if (!sweep(false,2)) return false;
             forward.data.swap(pairs.data);
             if (!sweep(true,2)) return false;
+            bool changed=false;
             live.erase(std::remove_if(live.begin(), live.end(), [&](int id) {
                 ++checks;
-                return !s.exists(moves[id],forward,pairs,match);
+                if (width<5) return !s.exists(moves[id],forward,pairs,width==4,nullptr);
+                auto [a,b,c,d]=moves[id];
+                Word *ptr=keep.data()+id*pairs.stride;
+                for (int t=0;t<pairs.stride;++t) {
+                    Word z=forward.row(a)[t]&forward.row(b)[t]&pairs.row(c)[t]&pairs.row(d)[t];
+                    if (ptr[t]&~z) {ptr[t]&=z;changed=true;}
+                }
+                if (width==6) s.restrict_frame(moves[id],forward,pairs,ptr,changed);
+                return !s.exists(moves[id],forward,pairs,false,ptr);
             }),live.end());
-            if (before==live.size()) return true;
+            if (!changed && before==live.size()) {
+                if (width>=5) for (size_t i=0;i<pairs.data.size();i++)
+                    pairs.data[i]&=forward.data[i];
+                return true;
+            }
         }
     }
     bool narrow(int width) {
@@ -175,7 +217,7 @@ extern "C" int shuttle_filter(int n, int k, int m, int width, int cells,
         const int *end, const shuttle::Event *ops, int *ids, uint64_t *out, int64_t *work) {
     shuttle::Filter f(n,k,m,start,end,ops);
     shuttle::Support s(cells,k,start,facts);
-    bool ok=width>=3 ? f.persist(s, width==4) : f.narrow(width);
+    bool ok=width>=3 ? f.persist(s, width) : f.narrow(width);
     work[0]=f.passes; work[1]=f.visits; work[2]=f.checks;
     if (!ok) return -1;
     std::copy(f.live.begin(), f.live.end(), ids);

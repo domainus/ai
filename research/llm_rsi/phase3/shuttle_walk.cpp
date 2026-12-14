@@ -1,19 +1,21 @@
 // Reuse the filtered events and backward co-occurrence matrix at every node.
-#include "shuttle_fast.cpp"
+#include "shuttle_step.cpp"
 #include <array>
 #include <random>
 
 namespace shuttle {
-struct Move { int u,v,a,b,c,d; };
+struct Move { int u,v,a,b,c,d,id; };
 struct Table {
+    Clauses clauses;
+    int steps;
     const Fact *facts;
     std::vector<int> initial, final;
     std::vector<std::vector<int>> targets;
     Rows enabled;
     const Word *check;
     Table(int n, int cells, int k, int m, const Fact *f, const int *x, const int *y,
-          const Event *e, const Word *p)
-        : facts(f), initial(cells,-1), final(cells,-1), targets(n), enabled(n), check(p) {
+          const Event *e, const Word *p, int steps, const int *ids, int words)
+        : clauses(n,k,m,x,y,e,ids,words), steps(steps), facts(f), initial(cells,-1), final(cells,-1), targets(n), enabled(n), check(p) {
         for (int j=0;j<k;++j) {
             initial[f[x[j]].site]=x[j]; final[f[y[j]].site]=y[j];
         }
@@ -32,19 +34,25 @@ struct Table {
 };
 
 struct State {
+    Pending pending;
     Table &t;
     std::vector<int> pos;
     std::vector<Word> current;
-    explicit State(Table &table) : t(table),pos(t.initial),current(t.enabled.stride) {
+    explicit State(Table &table) : pending(table.clauses,table.steps),t(table),pos(t.initial),current(t.enabled.stride) {
         for (int a:pos) if (a>=0) flip(a);
     }
     void flip(int a) { current[a/64]^=Rows::bit(a); }
     void change(Move m, bool forward) {
+        if (m.id>=0) {
+            if (forward) pending.advance(m.id,m.c,m.d);
+            else --pending.depth;
+        }
         flip(m.a); flip(m.b); flip(m.c); flip(m.d);
         pos[m.u]=forward ? m.d : m.a;
         pos[m.v]=forward ? m.c : m.b;
     }
     bool compatible(Move m) {
+        if (m.id>=0 && !pending.accepts(m.id,m.c,m.d)) return false;
         if (!t.check) return true;
         int k=t.enabled.stride;
         const Word *l=t.check+k*m.c, *r=t.check+k*m.d;
@@ -86,24 +94,32 @@ struct Cut {
         if (low[u]!=num[u]) return;
         int begin=int(stack.size());
         do { part[stack[--begin]]=num[u]; } while (stack[begin]!=u);
+        // Establish closure before doing the more expensive move checks.
+        for (int i=begin;i<int(stack.size());++i) {
+            for (int c:s.t.targets[s.pos[stack[i]]]) {
+                int y=s.t.facts[c].site;
+                if (s.pos[y]!=s.t.final[y] && part[y]!=num[u]) {
+                    stack.resize(begin);
+                    return;
+                }
+            }
+        }
         std::vector<Move> ballot;
-        bool closed=true;
-        for (int i=begin;i<int(stack.size()) && closed;++i) {
+        for (int i=begin;i<int(stack.size());++i) {
             int x=stack[i], a=s.pos[x];
             for (int c:s.t.targets[a]) {
                 int y=s.t.facts[c].site, b=s.pos[y];
                 if (b==s.t.final[y]) continue;
-                if (part[y]!=num[u]) { closed=false; break; }
                 if (x>=y || !s.t.enabled.has(a,b)) continue;
                 for (int d:s.t.targets[b]) if (s.t.facts[d].site==x) {
-                    Move m{x,y,a,b,c,d};
+                    Move m{x,y,a,b,c,d,s.t.clauses.event(a,b)};
                     ++w.offered;
                     if (s.compatible(m)) ballot.push_back(m);
                     else ++w.rejected;
                 }
             }
         }
-        if (closed && (!found || ballot.size()<best.size())) {
+        if (!found || ballot.size()<best.size()) {
             best=std::move(ballot);
             found=true;
         }
@@ -150,10 +166,10 @@ int walk(Table &table, int steps, int cap, Word key, int *word, Work &w) {
 }
 
 extern "C" void shuttle_walk(int n, int cells, int k, int m, int steps, int cap,
-        int tries, const shuttle::Fact *facts, const int *first, const int *last,
+        int tries, int stride, const shuttle::Fact *facts, const int *first, const int *last,
         const shuttle::Event *ops, const uint64_t *rows, const uint64_t *keys, int *words,
-        int64_t *counts) {
-    shuttle::Table t(n,cells,k,m,facts,first,last,ops,rows);
+        int64_t *counts, const int *ids) {
+    shuttle::Table t(n,cells,k,m,facts,first,last,ops,rows,steps,ids,stride);
     for (int i=0;i<tries;++i) {
         shuttle::Work w;
         int r=shuttle::walk(t,steps,cap,keys[i],words+2*i*steps,w);

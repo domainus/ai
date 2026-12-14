@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54C · A test for future swaps
+
+[Method and fixed controls](phase3/SHUTTLE_CLAUSE.md) · [Public key 9364](phase3/shuttle-clause-9364.json).
+Checking that every remaining token step still has a possible swap
+raises @1 from 28.66% to 38.56% on a fixed 9×9 ladder, moving D* from
+116 to 120 swaps. Four random splits reach 42.37% but four full-length
+attempts reach 44.63% in less time. Stronger pair checks lead at @16.
+All 30,527 wins replayed. These fixed methods set the bar for learning.
+
 ### 54B · Checking occupancy before routing
 
 [Fixed controls](phase3/SHUTTLE_TABLE.md) · [Public key 9363](phase3/shuttle-table-9363.json).
