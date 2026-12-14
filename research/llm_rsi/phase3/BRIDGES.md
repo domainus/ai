@@ -1,7 +1,7 @@
 # 42G · How far can an exact rewrite reach?
 
 A local teacher can rewrite pieces of a solved [XOR circuit](XOR.md) to
-find other optimal decisions. How large must a piece be? On n wires,
+find other optimal decisions. How large must a piece be? On $n\ge4$ wires,
 some choices need a rewrite of **all $2n+1$ gates**, even with unlimited
 shorter rewrites and arbitrary reversals of self-inverse pieces. A rule
 for inserting a wire can generate this entire family
@@ -74,7 +74,8 @@ z. The inserted row has pivot z. After taking its span, deleting its
 coordinate gives exactly the old suffix ranks on the remaining columns.
 The old pivot z becomes y. In the new permutation, p is below z and the
 new y pivot above it. This adds two inversions. The top-down rightmost
-scan simply appends a fixed pivot. Its terminal boundaries are inactive
+scan simply appends a fixed pivot. The last boundary in M and the
+last two in E(M) are inactive in that scan
 and stay so by [the sorting argument](FENCE.md). Thus a tight word has
 no upward crossing there.
 
@@ -93,12 +94,15 @@ one export and exactly one import on each side of it. Replacing a single
 terminal gate by a contiguous import, export and undo proves sufficiency.
 If an import is at an end then one contraction retains it at that end.
 This proves the endpoint assertion under its hypothesis. Without that
-hypothesis even a one-gate word can lift to an import at both ends.
+hypothesis, take $M=(3,2,6)=U_0 D_1=D_1 U_0$. Its two tight words
+lift to four, including $D_1 U_0 D_2 D_1$. This adds the pair
+$(D_1,D_1)$ and merges the components.
 
 In the small census, 643 out of 833 tight four-wire terminal shears
 remain tight after insertion. Blindly stretching a solved example can
-therefore introduce an impossible target. The test checks both directions
-on every such shear through four wires.
+therefore introduce an impossible target. The census checks this equivalence
+on tight shears through four wires. The tests also check every contraction
+and the conditional endpoint statement on all shears through four wires.
 
 ## 3. Unbounded equations even with free reversal
 
@@ -116,7 +120,7 @@ cannot connect them.
 
 ~~~text
 CABD F DBCD          CABD F DCBD
-DBAD F DCAB          DBDD F ACAB
+DBAD F DCAB          DBD F DACAB
 DBDA F DCAB          DBD F ADCAB
 ~~~
 
@@ -126,11 +130,17 @@ For each of the six neighboring row additions, retain the child only
 if H falls by one, then recurse to identity. Every optimal word must
 follow this recurrence. All six use F once, internally.
 
-By Theorem 2 each extension replaces the last boundary projection by
-an import, export and undo in that order, preserving the two endpoint
-pairs. In projection onto boundaries 2 and above, the result is a
-palindrome P going from $D_2$ up to $D_{n-2}$ and back, listing the
-peak once. Its length is $2n-7$. Deleting the interior tail by
+Extension preserves the terminal shear form. The new last gate occurs
+once, between two imports, so the internal-crossing hypothesis and
+the two endpoint pairs persist by Theorem 2. Project any solution onto
+boundaries 2 and above. We claim the result is the palindrome P going
+from $D_2$ up to $D_{n-2}$ and back, listing the peak once. This is F
+at n=4. For the step from n to n+1, either contraction gives P, whose
+peak has a fixed position. A projected gate between the two imports
+other than the export would give two different peak positions. Thus
+the new projection replaces just the peak by import, export and undo.
+
+P has length $2n-7$. Deleting the interior tail by
 successive contractions can retain either the first or the last F.
 Both placements must be legal in the base list with the *same*
 sequence on the first three wires.
