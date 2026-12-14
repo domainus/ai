@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 38D · Re-estimating from the learner's own guesses failed
+
+[Public results](phase3/TIED_RESULT.md). 26/26 diagnostics held,
+including the prediction of nearly identical performance with
+feedback frozen. Maximum pass@1 difference .11 points. A fixed rule
+recovered 99.67% of clean latent links at sixteen companies but new
+learners scored only 29.39% exact. [Derivation and 38C review
+response](phase3/TIED.md) distinguish the conditional Gaussian
+threshold from the Qwen comparison. Ledger 310–311, no sealed access.
+Next train a learning rule with independent SQL feedback.
+
 ### 38C · The learner endorsed every random starting order
 
 [Public result](phase3/REFIT_RESULT.md). All 19 forecasts held.
