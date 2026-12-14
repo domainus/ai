@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 42B · An early search rule beat the one that kept changing
+
+[Public exact result](phase3/RADIUS_RESULT.md). Reset pass@1 rose
+from 42.71% to 45.31%. Freezing the outer rule at G1 reached 45.91%.
+Flat kept a solver scoring 49.87%. D* stayed 48 for Live and reached
+54 for both controls. Only one of three rule substitutions cleared
+half a point. Stop before Spot, with 9185–87 unused. No promotion.
+A stronger test should let a rule generate certified new learning
+opportunities, then test its successor after removing the solutions.
+
 ### 42A review · Merging duplicates helps on B and still fails on J
 
 [Exact replacement witness](phase3/XOR.md#what-if-duplicate-states-count-only-once)

@@ -90,3 +90,29 @@ def test_reset():
         w,_,_=s.train(fixed)
         np.testing.assert_allclose(u[1],w)
         assert not np.array_equal(u[0],w)
+
+
+def test_decision():
+    from research.llm_rsi.phase3 import radius_score as score
+
+    for n in range(17):
+        np.testing.assert_allclose(score.RATE[n],x.rates((np.arange(16)<n)[None,:]))
+    ladder={}
+    for t in score.LADDER:
+        def entry(hits):
+            return dict(hits=[[hits]*score.MAPS],false=[0])
+        data={k:entry(1) for k in score.BASE}
+        for i,n in enumerate([1,5,4,5,7,6,8]):
+            data[f"g{i}"]=entry(n)
+        for g in score.FORK:
+            for arm in ("zero","lag"):
+                data[f"{arm}{g}"]=entry(3)
+        ladder[str(t)]=dict(data=data,beam={k:dict(rates=[.1,.2,.3]) for k in ("raw","unique")})
+    report=score.summarize(ladder,"exact")
+    assert report["records"]==[1,4,6] and report["passed"]
+    assert report["table"]["g6"]["star"]==score.LADDER[-1]
+    for row in ladder.values():
+        row["beam"]["unique"]["rates"]=[.5,.9,1.]
+        row["data"]["g6"]["false"]=[112]
+    result=score.summarize(ladder,"spot")["checks"]
+    assert not result["win"] and not result["frontier"] and not result["guard"]
