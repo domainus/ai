@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**38B · 38A interpretation corrected, public reset locked.** Independent
+review showed that the old transferred map treats the solver and
+its inverse identically. It also used the final states of controls,
+even when those methods used different operators during training.
+The 38A gates remain failed. [Correction and test](phase3/REPEAT.md)
+separate the actual learner rule in the new coordinates from a filter
+based on agreement across practice batches and from copying.
+9133–35 are new public draws. No sealed access.
+
 ### 38A · A better matcher transferred a worse update
 
 [Result](phase3/CARRY_RESET.md). Live rose from 9.70% to 67.25% /
