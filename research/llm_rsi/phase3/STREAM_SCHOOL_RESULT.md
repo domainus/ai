@@ -101,3 +101,23 @@ times cover one pass, excluding compilation and independent
 replay. The first three controls generate one tape per probe.
 The rest use twelve plus six common models. Matching probe counts
 does not equalize all planner work. No private tasks were used.
+
+### Review clarification
+
+The names Strong and Check specify **which feedback selected the
+schedule**. Every pass rate, frontier and swap above is based on
+execution on the original service (the `hit` slice in
+[the scorer](stream_handoff.py)). The independent skeptic correctly
+flagged a different estimand. A newly sampled grader on every
+restart would not preserve the joint law of one hidden service
+shared by 16 restarts. For example, with no observations and one
+answer that works on half the services, repeat success stays at
+one half on the same service. Independent grading would report
+1−2^(−k). Only single-attempt exchangeability is used here.
+
+Both continuations in the intervention are counterfactual at
+training time. A win could have been ordinary coordination with
+the remaining tests, with no change to Qwen or to the search
+algorithm. The observed loss already fails that weaker comparison.
+The public review also found cheaper fixed proposals worth keeping
+as controls if this interface is used again.

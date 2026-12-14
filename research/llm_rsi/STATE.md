@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 47F · Exact price of writing tests before seeing any replies
+
+[Proof and executable control](phase3/STREAM_IDENTIFY.md). For k ≥ 4
+commands a single stage takes k−1 fixed tapes and 3 binom(k,2)+k−1
+events. Two tapes suffice with feedback. A constant reset cap
+forces at least order k^(3/2) deterministic worst-case events, yet
+three private randomized tapes need only order k log k in expectation
+with zero errors. Checked all 135,942 codes through six ports. This
+isolates a benefit of feedback by hand. It does not establish RSI.
+
 ### 47E · Better tests without a better way to learn the next test
 
 [Public transfer](phase3/STREAM_SCHOOL_RESULT.md). With a
