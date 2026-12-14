@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 37B · A learned update transfers, a fixed test writer keeps up
+
+[All public results and interventions](phase3/SCOPE_UPDATE_RESULT.md).
+G6 beat G0 on reset @1 by 9.10 clean and 4.53 noisy points.
+Frozen led all three pass rates in both conditions. Restoring an
+earlier writer helped on both final steps. Live D* stayed six.
+Noisy @16 gained 1.979 points, short of two. The cheap one-bit
+search captured 99.92% and 99.56% of optimal model information.
+Near-optimal local questions did not make a better teacher. Bit
+and Live hash checks passed. Public 9118–20, ledger 299. Review
+pending. Next test joint certification under fixed SQL work. No exam.
+
 ### 37B · Change what each example writes
 
 [Public plan and sharp one-bit bound](phase3/SCOPE_UPDATE.md) ·
