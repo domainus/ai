@@ -1,0 +1,106 @@
+{
+  "exhaustive": [
+    {
+      "n": 2,
+      "suffix": 4,
+      "targets": 1,
+      "two": 4
+    },
+    {
+      "n": 3,
+      "suffix": 32,
+      "targets": 4,
+      "two": 64
+    },
+    {
+      "n": 4,
+      "suffix": 176,
+      "targets": 11,
+      "two": 1100
+    },
+    {
+      "n": 5,
+      "suffix": 832,
+      "targets": 26,
+      "two": 17576
+    },
+    {
+      "n": 6,
+      "suffix": 3648,
+      "targets": 57,
+      "two": 329232
+    },
+    {
+      "n": 7,
+      "suffix": 15360,
+      "targets": 120,
+      "two": 0
+    },
+    {
+      "n": 8,
+      "suffix": 63232,
+      "targets": 247,
+      "two": 0
+    }
+  ],
+  "fibers": {
+    "failures": 1120,
+    "programs": 256,
+    "words": 8388608
+  },
+  "formulas": {
+    "counts": {
+      "assignments": 314,
+      "sat": 112,
+      "unsat": 80
+    },
+    "search": {
+      "any": {
+        "branches": 753,
+        "empty": 80,
+        "hit": 112,
+        "mask_reads": 128210,
+        "seconds": 0.023427831009030342
+      },
+      "early": {
+        "branches": 764,
+        "empty": 80,
+        "hit": 112,
+        "mask_reads": 127921,
+        "seconds": 0.02928042085841298
+      },
+      "late": {
+        "branches": 706,
+        "empty": 80,
+        "hit": 112,
+        "mask_reads": 127460,
+        "seconds": 0.022804498905315995
+      },
+      "sure": {
+        "branches": 726,
+        "empty": 80,
+        "hit": 112,
+        "mask_reads": 128251,
+        "seconds": 0.02634725160896778
+      },
+      "tight": {
+        "branches": 770,
+        "empty": 80,
+        "hit": 112,
+        "mask_reads": 134783,
+        "seconds": 0.025047582341358066
+      }
+    }
+  },
+  "key": 9291,
+  "sources": {
+    "comparator.cpp": "f7bbdeeadd2377e032b3c2eb4b06568ed621d4923e061a3b27ca3f2ffa20eccf",
+    "comparator.py": "166d9b6273a77ad63cfce9edb94f604bf6d4eea712ff3674fb923dd299e7f117",
+    "comparator_search.py": "d8a19cdc9162617c69e59db0dea3882494b115833e444488fdd1fcd85ba50dfd",
+    "domain.py": "660caff82166954b5871aa1f9601a1e0dda22101da2ca654e1f72ee993e5ee33",
+    "fault.py": "859291d52471a48a857aaca134fd5702511bafa96ad42c035df6af3952951853",
+    "fault_check.py": "7273486a1cd8651152d43a31931fa0ee161e3ab8381236bcc1626a56212615da",
+    "fault_clause.py": "465c210c9ab33b8bf8ef35d6e683982f8705eeda71b53631d04dfc23cb39c310",
+    "fault_count.py": "19481d71444877bc5e9f617b2664c735c2143cb2e8ef9e25a6703322eb7ecac5"
+  }
+}

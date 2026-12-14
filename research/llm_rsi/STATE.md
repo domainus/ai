@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 48A · Compile a search-rule change into a failing test
+
+[Exact construction](phase3/FAULT.md). With a known sorting suffix
+missing one gate, two prefix layers permit counting all failures by
+path and cycle products. Three perfect layers can encode an arbitrary
+3-CNF with eight wires per occurrence. In the unpadded construction,
+one clause gives a solution with three true literals 12 times the
+weight of one with a single true literal. Checked 8,388,608 formula
+inputs and all prefix pairs through six wires. Next give the current
+solver and its frozen version identical rule-building problems. The
+claim to test is better successors at the same cost. Public only.
+
 ### 47F · Exact price of writing tests before seeing any replies
 
 [Proof and executable control](phase3/STREAM_IDENTIFY.md). For k ≥ 4
