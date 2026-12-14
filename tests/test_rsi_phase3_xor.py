@@ -6,7 +6,7 @@ from itertools import product
 import numpy as np
 import pytest
 
-from research.llm_rsi.phase3 import xor as x, xor_law as law
+from research.llm_rsi.phase3 import xor as x, xor_law as law, xor_unique as unique
 
 
 def test_small_group():
@@ -69,3 +69,23 @@ def test_guards():
     with pytest.raises(ValueError):
         x.check(x.identity(4),1,x.program(4,[-1]))
     assert not x.check(np.array([5,2,4,8]),1,[(0,2)])
+
+
+@pytest.mark.parametrize("paths,depths,idx,slope",[
+    (False,[3,4,6,10,17,32,61,120],1,"0.91560743526"),
+    (True,[3,4,6,11,19,35,68,135],0,"1.03339765851")])
+def test_counting_without_duplicate_edges(paths,depths,idx,slope):
+    a,b=law.EASY,unique.HARD
+    assert unique.success(law.TRAP,True)==Fraction(2,3)
+    assert unique.success(b,True)==0 and unique.success(b,False)==Fraction(36289,172800)
+    assert [unique.success(u,True) for u in unique.children(b)]==[0,1,Fraction(2,3),1,0]
+    assert [len(unique.children(u)) for u in unique.children(b)]==[5,4,4,4,3]
+    assert unique.counts(a,paths)==((1,4,8,12,12) if paths else (1,4,6,3,1))
+    ha,hb=unique.counts(a,paths),unique.counts(b,paths)
+    mul=law.interleave if paths else unique.product
+    assert unique.counts(a+tuple(v<<len(a) for v in b),paths)==mul(ha,hb)
+    assert [unique.first_escape(2**j,paths) for j in range(8)]==depths
+    intervals=[unique.bracket(d,paths) for d in unique.differences(paths)]
+    lo,hi=intervals[idx]
+    assert Fraction(slope)<lo<hi<Fraction(slope)+Fraction(1,10**11)
+    assert all(left>hi for i,(left,_) in enumerate(intervals) if i!=idx)

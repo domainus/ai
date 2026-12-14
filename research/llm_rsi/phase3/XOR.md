@@ -42,8 +42,9 @@ length). This proves the same result for columns.
 Each gate changes H by at most one. Start at identity and choose uniformly
 among all moves increasing H, counting the two sides separately. Even the
 row moves alone permit growth up to H=n(n−1). If a scan is below maximum,
-its pivot list has an adjacent descending pair. In that scan p>q for
-those rows, hence a rise. At depth t the reversed path proves optimal
+its pivot list has an adjacent descending pair. In that scan the target pivot comes later
+than the source in scan order (p>q in the first scan, p<q in the
+reversed scan), hence a rise. At depth t the reversed path proves optimal
 length exactly t. A solver must use only **drops**, operations reducing
 H by one. No descent can cost less than one gate. Some drops make
 completion impossible.
@@ -162,6 +163,61 @@ p_A^m ≤ exp(−m/(2z²)). Maximizing the limit proves both claims.
 At fixed b this requires order m^(b/2) independent attempts for a
 fixed nontrivial chance. A component-aware rule can use greedy on A
 and uniform on B, obtaining (1561/6912)^b with one attempt.
+
+## What if duplicate states count only once?
+
+The independent Gemini 4 Neon review found a shortcut. B₂ has just
+four distinct children. Greedy success on B rises to 2/3 after merging
+duplicates. If scoring distinct states at depth h, B₂ loses already at
+h=2 for every m≥1. The calculation above is for ordered gate strings.
+
+**A stronger example.** Keep A and replace B with J=(2,15,5,9), H=9.
+Use distinct children at each step. Either count paths in this simple
+graph or count distinct matrices reachable in exactly h drops.
+For either rule the first strict loss persists and
+
+    h_m(distinct matrices) = 0.91560743526… m + O(1)
+    h_m(distinct paths)    = 1.03339765851… m + O(1).
+
+The following arrays are from [xor_unique.py](xor_unique.py). The first
+J child is the unique greedy choice and is dead. Its five options are
+all distinct. Even a perfect tie breaker fails.
+
+| State | Distinct matrices by depth | Greedy success |
+|---|---|---:|
+| A | 1,4,6,3,1 | 1 |
+| J | 1,5,12,18,21,23,21,14,6,1 | 0 |
+| (2,13,5,9) | 1,5,8,8,6,4,1,0,0 | 0 |
+| (2,15,12,9) | 1,4,9,12,13,14,12,6,1 | 1 |
+| (2,15,5,12) | 1,4,7,7,8,9,8,6,1 | 2/3 |
+| (2,11,5,13) | 1,4,7,11,17,18,13,6,1 | 1 |
+| (2,7,13,9) | 1,3,5,4,1,1,1,0,0 | 0 |
+
+**Proof.** For distinct matrices use ordinary generating functions.
+The end matrix determines each block and its depth by the change in H.
+Every combination of individually reachable blocks is attainable.
+For paths use exponential generating functions since interleavings
+are distinct. In both cases the two bad A children and the last J
+child are dominated coefficientwise. For paths the last J child's
+counts are (1,3,7,9,3,3,3,0,0) versus (1,5,14,22,20,24,24,0,0)
+for the first. The A coefficients are (1,4,6,3,1) or (1,4,4,2,1/2),
+both log concave. Apply the proof above, now comparing the first J
+child with a good A move and J children two through four. The script
+checks single crossings with integers. The four slopes, in that order,
+are enclosed by the displayed truncations plus [0,10⁻¹¹].
+
+| Count | A | second | third | fourth |
+|---|---:|---:|---:|---:|
+| Matrices | 1.07361858207 | 0.91560743526 | 1.45229174872 | 1.06027331086 |
+| Paths | 1.03339765851 | 1.21732015540 | 2.51719037975 | 1.72202090103 |
+
+The scalar result also persists. Choose a distinct child with weight
+z raised to its own number of distinct children. On A the same p_A
+holds. On J, uniform success is 36289/172800 and p_J(z) ~ 8/(3z),
+since 1 + 2/3 + 1 = 8/3. The block product still holds and p_J ≤ 3/z.
+Thus the same optimum follows replacing 5/3 by 8/3. This proves a
+limitation of counting. Beam search retaining competing branches can
+escape and is a separate control.
 
 ## What this motivates
 

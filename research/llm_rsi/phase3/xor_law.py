@@ -118,22 +118,24 @@ def first_escape(m):
     return next(i for i in range(1,4*m+8) if min(g[i] for g in gaps)<0)
 
 
-def bracket(d):
+def bracket(d,base=None,paths=True):
     if [int(v>0) for v in d[1:]]!=sorted([int(v>0) for v in d[1:]],reverse=True):
         raise ArithmeticError("crossing signs")
     def terms(c,z):
-        return [x*z**i/factorial(i) for i,x in enumerate(c)]
+        return [x*z**i/(factorial(i) if paths else 1) for i,x in enumerate(c)]
     lo,hi=Fraction(0),Fraction(2)
-    if d[1]<=0 or sum(terms(d,hi))>=0 or min(map(abs,d[1:]))==0:
+    if d[0] or d[1]<=0 or d[-1]>=0 or min(map(abs,d[1:]))==0:
         raise ArithmeticError("missing bracket")
-    for _ in range(48):
+    while sum(terms(d,hi))>=0:
+        hi*=2
+    for _ in range(52):
         mid=(lo+hi)/2
         if sum(terms(d,mid))>0:
             lo=mid
         else:
             hi=mid
     def mean(z):
-        p=terms(counts(EASY),z)
+        p=terms(counts(EASY) if base is None else base,z)
         return sum(i*x for i,x in enumerate(p))/sum(p)
     return mean(lo),mean(hi)
 

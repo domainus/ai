@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 42A review · Merging duplicates helps on B and still fails on J
+
+[Exact replacement witness](phase3/XOR.md#what-if-duplicate-states-count-only-once)
+with five distinct choices after a dead move. Counting only distinct
+matrices still requires **0.9156074 m + O(1)** depth. This does not
+limit beam search. The two public [Qwen edit banks](phase3/radius-menu-9181.json)
+are available for a fresh-pupil test of an optimizer that changes how
+it searches for improvements. No private access or promotion.
+
 ### 42A · A false branch can win despite linearly deep lookahead
 
 [Optimal nearest-neighbor XOR synthesis](phase3/XOR.md) gives an

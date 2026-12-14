@@ -192,7 +192,7 @@ extern "C" int synth(int n,int batch,int cap,const U* rows,const Key* keys,
         while(t<cap && !a.done()) {
             Flags f(a);
             if(f.cost>cap-t) break;
-            int m=decide(a,f,mix(keys[b]+t),w,nullptr);
+            int m=decide(a,f,mix(mix(keys[b])+t),w,nullptr);
             if(m<0) break;
             paths[b*cap+t++]=m;
             int i=m/2%n;
