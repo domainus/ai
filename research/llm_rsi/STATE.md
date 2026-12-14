@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 38A · Can the learner train its own successor?
+
+[Protocol and sharp angle bound](phase3/CARRY.md). One operator
+trains fresh SQL heads and preconditions the next change to itself.
+A new random mapping makes old answers useless. Compare against
+the exponential accumulator that reproduces the update in commuting
+directions. Transplant only the learned gradient transformation to
+a fresh optimizer. Retired smoke keys 9127–29. Public 9130–32,
+ledger 304. The 37D review narrows the early verifier effect to
+the observed swap. No private data.
+
 ### 37D · A learned verifier helped once
 
 [Public results](phase3/GROUPS_RESULT.md). Scale-matched @1 rose
