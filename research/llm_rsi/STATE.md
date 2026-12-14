@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 44A · A proof can teach several different moves
+
+[Identity and results](phase3/DELETION_RESULT.md). From a single
+shortest XOR program, two scans certify 78.83% of the possible first
+moves on this sample. Giving a fresh solver every viable choice
+instead raised @1 from 45.12 to 50.02%. Extra demonstrations closed
+only part of the gap. At @16 every new solver lost to the original.
+The raw cues alone won one frontier. No recursive test or promotion.
+
 ### 43C review · Scoring a short list worked better
 
 [Paired rerun](phase3/CARRYWORD_RESULT.md#review-correction--credit-depends-on-the-available-partners).
