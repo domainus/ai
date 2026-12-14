@@ -17,23 +17,30 @@ def nodes(term):
     refs={}
     code=[]
 
-    def visit(t):
+    stack=[term]
+    while stack:
+        t=stack[-1]
         if id(t) in refs:
-            return refs[id(t)]
+            stack.pop()
+            continue
         if isinstance(t,str) and len(t)==1 and t in BASE:
             row=(t,0,0)
         elif (isinstance(t,tuple) and len(t) in (2,3) and isinstance(t[0],str)
               and len(t[0])==1 and t[0] in (UNARY if len(t)==2 else BINARY)):
-            row=(t[0],visit(t[1]),visit(t[-1]))
+            if id(t[1]) not in refs:
+                stack.append(t[1])
+                continue
+            if id(t[-1]) not in refs:
+                stack.append(t[-1])
+                continue
+            row=(t[0],refs[id(t[1])],refs[id(t[-1])])
         else:
             raise ValueError("unknown instruction")
         if row not in index:
             index[row]=len(code)
             code.append(row)
         refs[id(t)]=index[row]
-        return index[row]
-
-    visit(term)
+        stack.pop()
     return code
 
 
@@ -61,13 +68,19 @@ def measure(t):
 
 
 def render(t):
-    if isinstance(t,str):
-        return t
-    if t[0]=="<":
-        return "("+render(t[1])+"<<1)"
-    if t[0]=="~":
-        return "(~"+render(t[1])+")"
-    return "("+render(t[1])+t[0]+render(t[2])+")"
+    """Straight-line listing with names for shared results."""
+    names=[]
+    lines=[]
+    for i,(op,l,r) in enumerate(nodes(t)):
+        if op in BASE:
+            names.append(op)
+            continue
+        a,b=names[l],names[r]
+        rhs=a+"<<1" if op=="<" else "~"+a if op=="~" else a+op+b
+        var="s"+str(i)
+        names.append(var)
+        lines.append(var+" = "+rhs)
+    return "\n".join([*lines,"return "+names[-1]])
 
 
 def run(t,x,y,n):
@@ -123,7 +136,7 @@ class Machine:
                 break
             p=labels
         rows=list(ids)
-        return build(p[0],lambda q,a:divmod(rows[q][a],2))
+        return build(p[0],lambda q,a:divmod(rows[q][a],2),limit=len(rows))
 
 
 def build(root,step,*,limit=8192):
@@ -175,7 +188,7 @@ def compile_word(t,*,limit=8192):
     return build(0,step,limit=limit)
 
 
-def witness(a,b):
+def witness(a,b,*,limit=1_000_000):
     """A shortest separating input as (X,Y,width), or None after exhausting pairs."""
     prev={(0,0):None}
     todo=deque(prev)
@@ -191,6 +204,8 @@ def witness(a,b):
                 return x,y,n
             s=(v//2,w//2)
             if s not in prev:
+                if len(prev)>=limit:
+                    raise OverflowError("pair budget exhausted")
                 prev[s]=(p,i)
                 todo.append(s)
     return None

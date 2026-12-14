@@ -84,6 +84,11 @@ one binary code per visible state fails for $h>1$.
 The total bound extends to independent counters of capacities
 $h_i$ with separately addressable up and down letters and a
 projection commuting with all actions. It is $2^{\sum_i h_i}$.
+At each recursion drop zero-capacity coordinates **and their
+letters**, then take a bottom component for the remaining letters.
+Otherwise movements of a redundant bit on a zero-capacity
+coordinate could supply both forcing letters without shortening
+any positive interval. Stop if all capacities are zero.
 For each value of the first varying bit choose **one** letter
 forcing that value. It restricts one of the counters to the
 corresponding shortened interval. Simulate both moves for that

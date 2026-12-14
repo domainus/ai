@@ -13,14 +13,18 @@ def counter(h,read="overflow"):
     return w.build(0,step)
 
 
+def cell(u,v):
+    d=("-",v,u)
+    return ("&",u,("~",d)),("&",v,d)
+
+
 def roundtrip(h):
     """Overflow bits. Simultaneous requests cancel, low bits arrive first."""
     if type(h) is not int or h<1:
         raise ValueError("positive capacity")
     u,v=("&","X",("~","Y")),("&","Y",("~","X"))
     for i in range(h):
-        d=("-",v,u)
-        u,v=("&",u,("~",d)),("&",v,d)
+        u,v=cell(u,v)
     return u
 
 
@@ -44,14 +48,17 @@ def counts(t,m):
 
 def local():
     """One borrow cell. Prove the invariant by enumerating six rows."""
+    # After cancellation the reachable symbols are hold, up, down.
+    # The first up takes the compiled borrow from state 0 to state 1.
+    up,down=map(w.compile_word,cell("X","Y"))
+    if len(up.table)!=2 or len(down.table)!=2:
+        raise ArithmeticError("expected one borrow")
     rows=[]
     for b in (0,1):
         for u,v in ((0,0),(0,1),(1,0)):
-            d=v-u-b
-            a=(d<0)
-            p=u&~d
-            q=v&d
-            if (p!=u*b or q!=v*(1-b) or p*q or
+            a,p=divmod(up.table[b][u+2*v],2)
+            other,q=divmod(down.table[b][u+2*v],2)
+            if (other!=a or p!=u*b or q!=v*(1-b) or p*q or
                     a-b!=u-v-p+q):
                 raise ArithmeticError("invalid counter step")
             rows.append([b,u,v,int(a),p,q])

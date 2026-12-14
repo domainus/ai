@@ -51,3 +51,21 @@ def test_random_residuals_and_compositions():
         assert f.divide(f.divide(s,p)[0],q)[0]==r
         tape=[rng.randrange(3) for _ in range(40)]
         assert s(tape)==r(q(p(tape)))
+
+
+def test_a_unique_residual_can_require_running_parity():
+    from research.llm_rsi.phase3 import stream_word as w
+    # One borrow remembers the previous real event. U is bit 1, V is 0.
+    p=f.Filter((((1,1),(0,2)),((1,2),(0,1))))
+    d=("-","Y","X")
+    u=("|",("&","X",d),("&","Y",("~",d)))
+    v=("|",("&","Y",d),("&","X",("~",d)))
+    for t,a in ((u,1),(v,2)):
+        m=w.build(0,lambda q,x:(q,0) if x in (0,3) else
+                  (p.step(q,x)[0],p.step(q,x)[1]==a))
+        # The ports have disjoint inputs by contract.
+        word=w.compose(t,("&","X",("~","Y")),("&","Y",("~","X")))
+        assert w.witness(w.compile_word(word),m) is None
+    r,_=f.divide(f.identity(2),p)
+    assert r((1,)*6)==(1,2,1,2,1,2)
+    assert f.chain(p,r)==f.identity(2)

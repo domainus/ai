@@ -105,3 +105,24 @@ including failure. **Packing an old sequence of these stages as one
 new tool gives no new reachable solutions with unbounded search.**
 Any claimed benefit must survive a static compiler free to search
 and compose the old stages, with real work counted.
+
+## Review limits
+
+Of the 212 divisors, 26 permute both symbols in every row.
+They invert step by step and account for 22,698 of 28,628
+successes. Only 1,488 divisions strictly shrink the target
+state count. Of these 420 have complete targets. In that case
+a one-state residual must permute the two events. The census
+checks code and provides no evidence of learning.
+
+Even a **unique** residual may have no program in 47A. For disjoint
+U,V use the borrow $b$ of $D=V-U$ to remember the prior real
+event, U meaning 1, initially 0. On real ticks output input XOR
+$b$. The U output word is $(U\land D)\lor(V\land\neg D)$
+and V takes the complementary real ticks. The filter is complete
+and invertible. Dividing identity by it produces a decoder that
+alternates U,V on repeated U. Block stabilization rules out a
+word implementation. The [regression test](../../../tests/test_rsi_phase3_stream_factor.py)
+checks both output words as well as the alternation. A short
+periodic witness can refute a proposal. Failure to find a short
+cycle does not prove compilability.

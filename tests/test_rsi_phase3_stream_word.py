@@ -78,3 +78,20 @@ def test_deep_word_without_enumerating_states():
         x=(rng.getrandbits(512)<<150)+(1<<150)-1
         y=rng.getrandbits(512)<<150
         assert s.run(swapped,y,x,662)==s.run(term,x,y,662)==target(x,y,662)
+
+
+def test_pair_budget_and_shared_listing():
+    import pytest
+    from research.llm_rsi.phase3 import stream_count as c
+    term=c.roundtrip(1024)
+    assert s.measure(term)==(4099,1024,1024)
+    assert len(s.render(term).splitlines())==4100
+    with pytest.raises(OverflowError):
+        s.witness(c.counter(2),c.counter(3),limit=1)
+
+
+def test_short_block_bound_can_miss_cycles():
+    symbols=((1,3,3,3),(1,1,0,1),(0,3,2,2),(0,1,2,3))
+    m=s.build(0,lambda q,i:(symbols[i][q],q==0))
+    assert s.inertia(m,blocks=2)==2
+    assert s.inertia(m,blocks=3)==float("inf")

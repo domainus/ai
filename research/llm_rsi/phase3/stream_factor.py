@@ -45,7 +45,7 @@ class Filter:
                 break
             ids=new
         table=list(blocks)
-        return make(self.arity,ids[0],lambda q,a:table[q][a-1])
+        return make(self.arity,ids[0],lambda q,a:table[q][a-1],limit=len(table))
 
     def complete(self):
         """Can every state emit each event after some silent outputs?"""
