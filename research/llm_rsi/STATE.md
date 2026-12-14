@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 44B · Teach the replacement to collect proofs
+
+[Public results](phase3/RESCUE_RESULT.md). With one question per
+eligible problem, six adaptive rounds beat the passively fitted
+collector by just three extra certified choices (2,415 to 2,412).
+Training fresh collectors on their selections left a five-move gap
+(3,806 to 3,801). Hindsight recovered 3,402 but its pupil found
+only 2,963. Regressing the winning reward can reverse the ranking.
+Failed teaching test, no promotion or deployment training.
+
 ### 44A · A proof can teach several different moves
 
 [Identity and results](phase3/DELETION_RESULT.md). From a single
