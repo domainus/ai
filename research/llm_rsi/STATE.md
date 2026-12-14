@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 42H · Give credit for the programs a student can finish
+
+[Theory and public curves](phase3/RETRY_CREDIT.md). For within-task
+shift-invariant unbiased gradients of pass@k, k+1 attempts are necessary
+and sufficient. Stop the smallest panel on its second success. The
+optimal cap can jump with the mix of tasks. Across 294,912 XOR attempts
+on key 9195, raising the cap from 17 to 48 cut estimated variance times
+states by 39% at 64 gates and more than doubled it at 22. This measures
+learning cost. A curriculum still has to help a new solver learn.
+
 ### 42G · When no shorter exact rewrite can change a decision
 
 [Proof and finite checks](phase3/BRIDGES.md). On n wires a tight
