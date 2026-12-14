@@ -20,7 +20,7 @@ b+c: {}
 Should I prioritize making a+b now? Consider both reuse and the two alternatives. Respond Yes or No."""
 
 
-def extract(contexts=CONTEXT, chunk=16):
+def extract(contexts=CONTEXT, chunk=16, *, template=FORMAT):
     import mlx.core as mx
     import mlx.nn as nn
     import mlx_lm
@@ -39,7 +39,7 @@ def extract(contexts=CONTEXT, chunk=16):
         raise ValueError("expected tied embeddings")
     emb = backbone.embed_tokens(mx.array(ids))
     for ctx in contexts:
-        line = FORMAT.format(*ctx)
+        line = template.format(*ctx)
         role = [{"role":"user","content":line}]
         prompt = tok.apply_chat_template(role, tokenize=False,add_generation_prompt=True)
         prompts.append(tok.encode(prompt,add_special_tokens=False))

@@ -13,10 +13,10 @@ from .factor_search import CONTEXT
 
 
 class Head:
-    def __init__(self, path=CACHE):
+    def __init__(self, path=CACHE, *, contexts=CONTEXT):
         self.meta = json.loads((path/"receipt.json").read_text())
         with np.load(path/"last.npz") as f:
-            if not np.array_equal(CONTEXT, f["contexts"]):
+            if not np.array_equal(contexts, f["contexts"]):
                 raise ValueError("wrong prompt order")
             self.core = torch.from_numpy(f["core"])
             self.x = torch.from_numpy(f["feature"])
