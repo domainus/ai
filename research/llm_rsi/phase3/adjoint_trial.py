@@ -1,4 +1,6 @@
-"""41A public credit experiment. Every update sees the same two fixed practice sets."""
+"""41A correction. Use the same practice answers and hold final support size fixed."""
+
+import json
 
 from time import perf_counter
 
@@ -15,8 +17,9 @@ LEVELS = [f"g{g}" for g in range(K+1)]
 CONTROLS = ["g0","static","last","half","five","extra","first"]
 
 
-def path(mode):
-    return q.HERE/f"adjoint-{mode}-{SOURCE}.json"
+def path(mode,original=False):
+    name = "adjoint" if original else "adjoint-fixed"
+    return q.HERE/f"{name}-{mode}-{SOURCE}.json"
 
 
 def window(partials,n):
@@ -58,28 +61,46 @@ def fit(train,w,n,initial=None,audit=False):
             est = float(ds[j].sum(0)@v)
             num = difference(graph,w if not j else states[j-1],quiz,v)
             checks.append(dict(school=i,visit=j+1,predicted=est,measured=num))
-    return states,dict(history=history,checks=checks,seconds=seconds)
+    final = []
+    for graph,quiz in train:
+        model,_ = m.deploy(graph,x)
+        final.append(m.loss((m.real(model.terms),m.real(model.context)),quiz).item())
+    return states,dict(history=history,checks=checks,seconds=seconds,final=final)
 
 
-def evaluate(writers,reset,inputs,cases,cal):
+def evaluate(writers,reset,inputs,cases,cal,original):
     scores,books,times = {},{},{}
     for i,(menu,y) in enumerate(reset):
         j = str(i)
         scores[j],books[j],times[j] = {},{},{}
         graph = m.Graph(menu)
         ok = s.collide(y,menu.left,menu.right)
+        for arm in ("first","g0","extra"):
+            scores[j][arm] = original["scores"][j][arm]
         for arm,w in writers.items():
             start = perf_counter()
-            model,z = m.deploy(graph,w)
+            if arm=="first":
+                continue
+            if arm=="fixed_prefix":
+                z = graph.start
+                for v in [writers["g0"]]*5+[w]:
+                    z = graph.features(z)@m.real(v)
+                h,p = graph.lesson(z)
+                soft,z = a.t.Rule(h.numpy(),p.numpy()),z.numpy()
+            else:
+                soft,z = m.deploy(graph,w)
+            hard,indices = a.c.teach(menu,z)
             times[j][arm] = perf_counter()-start
-            p = m.book(m.real(z),a.c.LESSONS).numpy()
-            books[j][arm] = dict(mass=float(p.sum()),precision=float(p@ok/p.sum()),
-                                 effective=float(p.sum()**2/(p@p)),terms=s.checksum(model.terms),
-                                 context=s.checksum(model.context))
-            for name in ([arm,"extra"] if arm=="g0" else [arm]):
-                result = e.test(model,inputs,cases,cal,name=="extra")
-                heir.shared.glossary_check.deployment(result,j+name,model,inputs,name=="extra",cases)
-                scores[j][name] = result
+            mass = m.book(m.real(z),a.c.LESSONS).numpy()
+            books[j][arm] = dict(soft=float(mass@ok/mass.sum()),hard=float(ok[indices].mean()),
+                                 selection=s.checksum(indices))
+            for name,model in ((arm,soft),(arm+"_hard",hard)):
+                if name=="g0":
+                    assert s.checksum(model.terms)==original["books"][j][name]["terms"]
+                    continue
+                item = e.test(model,inputs,cases,cal)
+                heir.shared.glossary_check.deployment(item,j+name,model,inputs,False,cases)
+                scores[j][name] = item
     return scores,books,times
 
 
@@ -100,11 +121,13 @@ def screen(scores,record):
                  width=summary["g6"]["d"]>max(summary[k]["d"] for k in CONTROLS),
                  safe=all(max(abs(b["gap"]),b["false"])<=.15 for room in scores.values()
                           for b in room["g6"]["rows"]))
+    gains = [float(x[-1,0]-x[0,0]),summary["g6_hard"]["hit"][0]-summary["g0_hard"]["hit"][0]]
+    pooled = (np.array([h["cosine"] for h in history])<0).sum(0)
     forecast = dict(last=bool(counts[0]>0),half=bool(counts[2]<counts[0]),
                     fit=bool(np.mean(history[-1]["loss"])<np.mean(history[0]["loss"])-.03),
                     transfer=bool(acc("g6")[0]<acc("g0")[0]+.02))
-    return dict(stats=summary,wrong_sign=counts.tolist(),forecast=forecast,gates=gates,
-                passed=all(gates.values()))
+    return dict(stats=summary,wrong_sign=counts.tolist(),pooled=pooled.tolist(),
+                gains=gains,forecast=forecast,gates=gates,eligible=False)
 
 
 def run(inputs,source,reset,cases,cal,mode):
@@ -129,10 +152,15 @@ def run(inputs,source,reset,cases,cal,mode):
         else:
             writers[arm] = ws[-1]
         print(mode,arm,round(records[arm]["seconds"],2),flush=True)
-    scores,books,times = evaluate(writers,reset,inputs,cases,cal)
+    writers["fixed_prefix"] = writers["static"]
+    original = json.loads(path(mode,True).read_text())
+    assert original["source"]==base and original["answers"]==bits
+    for name in ("g0","first"):
+        np.testing.assert_array_equal(writers[name],original["programs"][name])
+    scores,books,times = evaluate(writers,reset,inputs,cases,cal,original)
     verdict = screen(scores,records)
     print(mode,verdict["wrong_sign"],verdict["forecast"],verdict["gates"],flush=True)
-    return dict(mode=mode,keys=KEYS,source=base,answers=bits,records=records,
+    return dict(mode=mode,keys=KEYS,parent=q.enc.digest(path(mode,True)),records=records,
                 programs={k:v.tolist() for k,v in writers.items()},scores=scores,
                 books=books,seconds=times,result=verdict,total_seconds=perf_counter()-start)
 

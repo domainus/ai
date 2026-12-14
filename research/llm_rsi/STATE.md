@@ -9,6 +9,19 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 41A · Corrected training still lost to a fixed prefix
+
+[Original measurements](phase3/ADJOINT_RESULT.md) ·
+[correction and matched controls](phase3/ADJOINT_FIX.md).
+The Gemini review found a missing row normalization. I fixed it,
+repeated only the affected public fits and checked both losses
+against NumPy. With a matching deployment prefix Static beat Full
+at all budgets. Holding final weights equal, G6 lost .29 and 1.37
+points to G0 on pass@1. Last-call gradients reversed on two clean
+pooled steps. Half never did. Ledger 328–329, 9168–72, no private
+access or promotion. Next require a new teacher to improve what
+its replacement can teach, holding lesson counts fixed.
+
 ### 41A · Grade the solver that a checker trains
 
 [Theorem and test](phase3/ADJOINT.md). In a fixed contractive

@@ -84,3 +84,48 @@ def test_full_gradient_against_retraining_and_terminal_shortcut():
     slope = (f(w+1.e-6*u)-f(w-1.e-6*u))/2.e-6
     assert slope==pytest.approx(d.sum(0)@u,abs=1.e-6)
     assert abs(slope-d[-1]@u)>.001
+
+
+def test_order_swap_preserves_every_weight_and_recipient_order():
+    from research.llm_rsi.phase3.adjoint_swap import reorder
+    x = np.array([.6,.2,.7,.7,.9])
+    rank = np.array([8,4,3,4,2])
+    y = reorder(x,rank)
+    np.testing.assert_array_equal(y[np.argsort(rank,kind="stable")],np.sort(x))
+    np.testing.assert_array_equal(reorder(y,x),x)
+    with pytest.raises(ValueError):
+        reorder(x,rank[:-1])
+
+
+@pytest.mark.parametrize("collapse",[False, True])
+def test_sql_response_is_normalized_over_all_eight_bitstrings(collapse):
+    rng = np.random.default_rng(902)
+    x,y = m.real(rng.normal(size=(2,3,8,8)))
+    if collapse:
+        x[:,:,0] = y[:,:,0] = 500.
+    a,b = x.log_softmax(-1),y.log_softmax(-1)
+    mass = m.align(a,b).exp()
+    raw = a.exp()@b.exp().transpose(-1,-2)
+    torch.testing.assert_close(mass,raw/raw.sum(-1,keepdim=True))
+    replies = np.bitwise_xor.outer(np.arange(8),np.arange(8))
+    errors = np.vectorize(int.bit_count)(replies.astype(object))
+    for eps in (0.,.04):
+        probs = mass@m.real(eps**errors*(1-eps)**(3-errors))
+        torch.testing.assert_close(probs.sum(-1),torch.ones_like(probs[...,0]))
+        if collapse:
+            torch.testing.assert_close(probs,torch.ones_like(probs)/8)
+
+
+def test_each_partial_is_a_fixed_other_calls_retraining_derivative():
+    graph0,quiz = example()
+    graph = m.Graph(graph0)
+    w,v = np.random.default_rng(4).normal(scale=.2,size=(2,25))
+    _,partials = m.train(graph,w,quiz,6,30)
+    for k in range(6):
+        def loss(h):
+            z = graph.start
+            for j in range(6):
+                z = graph.features(z,30)@m.real(w+(h*v if j==k else 0))
+            return m.loss(graph.lesson(z,30),quiz).item()
+        est = (loss(1.e-6)-loss(-1.e-6))/2.e-6
+        assert partials[k]@v==pytest.approx(est,abs=1.e-6)

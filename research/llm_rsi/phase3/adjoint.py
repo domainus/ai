@@ -105,6 +105,12 @@ def data(inputs,fold,key,eps,count=64):
     return (real(inputs[1][idx]),real(inputs[0][idx]),real(loglike)),bits
 
 
+def align(left,right):
+    """Log P(target column | source row), marginalizing the shared old index."""
+    match = torch.logsumexp(left[...,None,:]+right[...,None,:,:],-1)
+    return match.log_softmax(-1)
+
+
 def loss(kernels,quiz):
     """Observed SQL reply NLL under two independent soft alignments, per row."""
     h,p = kernels
@@ -114,8 +120,7 @@ def loss(kernels,quiz):
         old,new = normalize(v,H).chunk(2)
         return new@H@(old-old.mean(-2,keepdim=True)).transpose(-1,-2)
     left,right = (12*(side(z,h)+.5*side(x,p))).log_softmax(-1)
-    match = torch.logsumexp(left[...,None,:]+right[...,None,:,:],-1)
-    return -torch.logsumexp(y+match,-1).mean()
+    return -torch.logsumexp(y+align(left,right),-1).mean()
 
 
 def train(graph,w,quiz,depth=6,k=c.LESSONS,teacher=None):
