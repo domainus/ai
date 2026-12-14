@@ -9,6 +9,13 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**38D review.** [Finite-signal bounds and audit](phase3/TIED_RANGE.md).
+The fixed high-correlation verifier returned to an earlier order in
+11/48 eight-company panels. Confidence exceeded .992 on all five
+wrong answers in the controlled experiment. Small-signal KL cannot
+be extrapolated to strong signals. The finite bound awaits independent
+review. Ledger 312, no new trial.
+
 ### 38D · Re-estimating from the learner's own guesses failed
 
 [Public results](phase3/TIED_RESULT.md). 26/26 diagnostics held,
