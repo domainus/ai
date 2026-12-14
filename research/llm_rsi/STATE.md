@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 42F · Improved localization did not survive a learner reset
+
+[One public pilot](phase3/PROBE_TRANSFER_RESULT.md). On 697 questions,
+the evolving verifier certified 210 errors, initial 166 and a fit from
+fixed collection 209. Student pass@1 was 43.09%, 43.18% and 42.90%.
+Keeping the live source solver gave 52.36%, below 52.58% without Qwen
+features. Swapping the previous-previous collector into the last visit
+gave identical final coefficients. Zero of six gates. No weaker test
+or sealed exam. Equal proof calls cost different node counts.
+
 **42E · [Shared verification budget](phase3/POOLED.md)** (Tier 1).
 Three tests on each length-32 failure guarantee recovery 1/5.
 Pooling the same budget guarantees 3/5 in expectation. The exact
