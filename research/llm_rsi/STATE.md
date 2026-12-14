@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 38A · A better matcher transferred a worse update
+
+[Result](phase3/CARRY_RESET.md). Live rose from 9.70% to 67.25% /
+61.50% public pass@1. Fixed log training finished within .30 points.
+Giving only the learned gradient transformation to a fresh optimizer
+cost 3.25 / 2.07 points. All ten forecasts held. Neither causal nor
+frontier gate passed. The checker rejected too many correct solutions.
+Public 9130–32, ledger 305. No private access. Test how much gradient
+signal repeats in the learned coordinates.
+
 ### 38A · Can the learner train its own successor?
 
 [Protocol and sharp angle bound](phase3/CARRY.md). One operator
