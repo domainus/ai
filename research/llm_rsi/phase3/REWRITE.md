@@ -107,7 +107,7 @@ For a nonempty support V, pick $p\in V$ and a permutation $P_p$ taking
 $(\prod_{i\in V-\{p\}}T_{ip})P_p K$. Choice of permutation is immaterial.
 To change p to $q\in V$, first observe
 $T_{qp}P_p K=T_{pq}P_q K$ by the two-wire swap identity. For each
-remaining i the product $T_{ip}T_{iq}$ fixes this latter coset since
+remaining i the product $T_{ip}T_{iq}$ fixes the common coset $T_{qp}P_p K$ since
 conjugating that product by $T_{qp}$ gives $T_{iq}$. All these extra
 factors commute. So the coset depends only on V. Left multiplying by
 $T_{ij}$ when $j\in V$ toggles i by choosing pivot j. If $j\notin V$,
@@ -167,3 +167,43 @@ direct synthesis. For a learning claim, transfer only a policy for
 choosing useful inferences to a new compiler. Discard its source
 dictionary. Compare with fixed completion, the full lookup shortcut,
 and a policy learned without steering later questions.
+
+## After independent review · stronger fixed compiler
+
+Gemini 4 Neon reproduced the counts and flagged a cheaper fixed
+construction. [Inter-reduction](workshop.py) at cap eight finds **742**
+necessary left sides in **4,778** new overlap checks and **175**
+inclusion checks. It finishes with 852 rules including the 95 initial
+ones. A left side containing a smaller redex can never fire here.
+Some rule will trigger earlier on its prefix or on a shorter suffix.
+Remove such rules, reduce surviving right sides, and resolve each
+deleted equation against the smaller compiler before generating more
+pairs. Either the deleted equation vanishes or its replacement has a
+strictly smaller left side. Repeating this process terminates by
+multiset descent, without increasing the slot count. Changing right
+sides can affect which reductions happen in context.
+
+The reviewer also found an actual support failure on alphabet de.
+On four wires, 43534 and 03130 are equal and the latter is canonical.
+It requires a new wire. The table builder now raises on a dropped
+obstruction. The six single-gate suffix checks at the empty prefix
+now use the empty suffix directly. The ab census is byte identical.
+The group proof assumes a full two-wire alphabet or a generating set
+and includes a schema for all distant commutations.
+
+**Why test batches?** For ab with the five-wire initial compiler, adding
+the valid 42312 → 34231 edit makes input 423123 grow from five output
+gates to six. On 01531325320, the edits 015313 → 15310 and
+025320 → 20532 each save zero alone but jointly save one (10 to 9).
+So net savings need not be monotone or submodular. Both are
+[executable witnesses](../../../tests/test_rsi_phase3_workshop.py).
+Digits are numeric gate indices.
+
+For a cheap exact single-edit reference, walk the candidate trie on
+the unchanged run. A candidate is eligible at a stack whenever its
+left side matches *before* any incumbent in the suffix scan. Replay
+one program per distinct eligible candidate on that program. Until
+the first eligibility the traces with and without that edit coincide
+by induction. Programs with no eligibility therefore have zero effect.
+The unsigned count of opportunities is a proxy. The replay measures
+signed savings on the specified inputs.

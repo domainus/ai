@@ -49,7 +49,7 @@ def table():
     largest=2*max(len(u) for u,v in initial)-1
     wide=bank(g,4,largest,1,known)[0]
     canonical=set(words)
-    bfs=sum(w[1:]+bytes([i]) in canonical for w in words if len(w)<8 for i in range(6))
+    bfs=sum((w+bytes([i]))[1:] in canonical for w in words if len(w)<8 for i in range(6))
     return dict(uncapped=wide,bfs_to_eight=bfs,gates=g,elements=len(words),rules=len(rules),missing=len(known),
                 sizes=dict(Counter(map(len,known))),rounds=cases)
 

@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 43A review · Stronger fixed search and an exact lesson
+
+[Rechecked](phase3/REWRITE.md#after-independent-review--stronger-fixed-compiler)
+the reviewer’s simpler control. Removing obsolete rules gives 742
+discoveries at a total of 4,953 overlap and inclusion checks.
+Two valid rules can each save zero alone yet save a gate together.
+Measure whole batches, include fixed search and profile the real code.
+
 ### 43A · The compiler can generate better questions from its own answers
 
 [Proof and exact census](phase3/REWRITE.md). Local equations prove

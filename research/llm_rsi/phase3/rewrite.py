@@ -81,8 +81,9 @@ def basis(g,n=3):
             z=matrix(u,n,g)
             if z in seen:
                 r=orient(u,seen[z],m)
-                if r:
-                    rules.add(r)
+                if r is None:
+                    raise ValueError("canonical word needs a gate outside the input span")
+                rules.add(r)
             else:
                 queue.append(u)
                 normal.add(u)
@@ -109,7 +110,8 @@ def native():
         fn=ct.CDLL(str(file)).normalize
     a=np.ctypeslib.ndpointer(np.uint8,flags="C_CONTIGUOUS")
     i=ct.c_int
-    fn.argtypes=[i,i,i,a,i,i,a,np.ctypeslib.ndpointer(np.int64,flags="C_CONTIGUOUS")]
+    counts=np.ctypeslib.ndpointer(np.int64,flags="C_CONTIGUOUS")
+    fn.argtypes=[i,i,i,a,i,i,a,counts,i,i,counts]
     fn.restype=i
     return fn
 
@@ -119,7 +121,17 @@ def pack(words):
 
 
 def reduce(g,rules,words):
+    out,hits,_,_=profile(g,rules,words,())
+    return out,hits
+
+
+def profile(g,rules,words,options,replay=False):
+    """Run with rules. Count also the matches each option could win alone.
+    Optionally measure the exact total savings of each single addition.
+    """
     m=alphabet(g)
+    active=len(rules)
+    rules=tuple(rules)+tuple(options)
     if not words or not rules or len({u for u,v in rules})!=len(rules):
         raise ValueError("nonempty words and unique rules")
     for rule in rules:
@@ -134,12 +146,13 @@ def reduce(g,rules,words):
     if ((out>=m*31)&(out!=PAD)).any() or any(PAD in w for w in words):
         raise ValueError("gate")
     hits=np.zeros(len(rules),np.int64)
-    if native()(m,len(rules),table.shape[1],table,len(words),width,out,hits):
+    gain=np.zeros(len(options)+1,np.int64)
+    if native()(m,len(rules),table.shape[1],table,len(words),width,out,hits,active,bool(replay),gain):
         raise ArithmeticError("rewrite limit")
-    return [row.tobytes().rstrip(b"\xff") for row in out],hits
+    return [row.tobytes().rstrip(b"\xff") for row in out],hits,gain[:-1],int(gain[-1])
 
 
-def conflicts(g,rules,n=5,limit=10):
+def conflicts(g,rules,n=5,limit=10,*,origins=None):
     """Two overlapping legal reductions of a common word, before simplifying either."""
     m=alphabet(g)
     by_prefix={}
@@ -168,6 +181,9 @@ def conflicts(g,rules,n=5,limit=10):
                     offset=(min(u+v)//m)*m
                     item=tuple(sorted((bytes(j-offset for j in w) for w in (u,v)),key=order))
                     counts[item]+=1
+                    if origins is not None:
+                        length=len(a)+len(b)-i
+                        origins[item]=min(length,origins.get(item,length))
     return counts
 
 

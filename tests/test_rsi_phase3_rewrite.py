@@ -99,3 +99,32 @@ def test_new_parent_can_do_more_than_renormalize_old_conflicts():
         rows=c.bank("ab",4,6,5,known,feedback=live,recheck=again)
         assert [x["necessary"] for x in rows]==expected
         assert all(x["necessary"]<=x["added"]<=x["questions"] for x in rows)
+
+
+@pytest.mark.parametrize("g",["ab","cd"])
+def test_counterfactuals_match_independent_single_insertions(g):
+    rules=r.initial(g,7)
+    p=r.conflicts(g,rules,4,7)
+    avail=tuple(dict(sorted(set(r.finish(g,rules,list(p)))-{None})).items())
+    rng=np.random.default_rng(390)
+    words=list(map(bytes,rng.integers((7-1)*len(g),size=(24,160),dtype=np.uint8)))
+    base,uses=r.reduce(g,rules,words)
+    plain,count,zero,n=r.profile(g,rules,words,avail)
+    assert plain==base and n==0 and not zero.any()
+    assert np.array_equal(uses,count[:len(rules)])
+    pre,hits,delta,work=r.profile(g,rules,words,avail,True)
+    assert pre==base and np.array_equal(hits,count)
+    assert 0<work<=sum(hits[len(rules):])
+    for j,rule in enumerate(avail):
+        out,used=r.reduce(g,rules+(rule,),words)
+        assert delta[j]==sum(map(len,base))-sum(map(len,out))
+        assert bool(hits[len(rules)+j])==bool(used[-1])
+
+
+def test_canonical_word_needs_borrowed_wire():
+    w=b"\x04\x03\x05\x03\x04"
+    v=b"\x00\x03\x01\x03\x00"
+    assert r.matrix(w,4,"de")==r.matrix(v,4,"de") and r.order(v)<r.order(w)
+    assert r.orient(w,v,2) is None
+    with pytest.raises(ValueError,match="outside the input span"):
+        r.basis("de",4)
