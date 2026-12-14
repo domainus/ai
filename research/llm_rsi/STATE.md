@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 36D · Constructing a witness improved a fixed test writer
+
+[Bound](phase3/UNIQUE_SPLIT.md) · [public sweep](phase3/UNIQUE_SPLIT_RESULT.md).
+Stars reached D*=5 with 53.00% @1 at five keys vs 30.07% with
+the same outer tests and only 16 choices inside a failure. Six-key
+@16 fell. The reviewer's unrestricted scan hit 59.89% on five.
+All four static predictions passed. [36B–C review](phase3/UNIQUE_REVIEW.md)
+includes the stronger First recipient and an average-cost warning.
+No recursive win or private access. Ledger 292, key 9100.
+Next use the constructive control in the learning loop.
+
 ### 36C · Extra tests can preclude an offline win
 
 [Joint retry region](phase3/UNIQUE_CAPACITY.md) · [evidence and
