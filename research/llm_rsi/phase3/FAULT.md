@@ -167,6 +167,15 @@ largest instance and integer bit lengths are polynomial in m. As in
 the compiler, count only variables that occur, or multiply by two per
 unused Boolean variable.
 
+Padding preserves existence only. The independent review found that
+the shared high wires even break occurrence symmetry. For a single
+positive clause on three variables, a backwards enumeration gives
+128 padded failures for 011, 144 each for 101 and 110, and 960 for
+111. A two-literal clause followed by a unit on a third variable
+gives 256 failures at 111, or 288 with the clauses reversed. These
+are now regression cases. The native search returns one preimage
+and has no uniform sampling guarantee.
+
 ## Public checks · 9291
 
 [Runner](fault_check.py) and [counts](fault-9291.json). Checked all
@@ -198,3 +207,9 @@ give both the current solver and the initial solver the exact same
 constraints and budget, and compare the new rules they can construct.
 Check those rules on fresh jobs. A speedup on the solver alone would
 leave the improvement loop untested.
+
+Use the rule language directly for that test. The suffix reveals its
+wire partition, and a static solver can use the known clause reduction.
+The native 20,000 wire-layer cap would also limit a three-layer perfect
+encoding to 833 literal occurrences. A small inversion benchmark would
+say little about how well a solver builds its own replacement.

@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 48B · A solver built all the trees in its own replacement
+
+[Public reset](phase3/SELFTREE_RESULT.md). The fixed builder made
+more exact programs on the same examples in every round after the
+first. G5's lead over Frozen shrank from 193 hits to three per 6,144
+attempts after handing off. At G6 both parent and successor lost.
+No promotion. The [48A review](phase3/FAULT.md) also found a concrete
+change in solution weights from padding. The count law uses unpadded
+layers only.
+
 ### 48A · Compile a search-rule change into a failing test
 
 [Exact construction](phase3/FAULT.md). With a known sorting suffix

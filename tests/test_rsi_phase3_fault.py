@@ -123,6 +123,31 @@ def test_every_perfect_failure_decodes():
             assert len(got)==2**len(cnf[0])-1
 
 
+def test_padding_preserves_existence_but_changes_the_fibers():
+    # Walk backwards through the comparisons. Enumerate only failing inputs.
+    def fibers(clauses):
+        enc=compile_fault(clauses,perfect=True)
+        p=enc.program
+        states=[p.target]
+        for row in reversed(p.layers):
+            for i,j in reversed(row):
+                prior=[]
+                for x in states:
+                    if x[i]<=x[j]:
+                        prior.append(x)
+                    if x[i]<x[j]:
+                        y=list(x)
+                        y[i],y[j]=1,0
+                        prior.append(tuple(y))
+                states=prior
+        return Counter(tuple(enc.decode(x)[j] for j in (1,2,3)) for x in states)
+
+    f=fibers([(1,2,3)])
+    assert [f[a] for a in product((0,1),repeat=3)]==[0,16,16,128,16,144,144,960]
+    assert fibers([(1,2),(3,)])[1,1,1]==256
+    assert fibers([(3,),(1,2)])[1,1,1]==288
+
+
 def test_perfect_inverse_and_independent_replay():
     import numpy as np
     from research.llm_rsi.phase3.comparator_search import solve
