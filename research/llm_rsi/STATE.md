@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 37D · A learned verifier helped once
+
+[Public results](phase3/GROUPS_RESULT.md). Scale-matched @1 rose
+from 21.27% to 53.63% clean and 52.55% noisy. Replacing the verifier
+hurt at G3 but had little effect late. A reset pupil with fixed
+outside guesses never passed the six-table rung at either endpoint.
+Hedge2 matched or beat G6 reset @1. Ten of twelve forecast checks
+held. Width four was already optimal on the upper half at G4 in
+both conditions. Public keys 9124–26, ledger 303. No sealed access.
+Next test an update rule trained on future learning outcomes.
+
 ### 37D · Test the verifier on another solver’s guesses
 
 [Group price, predictions and design](phase3/GROUPS.md). Learn from
