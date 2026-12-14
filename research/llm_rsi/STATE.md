@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 50A · Testing changes to the test procedure
+
+[Sharp experimental design limits](phase3/RACE_LATIN.md) ·
+[real solver and supplier resets](phase3/RACE_RESULT.md).
+With four alternatives per part, XOR pair coverage gives the optimal
+worst-error factor two under additivity. Actual self-selection changed
+27/48 votes at visit six but only 14/384 fresh builds versus replacing
+that voter with G0. G6 at 37.23% lost to fixed means at 38.64%. Even
+a hindsight winner in each Qwen menu lost to a cheap hand solver on the
+paired assessment table. On 24 fresh factories even per-order hindsight
+lost to building the whole order. Change what can be built. No promotion.
+
 ### 49C · Coordinating independent builders
 
 [Pricing proof](phase3/FACTORY.md) · [public reset](phase3/FACTORY_RESULT.md).
