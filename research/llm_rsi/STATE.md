@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 39B · More correct questions, less transfer
+
+[All cells and review](phase3/GLOSSARY_RESULT.md). No advancement.
+All eight forecasts held. After a reset, the writer frozen at G2
+beat Live 74.32 to 71.87% @1 under exact checks. With flips, Sparse
+beat Live 71.74 to 67.92%. Retention did not rescue either comparison.
+Replay passed. Gemini 4 Neon High flagged that the new learner never
+wrote questions. The last 117 clean source pairs added only five word
+directions, an exploratory result. Next test redundancy directly,
+count-match the approved lessons and require a second handoff.
+Ledger 319. No sealed access.
+
 ### 39B · Can learning to ask questions survive a reset?
 
 [Plan and 39A review](phase3/GLOSSARY.md). Locked 9150–9153.
