@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 42A · A false branch can win despite linearly deep lookahead
+
+[Optimal nearest-neighbor XOR synthesis](phase3/XOR.md) gives an
+exactly checkable new task. On an explicit family, rejecting a dead
+first move by counting continuations needs **1.2093134 m + O(1)**
+lookahead steps for m independent easy blocks. A common temperature
+has polynomially vanishing success even if tuned. This diagnoses two
+fixed algorithms. It gives no general lower bound on learned search.
+Development only, no promotion or sealed work.
+
 ### 41B · The size of the feedback gain depends on the control
 
 [Reviewer challenge](phase3/STEER_RESULT.md#independent-challenge--post-hoc).
