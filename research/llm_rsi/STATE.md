@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 43B · Winning the next edit did not teach better improvement
+
+[Six Qwen decisions and a reset](phase3/FORGE_RESULT.md). On three
+new instruction sets, pass@1 for a 6% gate reduction moved from
+41.00% to 42.51% at G2 and 37.79% at G6. A fixed 96-slot lookup
+reached 45.84%. All 305,856 checked outputs were valid. Replaying G6
+only at late stages still hurt. Public keys 9201–03, one source run.
+All gates failed. No scaling or sealed evaluation.
+
 ### 43A review · Stronger fixed search and an exact lesson
 
 [Rechecked](phase3/REWRITE.md#after-independent-review--stronger-fixed-compiler)
