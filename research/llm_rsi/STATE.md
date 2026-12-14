@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54B · Checking occupancy before routing
+
+[Fixed controls](phase3/SHUTTLE_TABLE.md) · [Public key 9363](phase3/shuttle-table-9363.json).
+Requiring a possible placement for all persistent tokens and sites lifted
+single-attempt success from 35.01% to 52.44%. Full matching added 0.73
+points but cost 12× as much to prepare. Four times the search cap with
+the cheaper check reached 56.54% in less total time. 14,043 successes
+replayed, no false accepts. Fixed algorithms only. Test which route
+splits can justify the extra computation.
+
 ### 54A · When can two-token tests catch a routing mistake?
 
 [Bound and witness](phase3/SHUTTLE.md) · [exact census](phase3/shuttle-9361.json).

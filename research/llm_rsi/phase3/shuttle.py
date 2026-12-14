@@ -1,5 +1,6 @@
 """Public grid routing at exactly half the total initial distance."""
 from collections import Counter
+from operator import index
 from dataclasses import dataclass, field
 
 
@@ -34,9 +35,16 @@ class Grid:
         self.near = [[j for j, d in enumerate(row) if d == 1] for row in self.dist]
 
     def budget(self, s):
-        if tuple(sorted(s)) != self.home:
+        if len(s) != len(self.home):
             raise ValueError("expected a permutation")
-        return sum(self.dist[i][g] for i, g in enumerate(s)) // 2
+        seen, total = bytearray(len(s)), 0
+        for i, goal in enumerate(s):
+            j = index(goal)
+            if not 0 <= j < len(s) or seen[j]:
+                raise ValueError("expected a permutation")
+            total += self.dist[i][j]
+            seen[j] = 1
+        return total // 2
 
     def verify(self, s, word):
         """Literal replay, independent of the search restrictions."""
