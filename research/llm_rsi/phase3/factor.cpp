@@ -33,7 +33,7 @@ struct Solver {
         : rows(src), weights(w), ids(map), k(size), e(n*n), cap(limit), peel(greedy),
           left(size), degree(e), term(3*size), score(e), used(e) {}
 
-    int compile(uint64_t tape, int *word, double *grad, double *info) {
+    int compile(uint64_t tape, int *word, double *grad, double *info, int stride) {
         int count=0, len=k;
         fill(degree.begin(), degree.end(), 0);
         for (int r=0; r<k; r++) {
@@ -66,13 +66,15 @@ struct Solver {
                 info[0]++;
                 info[1]+=candidates.size();
                 if (grad) {
+                    double *dst=grad+size_t(count)*stride;
                     double z=0;
                     for (int p:candidates) z+=score[p]=exp(score[p]-peak);
                     info[2]+=log(score[best]/z);
+                    if (stride) dst[stride-1]=score[best]/z;
                     for (int p:candidates) score[p]=(best==p)-score[p]/z;
                     for (int i=0; i<len; i++)
                         for (int j=0; j<3; j++)
-                            grad[term[3*i+j]]+=score[rows[left[i]+j]];
+                            dst[term[3*i+j]]+=score[rows[left[i]+j]];
                 }
             }
             word[count++]=best;
@@ -92,9 +94,12 @@ struct Solver {
 }
 
 extern "C" void factor(const int *rows, const double *table, const int *ids, int cap, int dim,
-                       int n, int k, int count, int peel, const uint64_t *keys, int *words,
+                       int n, int k, int count, int peel, int detailed, const uint64_t *keys, int *words,
                        int *lengths, double *grads, double *info) {
     Solver s(rows,table,ids,k,n,cap,peel!=0);
+    int stride=detailed ? dim+1 : 0;
+    size_t width=detailed ? size_t(k)*stride : dim;
     for (int i=0; i<count; i++)
-        lengths[i]=s.compile(keys[i],words+i*k,grads ? grads+i*dim : nullptr,info+3*i);
+        lengths[i]=s.compile(keys[i],words+size_t(i)*k,grads ? grads+i*width : nullptr,
+                             info+size_t(i)*3,stride);
 }

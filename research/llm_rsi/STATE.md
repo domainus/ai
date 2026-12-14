@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 46C · A training rule that became better at repeating itself
+
+[Fixed-policy theorem](phase3/FACTOR_RISK.md) and [public reset](phase3/FACTOR_CREDIT_RESULT.md).
+A rule refitted to its own target became more predictable even
+as its fidelity to cost fell after one update. With changing
+Qwen3-4B adapters the sixth rule taught a new compiler to hit
+576 times in 2,304 tries versus 577 for passive collection.
+Disagreement penalties that ignored length reached 572. Only
+G1 set a record. 89,856 valid programs. No advance. Includes
+the 46B review and a limit of the prefix interpretation.
+
 ### 46B · Exact losses, imperfect teaching
 
 [Prefix theorem](phase3/FACTOR_MERGE.md) and [test](phase3/FACTOR_MERGE_RESULT.md).

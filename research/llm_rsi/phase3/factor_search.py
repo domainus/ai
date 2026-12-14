@@ -28,7 +28,7 @@ def native():
         subprocess.run(["c++","-std=c++17","-O3","-fPIC","-shared","-ffp-contract=off",
                         str(HERE/"factor.cpp"),"-o",str(path)],check=True)
         c = ct.CDLL(str(path)).factor
-    c.argtypes = [ct.c_void_p]*3 + [ct.c_int]*6 + [ct.c_void_p]*5
+    c.argtypes = [ct.c_void_p]*3 + [ct.c_int]*7 + [ct.c_void_p]*5
     c.restype = None
     return c
 
@@ -39,6 +39,7 @@ class Batch:
     sizes: np.ndarray
     gradient: np.ndarray | None
     info: np.ndarray
+    steps: np.ndarray | None = None
 
     def replay(self, job):
         for w, n in zip(self.words,self.sizes,strict=True):
@@ -47,7 +48,7 @@ class Batch:
                 raise ArithmeticError("unsound program")
 
 
-def run(job, table, count, key, peel=True, gradient=False):
+def run(job, table, count, key, peel=True, gradient=False, *, detail=False):
     t = np.ascontiguousarray(table,dtype=np.float64)
     if (t.shape != (DIM,) or type(count) is not int or count < 1 or job.n>1024
             or len(job.rows)>100000 or not np.isfinite(t).all() or np.max(abs(t))>1e6):
@@ -58,10 +59,16 @@ def run(job, table, count, key, peel=True, gradient=False):
     words = np.full((count,k),-1,dtype=np.int32)
     sizes = np.zeros(count,dtype=np.int32)
     info = np.zeros((count,3))
-    g = np.zeros((count,DIM)) if gradient else None
-    native()(r.ctypes.data,t.ctypes.data,IDS.ctypes.data,CAP,DIM,job.n,k,count,int(peel),
+    if detail:
+        # Per-step scores and chosen probability. Forced steps stay all zero.
+        g = np.zeros((count,k,DIM+1))
+    else:
+        g = np.zeros((count,DIM)) if gradient else None
+    native()(r.ctypes.data,t.ctypes.data,IDS.ctypes.data,CAP,DIM,job.n,k,count,int(peel),int(bool(detail)),
              keys.ctypes.data,words.ctypes.data,sizes.ctypes.data,
-             g.ctypes.data if gradient else None,info.ctypes.data)
+             g.ctypes.data if g is not None else None,info.ctypes.data)
+    if detail:
+        return Batch(words,sizes,g[:,:,:DIM].sum(1) if gradient else None,info,g)
     return Batch(words,sizes,g,info)
 
 
