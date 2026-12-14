@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 43A · The compiler can generate better questions from its own answers
+
+[Proof and exact census](phase3/REWRITE.md). Local equations prove
+every equality in the standard neighboring XOR gates. Directed
+simplification still needs arbitrarily long rules. At four wires,
+using new rules as parents found 739 of 930 missing short rules over
+six productive rounds. Using them only to check the original questions
+found 272. Fixed code achieved this. Breadth-first search finds all
+930 by a different route. The next test must transfer a better search
+procedure after erasing every learned rule. Public only.
+
 ### 42I · The first credit correction did almost all the work
 
 [Reason and measurement](phase3/INNOVATIONS.md). Subtracting predictable

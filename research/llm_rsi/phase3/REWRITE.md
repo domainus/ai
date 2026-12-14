@@ -1,0 +1,169 @@
+# 43A · Let a compiler write the next tests of its own rules
+
+A program is a sequence of reversible operations on neighboring bits.
+Compile it to a shorter one with exactly the same outputs for *all*
+inputs. This is a step beyond [42A](XOR.md). The input can contain
+arbitrary redundancy, and a rewrite must work in any surrounding code.
+
+One new rule gives two services. It can simplify a program, and it can
+create a new disagreement between two simplifications. On four wires
+we can count exactly what the second service buys. This is a fixed
+algorithm. Any learned successor has to compete with it.
+
+## The instrument
+
+Number boundaries from zero. On each pair $(x,y)$ the available
+instructions can include
+
+| name | output |
+|---|---|
+| a | $x+y,y$ |
+| b | $x,x+y$ |
+| c | $y,x$ |
+| d | $y,x+y$ |
+| e | $x+y,x$ |
+
+Addition is XOR. In an alphabet of size $m$, letter $mi+j$ executes
+the j-th instruction on boundary i. Programs run left to right.
+Order first by length, then lexicographically. The canonical program
+is the least one for the matrix. Every replacement decreases this order
+in every context, including when both sides translate by a common
+offset. We forbid a replacement from touching wires outside the span
+of its left side. The checker multiplies symbolic binary rows, without
+random input sampling. The [trie](rewrite.cpp) consumes from the left,
+rewriting the shortest matching suffix at each step and putting the
+replacement back on the input. A rule is valid even when another
+sequence of choices would do better.
+
+A useful trap for transfer tests is $M\mapsto M^{-T}$. It preserves
+multiplication order and interchanges a with b and d with e, fixing c.
+Thus ordered alphabets ad and be have exactly the same equations as
+strings of numbers, including which words are canonical. The same
+argument applies to ae and bd.
+
+## What must be learned?
+
+**Minimal obstructions.** Fix an alphabet and n. A noncanonical word
+is a minimal obstruction when its immediate prefix and suffix of length
+one less are canonical. Any decreasing substring system that computes
+the canonical program on all words needs every such **concrete** word
+as a left side. Conversely one equation per minimal obstruction, to
+its canonical word, suffices when arbitrary support is allowed.
+
+Every factor of a canonical word is canonical by substitution. Therefore
+no proper factor of a minimal obstruction can be changed, proving
+necessity. Every noncanonical word contains a minimal obstruction, so
+termination proves sufficiency. Breadth-first search in letter order
+can skip any extension whose suffix is already noncanonical. In the
+standard ab case, independent tests of every one-letter extension of
+all canonical words certify that the support restriction loses nothing
+at widths three and four. There are respectively 94 and 6,481 mandatory
+left sides, or 91 and 6,387 after translation. The counts refer to
+canonicalization. Length alone can cost fewer rules.
+
+There is no constant upper bound on their lengths over n for ab. Take
+the two endpoint components of [42G, Theorem 3](BRIDGES.md). In the
+component missing the canonical word, take its least word. Any proper
+factor improvement preserves optimal length and leaves one endpoint
+unchanged. It would give a lesser word in that component. Hence the
+whole $2n+1$-gate word is a minimal obstruction. This works in
+execution order by reversing the product convention.
+
+## Local equations still prove every equality
+
+Here is a constructive way to see why making *new* equations from
+old ones is plausible. In ab, all equations on at most three
+consecutive wires, plus commutation on disjoint wires, generate every
+true equality of programs. Use the equations in both directions.
+The statement extends to any native alphabet generating the full
+two-wire group by translating gates through two-wire words. It does
+not require an independent axiom at each width.
+
+**Proof.** Use matrix order for this paragraph and the next two.
+The presented monoid is a group because both generators square to
+one. Write $T_{ij}$ for adding j into i. Swaps are three-gate words.
+Their adjacent squares, braid and distant commutations hold locally.
+They generate the ordinary permutation subgroup. For clarity, on n
+letters with swaps $s_1,\ldots,s_{n-1}$ the products
+$1,s_{n-1},s_{n-2}s_{n-1},\ldots,s_1\cdots s_{n-1}$ represent at most
+n cosets of the subgroup on the first $n-1$ letters. Multiplication
+on the left shortens or extends this tail, or slides through it by
+commutation and one braid. Induction bounds the size by $n!$, already
+attained on wires.
+
+Define every $T_{ij}$ by permuting the first two positions. This is
+well-defined because permutations fixing those positions are generated
+by disjoint swaps. It agrees with each adjacent native gate by moving
+the pair one wire at a time using three-wire identities. All identities
+on any three indices now hold by conjugation, as do disjoint
+commutations. Let K be generated by $T_{ij}$ with $j\ne1$, numbering
+the wires 1 through n here. These fix $e_1$. K is a product of the
+commuting involutions $T_{1j}$ and the subgroup on the other wires,
+since that subgroup normalizes the former by three-index relations.
+Thus $|K|\le 2^{n-1}|GL(n-1,2)|$ inductively.
+
+For a nonempty support V, pick $p\in V$ and a permutation $P_p$ taking
+1 to p. Associate the coset
+$(\prod_{i\in V-\{p\}}T_{ip})P_p K$. Choice of permutation is immaterial.
+To change p to $q\in V$, first observe
+$T_{qp}P_p K=T_{pq}P_q K$ by the two-wire swap identity. For each
+remaining i the product $T_{ip}T_{iq}$ fixes this latter coset since
+conjugating that product by $T_{qp}$ gives $T_{iq}$. All these extra
+factors commute. So the coset depends only on V. Left multiplying by
+$T_{ij}$ when $j\in V$ toggles i by choosing pivot j. If $j\notin V$,
+choose $p\ne i$ in V and commute through the product. The resulting
+gate fixes $e_p$ and belongs to $P_p K P_p^{-1}$. If $V=\{i\}$ that
+membership holds directly. Consequently the index is at most $2^n-1$.
+The product of the two bounds equals the size of $GL(n,2)$ by counting
+the possible first columns and their stabilizer. Elimination with swaps
+and additions realizes every invertible matrix, proving equality and
+injectivity. The two-wire case starts the induction.
+
+This proof permits expansion, arbitrary intermediate length, and
+use of a solved equivalence in reverse. It gives no guarantee for
+the bounded, directed search below.
+
+## Exact public experiment · generation versus checking
+
+Begin with all three-wire minimal obstructions and distant commutations.
+For overlapping left sides $au,ub$ with nonempty a, u, b, take both
+first steps from $aub$. The resulting two programs form a question.
+Translate together to start at boundary zero, forget their order and
+deduplicate. Normalize both with the current dictionary. If the answers
+differ, orient larger to smaller, check the support and matrix, keep
+the least right side per new left side and install simultaneously.
+This restricted procedure omits inclusions and enforces a maximum
+length on the **common original word**. All conflicts are formed on
+at most four wires. The full table is used only to score the result.
+
+[Enumerator](rewrite_census.py) · [counts by length and visit](rewrite-census.json)
+· [checker](rewrite.py) · [tests](../../../tests/test_rsi_phase3_rewrite.py).
+The initial 95 translated rules leave 6,292 necessary left sides
+undiscovered, 930 of length at most eight. Count a discovery on the
+first strict improvement of a mandatory word. The replacement itself
+may still have a better form.
+
+| Common word cap | Repeat initial questions | Only new questions | Repeat all available |
+|---|---:|---:|---:|
+| 6 | 102 / 1,140 | 104 / 389 | 105 / 1,158 |
+| 7 | 179 / 2,169 | 316 / 1,560 | 316 / 5,308 |
+| 8 | 272 / 4,299 | **739 / 5,219** | 742 / 30,759 |
+
+Each cell gives discoveries / pair normalizations through the first
+round with no additions. The first column lets the checker change but
+freezes the source of questions. The second column at eight gates
+gives 262, 260, 167, 40, 9 and 1 new necessary rules. Even removing the
+length cap from the initial **single** round gives only 353 discoveries
+of length at most eight among 717 total on 5,510 questions. No
+initial left side exceeds seven gates so 13 covers every overlap.
+These numbers compare specific procedures, with different amounts of
+enumeration, storage and application work.
+
+A fixed breadth-first search also finds all 930, by 7,982 canonical
+extension checks through length eight, including work used to build
+the table from scratch. An extension and a pair normalization are
+different operations. Search can also check proposed improvements by
+direct synthesis. For a learning claim, transfer only a policy for
+choosing useful inferences to a new compiler. Discard its source
+dictionary. Compare with fixed completion, the full lookup shortcut,
+and a policy learned without steering later questions.
