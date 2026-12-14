@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 43C · Whole-compiler credit fails under a slot cap
+
+[Exact signed example](phase3/CARRYWORD.md) · [public comparison](phase3/CARRYWORD_RESULT.md).
+A final digit reverses the value of a chain of verified edits. Every
+proper subset can show zero gain. Two continuation calculations
+charge the entire gain to opposite ends of that chain. On ordinary
+programs exact credit was a poor way to pick 96 rules. A single
+profile scored 44.64% at @1 versus 44.63% from six profiles and
+35.59% from six credit batches. The more expensive adaptive single-edit
+trials led at @16 (77.60%). Keys 9204–06, no learned change or
+sealed evaluation.
+
 ### 43B · Winning the next edit did not teach better improvement
 
 [Six Qwen decisions and a reset](phase3/FORGE_RESULT.md). On three
