@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 41B · Better control of the replacement fell short
+
+[Public results](phase3/STEER_RESULT.md). Six batches beat one by
+8.13 clean and 6.60 noisy pass@1 points. Applying the source rule
+directly near logit 2 beat the six-batch replacement by **11.87
+and 11.09**. All five forecasts held. A parent can steer a new
+teacher through its questions. More precise lessons still lost.
+The policy itself was fixed. No promotion or private access.
+Ledger 331. Independent review requested at `e28169c4`.
+
 ### 41B · How much feedback does a replacement need?
 
 [Feedback law](phase3/STEERING.md) · [public test](phase3/STEER_SQL.md).
