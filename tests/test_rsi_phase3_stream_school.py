@@ -67,3 +67,40 @@ def test_choice_and_feedback_paths():
     assert pr.select(ballot,"live","strong",100)==0
     assert pr.select(ballot,"live","check",0)==1
     assert pr.select(ballot,"flat","check",3)==-1
+
+
+def test_checker_round_trip_and_transfer_margins():
+    from research.llm_rsi.phase3 import stream_handoff as h
+    record=dict(sources=pr.digest(pr.SOURCES),histories={},scores={})
+    menus=pr.menus()
+    for grade in pr.GRADES:
+        logs={}
+        for arm in pr.ARMS:
+            book=pr.ZERO
+            log=[]
+            for j in reversed(range(sc.ROUNDS)):
+                row=menus[int(arm=="random")][j]
+                ballot=[]
+                for i,line in enumerate(row):
+                    key=str(len(record["scores"]))
+                    record["scores"][key]=dict(book=pr.trial(arm,book,j,line),check=i,strong=i)
+                    ballot.append(key)
+                book=pr.update(arm,book,j,row,20)
+                log.append(dict(slot=j,book=book,winner=-1 if arm=="flat" and j!=5 else 20,
+                                ballot=ballot,value=20))
+                if log[-1]["winner"]<0:
+                    book=log[-1]["book"]=log[0]["book"]
+            logs[arm]=log
+        record["histories"][grade]=logs
+    b=h.restore(record)["strong"]
+    assert b["g6"]==b["zero"]==b["zero6"]==b["fixed6"]
+    assert b["new6"][1:]==("E",)*5
+    record["histories"]["check"]["live"][1]["winner"]=1
+    with pytest.raises(ValueError):
+        h.restore(record)
+    result={k:dict(pooled=[.4,.6,.8],star=[7,11,13],check=0.) for k in b}
+    for i in range(2,7):
+        result[f"g{i}"]=dict(pooled=[.40+i*.01,.66,.8],star=[9,13,15],check=.02)
+    assert h.screen(result)["passed"]
+    result["EJ"]=result["g6"]
+    assert not h.screen(result)["passed"]
