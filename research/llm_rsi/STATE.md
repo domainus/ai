@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 44D · A different curriculum with each replacement
+
+[Six public resets](phase3/RESIDUE_RESULT.md). The latest teacher
+made harder verified problems but its pupil got 45.27/66.31/81.25%
+against 45.53/66.36/79.17% for Uniform. A sharper fixed teacher
+tied its best frontier of 60 gates. All 34,402 programs replayed.
+No sustained increase, no weaker trial. Includes 44A–B review.
+
 ### 44C · The choice teaches better than its winning count
 
 [Fresh diagnostic](phase3/WINNER_RESULT.md). Imitation recovered
