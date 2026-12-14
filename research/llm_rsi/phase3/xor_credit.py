@@ -22,12 +22,12 @@ def native():
     def array(dtype):
         return np.ctypeslib.ndpointer(dtype=dtype,flags=("C_CONTIGUOUS","ALIGNED"))
     i,f=array(np.int32),array(float)
-    fn.argtypes=[ct.c_int]*3+[array(np.uint32),array(np.uint64),f,i,i,f]
+    fn.argtypes=[ct.c_int]*3+[array(np.uint32),array(np.uint64),f,i,i,f,ct.c_void_p]
     fn.restype=ct.c_int
     return fn
 
 
-def trace(a,keys,w,cap):
+def trace(a,keys,w,cap,*,steps=False):
     """Also return the sum of chosen features minus the per-step softmax means."""
     a=x.matrices(a)
     b,n=a.shape
@@ -37,11 +37,15 @@ def trace(a,keys,w,cap):
         raise ValueError("policy or tape")
     if not 1<=cap<=n*(n-1):
         raise ValueError("cap")
-    grad=np.zeros((b,x.D))
+    grad=np.zeros((b,cap,x.D) if steps else (b,x.D))
+    stats=np.zeros((b,cap,4)) if steps else None
     path=np.full((b,cap),-1,np.int32)
     length=np.empty(b,np.int32)
-    if native()(n,b,cap,a,keys,w,path,length,grad):
+    if native()(n,b,cap,a,keys,w,path,length,grad,stats.ctypes.data if steps else None):
         raise ValueError("singular matrix")
+    if steps:
+        # Count, chosen probability, entropy, collision probability per decision.
+        return length,path,grad,stats
     return length,path,grad
 
 

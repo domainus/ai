@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 42H review · A pilot can remove that jump
+
+[Adaptive rule](phase3/RETRY_CREDIT.md#6--independent-challenge-and-a-better-rule-for-mixed-tasks).
+An independent challenge led to a sharp bound when a preliminary attempt
+can select the cap on fresh draws. In the two-class example one pilot
+attains the limiting bound. On the same public XOR traces pilots helped
+only at the easiest length. This survives counting lookahead scans and
+restricting the gradient to active coordinates.
+
 ### 42H · Give credit for the programs a student can finish
 
 [Theory and public curves](phase3/RETRY_CREDIT.md). For within-task

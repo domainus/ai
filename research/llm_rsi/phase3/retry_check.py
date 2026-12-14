@@ -16,15 +16,21 @@ K=16
 TESTS=(22,38,52,64)
 
 
-def collect(h,pool):
+def collect(h,pool,*,detail=False):
     a,keys,t,b=c.panel(KEY,9,h,COUNT,B)
     w=3*x.rule(a=1,b=-1,c=1,d=-1)
     def one(ix):
-        length,path,score=c.trace(a[ix],keys[ix],w,t)
+        if detail:
+            length,path,steps,stats=c.trace(a[ix],keys[ix],w,t,steps=True)
+            score=steps.sum(1)
+        else:
+            length,path,score=c.trace(a[ix],keys[ix],w,t)
         check=xor_search.replay(a[ix],path,np.zeros(len(ix),np.uint32))
         if not np.array_equal(check[:,0],length==t):
             raise ArithmeticError("gate replay")
         nodes=np.minimum(t,check[:,2]+1)
+        if detail:
+            return length==t,score,nodes,nodes+stats[:,:,0].sum(1)
         return length==t,score,nodes
     chunks=list(pool.map(one,np.array_split(np.arange(len(a)),48)))
     return tuple(np.concatenate(col).reshape(COUNT,b,*col[0].shape[1:]) for col in zip(*chunks))

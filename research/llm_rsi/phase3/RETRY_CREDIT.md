@@ -3,8 +3,10 @@
 A teacher proposes a curriculum. A new solver fits it and tries a fresh
 task. We want to change the teacher in the direction that raises the
 chance of **at least one** certified solution in k tries. The student's
-trajectory score can include the derivative through its training.
-Only the verifier supplies outcomes.
+trajectory score can include a pathwise derivative through a deterministic
+fit, conditional on fixed training inputs. A shared stochastic training
+event needs a separate training score term. Repeating that score in each
+attempt would cancel it. Only the verifier supplies outcomes.
 
 The pass rate and its gradient have different sampling requirements if
 we center within each task. An extra attempt suffices. A larger panel
@@ -215,3 +217,69 @@ The four paired differences at 24 vs 17 were respectively +41, +2794,
 grid do not locate an unrestricted optimum. Real task heterogeneity
 differs from both analytical examples. This checks the price of a
 learning signal, with no claim yet about improvements by a teacher.
+
+## 6 · Independent challenge and a better rule for mixed tasks
+
+The fixed-cap restriction matters in practice. The independent reviewer
+proposed trying two pilot draws, stopping on the first miss. After all
+pilot hits use k+1 fresh attempts. After a miss use a longer fresh panel.
+Pay for every pilot. Conditional on the task and pilot this is still
+unbiased. The fresh gradient depends on the pilot only through its cap.
+
+**Theorem 4.** In the example of Section 3, even **one** pilot attains
+the limiting optimum over all pilot-based choices of a fresh cap. The
+optimal limiting ratio on a miss varies smoothly. The jump disappears.
+
+In fact a free oracle revealing the class and discarding trivial tasks
+gives a lower bound. For a randomized cap on hard tasks let C_b be its
+conditional cost and let L_b be the conditional second moment minus
+x times the squared hard mean. Both are nonnegative. Since the mean
+is independent of cap, ignoring the pilot and easy costs leaves
+
+    x² E[C_b] E[L_b] ≥ x² (E √(C_b L_b))² ≥ x² min_b C_b L_b.
+
+This applies even if different pilots have different lengths. In Section
+3 units, the hard-only optimum compares A with x (r(a)−x)/a. At a=2/3
+the bulk value wins by the Section 2 inequality at λ=1 (replacing e by
+e−x on the right after subtracting 1.5x on the left only helps).
+The derivative has sign a r′−r+x, strictly increasing from x−1 to e+x.
+The minimizer therefore varies smoothly. The ratio and loss bounds at
+the endpoints follow as before. One pilot identifies every trivial task.
+It sends a hard task to k+1 with probability 1/k. Since the normalized
+costs are bounded at the chosen ratio and second moments are bounded,
+both the pilot price and these misroutes vanish in the limit. ∎
+
+At the switch in Section 3 this rule takes about 1.8444k attempts on
+a miss and saves 27.25% asymptotically. For finite k the pilot price
+can outweigh the savings. At k=16 and x=.50, the exact best caps after
+a miss are 30 and 32 with one and two pilots. Loss falls by 16.3% and
+19.8% vs the best common cap. At x=.80 one pilot **increases** loss by
+10.1%. These figures include the pilot price and use exact fractions
+in [pilot](retry_cost.py). No optimality over procedures reusing the
+pilot for gradient estimation is claimed. The uncentered first-hit
+score can also be cheaper here.
+
+[Same-draw sensitivity](retry_pilot.py) · [curves](retry-pilot-9195.json).
+Price each state and each option's lookahead by one pivot scan. Compare
+to the best common cap on 17–48. Hold the cap on a miss fixed at 46,
+the largest compatible with both pilots. All 32 score coordinates count.
+These choices and checks follow review on the old data.
+
+| gates | cap 46 without pilot | one pilot | two pilots |
+| --- | ---: | ---: | ---: |
+| 22 | 2.203 | .828 | .777 |
+| 38 | 1.254 | 1.272 | 1.112 |
+| 52 | 1.017 | 1.434 | 1.086 |
+| 64 | 1.012 | 1.237 | 1.052 |
+
+Only the easiest length benefited. The conclusion is the same for
+the four active coordinates or the directional derivative along the
+initial rule, even optimizing each pilot cap on this grid. The price
+still omits other instructions. The three projections need not give
+the same answer on other policies. For each pilot pattern condition on
+its numbers of hits and misses, then draw the count in the fresh panel
+from the remaining population. Conditional on those counts, each group
+in the fresh panel is marginally a uniform subset of its **original**
+group. Thus Section 4's finite population corrections are unchanged.
+Symmetrizing over the B samples gives the same G for the mean by
+Theorem 1. Regression tests check all orders on small panels.

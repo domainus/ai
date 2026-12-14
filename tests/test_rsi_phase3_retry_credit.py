@@ -134,3 +134,53 @@ def test_asymptotic_switch_has_a_rational_bracket():
         lower=(1/hi-1+x)*(r(lo,0)-x)-x*(2-3/ehi)*(ehi-x)
         upper=(1/lo-1+x)*(r(hi,1)-x)-x*(2-3/elo)*(elo-x)
         assert min(sign*lower,sign*upper)>0
+
+
+def test_optional_pilot_hypergeometric_price_and_credit():
+    # Exhaust all orders, prices depend on the outcomes and the individual attempts.
+    rng=np.random.default_rng(35)
+    n,B,k=5,6,2
+    hit=rng.random((n,B))<.5
+    hit[0]=True
+    hit[1]=False
+    score=rng.normal(size=(n,B,3))
+    work=rng.integers(1,11,(n,B))
+    for d,b in ((1,5),(2,4)):
+        costs,seconds,grad=g.moments(hit,score,k,work,pilot=d)
+        tasks=np.arange(n)
+        result=[]
+        for order in permutations(range(B)):
+            y=hit[:,order]
+            miss=(~y[:,:d]).any(1)
+            paid=1+np.argmax(~y[:,:d],axis=1)
+            paid=np.where(miss,paid,d)
+            h=np.where(miss,b,k+1)
+            index=paid[:,None]+np.arange(b)
+            yy=y[tasks[:,None],index]
+            ix=tasks[:,None]
+            estimates=np.zeros_like(grad)
+            for cap in (k+1,b):
+                mask=h==cap
+                vals=yy[mask,:cap]
+                estimates[mask]=np.einsum("ib,ibd->id",r.weights(vals,k),
+                        score[:,order][ix,index][mask,:cap])
+                paid[mask]+=r.stops(vals,k)
+            price=(work[:,order]*(np.arange(B)<paid[:,None])).sum(1)
+            result.append(np.c_[price,(estimates**2).sum(1),estimates])
+        assert np.allclose(np.mean(result,0),np.c_[costs[-1],seconds[-1],grad])
+    x0=Fraction(1,2)
+    cap,risk=t.pilot(16,x0,2)
+    assert cap==32 and .801<risk/t.optimum(16,x0)[1]<.802
+    assert t.adaptive(t.boundary()[0])[0]==pytest.approx(1.84440165)
+
+
+def test_per_decision_scores_also_charge_each_menu_scan():
+    a,keys,h,_=c.panel(91950,7,25,8,4)
+    w=x.rule(a=1.,b=-1.)
+    t,path,scores,stats=c.trace(a,keys,w,h,steps=True)
+    _,other,total=c.trace(a,keys,w,h)
+    assert np.array_equal(other,path)
+    assert np.allclose(total,scores.sum(1))
+    assert np.array_equal(stats[:,0,0],(x.inspect(a)[1]==1).sum(1))
+    assert (stats[path<0]==0).all()
+    assert ((stats[:,:,1]>0)==(path>=0)).all()

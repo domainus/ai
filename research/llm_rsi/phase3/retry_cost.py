@@ -38,6 +38,43 @@ def optimum(k,x):
         b+=1
 
 
+def pilot(k,x,r=1):
+    """Pilot until r successes or first miss. On a miss take fresh b, else fresh k+1."""
+    if (type(k) is not int or type(r) is not int or k<2 or r<1 or not 0<x<1):
+        raise ValueError("k, mix and pilot")
+    x=Q(x)
+    p=Q(1,k)
+    mu2=(1-p)**(2*k)
+    small,m0=hard(k,k+1)
+    reach=1-p**r
+    fixed=(1-x)*(r+2)+x*(reach/(1-p)+(1-reach)*small)
+    best=None
+    b=k+1
+    while True:
+        if best and (fixed+reach*x*(b-k+1))*x*(1-x)*mu2>best[0]:
+            return best[1],best[0]
+        cost,m2=hard(k,b)
+        loss=(fixed+x*reach*cost)*x*(reach*m2+(1-reach)*m0-x*mu2)
+        if not best or loss<best[0]:
+            best=(loss,b)
+        b+=1
+
+
+def adaptive(x):
+    """Limit ratio on hard tasks and price in Section 3 units."""
+    if not 0<x<1:
+        raise ValueError("mix")
+    lo,hi=0.,1.
+    for _ in range(54):
+        a=(lo+hi)*.5
+        r=exp(a)*(1-a+a*a)
+        if a*a*(1+a)*exp(a)<r-x:
+            lo=a
+        else:
+            hi=a
+    return 1/a,x*(r-x)/a
+
+
 def gap(x):
     """Sign and optimizer for the bulk branch, .5<=x<1."""
     if not .5<=x<1:
