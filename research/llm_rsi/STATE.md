@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 41A · Grade the solver that a checker trains
+
+[Theorem and test](phase3/ADJOINT.md). In a fixed contractive
+linear recurrence with identity injection, half the history suffices
+for descent. Keeping four of six calls can reverse the sign.
+The learned SQL checker violates two assumptions. Test how often
+its shortcut fails and whether full credit helps transfer from
+40B Tied. Public 9168–72, five tests pass. Ledger 327.
+
 ### 40C · Later teachers did not produce better replacements
 
 [Results](phase3/HEIR_RESULT.md). Starting at G1 with six views
