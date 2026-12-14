@@ -1,0 +1,82 @@
+from itertools import product
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import torch
+
+from research.llm_rsi.phase3 import parcel, parcel_fit, parcel_price as law, parcel_step as a
+
+
+def forest():
+    # Two recoverable roots, an unavoidable loss, and a forced interior
+    # equality. The two roots can demand contradictory off-path prices.
+    jobs = SimpleNamespace(size=3)
+    rows = np.zeros((12,10),np.int32)
+    rows[:,0] = [-1,-1,-1,0,0,1,1,3,3,4,5,6]
+    rows[:,4] = [0,0,0,1,1,1,1,2,2,2,2,2]
+    rows[[7,10],5] = 1
+    rows[:,3] = np.arange(12)
+    x = np.random.default_rng(44).integers(10,size=(12,26))
+    return parcel.Tree(jobs,rows,x,None)
+
+
+def test_every_assignment_and_root_budget():
+    g = forest()
+    feasible = []
+    for u in product((0,1),repeat=6):
+        labels = g.hit.copy()
+        labels[[0,1,3,4,5,6]] = u
+        ok = all(labels[i] in labels[g.children(i)] for i in (0,1,3,4,5,6))
+        if ok:
+            law.verify(g,labels)
+            feasible.append(labels)
+        else:
+            with pytest.raises(ValueError):
+                law.verify(g,labels)
+    x = np.array(feasible)
+    rng = np.random.default_rng(53)
+    for _ in range(50):
+        c = rng.integers(-3,4,len(g.rows))
+        q = law.quote(g,c)
+        curve = []
+        for budget in range(4):
+            best,y = q.buy(budget)
+            law.verify(g,y)
+            assert best==y@c==(x[x[:,:3].sum(1)>=2-budget]@c).max()
+            curve.append(best)
+        assert np.all(np.diff(curve,2)<=0)
+
+
+def test_deadline_probability_includes_sibling_fallback_and_derivative():
+    g = forest()
+    # First root. On branch 3, both leaves fit in the remaining
+    # budget. On branch 4, the last draw can only open 3.
+    z = torch.zeros(len(g.rows),dtype=torch.float64,requires_grad=True)
+    p = a.Exam(g).probability(z)
+    np.testing.assert_allclose(p.detach().numpy(),[.5,.5,0])
+    grad = torch.autograd.grad(p[0],z)[0]
+    assert grad[3]==.25 and grad[4]==-.25
+    assert torch.count_nonzero(grad)==2
+
+
+def test_one_step_and_label_adjoint():
+    g = forest()
+    r = parcel_fit.Ranker(g,493)
+    z = np.zeros(len(g.rows))
+    v = parcel_fit.continuation(g,z)
+    r.fit(g,g.edges,v,3)
+    y = torch.tensor(v,dtype=torch.float32,requires_grad=True)
+    exam = a.Exam(g)
+    expected = a.adam(r,g,y,create_graph=True)
+    value = exam.probability(a.logits(r,g,expected)).mean()
+    d = torch.autograd.grad(value,y)[0]
+    def step(delta):
+        alt = y.detach().clone()
+        alt[3] += delta
+        return exam.probability(a.logits(r,g,a.adam(r,g,alt))).mean().item()
+    diff = (step(.001)-step(-.001))/.002
+    assert abs(d[3].item()-diff)<1e-4
+    r.fit(g,g.edges,v,1)
+    for x,y in zip(a.weights(r),expected):
+        torch.testing.assert_close(x,y,atol=1e-7,rtol=1e-6)

@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 53B · The teacher’s own success hides a small choice of lessons
+
+[Bound and intervention](phase3/PARCEL_PRICE.md) · [numbers](phase3/parcel-price-9359.json).
+Two policies solving all 1,349 reachable practice jobs differed by
+0.19–0.20 percentage points in their pupil’s next-step @1 after G1.
+Only 3,514 of 57,158 edit outcomes are free before coupling. Pricing
+the derivative through AdamW predicted the direction on new jobs.
+The @16 effect often went the other way. Public, one chain,
+no promotion. Test sustained targeting against direct optimization.
+
 ### 53A · Learning from every edit still favored a fixed teacher
 
 [Full queue and targets](phase3/PARCEL.md) · [public readout](phase3/parcel-9357.json).
