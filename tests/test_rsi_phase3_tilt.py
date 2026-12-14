@@ -24,7 +24,7 @@ def test_all_information_patterns_four_decisions():
             q = t.normalize(rng.normal(size=(rows.max()+1, 2))*3)
             s = t.Sampler(draws, rows, logp, q)
             caps = rng.integers(1, 7, 4)
-            alpha = caps / max(sum(caps[list(a)]) for a in parts)
+            alpha = .99*caps / max(sum(caps[list(a)]) for a in parts)
             old = s.update(alpha)
             assert s.tilt()[0] < old
         for a in parts:
@@ -42,6 +42,7 @@ def test_ring_words_and_width():
     for h in range(2, 10):
         z = xor.identity(2*h)
         z[1::2] ^= z[::2]
+        assert xor.inspect(z[None])[0][0] == h
         for bits in itertools.product(range(2), repeat=h):
             js = [(i+x)%h for i, x in enumerate(bits)]
             assert xor.check(z, h, [(2*j+1, 2*j) for j in js]) == (len(set(bits))==1)
@@ -104,3 +105,29 @@ def test_overlapping_contexts_reach_the_local_boundary():
             assert abs(s.tilt()[0] - before) < 1e-12
         else:
             assert (s.tilt()[0] > before) == (b > .8)
+
+
+def test_ignore_null_paths_and_preserve_unvisited_rows():
+    paths = np.array([[0,0],[0,1],[1,0],[1,1]])
+    ctx = t.indices(paths, [set(), {0}])
+    q = t.normalize(np.arange(6.).reshape(3,2))
+    s = t.Sampler(paths, ctx, np.array([0.,1.,-np.inf,-np.inf]), q)
+    s.update(.5)
+    s.update(.5)
+    assert np.array_equal(s.q[-1], q[-1])
+    assert s.tilt()[0] == pytest.approx(2*np.logaddexp(0.,1.))
+    with pytest.raises(ValueError):
+        t.Sampler(paths, ctx, np.zeros(4), q+1)
+    with pytest.raises(ValueError):
+        t.Sampler(paths, np.zeros_like(ctx), np.zeros(4), q)
+
+
+def test_full_step_on_complete_tree_is_an_involution():
+    paths = np.array(list(itertools.product(range(3),repeat=3)))
+    rows = t.indices(paths,[set(range(i)) for i in range(3)])
+    rng = np.random.default_rng(9222)
+    q = t.normalize(rng.normal(size=(rows.max()+1,3)))
+    s = t.Sampler(paths,rows,rng.normal(size=len(paths)),q)
+    old = s.update(1.)
+    assert s.update(1.) == pytest.approx(old)
+    assert np.allclose(s.q,q)

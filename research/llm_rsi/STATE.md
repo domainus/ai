@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 45B · The reset kept the evidence and lost the gain
+
+[Bounded proof sampling](phase3/SAMPLER_RESULT.md). G6 had 353
+successes and 334.7 effective examples versus 353 and 334.5 for
+the passive control. Its pupil scored 43.36% at one attempt,
+behind the first pupil and the direct solver. No frontier gain.
+[45A review](phase3/TILT.md) upheld the bounds. Added handling
+for unused rows, zero masses and full-memory equality. Ten tests.
+The sealed gate stays closed.
+
 ### 45A · When can a sampler learn from its own weighted successes?
 
 [Sharp global and local limits](phase3/TILT.md). For a table of

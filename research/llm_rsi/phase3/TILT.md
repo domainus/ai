@@ -139,8 +139,9 @@ Full memory gives more. The last decision reaches the conditional
 target in one half-step. Once all descendants are exact, their
 conditional second moment is the square of their target mass, so
 the parent's half-step is exact too. At most $H$ rounds suffice.
-This same induction works on a state graph whenever the target's
-continuation law depends only on the observed state. With the
+This same induction works on a state graph if the next state is
+a function of current state and action, and the target's continuation
+law depends only on that state. With the
 entire tree available, plain backward summation or one conditional
 fit with **first** powers of $a/q$ solves the full-memory problem
 directly. Repeated exact fitting is not a computational advantage.
@@ -251,3 +252,16 @@ For $h=8,x=1,\alpha=1/2$ the first three log moments are
 one-bit recall. In a real proof search neither memory width alone
 nor the local criterion decides whether a new architecture improves
 a future learner. It must do so on new tasks against equal work.
+
+### Review
+
+Independent Gemini 4 Neon checks at `93bbbc2a` upheld the two
+bounds. That version assumed positive-target paths and compact
+tables. The code now also filters zero masses, keeps unused rows
+intact and checks probability normalization. Full recall with
+positive target everywhere and all steps one is an involution.
+The first replacement is $b$ and the second is $q$. The strict
+descent test now stays inside the interval, with a separate ternary
+test of that equality case and a direct lower-bound check for the
+ring. The ring with $h=8$, target log odds 20 and step .2 also
+shows that local stability permits a large temporary increase.

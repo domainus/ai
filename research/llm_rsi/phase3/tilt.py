@@ -1,4 +1,4 @@
-"""Population updates for a finite proof sampler. Rows only store positive-target paths."""
+"""Population updates for a finite proof sampler. Ignore zero target mass."""
 
 from dataclasses import dataclass
 import itertools
@@ -45,6 +45,28 @@ class Sampler:
     target: np.ndarray
     q: np.ndarray
 
+    def __post_init__(self):
+        if (self.action.shape != self.row.shape or self.row.ndim != 2
+                or self.target.shape != (len(self.row),) or self.q.ndim != 2
+                or self.q.dtype.kind != "f" or self.row.dtype.kind not in "iu"
+                or self.action.dtype.kind not in "iu" or not self.row.size
+                or self.row.min() < 0 or self.row.max() >= len(self.q)
+                or self.action.min() < 0 or self.action.max() >= self.q.shape[1]
+                or not np.allclose(np.logaddexp.reduce(self.q, axis=1), 0, atol=1e-10)):
+            raise ValueError("invalid table")
+        keep = self.target != -np.inf
+        if not keep.any() or not np.isfinite(self.target[keep]).all():
+            raise ValueError("invalid target")
+        if not keep.all():
+            self.row, self.action = self.row[keep], self.action[keep]
+            self.target = self.target[keep]
+        # A row belongs to a particular decision, even if two contexts look alike.
+        position = np.arange(self.row.shape[1])
+        self.time = np.full(len(self.q), -1)
+        self.time[self.row] = position
+        if not (self.time[self.row] == position).all():
+            raise ValueError("row shared across decisions")
+
     def tilt(self):
         z = 2*self.target - self.q[self.row, self.action].sum(1)
         mass = np.logaddexp.reduce(z)
@@ -52,22 +74,24 @@ class Sampler:
             raise ArithmeticError("target outside proposal")
         out = np.full_like(self.q, -np.inf)
         np.logaddexp.at(out, (self.row, self.action), (z - mass)[:, None])
-        return float(mass), normalize(out)
+        used = self.time >= 0
+        out[used] = normalize(out[used])
+        out[~used] = self.q[~used]
+        return float(mass), out
 
     def update(self, alpha):
         mass, r = self.tilt()
         alpha = np.broadcast_to(np.asarray(alpha, dtype=float), (self.row.shape[1],))
         if not (np.isfinite(alpha).all() and (alpha >= 0).all() and (alpha <= 1).all()):
             raise ValueError("mixing weight")
-        a = np.empty((len(self.q), 1))
-        a[self.row, 0] = alpha
+        a = np.r_[alpha, 0.][self.time, None]
         active = (a > 0) & np.isfinite(r)
         # Leave alpha-zero rows intact. Do not take 0 * log(0) on absent actions.
         mix = np.where(a == 0, self.q, -np.inf)
         jump = np.zeros_like(self.q)
         np.subtract(r, self.q, where=active, out=jump)
         np.add(self.q, a*jump, where=active, out=mix)
-        self.q = normalize(mix)
+        self.q = np.where(a == 0, self.q, normalize(mix))
         return mass
 
 
