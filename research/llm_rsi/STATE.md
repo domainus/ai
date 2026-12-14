@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 51C · A shorter fixed compiler
+
+[Construction and local converse](phase3/TOWER.md) ·
+[public checks](phase3/tower-9337.json). The 51A reviewer found that
+one conditional exchange could wrap another. Each of four controls
+can in fact embed a whole copy of the compiler fragment. This cuts
+the six-lane tree exponent from 1.617249 to 1.587463. The 1,024-input
+program costs 87,552 reads. The optimum is for this library. A system
+must improve its own procedure to count as RSI. No sealed access.
+
 ### 51B · Can the compiler teach its own replacement?
 
 [Protocol](phase3/WRAP.md) · [results and sensitivity](phase3/WRAP_RESULT.md).
