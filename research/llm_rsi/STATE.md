@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 49B · An exact trap for recursive tool selection
+
+[A geometric compiler](phase3/INFLATE.md) must sometimes sacrifice
+six of sixteen next-round options. The unique greedy library repeats
+forever. Just one of 560 triples reaches all 35 shapes on schedule.
+All 2^35 start sets stabilize by round six. Four handoff slots
+preserve eventual universal coverage, six preserve every deadline.
+Checked 143,360 expanded placements from a two-shape start. An exact
+static planner solves the grammar. No learned advantage claimed.
+
 ### 49A · Reusable proofs changed selection
 
 [Two public runs and a third-key check](phase3/POCKET.md).
