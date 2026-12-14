@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 53A · Learning from every edit still favored a fixed teacher
+
+[Full queue and targets](phase3/PARCEL.md) · [public readout](phase3/parcel-9357.json).
+The new cues separate the two formerly identical orders. Queue search
+reached 74.11% @1 after six Qwen updates against 74.31% for frozen
+uniform teaching and 74.18% without Qwen. Only 2,741 of 57,158
+targets changed by over .10. All 12,595 winning paths verified.
+D* saturated. No Blind or sealed run. Next find the best achievable
+teaching signal with the same tree and all labels coupled.
+
 ### 52F · Exact limits on what the teacher could change
 
 [Full continuation tree](phase3/ORDER_TREE.md) · [public audit](phase3/order-audit-9354.json).
