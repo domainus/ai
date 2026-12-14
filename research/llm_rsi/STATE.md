@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 49A · Reusable proofs changed selection
+
+[Two public runs and a third-key check](phase3/POCKET.md).
+A tiling solver used proofs it had compiled to write new ones. It
+gained 17 successes over Static in 12,288 tries. Every selected rule
+was in the static compiler's output. A simple theorem removes two-cell
+lookups with identical search paths. Ranking by size then let Static
+overtake original Live on a fresh key. No frontier advance or promotion.
+
 ### 48C · Hard negatives made the next programs impossible
 
 [Two public keys](phase3/SELFTREE_CONTRAST.md). Choosing the highest
