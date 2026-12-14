@@ -16,7 +16,9 @@ changes its own improvement loop. Keep all prior ladders retired.
 With four alternatives per part, XOR pair coverage gives the optimal
 worst-error factor two under additivity. Actual self-selection changed
 27/48 votes at visit six but only 14/384 fresh builds versus replacing
-that voter with G0. G6 at 37.23% lost to fixed means at 38.64%. Even
+that voter with G0. G6 at 37.23% lost to fixed means at 38.64% and
+to fixed means with 30% residual at 38.85%. G0 to G6 never chose
+an untested graph combination. The latter control did 185 times. Even
 a hindsight winner in each Qwen menu lost to a cheap hand solver on the
 paired assessment table. On 24 fresh factories even per-order hindsight
 lost to building the whole order. Change what can be built. No promotion.

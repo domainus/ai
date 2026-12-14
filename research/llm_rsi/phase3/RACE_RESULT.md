@@ -37,6 +37,10 @@ is average extra cost on a different task, lower is better.
 | Additive voter | 37.46 | 64.63 | 83.91 | 19.796 |
 | Ordinal voter | 37.38 | 64.53 | 83.80 | 19.788 |
 | Full ballot | 37.32 | 64.44 | 83.80 | 19.967 |
+| Part averages + 30% residual | 38.85 | 66.67 | 85.76 | 19.740 |
+| Cyclic short cycle | 38.09 | 65.93 | 85.76 | 19.735 |
+| Cyclic half mixture | 38.62 | 66.47 | 85.65 | 19.709 |
+| XOR half mixture | 38.25 | 65.96 | 84.72 | 19.728 |
 | Direct part averages | 38.64 | 66.43 | 85.42 | 19.783 |
 | XOR part averages | 38.33 | 65.92 | 84.72 | 19.822 |
 | XOR four corners | 37.65 | 65.21 | 84.26 | 19.739 |
@@ -45,11 +49,24 @@ is average extra cost on a different task, lower is better.
 | Hand solver | 69.88 | 95.34 | 99.77 | — |
 
 Every selector in this table reached D* = 72 / 104 / 136 at 50%.
-G6's clipped additive estimate of its selected solver's success
+The clipped additive estimate of its selected solver's success
 overstated performance by 2.7 points. On half the builds it predicted
 at least 50%. Approval followed by failure accounted for 31.94% of
 **all** attempts. The estimate uses only pilot witnesses. The final
 edge checker had zero disagreements with the solver on feasibility.
+This is a separate estimator applied to G6, with pilots sampled
+without stratifying size. The gap includes pilot size variation.
+
+**After review.** The strongest tabulated fixed graph selector adds
+30% of the residual on measured combinations to the part means.
+It chose **185/384 untested combinations**. For G0 through G6 this
+number was **zero at every visit** on both tasks. Fixed and Full
+chose just one untested graph combination each. The six final weight
+vectors had pairwise cosines 0.934 to 0.994. All 48 elections in a
+visit considered different problems with the *same* perturbations.
+Averaging votes preserved the measured-only behavior of G0 even as
+the coefficients moved. This experiment leaves the value of learning
+to build untested combinations unresolved.
 
 ## What a better selector could buy
 
@@ -73,7 +90,9 @@ The prediction theorem concerns a different loss. For cyclic and
 XOR schedules, squared errors of predicted mean conflicts were
 9.054 and 9.002 for least squares against 9.247 and 9.183 for the
 cycle estimator. On bills the corresponding pairs were 14.330 and
-14.298 against 14.507 and 14.450. The observed direction fits the
+14.298 against 14.507 and 14.450. The XOR half mixture
+was slightly better at 14.293. The cyclic short-cycle comparator
+can be improved in the risk model by [§4](RACE_LATIN.md). The observed direction fits the
 small noisy pilot forecast. It does not establish the theorem's
 additivity or independent-error assumptions in either domain.
 

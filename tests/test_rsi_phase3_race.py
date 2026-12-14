@@ -101,3 +101,32 @@ def test_replay_elections_prices_choices_and_restart_rates():
             for k, row in data["score"].items():
                 bits = np.unpackbits(np.frombuffer(bytes.fromhex(row["bits"]), np.uint8))
                 assert g.metrics(bits.astype(bool).reshape(24*16, -1), conf.get(k)) == row
+
+
+def test_cyclic_risk_frontier_and_missing_pair_projection():
+    measured = l.rows(l.square(4, "cyclic"))
+    p, direct = l.map_to_all(l.square(4, "cyclic"))
+    z = (measured[:, :, None] == np.arange(4)).reshape(16, 12)
+    assert np.linalg.norm(z[:, :4]-.25)**2 == pytest.approx(12)
+    projection = z @ np.linalg.pinv(z)
+    unseen = ((measured[None] == u.CROSS[:, None]).all(2)).sum(1) == 0
+    signs = np.sign(p[unseen])
+    residual = signs-signs @ projection
+    assert np.allclose((residual**2).sum(1), 1.5)
+    for t in (2/3, .75, .95, 1):
+        w = t*p+(1-t)*direct
+        # On measured cells use the direct reading as the corner.
+        w[unseen] = p[unseen] - (1-t)*residual/2
+        assert np.allclose(w @ z, p @ z)
+        assert np.allclose(np.abs(w[unseen]).sum(1), 2+.75*t)
+        assert np.allclose((w**2).sum(1), (5+3*(1-t)**2)/8)
+
+
+def test_public_selection_outside_measured_rows():
+    for dest in (g, b):
+        choices = json.loads(dest.FILE.read_bytes())["choices"]
+        _, tested = u.indices(np.random.default_rng(dest.KEY), len(choices["g0"]))
+        unseen = {key: int(np.sum((tested != np.array(ids)[:, None]).all(1)))
+                  for key, ids in choices.items()}
+        assert all(unseen["g"+str(j)] == 0 for j in range(7))
+        assert unseen["ridge"] == (185 if dest is g else 225)

@@ -122,7 +122,7 @@ t = max(0, (2S² − 8B²)/(2S² + 3B²)).
 ```
 
 At B=S=0 take t=0. In particular at B ≥ S/2 the four-corner rule
-alone is optimal. At B=0 both cyclic and XOR with least squares win.
+alone is optimal. Cyclic ties XOR exactly when B ≤ S/√15, using the rule below.
 
 **Proof.** A design omitting a pair has, for all four triples with
 that pair, absolute weight sum at least 3 by §1. The average row
@@ -130,8 +130,11 @@ over those triples thus also has absolute sum ≥3, since the same
 witness works on each. Its squared norm is at least 9/16. The mean
 squared norm of deviations from this row is at least 3/16. Indeed,
 write W for the four centered rows and Z for the 16 by 4 indicator
-matrix of the remaining position. Then WZ is the centering matrix
-of trace 3. Cauchy–Schwarz gives 9 ≤ ||W||²_F ||Z||²_F = 16 ||W||²_F.
+matrix of the remaining position. Then WZ equals the centering matrix
+H of trace 3. Apply Cauchy–Schwarz **after centering Z**. Since
+WZH = H² = H and each row of ZH has squared norm 3/4, we have
+9 ≤ ||W||²_F ||ZH||²_F = 12 ||W||²_F. Divide by 12 and by four.
+The original uncentered calculation would only have proved 9/64.
 Consequently the maximum risk is at least 9B² + 3S²/4, worse than
 the Latin least-squares risk for any nonzero noise scales.
 
@@ -157,13 +160,60 @@ sum one, and the least-squares row has squared norm 5/8 and absolute
 sum 5/2. Thus these points cannot raise the worst risk. Differentiating
 the quadratic gives t.
 
-## 4. Limits for a self-improving system
+## 4. The exact cyclic tradeoff
 
-These are bounds on estimating a latent additive value. For an actual
-program with interactions bounded by D, include D in the test bias and
-allow a further D on the untested value. If all errors are bounded by
-e, maximizing the predictions loses at most 2e, by comparing the two
-winners. A per-point variance alone does not give that guarantee.
+For the cyclic schedule evaluate the same risk formula at
+**max(t, 2/3)**. Indeed an order-four discrepancy requires absolute
+sum ≥ 5/2 by §2, forcing the parameter to at least 2/3. Attain this
+lower bound on every untested triple with
+
+```
+w = p − (1−t') s_perp / 2,    t' = max(t, 2/3),
+```
+
+where s_perp is the residual of s above. The projection of s at a
+measurement with h matches and j alternates is h − j/2 − 1/4. At
+h=2, j=1 the residual is −1/4. At h=1 it is 1/4+j/2 where j≤2.
+At h=0 it is −3/4+j/2. For h=1 one must exclude j=2 to ensure
+sign agreement. Those two alternate coordinates and the match
+would give the target discrepancy twice instead of once, impossible
+for nonzero discrepancy in the translated group. Thus h=1 has
+residual at most 3/4. At h=0 even j=3 causes no sign change for
+(1−t')/2 ≤ 1/6. Hence w attains equality in both inequalities on r.
+Use the §3 mixture at measured triples with t'. Substitution gives
+t ≥ 2/3 exactly when B ≤ S/√15 apart from the trivial zero-risk case.
+For an order-four discrepancy the short cycle itself has squared norm
+1, versus 2/3 at t'=2/3 for this row, both at absolute sum 5/2.
+
+## 5. Interactions
+
+Suppose the target values are f+δ with |δ| ≤ D per triple and the
+tests observe f+δ+b+ξ. For a Latin design at an untested triple the
+worst risk is exactly
+
+```
+((B+D)||w||₁ + D)² + S² ||w||₂².
+```
+
+Choose signs separately at the tests and at the target. For a tested
+target cancellation can only lower this bound. It also gives the
+same minimax argument as §3 for fixed designs. In the missing-pair
+case all four targets are untested. With repeated tests, group the
+row coefficients by distinct measured triple before bounding the
+interaction term. The grouped absolute sum is still ≥3 by the
+missing-pair witness. For a Latin design use the old formula with
+the bias term above, replacing t by
+
+```
+max(0, [2S² − 8(B+D)² − 4D(B+D)] / [2S² + 3(B+D)²]).
+```
+
+If all scales vanish any exact fit works. For cyclic apply the same
+2/3 floor. If B=0 the XOR corner optimum starts at D ≥ S/√6.
+
+If all errors are bounded by e, maximizing the predictions loses at
+most 2e, by comparing the two winners. A per-point variance alone
+does not give that guarantee.
 Common test graphs couple the errors. Strong interactions, task choice,
 repeatability of the proposed changes and the transfer of the optimizer
 itself all require separate checks.
