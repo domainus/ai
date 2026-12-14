@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 37A · Positive growth, failed writer intervention
+
+[All controls and swaps](phase3/SCOPE_RESULT.md). Reset @1 improved
+six times. Under 4% noise it rose from 34.22% to 44.89%, below the
+fixed Price writer at 45.76%. Restoring the old writer helped at G4.
+The G6 advantage over G5 missed the half-point threshold in both
+conditions. The large negative internal gap also merits caution.
+All public bit paths and rates replayed. Ledger 296, keys 9115–17.
+Next measure what a lesson teaches an independent learner. No exam.
+
 ### 37A · Public SQL test generation with a new pupil
 
 [Precommit](phase3/SCOPE.md) · [36D–E review limits](phase3/UNIQUE_LIMITS.md).
