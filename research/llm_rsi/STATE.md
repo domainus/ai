@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 51D · The shared-target compiler
+
+[Price theorem and finite bound](phase3/HINGE.md) · [checks](phase3/hinge-9338.json).
+Sending either anchor to the same exchange cuts 1,024 inputs to
+80,384 reads. Exact within recursive splits, exponent 1.564476.
+Even unrestricted interleaving cannot beat the next eight prices
+after the first six gap controls saturate. The general case is open.
+Independent reviews of 51C prompted the stronger construction.
+Fixed control only. No learned upgrade or sealed access.
+
 ### 51C · A shorter fixed compiler
 
 [Construction and local converse](phase3/TOWER.md) ·
