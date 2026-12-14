@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 46E · Find a mistake before teaching a replacement
+
+[Global consistency and search](phase3/FACTOR_SQUARE.md) and
+[public result](phase3/FACTOR_SQUARE_RESULT.md). Four readings
+can prove an inconsistency without an optimal solution. On the
+original path, using BP to finish from midpoints identified a
+wasted addition in 234 of 246 Qwen losses and 208 of 216 G6 losses
+to eight ordinary tries. Restricting the challenger alone got
+168 and 156 right. Against BP itself, just 26 versus 25 of 34.
+Try these labels in a fresh learner. No successor claim.
+
 ### 46D · A fixed inference algorithm changes the baseline
 
 [Counterfactual tests](phase3/FACTOR_FORK.md) and [public comparison](phase3/FACTOR_FORK_RESULT.md).
