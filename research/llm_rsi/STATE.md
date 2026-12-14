@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 45A · When can a sampler learn from its own weighted successes?
+
+[Sharp global and local limits](phase3/TILT.md). For a table of
+conditional choices the largest universally safe common step on
+second-moment feedback is the inverse width of its information
+order. The local threshold is larger. An XOR circuit shows the
+inversion between estimating both solutions and finding either.
+This is a population result, with no gate or transfer claim.
+
 ### 44D · A different curriculum with each replacement
 
 [Six public resets](phase3/RESIDUE_RESULT.md). The latest teacher
