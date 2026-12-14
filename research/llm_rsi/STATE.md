@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 39C · Diversity transferred farther than the learned checks
+
+[Two resets](phase3/CIRCUIT_RESULT.md). No advancement. At the
+second reset with 4% flips, raw matching found 190 correct pairs
+yet reached 36.73% @1. Enforcing independence got 60.82%, Live
+61.67%, random checks 61.89%. Nine forecasts held. The predicted
+source corruption missed. In a post hoc fixed-book intervention
+one wrong answer backed up to four independent errors. Replay
+passed. Gemini 4 Neon High flagged optimistic coverage, weighting
+and common vocabulary. Ledger 321. Next isolate improvement of
+the checking rule from copying relations. No sealed access.
+
 ### 39C · Ask for evidence that survives a deletion
 
 [Plan](phase3/CIRCUIT.md). Keys 9154–9158. Use binary word
