@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 39B · Can learning to ask questions survive a reset?
+
+[Plan and 39A review](phase3/GLOSSARY.md). Locked 9150–9153.
+Use one collision check per anchor. Only the word metric can write
+lessons for the new learner. Test against passive fits, writer freezes
+and fixed collectors that retain all data. Gemini 4 Neon High confirmed
+the 39A core calculation. At fixed expected query growth the critical
+rate increases with precision. The earlier optimum fixes approvals.
+Thirteen focused tests pass. Ledger 318. Public Tier 1 only.
+
 ### 39A · More accurate examples taught a worse solver
 
 [Search law](phase3/SIEVE.md) · [public results](phase3/SIEVE_RESULT.md).
