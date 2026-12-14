@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 52E · Better repairs did not transfer to better teaching
+
+[Paired continuations](phase3/ORDER_RESULT.md) · [data](phase3/order-9354.json).
+The six-visit solver rose from 62.38 to 70.14% @1, below identical
+Qwen training with a uniform teacher at 70.27% and linear at 71.39%.
+Fresh pupils went from 69.86 to 69.28%. G6 reversed just five of
+1,024 assignments. The direct curve passed growth, the pupil curve
+missed every gate and all pupils reached the last rung. Strong stopped
+the pilot. No Blind run or sealed access.
+
 ### 52D · A reusable test for a failed schedule
 
 [Order clauses](phase3/GAP.md) · [evidence](phase3/gap-9349.json).
