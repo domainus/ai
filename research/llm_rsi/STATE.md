@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 46B · Exact losses, imperfect teaching
+
+[Prefix theorem](phase3/FACTOR_MERGE.md) and [test](phase3/FACTOR_MERGE_RESULT.md).
+Merging two compilers' covers locates the steps that cost one extra
+addition within the permitted rewrites. But moving those penalties
+to the earliest disagreements beat exact placement at one attempt
+for all three learners. Length gaps alone accounted for 99.37% of
+the count against the shortest sibling. Next learn a rule for which
+signals to teach. Public only.
+
 ### 46A · Gradient updates on a real pretrained compiler policy
 
 [Learning to factor repeated sums](phase3/FACTORS_RESULT.md).
