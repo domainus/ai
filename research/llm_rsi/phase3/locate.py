@@ -1,7 +1,7 @@
 """Isolate an unknown change point with fixed batches of ordered threshold tests."""
 
 from fractions import Fraction as Q
-from math import prod
+from math import lcm, prod
 
 import numpy as np
 
@@ -67,18 +67,36 @@ def adversary(length, batches):
     return [Q(0), *[(at(i+1)-at(i))/at(n) for i in range(1, n)], Q(0)]
 
 
-def best(weights, batches):
-    """Optimal cuts for each row of nonnegative weights, even if some are zero."""
-    w = np.asarray(weights, float)
-    if w.ndim != 2 or not np.isfinite(w).all() or np.any(w < 0):
+def _integer_rows(weights):
+    """Clear denominators exactly, including binary floats and large integers."""
+    a = np.asarray(weights, object)
+    if a.ndim != 2:
         raise ValueError("nonnegative finite rows")
+    out = np.empty_like(a)
+    for i, row in enumerate(a):
+        try:
+            p = [Q(x) for x in row]
+        except (TypeError, OverflowError) as bad:
+            raise ValueError("weight") from bad
+        if any(x < 0 for x in p):
+            raise ValueError("negative weight")
+        d = lcm(*(x.denominator for x in p))
+        out[i] = [int(x.numerator)*(d//int(x.denominator)) for x in p]
+    return out
+
+
+def best(weights, batches):
+    """Optimal cuts for each row of nonnegative rational or finite float weights."""
+    w = _integer_rows(weights)
     count, length = w.shape
     cuts = budget(length, batches)
     if cuts == length-1:
         return np.tile(np.arange(1, length), (count, 1))
     # The endpoints are free. An edge pays out only if both vertices are present.
-    value = np.full((count, cuts+1, 2), -np.inf)
-    value[:, 0, 1] = 0.
+    bottom = -1-w.sum(1)
+    value = np.empty((count, cuts+1, 2), object)
+    value[:] = bottom[:, None, None]
+    value[:, 0, 1] = 0
     prev = np.empty((length, count, cuts+1, 2), bool)
     for i in range(1, length):
         left, right = value.transpose(2, 0, 1)
@@ -87,7 +105,7 @@ def best(weights, batches):
         prev[i, :, 1:, 1] = plus >= left[:, :-1]
         nxt = np.empty_like(value)
         nxt[:, :, 0] = np.maximum(left, right)
-        nxt[:, 0, 1] = -np.inf
+        nxt[:, 0, 1] = bottom
         nxt[:, 1:, 1] = np.maximum(left[:, :-1], plus)
         value = nxt
     b = np.arange(count)
@@ -112,3 +130,27 @@ def isolated(length, cuts):
     marks[:, (0, length)] = True
     marks[np.arange(len(cuts))[:, None], cuts] = True
     return marks[:, :-1] & marks[:, 1:]
+
+
+def ask(length, cuts, batches, reply):
+    """Execute one partition. reply returns booleans 'E is strictly after cut'."""
+    batches = tuple(batches)
+    cap = budget(length, batches)
+    if (len(cuts) > cap or any(not isinstance(i, (int, np.integer)) for i in cuts)
+            or any(i >= j for i, j in zip([0, *cuts], [*cuts, length]))):
+        raise ValueError("infeasible cuts")
+    marks = [0, *cuts, length]
+    start, end = 0, len(marks)-1
+    for b in batches:
+        width = end-start
+        groups = min(width, b+1)
+        if groups == 1:
+            continue
+        split = [start+i*width//groups for i in range(groups+1)]
+        ans = list(reply([marks[i] for i in split[1:-1]]))
+        if (len(ans) != groups-1 or any(type(x) not in (bool, np.bool_) for x in ans)
+                or any(x < y for x, y in zip(ans, ans[1:]))):
+            raise ValueError("inconsistent answers")
+        j = sum(ans)
+        start, end = split[j], split[j+1]
+    return marks[start]+1, marks[end]

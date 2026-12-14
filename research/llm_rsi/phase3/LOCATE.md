@@ -137,6 +137,12 @@ least-favorable distribution.
 
 ## Scope and check
 
+For a shared budget across failures use the [pooled optimum](POOLED.md).
+The weighted implementation now clears rational denominators before
+dynamic programming. A review found overflow and absorption errors in
+the previous float implementation. The adaptive partition walk is also
+executable via `ask`.
+
 For a fixed number of questions and batches, the most even batch sizes
 maximize capacity by the product formula. A model with informative
 features can beat the distribution-free guarantee. It cannot beat the

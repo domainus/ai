@@ -9,6 +9,13 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**42E · [Shared verification budget](phase3/POOLED.md)** (Tier 1).
+Three tests on each length-32 failure guarantee recovery 1/5.
+Pooling the same budget guarantees 3/5 in expectation. The exact
+price includes randomized early stopping. Independent 42D review
+motivated the control and two weighted arithmetic regressions.
+A time-limited node search has a different cost. No sealed exam.
+
 ### 42D · Test the first irreversible error
 
 [Sharp certificate budget](phase3/LOCATE.md). A failed sequence of

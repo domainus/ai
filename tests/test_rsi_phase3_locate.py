@@ -62,3 +62,29 @@ def test_invalid_query_problems():
     for w in [[], [[1, -1]], [[0, np.nan]]]:
         with pytest.raises(ValueError):
             loc.best(w, [2])
+
+
+def test_cut_weight_overflow_and_absorption():
+    for big in [10**17, 10**480, 1.e308]:
+        assert loc.best([[0, big, 1, 0, 0, 0]], [3]).tolist() == [[1, 2, 3]]
+        assert loc.best([[0, big, big, big, 0, big, 0]], [4]).tolist() == [[1, 2, 3, 4]]
+    assert loc.best([[0, Q(1, 3), Q(1, 10**90), 0, 0, 0]], [3]).tolist() == [[1, 2, 3]]
+
+
+def test_adaptive_walk_recovers_exactly_the_planned_cell():
+    for n in range(1, 39):
+        for b in [(), (0, 2, 0, 1), (1, 1), (1, 1, 2), (2, 2, 1)]:
+            for cuts in loc.schedule(n, b)[:3]:
+                for e in range(1, n+1):
+                    asked = []
+
+                    def reply(q):
+                        asked.append(q)
+                        return [e > j for j in q]
+
+                    lo, hi = loc.ask(n, cuts, b, reply)
+                    assert lo == max([0, *(j for j in cuts if j < e)])+1
+                    assert hi == min([n, *(j for j in cuts if j >= e)])
+                    assert sum(map(len, asked)) <= sum(b)
+    with pytest.raises(ValueError):
+        loc.ask(5, [1, 3], [2], lambda q: [False, True])
