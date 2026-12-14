@@ -2,7 +2,7 @@
 
 [Original study](TIED.md) · [pilot](TIED_RESULT.md) ·
 [finite-signal calculation](tied_range.py).
-Post-run math extension, pending review. No new neural trials.
+Post-run math extension. Corrected after review of f93347be. No new neural trials.
 
 ## Review of 1c71a94a
 
@@ -107,7 +107,32 @@ in (.1678,.1822) at ρ=.5, in (.0562,.0570) at .96 and in
 There is a sharp high-signal limit. Only one feasible (i,j) has
 i−j=h=min(d,r,m−d). Then log X − hk decreases to log of its
 combined weight, between that integrable variable and zero.
-Taking expectations yields both the exact slope and the intercept.
+Taking expectations gives slope h. The intercept needs a separate
+calculation when several exact patterns attain this same exponent.
+
+* If r≤d and r≤m−d, the sole pattern includes all r positives and
+  excludes all r negatives. Its log mean (expectation of the log)
+  is L(m,d,r)+L(m−r,m−d,r).
+* If d<r, the leading coefficient sums all d-minors squared inside
+  the r positive rows. Expanding again gives det(Q₊ᵀQ₊), where Q₊
+  is the restriction to those rows. The projected-volume argument
+  above gives L(m,r,d) for its expected log.
+* If m−d<r, complete Q to an orthogonal matrix. Each squared minor
+  equals its opposite complementary squared minor. This follows by
+  taking the determinant of the block inverse on the other rows and
+  columns and using that the full determinant has absolute value one
+  (singular cases follow by continuity). Apply the preceding case
+  to the m−d complementary columns on the negative rows. The answer
+  is L(m,r,m−d).
+
+Changing the signs gives the same expected log for the opposite
+extreme. The code uses both group values to tighten the lower bound.
+Gemini 4 Neon High caught the mistake in the old intercept calculation
+(ledger 312). It added log multiplicity to the expected log of one
+pattern. This remains a lower bound and can be strict. At (m,d,r)
+=(6,2,3) the old answer −3.06805 becomes −13/6. At (10,8,4)
+−3.64395 becomes −341/140. The published m=160 example is unchanged.
+
 The retained fraction decays like m h k exp(−k)/(rd) in k,
 equivalently like (1−ρ) log(2/(1−ρ)) times m h/(2rd).
 **Absolute** invariant information keeps increasing asymptotically.

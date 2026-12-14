@@ -9,6 +9,21 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**38D–E review.** Gemini 4 Neon High reproduced the finite bounds
+and hard-order proof. It caught a general-case [intercept error](phase3/TIED_RANGE.md).
+Several maximizing minors can share a count pattern. Corrected the
+volume for both extremes. Seven tests pass, including d=2 and its
+complement at m=6 and m=10. The published m=160 numbers stand.
+Ledger 315 supersedes the calculation at 312. No new trial.
+
+38E checked replies conditional on the recorded questions and recomputed
+rates. It did not regenerate proposals or fits. The reviewer also
+flagged local optima under noise, signed gap cancellation and the
+limited Direct comparison. Direct retained only positive replies,
+including repeats, and bypassed reset. Extra spent four times the
+deployment draws only. No 38E promotion. Future comparisons should
+retain the evidence and report per-rung calibration.
+
 ### 38E · A fixed method broke the lock, the learned rule plateaued
 
 [Results](phase3/CROSSFIT_RESULT.md). Training on the other companies

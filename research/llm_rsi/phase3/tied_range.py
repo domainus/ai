@@ -22,7 +22,11 @@ def patterns(m, d, r):
                 add = log(comb(r,i)*comb(r,j))
                 low = log_volume(m,d,u) + log_volume(m-u,m-d,v)
                 high = log(comb(m-2*r,d-u))-log(comb(m,d))
-                yield i-j, low+add, high+add
+                # When the smaller subspace fits in one marked block, its
+                # extreme terms sum to a single projected volume.
+                h = min(d, m-d)
+                geometric = log_volume(m,r,h) if abs(i-j) == h else low+add
+                yield i-j, geometric, high+add
 
 
 def bounds(m, d, r, rho):
@@ -37,9 +41,7 @@ def bounds(m, d, r, rho):
 
 def intercept(m, d, r):
     """Exact linear growth rate and limiting offset of E log det in 2 atanh rho."""
-    rows = list(patterns(m,d,r))
-    peak = max(i for i,_,_ in rows)
-    return peak, float(logsumexp([g for i,g,_ in rows if i==peak]))
+    return max((i, float(g)) for i,g,_ in patterns(m,d,r))
 
 
 if __name__ == "__main__":

@@ -49,3 +49,20 @@ def test_information_range():
             assert lo-pad<=z.mean()<=hi+pad
     lo,hi=k.bounds(160,128,2,.96)
     assert .0562<lo<hi<.0570
+
+
+@pytest.mark.parametrize("m,d,r,offset", [
+    (6,2,3,-13/6), (6,4,3,-13/6), (10,2,4,-341/140), (10,8,4,-341/140),
+])
+def test_multiple_maximizing_minors(m,d,r,offset):
+    # Compute the entire leading coefficient, without grouping by pattern.
+    h=min(d,m-d)
+    assert k.intercept(m,d,r)==pytest.approx((h,offset))
+    frame=np.linalg.qr(np.random.default_rng(548).normal(size=(8192,m,d)))[0]
+    sign=np.r_[np.ones(r),-np.ones(r),np.zeros(m-2*r)]
+    sets=np.array(list(itertools.combinations(range(m),d)))
+    for tag in (-h,h):
+        winning=sets[sign[sets].sum(1)==tag]
+        assert len(winning)==comb(r,h)>1
+        mass=(np.linalg.det(frame[:,winning])**2).sum(1)
+        assert abs(np.log(mass).mean()-offset)<.065
