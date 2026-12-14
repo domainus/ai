@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 41B · How much feedback does a replacement need?
+
+[Feedback law](phase3/STEERING.md) · [public test](phase3/STEER_SQL.md).
+With bounded independent noise and enough choice, bounded squared
+imbalance costs log₂ log n batches up to an additive constant. In the
+binary example exact online performance costs ⌊n/2⌋+1. Test the
+handoff from a parent choosing 64 SQL probes to a new teacher choosing
+512 lessons for a fresh solver. Public 9173–76. Seven checks pass.
+Ledger 330. This measures a prerequisite for a better loop.
+
 ### 41A · Corrected training still lost to a fixed prefix
 
 [Original measurements](phase3/ADJOINT_RESULT.md) ·
