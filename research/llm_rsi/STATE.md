@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54F · Does the optimizer improve its next update?
+
+[Method, small counterexample and results](phase3/SHUTTLE_UPDATE.md) · [Public keys 9368–70](phase3/shuttle-update-9370.json).
+Transfer only the 49 optimizer coefficients. G6 changed 667 of 3,136
+fresh solver outcomes versus G0, net +3. All seven D* stayed at 128.
+Adapting just the learning rate beat G6 by 3.19 points @1. Applying
+the optimizer to itself is real here. It did not improve the loop over
+fixed controls. Stop this Strong design. A single witness can penalize
+other valid moves. Seek better supervision for changing the procedure.
+
 ### 54E · Can failed routes teach a better next solver?
 
 [Procedure and screen](phase3/SHUTTLE_LEARN.md) · [Public keys 9366–67](phase3/shuttle-learn-9367.json).

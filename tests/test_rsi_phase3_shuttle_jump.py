@@ -60,6 +60,27 @@ def test_joint_output_certificate_and_projected_conflict():
         solver.run([1], 2, np.nan)
 
 
+@pytest.mark.parametrize("board,key,expected", [
+    ((7, 6, 8, 5, 10, 3, 9, 1, 2, 0, 4, 11), 5, True),
+    ((9, 8, 7, 6, 3, 0, 4, 10, 11, 2, 5, 1), 0, False),
+])
+def test_skip_open_fork_against_all_reducing_swaps(board, key, expected):
+    g = m.Grid(4, 3)
+
+    @cache
+    def wins(s):
+        return s == g.home or any(wins(m.swapped(s, move)) for move in g.moves(s))
+
+    assert wins(board) is expected
+    solver = Guide(tab.prepare(tab.compile_task(g, board), 3), 4)
+    walked = solver.run([key], 2000, record=True)
+    status, *_, skipped, crossed, checked = walked.stats[0]
+    assert skipped > 0 and crossed >= skipped and checked > walked.stats[0, 6]
+    assert status == (1 if expected else -1)
+    if expected:
+        assert g.verify(board, walked.paths[0])
+
+
 def test_messages_against_path_enumeration():
     g = m.Grid(4, 2)
     s = (6, 7, 5, 4, 2, 3, 1, 0)
