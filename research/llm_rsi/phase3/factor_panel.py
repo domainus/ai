@@ -47,13 +47,15 @@ def rates(values):
                 mean=np.mean(best,axis=1).tolist())
 
 
-def evaluate(table, key, size, refs, **kwargs):
+def evaluate(table, key, size, refs, *, runner=s.run, **kwargs):
     start=perf_counter()
     hits, lengths = {}, {}
+    stats=np.zeros(3)
     steps, work, nvalid, over = 0, 0, 0, []
     fingerprint=sha256()
     for (j,k), ref in zip(panel(key,size,**kwargs),refs,strict=True):
-        solutions=s.run(j,table,ATTEMPTS,[k,"eval"])
+        solutions=runner(j,table,ATTEMPTS,[k,"eval"])
+        stats+=solutions.info.sum(0)
         solutions.replay(j)
         pass_mask=solutions.sizes<=len(ref)
         nvalid+=int(pass_mask.sum())
@@ -63,6 +65,7 @@ def evaluate(table, key, size, refs, **kwargs):
         steps+=int(solutions.info[:,0].sum())
         work+=int(solutions.info[:,1].sum())
         fingerprint.update(solutions.words.tobytes())
-    return dict(**rates(hits),hits=hits,sizes=lengths,replayed=len(over)*ATTEMPTS,accepted=nvalid,
+    optional={} if runner is s.run else dict(counters=stats.tolist())
+    return dict(**optional,**rates(hits),hits=hits,sizes=lengths,replayed=len(over)*ATTEMPTS,accepted=nvalid,
                 excess=float(np.mean(over)),steps=steps,candidates=work,
                 sha256=fingerprint.hexdigest(),seconds=perf_counter()-start)

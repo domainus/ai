@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 46D · A fixed inference algorithm changes the baseline
+
+[Counterfactual tests](phase3/FACTOR_FORK.md) and [public comparison](phase3/FACTOR_FORK_RESULT.md).
+On a new 144-job panel a fixed belief propagation compiler met the
+old cost budget on 93.27% of first attempts, versus 50.48% for
+the stronger doubled control. D* at one attempt rose to the top
+of the ladder, 32. On 1,024 small jobs it chose a suboptimal
+first addition 2.21% of the time with one continuation per option.
+The independent 46C review found that the first rule already
+tracked the cost-blind control. No recursive advance. A future
+test needs a harder budget and a better way to judge lessons.
+
 ### 46C · A training rule that became better at repeating itself
 
 [Fixed-policy theorem](phase3/FACTOR_RISK.md) and [public reset](phase3/FACTOR_CREDIT_RESULT.md).
