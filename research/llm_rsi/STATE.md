@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 47C · A direct wiring algorithm saturates the public task
+
+[Extraction](phase3/STREAM_PEEL.md). Two silent transitions
+identify pairs of visible states. The compiler can then infer
+all possible jobs for each event separately. First choices
+recompiled 5,040/5,040 public services with no extra stages.
+This is a fixed control. Do not train on a saturated score.
+
 ### 47A–B · Word programs can require exponentially many internal states
 
 [Sharp bound](phase3/STREAM.md) · [exact division](phase3/STREAM_FACTOR.md).
