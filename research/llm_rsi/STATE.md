@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 36C · Extra tests can preclude an offline win
+
+[Joint retry region](phase3/UNIQUE_CAPACITY.md) · [evidence and
+36A review](phase3/UNIQUE_CAPACITY_RESULT.md). G0 at 23 probes got
+82.96% @4, simultaneous lower bound 81.37% vs 80.111% upper bound
+for any common 22-test policy. At 25 it cleared all three ceilings.
+The doubling prediction failed on @1 and maximum error. Public
+9099, ledger 291. Review in progress. Next test deliberate query
+construction and the reviewer's fixed splitting control.
+
 ### 36B · A better blind grade left a fresh learner unchanged
 
 [Conditional risk](phase3/UNIQUE_TRAIN.md) · [public result](phase3/UNIQUE_TRAIN_RESULT.md).
