@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54I · What self-grading rewards
+
+[Theorem and three-policy example](phase3/SHUTTLE_ANCHOR.md).
+For an exact inner maximizer with Gaussian perturbations, self-grading
+alone pushes toward stable decisions. The unique widest region can
+select a policy with zero wins. Derived the sharp external coefficient
+at the global transition and an independent two-policy local obstruction.
+This is a limit on a specific update. Test a learned comparison rule
+on fresh routing solvers and keep external wins as a control.
+
 ### 54H · Exact cover with conflict proofs
 
 [Argument and public results](phase3/SHUTTLE_COVER.md) · [9374](phase3/shuttle-cover-9374.json).
