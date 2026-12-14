@@ -1,6 +1,6 @@
 # LLM recursive self-improvement
 
-**Phase III · system-level RSI · public exploration** · 2026-12-13 UTC · branch `research/llm-rsi`
+**Phase III · system-level RSI · public exploration** · 2026-12-14 UTC · branch `research/llm-rsi`
 
 Phase I and Phase II Trial 1 are closed. The user cancelled the
 ungraded crossover and redirected work to a pretrained system that
@@ -8,6 +8,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
+
+### 36A · Active SQL schema synthesis has a measurable test bottleneck
+
+[Information limit and identification](phase3/UNIQUE.md) ·
+[public transfer](phase3/UNIQUE_RESULT.md). After 22 binary tests
+on 11 columns, fixed Balance recovered 40.91% of five-key schemas.
+Even a decoder given five after seeing those tests predicted 48.53%
+on the first trajectories. Qwen3-4B's development winner reached
+44.82% and lost on six keys. D* stayed four. Six diagnostic checks
+passed. Independent review in progress. No recursive claim.
+Public 9090–93, ledger 289. Next change the policy that values
+training tests and measure how much an independent learner gains.
 
 ### 35D · An early burst changed which solver the learner favored
 
