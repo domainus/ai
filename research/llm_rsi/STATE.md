@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 42C · Certify which search branches need a test
+
+[Exact cut and proof reuse](phase3/FENCE.md). On a solvable family,
+lifting a contradiction past unrelated edits reduces exponential
+search to linear even where matching whole matrices leaves exponentially
+many cases. Direct decomposition is a shortcut. On 2,560 development
+circuits a cached depth-first solver at 16H expanded-state budget went
+from 837 solved to 1,541 via mandatory choices, then 1,550 via lifting.
+At H it regressed. No learner or promotion. Test whether a learned
+choice of branches generates better training data for a fresh solver.
+
 ### 42B · An early search rule beat the one that kept changing
 
 [Public exact result](phase3/RADIUS_RESULT.md). Reset pass@1 rose

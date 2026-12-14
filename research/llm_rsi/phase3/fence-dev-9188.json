@@ -1,0 +1,590 @@
+{
+  "key": 9188,
+  "tasks": 512,
+  "code": {
+    "domain.py": "660caff82166954b5871aa1f9601a1e0dda22101da2ca654e1f72ee993e5ee33",
+    "xor.cpp": "36a6e02ce662c285c03cec5d9ab3a05a46790509b5520e85a898bcf3c2b41a65",
+    "xor.py": "6cd0283672c18b20ad50b0fc3c2224cdd5c3cbbd0187ae7247878710c5369add",
+    "xor_law.py": "d3dc8797c10296e1f8a55f9fb939a1e424b7a00d9dbdbe4477f292910ef855ff",
+    "radius_reset.py": "0b6db9bc4efcc364be5751c6a64ee0ae43dc6f72da330837c39ba928c903b69a",
+    "fence.cpp": "2c6ad996cab344f48747c9cf8b4197ec7d58882ecc9aa829c5c5e85173562163",
+    "fence.py": "3ff7b43101700c6a5af37305682d2c1a7924a62b020d10cc4458356ed801a28b",
+    "fence_check.py": "195b5f62cca65d73332913ebeeefb7ca47c8796fbb180b7ce694a55487fda981",
+    "fence_dev.py": "a8fee1b71f38162c6ede7dfa754cde2829082fd0a5a6b868e77fa1b1c233407d"
+  },
+  "exact": {
+    "2": {
+      "states": 6,
+      "tight": 5,
+      "forced_tight": 4,
+      "immediate": 1,
+      "cuts": 10,
+      "outside": 0,
+      "lifts": 0
+    },
+    "3": {
+      "states": 168,
+      "tight": 123,
+      "forced_tight": 90,
+      "immediate": 25,
+      "cuts": 338,
+      "outside": 96,
+      "lifts": 0
+    },
+    "4": {
+      "states": 20160,
+      "tight": 13292,
+      "forced_tight": 5312,
+      "immediate": 2235,
+      "cuts": 40726,
+      "outside": 17088,
+      "lifts": 2386
+    }
+  },
+  "family": [
+    {
+      "cut": 24,
+      "lift": 24,
+      "cut_cache": 23,
+      "lift_cache": 23
+    },
+    {
+      "cut": 47,
+      "lift": 33,
+      "cut_cache": 45,
+      "lift_cache": 32
+    },
+    {
+      "cut": 85,
+      "lift": 42,
+      "cut_cache": 81,
+      "lift_cache": 41
+    },
+    {
+      "cut": 153,
+      "lift": 51,
+      "cut_cache": 145,
+      "lift_cache": 50
+    },
+    {
+      "cut": 281,
+      "lift": 60,
+      "cut_cache": 265,
+      "lift_cache": 59
+    },
+    {
+      "cut": 529,
+      "lift": 69,
+      "cut_cache": 498,
+      "lift_cache": 68
+    },
+    {
+      "cut": 1017,
+      "lift": 78,
+      "cut_cache": 953,
+      "lift_cache": 77
+    },
+    {
+      "cut": 1985,
+      "lift": 87,
+      "cut_cache": 1857,
+      "lift_cache": 86
+    }
+  ],
+  "dev": {
+    "12/48": {
+      "all": {
+        "solved": [
+          340,
+          340,
+          340
+        ],
+        "seconds": 0.35769,
+        "jumped": 0,
+        "visits": 148416,
+        "actions": 508297,
+        "forced": 8688,
+        "failures": 69952,
+        "jumps": 0,
+        "hits": 0
+      },
+      "all_cache": {
+        "solved": [
+          340,
+          340,
+          345
+        ],
+        "seconds": 0.74263,
+        "jumped": 0,
+        "visits": 146689,
+        "actions": 1043561,
+        "forced": 2442,
+        "failures": 765,
+        "jumps": 0,
+        "hits": 542388
+      },
+      "cut": {
+        "solved": [
+          272,
+          406,
+          423
+        ],
+        "seconds": 0.13609,
+        "jumped": 0,
+        "visits": 96975,
+        "actions": 140399,
+        "forced": 45501,
+        "failures": 22464,
+        "jumps": 0,
+        "hits": 0
+      },
+      "lift": {
+        "solved": [
+          272,
+          407,
+          425
+        ],
+        "seconds": 0.14828,
+        "jumped": 29,
+        "visits": 95887,
+        "actions": 139762,
+        "forced": 44900,
+        "failures": 22076,
+        "jumps": 370,
+        "hits": 0
+      },
+      "cut_cache": {
+        "solved": [
+          272,
+          432,
+          457
+        ],
+        "seconds": 0.16413,
+        "jumped": 0,
+        "visits": 75806,
+        "actions": 136385,
+        "forced": 36579,
+        "failures": 10215,
+        "jumps": 0,
+        "hits": 16669
+      },
+      "lift_cache": {
+        "solved": [
+          272,
+          434,
+          459
+        ],
+        "seconds": 0.17614,
+        "jumped": 45,
+        "visits": 74752,
+        "actions": 135601,
+        "forced": 35838,
+        "failures": 10026,
+        "jumps": 771,
+        "hits": 16104
+      }
+    },
+    "12/72": {
+      "all": {
+        "solved": [
+          101,
+          101,
+          101
+        ],
+        "seconds": 0.93171,
+        "jumped": 0,
+        "visits": 480744,
+        "actions": 1014080,
+        "forced": 71527,
+        "failures": 226682,
+        "jumps": 0,
+        "hits": 0
+      },
+      "all_cache": {
+        "solved": [
+          101,
+          104,
+          109
+        ],
+        "seconds": 2.29344,
+        "jumped": 0,
+        "visits": 475405,
+        "actions": 2686074,
+        "forced": 14262,
+        "failures": 3576,
+        "jumps": 0,
+        "hits": 1688171
+      },
+      "cut": {
+        "solved": [
+          88,
+          180,
+          197
+        ],
+        "seconds": 0.75781,
+        "jumped": 0,
+        "visits": 389210,
+        "actions": 494874,
+        "forced": 167569,
+        "failures": 116894,
+        "jumps": 0,
+        "hits": 0
+      },
+      "lift": {
+        "solved": [
+          88,
+          180,
+          197
+        ],
+        "seconds": 0.77177,
+        "jumped": 63,
+        "visits": 388866,
+        "actions": 495704,
+        "forced": 167040,
+        "failures": 116736,
+        "jumps": 1146,
+        "hits": 0
+      },
+      "cut_cache": {
+        "solved": [
+          88,
+          216,
+          264
+        ],
+        "seconds": 0.96586,
+        "jumped": 0,
+        "visits": 332234,
+        "actions": 587558,
+        "forced": 136728,
+        "failures": 59072,
+        "jumps": 0,
+        "hits": 146926
+      },
+      "lift_cache": {
+        "solved": [
+          88,
+          216,
+          265
+        ],
+        "seconds": 0.99323,
+        "jumped": 142,
+        "visits": 331531,
+        "actions": 588769,
+        "forced": 135304,
+        "failures": 59213,
+        "jumps": 2601,
+        "hits": 146261
+      }
+    },
+    "16/64": {
+      "all": {
+        "solved": [
+          287,
+          287,
+          287
+        ],
+        "seconds": 1.13461,
+        "jumped": 0,
+        "visits": 248768,
+        "actions": 901717,
+        "forced": 5258,
+        "failures": 127398,
+        "jumps": 0,
+        "hits": 0
+      },
+      "all_cache": {
+        "solved": [
+          287,
+          287,
+          288
+        ],
+        "seconds": 2.24265,
+        "jumped": 0,
+        "visits": 248693,
+        "actions": 2119522,
+        "forced": 1758,
+        "failures": 774,
+        "jumps": 0,
+        "hits": 1226113
+      },
+      "cut": {
+        "solved": [
+          237,
+          401,
+          424
+        ],
+        "seconds": 0.48044,
+        "jumped": 0,
+        "visits": 131735,
+        "actions": 189712,
+        "forced": 62703,
+        "failures": 30198,
+        "jumps": 0,
+        "hits": 0
+      },
+      "lift": {
+        "solved": [
+          237,
+          404,
+          425
+        ],
+        "seconds": 0.51075,
+        "jumped": 41,
+        "visits": 130318,
+        "actions": 188964,
+        "forced": 61885,
+        "failures": 29692,
+        "jumps": 609,
+        "hits": 0
+      },
+      "cut_cache": {
+        "solved": [
+          237,
+          430,
+          459
+        ],
+        "seconds": 0.55781,
+        "jumped": 0,
+        "visits": 101909,
+        "actions": 183522,
+        "forced": 50671,
+        "failures": 12935,
+        "jumps": 0,
+        "hits": 22555
+      },
+      "lift_cache": {
+        "solved": [
+          237,
+          431,
+          462
+        ],
+        "seconds": 0.52828,
+        "jumped": 62,
+        "visits": 100616,
+        "actions": 183103,
+        "forced": 49307,
+        "failures": 12817,
+        "jumps": 1102,
+        "hits": 22169
+      }
+    },
+    "16/100": {
+      "all": {
+        "solved": [
+          52,
+          52,
+          52
+        ],
+        "seconds": 1.71284,
+        "jumped": 0,
+        "visits": 741200,
+        "actions": 1743991,
+        "forced": 78749,
+        "failures": 371952,
+        "jumps": 0,
+        "hits": 0
+      },
+      "all_cache": {
+        "solved": [
+          52,
+          54,
+          54
+        ],
+        "seconds": 4.39952,
+        "jumped": 0,
+        "visits": 738514,
+        "actions": 4920466,
+        "forced": 14528,
+        "failures": 3800,
+        "jumps": 0,
+        "hits": 3195380
+      },
+      "cut": {
+        "solved": [
+          49,
+          119,
+          137
+        ],
+        "seconds": 1.41029,
+        "jumped": 0,
+        "visits": 629072,
+        "actions": 796459,
+        "forced": 265510,
+        "failures": 198695,
+        "jumps": 0,
+        "hits": 0
+      },
+      "lift": {
+        "solved": [
+          49,
+          120,
+          138
+        ],
+        "seconds": 1.40136,
+        "jumped": 97,
+        "visits": 627607,
+        "actions": 797330,
+        "forced": 263493,
+        "failures": 198456,
+        "jumps": 2181,
+        "hits": 0
+      },
+      "cut_cache": {
+        "solved": [
+          49,
+          157,
+          190
+        ],
+        "seconds": 1.5831,
+        "jumped": 0,
+        "visits": 565518,
+        "actions": 980008,
+        "forced": 234056,
+        "failures": 111909,
+        "jumps": 0,
+        "hits": 240998
+      },
+      "lift_cache": {
+        "solved": [
+          49,
+          158,
+          191
+        ],
+        "seconds": 1.76418,
+        "jumped": 216,
+        "visits": 563489,
+        "actions": 983004,
+        "forced": 230520,
+        "failures": 111955,
+        "jumps": 5759,
+        "hits": 240110
+      }
+    },
+    "20/120": {
+      "all": {
+        "solved": [
+          41,
+          41,
+          41
+        ],
+        "seconds": 2.63022,
+        "jumped": 0,
+        "visits": 909240,
+        "actions": 2443826,
+        "forced": 46090,
+        "failures": 485976,
+        "jumps": 0,
+        "hits": 0
+      },
+      "all_cache": {
+        "solved": [
+          41,
+          41,
+          41
+        ],
+        "seconds": 7.50662,
+        "jumped": 0,
+        "visits": 909240,
+        "actions": 7294471,
+        "forced": 8653,
+        "failures": 2770,
+        "jumps": 0,
+        "hits": 4868091
+      },
+      "cut": {
+        "solved": [
+          38,
+          124,
+          140
+        ],
+        "seconds": 1.86558,
+        "jumped": 0,
+        "visits": 745951,
+        "actions": 943559,
+        "forced": 320206,
+        "failures": 232149,
+        "jumps": 0,
+        "hits": 0
+      },
+      "lift": {
+        "solved": [
+          38,
+          124,
+          140
+        ],
+        "seconds": 1.82958,
+        "jumped": 119,
+        "visits": 745835,
+        "actions": 946699,
+        "forced": 317783,
+        "failures": 232566,
+        "jumps": 3227,
+        "hits": 0
+      },
+      "cut_cache": {
+        "solved": [
+          38,
+          149,
+          171
+        ],
+        "seconds": 2.32629,
+        "jumped": 0,
+        "visits": 702328,
+        "actions": 1177489,
+        "forced": 303654,
+        "failures": 138926,
+        "jumps": 0,
+        "hits": 271570
+      },
+      "lift_cache": {
+        "solved": [
+          38,
+          149,
+          173
+        ],
+        "seconds": 2.375,
+        "jumped": 256,
+        "visits": 701074,
+        "actions": 1183847,
+        "forced": 298863,
+        "failures": 139819,
+        "jumps": 10324,
+        "hits": 268466
+      }
+    }
+  },
+  "demo": [
+    0.16613377091385284,
+    0.002092117443856543,
+    0.18743426514705613,
+    -0.18933110751169285,
+    -0.7511937350834843,
+    1.0435901548109552,
+    -0.44446739580409345,
+    -0.032724365316035495,
+    -0.20282176798112445,
+    0.018026352759294123,
+    -0.0028839494402055324,
+    -0.012889920354406541,
+    0.18963420934281916,
+    0.056711767675595735,
+    0.010233931364157803,
+    -0.08835454290414844,
+    -0.07672979432083053,
+    0.00469658751504251,
+    -0.02718960333889494,
+    -0.15815617615434474,
+    -0.15330612020658574,
+    0.014162496110065263,
+    0.08506666661098654,
+    0.09387183101795515,
+    0.750494177073103,
+    0.9506298433135909,
+    5.904825361794726,
+    -6.499404866235958,
+    5.0,
+    -5.585525000056395,
+    -0.18706907519112093,
+    -0.9741686646040619
+  ]
+}
