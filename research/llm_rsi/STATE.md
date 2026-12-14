@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54E · Can failed routes teach a better next solver?
+
+[Procedure and screen](phase3/SHUTTLE_LEARN.md) · [Public keys 9366–67](phase3/shuttle-learn-9367.json).
+Turning 438 failures into full verified exercises helped the Qwen-based
+solver on retries over keeping wins only. Keeping the writer live beat
+freezing it at G2 by 3.28 points @1, but supplied routes matched it on
+retries and Numeric scored 42.52% vs 36.65% @1. D* stayed at 132 after
+G1. Strong failed. Next isolate the update rule on reset solvers.
+
 ### 54D · Which failed swaps should a retry avoid?
 
 [Proof, controls and results](phase3/SHUTTLE_JUMP.md) · [Public key 9365](phase3/shuttle-jump-9365.json).
