@@ -27,10 +27,10 @@ struct Proof {
         Pending &f=s.pending;
         Clauses &p=f.p;
         for (int i=0;i<p.size;i++) {
-            Word after=p.can.row(m.c)[i]&p.can.row(m.d)[i];
+            Word after=p.allowed(m.id,m.c,m.d,i);
             Word z=after&f.possible.row(f.depth)[i];
             Word full=((z|p.high[i])-p.low[i])|z;
-            Word bad=f.needed.row(f.depth)[i]&~p.done.row(m.id)[i]&~full;
+            Word bad=f.needed.row(f.depth)[i]&~p.exempt(m.id,i)&~full;
             if (!bad) continue;
             Word high=bad&-bad;
             Word below=p.low[i]&(high|(high-1));
@@ -38,7 +38,7 @@ struct Proof {
             Word left=after&((high-low)|high);
             for (int j=0;left && j<f.depth;j++) {
                 auto v=path[j].selected();
-                Word next=left&p.can.row(v.c)[i]&p.can.row(v.d)[i];
+                Word next=left&p.allowed(v.id,v.c,v.d,i);
                 if (left!=next) used[j]=1;
                 left=next;
             }
@@ -48,6 +48,10 @@ struct Proof {
     }
 
     void explain(Move m) {
+        if (!s.t.check) {
+            missing(m);
+            return;
+        }
         int width=s.t.enabled.stride;
         auto l=s.t.check+width*m.c, r=s.t.check+width*m.d;
         if (!(l[m.d/64]&Rows::bit(m.d))) return;
@@ -189,12 +193,9 @@ struct Guided {
 };
 }
 
-extern "C" void shuttle_guided(int n, int cells, int k, int m, int steps, int cap,
-        int tries, int stride, int joint, int jump, const shuttle::Fact *facts,
-        const int *first, const int *last, const shuttle::Event *ops,
-        const uint64_t *rows, const uint64_t *keys, int *words,
-        int64_t *counts, const int *ids, const double *score, int *trace, int *leaf) {
-    shuttle::Table t(n,cells,k,m,facts,first,last,ops,rows,steps,ids,stride,joint);
+void run_guides(shuttle::Table &t, int m, int steps, int cap, int tries, int jump,
+                const uint64_t *keys, int *words, int64_t *counts, const double *score,
+                int *trace, int *leaf) {
     for (int i=0;i<tries;++i) {
         shuttle::Guided g(t,keys[i],score+i*m,trace ? trace+i*m*7 : nullptr,
                           leaf ? leaf+i*steps : nullptr);
@@ -204,4 +205,13 @@ extern "C" void shuttle_guided(int n, int cells, int k, int m, int steps, int ca
         o[4]=g.w.branches; o[5]=g.w.children; o[6]=g.leaves;
         o[7]=g.skipped; o[8]=g.crossed; o[9]=g.checks;
     }
+}
+
+extern "C" void shuttle_guided(int n, int cells, int k, int m, int steps, int cap,
+        int tries, int stride, int joint, int jump, const shuttle::Fact *facts,
+        const int *first, const int *last, const shuttle::Event *ops,
+        const uint64_t *rows, const uint64_t *keys, int *words,
+        int64_t *counts, const int *ids, const double *score, int *trace, int *leaf) {
+    shuttle::Table t(n,cells,k,m,facts,first,last,ops,rows,steps,ids,stride,joint);
+    run_guides(t,m,steps,cap,tries,jump,keys,words,counts,score,trace,leaf);
 }

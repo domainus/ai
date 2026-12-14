@@ -14,8 +14,9 @@ struct Table {
     Rows enabled;
     const Word *check;
     Table(int n, int cells, int k, int m, const Fact *f, const int *x, const int *y,
-          const Event *e, const Word *p, int steps, const int *ids, int words, bool joint=false)
-        : clauses(n,k,m,x,y,e,ids,words,joint), steps(steps), facts(f), initial(cells,-1), final(cells,-1), targets(n), enabled(n), check(p) {
+          const Event *e, const Word *p, int steps, const int *ids, int words, bool joint=false,
+          const Word *order=nullptr)
+        : clauses(n,k,m,x,y,e,ids,words,joint,order), steps(steps), facts(f), initial(cells,-1), final(cells,-1), targets(n), enabled(n), check(p) {
         for (int j=0;j<k;++j) {
             initial[f[x[j]].site]=x[j]; final[f[y[j]].site]=y[j];
         }

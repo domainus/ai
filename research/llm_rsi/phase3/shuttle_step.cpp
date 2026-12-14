@@ -33,11 +33,12 @@ struct Clauses {
     int size;
     std::vector<Word> low, high;
     Bits can, done;
+    const Word *future;
     std::vector<std::vector<std::pair<int,int>>> index;
 
     Clauses(int n, int k, int m, const int *x, const int *y, const Event *e,
-            const int *ids, int words, bool joint=false)
-        : size(words), low(size), high(size), can(n,size), done(m,size), index(n) {
+            const int *ids, int words, bool joint=false, const Word *order=nullptr)
+        : size(words), low(size), high(size), can(order ? 0 : n,size), done(m,size), future(order), index(n) {
         if (!size) return;
         // Each clause is a contiguous bit interval within one machine word.
         // Negative entries end a clause (~event) or pad the word (INT_MIN).
@@ -55,6 +56,11 @@ struct Clauses {
             for (int i=begin;i<=j;i++) done.put(i==j ? ~ids[i] : ids[i],j);
             ++j;
         }
+        for (int i=0;i<m;i++) {
+            index[e[i].a].emplace_back(e[i].b,i);
+            index[e[i].b].emplace_back(e[i].a,i);
+        }
+        if (future) return;
         Filter filter(n,k,m,x,y,e);
         filter.sweep(false,2);
         Rows forward(n);
@@ -62,8 +68,6 @@ struct Clauses {
         filter.sweep(true,2);
         for (int i=0;i<m;i++) {
             auto [a,b,c,d]=e[i];
-            index[a].emplace_back(b,i);
-            index[b].emplace_back(a,i);
             if (copies[i].empty()) continue;
             auto mark=[&](int fact) {for (int j:copies[i]) can.put(fact,j);};
             mark(a); mark(b);
@@ -92,6 +96,13 @@ struct Clauses {
         }
     }
 
+    Word allowed(int event, int c, int d, int i) {
+        return future ? future[size_t(size)*event+i] : can.row(c)[i]&can.row(d)[i];
+    }
+    // With a reflexive order row the proposed swap must itself still be
+    // possible. The older fact-based test sees only strictly later steps.
+    Word exempt(int event, int i) {return future ? 0 : done.row(event)[i];}
+
     int event(int a, int b) const {
         for (auto [j,i]:index[a]) if (j==b) return i;
         return -1;
@@ -110,22 +121,21 @@ struct Pending {
     }
     void advance(int event, int c, int d) {
         Word *left=possible.row(depth), *req=needed.row(depth);
-        Word *x=p.can.row(c), *y=p.can.row(d), *hit=p.done.row(event);
+        Word *hit=p.done.row(event);
         for (int i=0;i<p.size;i++) {
-            left[i+p.size]=left[i]&x[i]&y[i];
+            left[i+p.size]=left[i]&p.allowed(event,c,d,i);
             req[i+p.size]=req[i]&~hit[i];
         }
         ++depth;
     }
     bool accepts(int event, int c, int d) {
         Word *left=possible.row(depth), *req=needed.row(depth);
-        Word *x=p.can.row(c), *y=p.can.row(d), *hit=p.done.row(event);
         for (int i=0;i<p.size;i++) {
-            Word z=left[i]&x[i]&y[i];
+            Word z=left[i]&p.allowed(event,c,d,i);
             // Set every high bit to stop borrows spilling into the next
             // clause. Subtract one per clause, then restore real high bits.
             Word nonempty=((z|p.high[i])-p.low[i])|z;
-            if (req[i]&~hit[i]&~nonempty) return false;
+            if (req[i]&~p.exempt(event,i)&~nonempty) return false;
         }
         return true;
     }

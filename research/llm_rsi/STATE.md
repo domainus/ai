@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54G · Which swaps can occur in that order?
+
+[Proof and checks](phase3/SHUTTLE_ORDER.md) · [Public key 9372](phase3/shuttle-order-9372.json).
+Checking neighboring steps reached 49.32% @1 vs 40.94% on four
+restarts. Checking all ranks reached 60.84% but took 73 s vs 13 s
+for neighbors. A balanced flow can still demand a cycle of swaps.
+This is a new fixed control. Test whether choosing proofs can improve
+the next round of proof acquisition. No sealed run.
+
 ### 54F · Does the optimizer improve its next update?
 
 [Method, small counterexample and results](phase3/SHUTTLE_UPDATE.md) · [Public keys 9368–70](phase3/shuttle-update-9370.json).
