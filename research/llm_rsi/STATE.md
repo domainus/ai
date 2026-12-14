@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 38C · The learner endorsed every random starting order
+
+[Public result](phase3/REFIT_RESULT.md). All 19 forecasts held.
+With noisy SQL, refitting to judge swaps lost 15.66 points of latent
+link accuracy at eight companies and gained 4.88 at sixteen. A fixed
+regularizer largely matched the useful gains. At sixteen, pass@1
+rose 16.39% → 18.59%, with no increase in highest rung. No recursion
+or sealed access. Ledger 308–309. Next transfer a method for fitting
+from small panels, without carrying over any feature directions.
+
 ### 38B · The teacher helps, ordinary training matches it
 
 [Public result](phase3/REPEAT_RESULT.md). Correctly transplanting
