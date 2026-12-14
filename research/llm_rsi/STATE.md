@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 42G · When no shorter exact rewrite can change a decision
+
+[Proof and finite checks](phase3/BRIDGES.md). On n wires a tight
+target can require a full 2n+1 gate change even with unrestricted
+self-inverse reversals. A single wire insertion transfers an entire
+solution family with an exact converse. All 833 tight four-wire
+terminal shears checked, 643 survive. This is a fixed algorithm and
+a control for learning, with no claim of recursive growth.
+
 ### 42F review · The choice of examples matters more than their count
 
 [Same-draw check](phase3/PROBE_TRANSFER_RESULT.md#follow-up-after-independent-review).
