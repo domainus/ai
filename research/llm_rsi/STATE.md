@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 40A · Send only the checking procedure
+
+[Plan](phase3/CASCADE.md). Locked 9159–62. Each version changes
+the features and SQL questions that train its successor. A new
+solver gets 4,096 proposed matches and no SQL channel. Compare
+against repeating a single check, giving all answers up front,
+and letting static question schedules train equally deep checks.
+Twelve tests pass. Tier 1 only. Ledger 322.
+
 ### 39C · Diversity transferred farther than the learned checks
 
 [Two resets](phase3/CIRCUIT_RESULT.md). No advancement. At the
