@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 46F · Verifying a rollback did not improve its teaching value
+
+[Public check](phase3/FACTOR_REPAIR_RESULT.md). With one extra
+compiler run's allowance, Qwen trained on verified repairs
+shortened 267/768 programs. Training on diagnoses alone got
+268. A fixed belief ranking got 285. All 65,484 readout
+programs replayed. No gate to a recursive run. Next require a
+new tool to cause the discovery of another useful tool and
+measure that effect after removing the original tool.
+
 ### 46E · Find a mistake before teaching a replacement
 
 [Global consistency and search](phase3/FACTOR_SQUARE.md) and
