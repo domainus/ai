@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 40B · One learned row was sufficient at transfer
+
+[Intervention](phase3/CASCADE_SHARED.md). Refit one check on all
+six training graphs. Applying that row six times on the same noisy
+Live answers gained 18.54 points over repeating a first-graph fit.
+With random answers, one repeated row beat G6 at all retry budgets
+in both conditions. Extra source fit. Tier 1 post hoc, ledger 324.
+This separates the need for graph updates from the need to send
+new coefficients. Next test whether a program improves the training
+of a new program, with no shared answer list.
+
 ### 40A · Six gains, one failed attribution
 
 [Result](phase3/CASCADE_RESULT.md). Over six rewrites pass@1
