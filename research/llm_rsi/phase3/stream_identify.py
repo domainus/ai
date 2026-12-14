@@ -89,7 +89,9 @@ FLIP=str.maketrans("ISRHABLCD","IRSLBAHDC")
 
 def inspect(k,words,replies):
     """Recover the instruction set up to reversing the latch polarity."""
-    middle=[bytearray(k) for _ in range(k)]
+    middle=[bytearray([2])*k for _ in range(k)]
+    for i in range(k):
+        middle[i][i]=0
     miss=[bytearray(k) for _ in range(k)]
     for w,r in zip(words,replies,strict=True):
         if len(w)!=len(r):
@@ -99,6 +101,8 @@ def inspect(k,words,replies):
             if x==w[t] and x!=y:
                 middle[x][y]=r[t-1]
                 miss[x][y]=not r[t]
+    if any(2 in row for row in middle):
+        raise ValueError('incomplete triple coverage')
     conditional=bytes(map(any,miss))
     cols={bytes(c):x for x,c in enumerate(zip(*miss)) if conditional[x]}
     for col,a in cols.items():

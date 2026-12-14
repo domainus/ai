@@ -121,7 +121,8 @@ anchor a. Orient it by testing a from reset, continuing on that tape
 with x x a for every other x. At least one x gives no then yes and
 must be an opposite anchor b. Since every write is idempotent, the
 final a has the same meaning as in a x a. Finish on the third tape
-with b and x b for all nonanchors. Decode as before. At most three
+with b and x b for all ports except a and b, including any further
+anchors. Decode as before. At most three
 tapes, O(k log k) expected commands on **every fixed code**. Worst
 case is still quadratic. This separates worst-case deterministic
 cost from worst-code expected cost, not from worst-coin cost.
@@ -134,6 +135,8 @@ commands suffice. This version has no hard reset cap.
 ## Check and limits
 
 [Exhaustive check](stream_identify_check.py) · [totals](stream-identify-9282.json).
+The census used the decoder at `e4827440`. After review, the decoder
+also rejects an incomplete set of triples before interpreting it.
 Each of the five decoders recovered all 135,942 legal codes over
 k = 2…6 from independent packed subtraction replies. The two random
 procedures have one public draw per code. At k = 6 the fixed design

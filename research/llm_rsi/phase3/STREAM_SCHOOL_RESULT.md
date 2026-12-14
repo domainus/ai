@@ -115,8 +115,16 @@ answer that works on half the services, repeat success stays at
 one half on the same service. Independent grading would report
 1−2^(−k). Only single-attempt exchangeability is used here.
 
-Both continuations in the intervention are counterfactual at
-training time. A win could have been ordinary coordination with
+[Training](stream_promote.py) used exactly **one** attempt per
+service per ballot entry. The six votes on that attempt are six
+requested commands. They are never maximized over fresh graders.
+Small signed calibration error can still hide individual mistakes.
+In the Check arm the grader and real service disagreed 4,022 times
+out of 23,040 decisions on the final schedule.
+
+Live selected each slot with the deployed suffix. Zero selected
+against uniform future slots. Only the latter suffix changes in
+this swap. A win could have been ordinary coordination with
 the remaining tests, with no change to Qwen or to the search
 algorithm. The observed loss already fails that weaker comparison.
 The public review also found cheaper fixed proposals worth keeping

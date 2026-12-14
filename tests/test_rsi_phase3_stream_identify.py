@@ -74,3 +74,18 @@ def test_bounded_fallback_and_opposite_writer():
         meter=Meter(code)
         assert si.private(4,meter,Fixed())==code
         assert meter.resets==3
+
+
+def test_incomplete_and_cost():
+    code="ABIR"
+    words=[(i,j,i) for i,j in permutations(range(4),2) if (i,j)!=(1,3)]
+    with pytest.raises(ValueError,match="coverage"):
+        si.inspect(4,words,[si.outcomes(code,w) for w in words])
+    for k in range(4,32):
+        c=("ABBCA"*(k//5+1))[:k]
+        ask=Meter(c)
+        assert si.identify(k,ask,adaptive=True)==c
+        assert (ask.resets,ask.commands)==(2,3*comb(k,2)+1+(1 if k%2 else k//2))
+        ask=Meter(c)
+        assert si.two_batches(k,ask)==c
+        assert (ask.resets,ask.commands)==(2*k,6*k-3)
