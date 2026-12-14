@@ -9,6 +9,20 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 39A · More accurate examples taught a worse solver
+
+[Search law](phase3/SIEVE.md) · [public results](phase3/SIEVE_RESULT.md).
+Under exact checks the hardest approved pairs reached 67.86% @1,
+versus 46.07% for the easiest. With 4% flips the full search raised
+precision 61.72% → 86.59% against width 15 and cut @1 50.61% → 40.11%.
+Seven forecasts held. The interior peak was unregistered. Replay of
+all selections and fits passed. Gaps on individual rungs remain large.
+
+The model predicts different search thresholds with and without
+retained lessons. It has a single informative direction and population
+updates. Review pending. No promotion. Ledger 316–317. Next make a
+teacher choose one SQL question per anchor before seeing the answers.
+
 **38D–E review.** Gemini 4 Neon High reproduced the finite bounds
 and hard-order proof. It caught a general-case [intercept error](phase3/TIED_RANGE.md).
 Several maximizing minors can share a count pattern. Corrected the
