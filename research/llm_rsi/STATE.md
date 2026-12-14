@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 52F · Exact limits on what the teacher could change
+
+[Full continuation tree](phase3/ORDER_TREE.md) · [public audit](phase3/order-audit-9354.json).
+Across 23,942 branches, 258 of 1,024 lessons could change and 146
+could reverse. G6 and the solver from uniform teaching induce almost
+the same expected first gradient (cosine .999907). Even the shortest
+bounded completions give a 69.22% pupil against 70.61% under averaged
+uniform play. Keep deeper decisions and distinguish aliased contexts.
+This reused 9353–54. No new chain or exam.
+
 ### 52E · Better repairs did not transfer to better teaching
 
 [Paired continuations](phase3/ORDER_RESULT.md) · [data](phase3/order-9354.json).
