@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 39C · Ask for evidence that survives a deletion
+
+[Plan](phase3/CIRCUIT.md). Keys 9154–9158. Use binary word
+dependencies to synthesize a second test of several uncertain
+relations. A fresh pupil must write lessons for a second reset.
+Compare full writer freezes, full retention and privileged
+count matching. Public source relations merge four distinct role
+pairs even at full rank in their true span. Keep the SQL bit.
+Thirteen focused tests pass. Ledger 320. Public Tier 1 only.
+
 ### 39B · More correct questions, less transfer
 
 [All cells and review](phase3/GLOSSARY_RESULT.md). No advancement.
