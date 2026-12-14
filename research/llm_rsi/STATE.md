@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 44C · The choice teaches better than its winning count
+
+[Fresh diagnostic](phase3/WINNER_RESULT.md). Imitation recovered
+756 extra moves over fitting winner rewards. Answering the same
+winning questions on a fresh tape lost another 96. A [sharp reward
+box](phase3/WINNER.md) uses the certificate and tie order to bound
+unobserved counts. Midpoints and imitation both matched cheap random
+sampling on the fresh draw. No recursive advantage.
+
 ### 44B · Teach the replacement to collect proofs
 
 [Public results](phase3/RESCUE_RESULT.md). With one question per
