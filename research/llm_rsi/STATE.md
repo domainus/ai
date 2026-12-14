@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 52A · Warehouse scheduling
+
+[Deletion and the two-room obstruction](phase3/PALLET.md) ·
+[fixed controls](phase3/pallet-9340.json). Every proper subset can
+permit every pair in either order and the whole job can still be dead.
+Reverse reachability catches it. All 42,817 claimed successes on 480
+jobs passed replay. Full reached 70.96% @1 at 16 loads. Air reached
+72.48% @4 at lower estimated cost. All strong fixed controls hit the
+D* ceiling. Extend difficulty before testing a learner. Public only.
+
 ### 51D · The shared-target compiler
 
 [Price theorem and finite bound](phase3/HINGE.md) · [checks](phase3/hinge-9338.json).
