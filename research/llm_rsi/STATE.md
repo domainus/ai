@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54A · When can two-token tests catch a routing mistake?
+
+[Bound and witness](phase3/SHUTTLE.md) · [exact census](phase3/shuttle-9361.json).
+A single maximal history up to commuting swaps makes pair propagation
+exact. With two histories a minimal conflict can already require four
+facts. Two-sided pairs rejected every first mistake on 3×3, missing
+two of 3,638 on 4×2. Triples caught both. No valid first move lost.
+Measure the value of additional tests on larger boards before fitting
+a test writer. Public only.
+
 ### 53C · Changing the lessons every step did not extend the frontier
 
 [Comparison and independent review](phase3/PARCEL_CYCLE.md) ·
