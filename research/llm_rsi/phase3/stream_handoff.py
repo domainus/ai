@@ -81,7 +81,7 @@ def screen(m):
     base=np.array([m[k]["pooled"] for k in CONTROL])
     delta=np.diff(live[:,0])
     swaps=[float(live[g,0]-m[f"zero{g}"]["pooled"][0]) for g in STEPS]
-    tests=dict(growth=int((delta>=.005).sum())>=3 and max(delta[-2:])>=.005,
+    tests=dict(growth=bool((delta>=.005).sum()>=3 and max(delta[-2:])>=.005),
                margin=bool((live[-1,:2]>=base[:,:2].max(0)+.02).all()),
                frontier=m["g6"]["star"][0]>max(m[k]["star"][0] for k in CONTROL),
                retain=bool(live[-1,2]>=live[0,2]),swaps=sum(x>=.005 for x in swaps)>=2,
@@ -113,8 +113,9 @@ def run():
         print(grade,stats[grade]["gate"],flush=True)
     result=dict(keys=[9280,9281],sources=pr.digest([pr.OUT.name,"stream_handoff.py",
                 "stream_posterior_trial.py"]),stats=stats,raw=raw,programs=order)
+    report=json.dumps(result,sort_keys=True,allow_nan=False)
     with OUT.open("x") as f:
-        print(json.dumps(result,sort_keys=True,allow_nan=False),file=f)
+        print(report,file=f)
 
 
 if __name__=="__main__":

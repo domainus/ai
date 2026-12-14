@@ -1,3 +1,4 @@
+import json
 from itertools import product
 
 import numpy as np
@@ -101,6 +102,6 @@ def test_checker_round_trip_and_transfer_margins():
     result={k:dict(pooled=[.4,.6,.8],star=[7,11,13],check=0.) for k in b}
     for i in range(2,7):
         result[f"g{i}"]=dict(pooled=[.40+i*.01,.66,.8],star=[9,13,15],check=.02)
-    assert h.screen(result)["passed"]
+    assert json.loads(json.dumps(h.screen(result)))["passed"]
     result["EJ"]=result["g6"]
     assert not h.screen(result)["passed"]

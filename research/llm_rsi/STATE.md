@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 47E · Better tests without a better way to learn the next test
+
+[Public transfer](phase3/STREAM_SCHOOL_RESULT.md). With a
+second simulated service grading proposals, pass@1 increased
+on all six edits from 41.87% to 53.47%. Choosing those rules
+independently got 53.88%. One fixed disagreement rule reached
+55.66%. Replacing the newest rule twice changed nothing and
+once cost 0.10 points. Both teaching gates failed. All 944,640
+submissions replayed. Next separate what a fixed test can
+identify from what requires designing a new test after a reply.
+No sealed access.
+
 ### 47D · Diagnostic feedback leaves room to improve test writing
 
 [Shortest tests and fixed controls](phase3/STREAM_TRIGGER.md).
