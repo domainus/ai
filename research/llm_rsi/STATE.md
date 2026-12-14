@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 49C · Coordinating independent builders
+
+[Pricing proof](phase3/FACTORY.md) · [public reset](phase3/FACTORY_RESULT.md).
+A common discount makes simultaneous edits safe for uniform orders.
+Repricing beat frozen prices on all 24 factories, cutting the expected
+extra bill from 26.78 to 25.58. After discarding the programs and
+rebuilding, the edge over a square-root discount was 0.41 points at
+@1. D* stayed at two. Recompiling the whole order beat the modular
+approach. All 1,250,368 rebuilt programs passed. This is a fixed
+optimizer with useful feedback. No learned optimizer or sealed run.
+
 ### 49B · An exact trap for recursive tool selection
 
 [A geometric compiler](phase3/INFLATE.md) must sometimes sacrifice

@@ -59,7 +59,8 @@ def test_width_witnesses_without_decision_diagrams():
         assert nxt != full
         queue.extend(submenus(nxt, 3))
     u = t.code("AGg")
-    for _ in range(6):
+    for _ in range(5):
+        assert u != full
         u = t.apply(a, u)
     assert u == full
     g = c.greedy(a)
