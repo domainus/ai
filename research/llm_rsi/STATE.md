@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 53C · Changing the lessons every step did not extend the frontier
+
+[Comparison and independent review](phase3/PARCEL_CYCLE.md) ·
+[Repeated updates](phase3/parcel-cycle-9359.json) · [Scale check](phase3/parcel-audit-9359.json).
+On 960 reused jobs, recalculating the lessons every step yielded
+74.14/83.26/87.01 vs 74.29/82.16/86.21 once and 75.77/82.60/85.88
+directly training on both practice panels. Step took 5.04 s against
+Direct's 1.99 s. All D* saturated at G1. Temperature is a material
+confound. Retire the fully revealed tree. No Blind or sealed run.
+
 ### 53B · The teacher’s own success hides a small choice of lessons
 
 [Bound and intervention](phase3/PARCEL_PRICE.md) · [numbers](phase3/parcel-price-9359.json).

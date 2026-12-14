@@ -3,7 +3,8 @@
 [Public data](parcel-price-9359.json) · [Training setup](PARCEL.md)
 
 Two teachers can both solve **every recoverable practice job** and
-still have opposite effects on the next optimizer step. In this trial
+still move the next score to opposite sides of the usual Live step.
+Both can improve or both can regress from the pre-step score. In this trial
 the separation on new jobs was about 0.2 percentage points after the
 first round. The direction transferred better than the size. The
 effect did not consistently extend to 16 attempts.

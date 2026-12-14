@@ -80,3 +80,37 @@ def test_one_step_and_label_adjoint():
     r.fit(g,g.edges,v,1)
     for x,y in zip(a.weights(r),expected):
         torch.testing.assert_close(x,y,atol=1e-7,rtol=1e-6)
+
+
+def test_queue_success_after_return_to_a_sibling():
+    g = forest()
+    # 1 -> 5 opens 10 (a dead end here). Returning to 6 still wins.
+    g.hit[6] = 1
+    g.hit[10] = 0
+    z = torch.linspace(-1,1,len(g.rows),dtype=torch.float64)
+    # Move 11 to the third root so the successful node 6 has no children.
+    g.parent[11] = 2
+    g.depth[11] = 1
+    g.__post_init__()
+    p = a.Exam(g).probability(z)
+    assert p[1].item()==pytest.approx(1)
+    assert p[0].item()==pytest.approx(torch.sigmoid(z[3]-z[4]).item())
+
+
+def test_price_reassignment_and_mixed_reward():
+    from research.llm_rsi.phase3 import parcel_cycle as trial
+
+    g = forest()
+    r = parcel_fit.Ranker(g,17)
+    h = trial.Panel(g,r)
+    y = parcel_fit.continuation(g,np.zeros(len(g.rows)))
+    r.fit(g,g.edges,y,2)
+    for first in (True,False):
+        target,prediction = trial.assign(r,g,h,first,y)
+        assert target[:3].tolist()==[1,1,0]
+        assert np.isfinite(prediction)
+        old = h.values(r)
+        torch.testing.assert_close(old,h.values(r,a.weights(r)))
+        assert torch.all(old[:,0]<=old[:,1]) and torch.all(old[:,1]<=old[:,2])
+        trial.direct(r,h,h,first)
+        assert torch.isfinite(h.values(r)).all()
