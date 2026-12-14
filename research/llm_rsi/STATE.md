@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 40A · Six gains, one failed attribution
+
+[Result](phase3/CASCADE_RESULT.md). Over six rewrites pass@1
+rose from 35.61 to 63.86% clean and 61.76% noisy on public transfer.
+A single frozen row repeated six times reached only 54.95 and 56.47%.
+But rewriting on random questions reached **65.28 and 64.09%**.
+The adaptive policy found far more positives and taught a worse
+solver. D* tied the one-step fit at 12. Both acceptance gates failed.
+No scaling. Test one shared row fitted on all stages next. Ledger 323.
+
 ### 40A · Send only the checking procedure
 
 [Plan](phase3/CASCADE.md). Locked 9159–62. Each version changes
