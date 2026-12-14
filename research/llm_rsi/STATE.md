@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 37B · Change what each example writes
+
+[Public plan and sharp one-bit bound](phase3/SCOPE_UPDATE.md) ·
+[36F and 37A review](phase3/SCOPE_LIMITS.md). A 128×128 update
+matrix writes the vectors a new pupil receives with each SQL
+example. Its own predicted gradients choose the next 64 questions.
+Separate growth of the learned rule from the added effect of
+letting it write its own tests. Keys 9118–20, ledger 297–298.
+No new access to a sealed ladder.
+
 ### 37A · Positive growth, failed writer intervention
 
 [All controls and swaps](phase3/SCOPE_RESULT.md). Reset @1 improved
