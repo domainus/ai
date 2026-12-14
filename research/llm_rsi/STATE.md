@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 37A · Public SQL test generation with a new pupil
+
+[Precommit](phase3/SCOPE.md) · [36D–E review limits](phase3/UNIQUE_LIMITS.md).
+A teacher fits a code for SQL insert tests from its own transcripts.
+A fresh pupil receives only the matches recovered on new vendors.
+Freeze the teacher's prediction model at each intervention and swap
+the test coefficients. Qwen3-4B supplied frozen descriptors on the
+Mac. The 36D–E review reproduced the scoped results and identified
+a nonoptimal splitter and an imprecise unit test, now covered.
+Ledger 295. No sealed access.
+
 ### 36F · The uniform SQL task rules out a simultaneous win
 
 [Derivation](phase3/UNIQUE_VALUE.md) · [public result](phase3/UNIQUE_VALUE_RESULT.md).

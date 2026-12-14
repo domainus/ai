@@ -81,7 +81,7 @@ def test_sql_outcomes_and_original_reviewer_score():
                     def score(c):
                         x=len(c&a)/len(c)
                         return 4*x*(1-x)-.5*len(a-c)
-                    return max(score(c) for c in pending if len(c)==min(map(len,pending)))
+                    return score(min(pending,key=len))
                 picked=all_tests[word%64]&edges
                 assert picked in available and value(picked)==pytest.approx(max(map(value,available)))
                 if word>>6:
@@ -93,4 +93,16 @@ def test_sql_outcomes_and_original_reviewer_score():
                     if len(c)==1:
                         known|=c
                 edges-=known
-                pending=[c for c in pending if not c&known and not any(z<c for z in pending)]
+                pending=list(dict.fromkeys(frozenset(c) for c in pending
+                                            if not c&known and not any(z<c for z in pending)))
+
+
+def test_isolator_is_not_pointwise_optimal():
+    # Tree 01,12,13,04. Greedy starts with a block of three.
+    pairs=u.pairs(5)
+    bits=[1<<pairs.index(e) for e in [(0,1),(1,2),(1,3),(0,4)]]
+    pool=np.full(4,sum(bits),np.uint64)
+    _,r=d.isolate(5,pool,np.array(bits,np.uint64),np.zeros(4,np.uint64))
+    assert r[:,0].tolist()==[5]*4 and r[:,1].max()==3
+    # Instead first probe 0,1,4 then one of the two remaining edges.
+    assert int(u.masks(5)[19])&sum(bits)==bits[0]+bits[3]
