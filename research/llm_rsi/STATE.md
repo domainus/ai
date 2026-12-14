@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 37C · When one transaction can teach more than one test
+
+[Model boundary and precommit](phase3/TRANSACTION.md) ·
+[37B review](phase3/SCOPE_UPDATE_REVIEW.md). Pair SQL checks only
+when their projected effect warrants one shared reply. Compare to
+directly fitting a similarity on the same public labels. Test every
+writer swap at fixed scale too. Public keys 9121–23, ledger 300.
+No sealed access.
+
 ### 37B · A learned update transfers, a fixed test writer keeps up
 
 [All public results and interventions](phase3/SCOPE_UPDATE_RESULT.md).
