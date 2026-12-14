@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 36E · A public verifier counted the complete set of wins
+
+[Identity](phase3/UNIQUE_ORBIT.md) · [forecast and test](phase3/UNIQUE_ORBIT_RESULT.md).
+Across five fixed trees the exact best mixture on the locked tape was
+All Stars alone, at 76.571289% mean of the three retry rates. Largest
+error on 6,144 new schemas was .290 points with column relabeling,
+.866 with fresh tapes. All six checks passed. Review pending. Public
+9101–02, ledger 293. Next change the tests inside the decision tree.
+No recursive win or private access.
+
 ### 36D · Constructing a witness improved a fixed test writer
 
 [Bound](phase3/UNIQUE_SPLIT.md) · [public sweep](phase3/UNIQUE_SPLIT_RESULT.md).
