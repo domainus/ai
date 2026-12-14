@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 52D · A reusable test for a failed schedule
+
+[Order clauses](phase3/GAP.md) · [evidence](phase3/gap-9349.json).
+A failure on k retained loads gives at most 2(k−1) alternatives.
+That is sharp. A complete rulebook using these comparisons can need
+exponentially many clauses. On 663 failed starts, early alarms cut
+2,615 alternatives to 1,992 at unchanged aggregate coverage of 328.
+Full solved 336 with its own budget. This is headroom for learning
+which changes to combine. No learned or sealed result.
+
 ### 52C · A common update was sufficient
 
 [Teacher swap](phase3/DOCK_SWAP.md) · [new public jobs](phase3/dock-swap-9348.json).
