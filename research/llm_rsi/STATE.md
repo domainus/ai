@@ -9,11 +9,19 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54J · Freeze the grading rule and reset the solver
+
+[Public Strong plan](phase3/SHUTTLE_RULER.md). The same seven
+coefficients teach which moves to take, then compare the resulting
+solvers to update those coefficients. Six visits, eight independent
+resets and a separate literal checker. Public development 9375.
+Freeze 9376–78 before scoring. No Blind or sealed run.
+
 ### 54I · What self-grading rewards
 
 [Theorem and three-policy example](phase3/SHUTTLE_ANCHOR.md).
 For an exact inner maximizer with Gaussian perturbations, self-grading
-alone pushes toward stable decisions. The unique widest region can
+reduces the expected gain from the noise. At small noise the widest region can
 select a policy with zero wins. Derived the sharp external coefficient
 at the global transition and an independent two-policy local obstruction.
 This is a limit on a specific update. Test a learned comparison rule

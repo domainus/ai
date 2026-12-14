@@ -177,6 +177,13 @@ without the receipt.
   Excludes generation, Python score scaling, replay, census and build.
   The benchmark itself took 66.1 s sharing work across procedures.
 
+**Post-hoc restart control.** Uniformly grouping Skip's 16 tapes
+in fours prices four plain restarts per attempt at the same assignment
+cap. Compare Four @1/@4 with Skip @4/@16. Four trails by 0.90 ± 0.89
+and 1.38 ± 1.59 points. Long trails by 7.96 ± 0.91 and 1.65 ± 1.50.
+This gives neither a matched-time result nor an @16 estimate for
+four restarts. Measure the latter with 64 tapes in the next pilot.
+
 The main gain came from a different fixed search. Immediate cycle
 detection and the order of choices matter more than resolving
 conflicts here. A learned procedure must beat a strong fixed cover

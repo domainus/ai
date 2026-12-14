@@ -4,9 +4,10 @@ Suppose we choose between two ways of training by comparing their
 results. We then use that **same** comparison to change how we grade
 the next pair. What incentive does this create?
 
-For an exact inner maximizer with Gaussian trials the self-comparison
-favors scoring rules that keep selecting the same answer. In a finite
-menu it can give the worst possible success rate. We can price how
+For an exact inner maximizer with Gaussian trials, self-comparison
+reduces the expected gain from selecting on the trial noise. At small
+noise this favors a wide decision region. In a finite menu the policy
+at its center can have the worst possible success rate. We can price how
 much independent evidence changes the global outcome. Local learning
 can require much more.
 
@@ -44,6 +45,15 @@ and G=s² tr DF. Differentiating x·F−H cancels F. Convexity gives
 DF positive semidefinite. Orthogonal projection gives the rate
 statement. The argument also works averaged over random training
 sets with uniformly bounded K, each having its own menu. ∎
+
+**Finite noise.** This need not maximize the chance of retaining
+the same choice. Take vertices (0,0), (100,0), (0,1) and s=.1.
+Both x=(−√.9999,−.01) and x′=(−.2,−√.96) select the origin.
+The retention probability Φ(−10x₁)Φ(−10x₂) rises from .540 to .977.
+Yet G(x)<.04 by summing the two one-dimensional upper bounds in
+(1) with their respective lengths and distances. G(x′)≥10 φ(2)Φ(√96)
+by the contribution on the negative vertical ray alone, over .539.
+The unanchored potential prefers the first rule.
 
 **Limits.** The theorem concerns a stopped comparison, not the full
 derivative of x·F. The noise occurs in the grading coefficients,
@@ -128,8 +138,10 @@ neighborhood. The sum counts each rival beating i. An error requires
 two such wins. For correlation r<1 the sum of their two standard
 normals has variance 2+2r. Both must exceed (a_i−δ)/s, giving
 exponential rate at least (a_i−δ)²/(1+r)>a_i²/2 for small δ.
-The same rate holds with the first-moment weight by conditioning Z
-on this sum and integrating the Gaussian tail. Opposite normals
+The same rate holds with a first-moment weight. On a double win
+each of the two projections is positive and bounded by their sum.
+Keep that sum as the weight and relax to its one-dimensional tail
+before integrating. Opposite normals
 cannot both win. Inactive rivals are also negligible there.
 
 By (1) the minimum lies near u_i with d≥a_i−O(s²).
@@ -175,15 +187,15 @@ ties. These are diagnostics of (2), not finite global optimizations.
 | .10 | 5.25953e−15 | 1.27851 |
 | .05 | 2.88159e−54 | 1.27766 |
 
-**Local learning can still fail.** With two outcomes at distance
-L, take n pointing to the better one and u=e·n>0. Let d=x·n.
+**Local learning can still fail.** In dimension at least two with outcomes at
+distance L, take n pointing to the better one and u=e·n>0. Let d=x·n.
 Using F=y_bad+L n Φ(d/s), the projected flow satisfies
 
     d'=(1−d²)(L/s) φ(d/s)(d+b u).
 
 Every interior start below −b u goes to −1. Every interior start
 above it goes to +1. To eliminate the wrong open basin takes b≥1/u,
-independent of s. At equality the antipode itself remains fixed.
+independent of s. The antipode itself remains fixed for every b.
 This concerns a different, two-outcome menu. For these two choices
 any b>0 selects +1 globally by symmetry and the minimum G at the
 poles. Near either pole the normal density can make motion very
