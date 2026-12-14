@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 43D · Six rounds of gains from a fixed procedure
+
+[Proof and results](phase3/RULE_SWAP.md). We can predict how a new
+compiler responds to every pair of changes from an old table whenever
+there are no higher interactions. Verified sparse replay saves over
+99% of double runs. On public keys 9207–08 both methods improved,
+yet the simpler single-edit method reached 46.93/65.01/77.43% against
+46.76/64.75/76.74% for pooled pairs. The @1 frontier stayed at 5%.
+All 359,424 outputs passed. No evidence for a learned extension here.
+
 ### 43C · Whole-compiler credit fails under a slot cap
 
 [Exact signed example](phase3/CARRYWORD.md) · [public comparison](phase3/CARRYWORD_RESULT.md).
