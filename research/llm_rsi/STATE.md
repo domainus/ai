@@ -9,6 +9,12 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+**38E · Public test registered.** [Training a verifier on its own
+questions](phase3/CROSSFIT.md). Compare six visits with a learner
+given the same SQL budget on fixed trajectories. Only 23 numbers
+survive into a new learner. Includes a hard-assignment convergence
+and wrong-order retention prediction. Ledger 313, keys 9143–9146.
+
 **38D review.** [Finite-signal bounds and audit](phase3/TIED_RANGE.md).
 The fixed high-correlation verifier returned to an earlier order in
 11/48 eight-company panels. Confidence exceeded .992 on all five
