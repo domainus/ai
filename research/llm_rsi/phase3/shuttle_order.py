@@ -10,6 +10,7 @@ class Order:
     source: st.Table
     relation: np.ndarray
     history: np.ndarray
+    width: int
 
     @property
     def keep(self):
@@ -20,7 +21,11 @@ class Order:
     def table(self):
         s = self.source
         ops = s.ops[self.keep]
-        return st.Table(s.task, ops, s.rows, s.work, not len(ops))
+        view = st.Table(s.task, ops, s.rows, s.work, not len(ops))
+        # A token can lose all choices for a step while other steps survive.
+        if len(ops) and len(sc.groups(view, self.width)) != 2*s.task.steps:
+            view.rejected = True
+        return view
 
     def unpack(self):
         matrix = np.unpackbits(self.relation.view(np.uint8), axis=1, bitorder="little")
@@ -41,7 +46,7 @@ def prove(tab, width, *, ordered=True, all_ranks=False, limit=128):
     count = st.native().shuttle_order(len(t.facts), len(t.first), m, int(ordered),
                                       limit, len(clauses), *st.pointers(t.first, t.last, tab.ops,
                                       indices, bounds, hist, rel))
-    return Order(tab, rel, hist[:count+1].copy())
+    return Order(tab, rel, hist[:count+1].copy(), width)
 
 
 class Search:

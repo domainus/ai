@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54H · Exact cover with conflict proofs
+
+[Argument and public results](phase3/SHUTTLE_COVER.md) · [9374](phase3/shuttle-cover-9374.json).
+A fixed solver assigns swaps before ordering them. Early cycle tests
+and conflict resolution added 16.43 and 4.49 points @1. Four searches
+reached 62.21% vs 46.97% using the old method. All 26,685 successes
+replayed. Checked 40,320 small boards and corrected four missed
+refutations. No learning claim. Use proof feedback to test the next
+generation of learners against the new fixed search.
+
 ### 54G · Which swaps can occur in that order?
 
 [Proof and checks](phase3/SHUTTLE_ORDER.md) · [Public key 9372](phase3/shuttle-order-9372.json).

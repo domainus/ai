@@ -137,3 +137,14 @@ def test_packed_matches_triple_enumeration_and_long_words():
         run = job.run(np.arange(8), 154)
         assert min(run.stats[:, 0]) >= 0
         assert all(g.verify(board, path) for path in run.paths[run.stats[:, 0] == 1])
+
+
+def test_missing_token_is_a_refutation_even_when_events_survive():
+    grid = s.Grid(4, 2)
+    board = (7, 6, 4, 5, 1, 2, 3, 0)
+    assert not list(words(grid, board))
+    tab = st.prepare(st.compile_task(grid, board), 3)
+    assert len(tab.ops) == 66
+    proof = o.prove(tab, 4)
+    assert len(proof.keep) == 16
+    assert proof.table.rejected
