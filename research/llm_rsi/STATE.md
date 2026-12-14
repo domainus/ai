@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 52C · A common update was sufficient
+
+[Teacher swap](phase3/DOCK_SWAP.md) · [new public jobs](phase3/dock-swap-9348.json).
+Blind Live reached 2,403 successes, a common offline update 2,401 and
+another pupil's update 2,431 on identical attempts. Strong showed a
+similar pattern. The 52B D* gate was also saturated by Full. Require
+the next teacher to use evidence about a specific failed schedule.
+
 ### 52B · Teaching the credit rule
 
 [Public pilot](phase3/DOCK_RESULT.md) · [evidence](phase3/dock-9345.json).
