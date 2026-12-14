@@ -86,18 +86,28 @@ perturb the reading by the same magnitude, with the sign that
 moves the defect to the next cell. Every interior edge has slack
 and all other defects vanish.
 
-More precisely, the adversary maintains a unit imbalance in one
-component of the cells linked by unread interior edges. All
-other components have zero imbalance. When an edge is queried,
-delete its link. Answer with no perturbation unless it separates
-the current imbalance from the larger side of its component.
-In that case send it across the edge into the larger side.
-Inductively there is exactly one cell with imbalance from the
-fixed readings. Any cell of its component can still be the sink
-by a simple path through unread links. With fewer than $n/2$
+Maintain one connected component of cells linked by **unassigned**
+interior edges. Keep one unit of imbalance (in units of $1/(4n)$)
+at a cell there. Outside that component all edges have been
+assigned, even if the algorithm has not asked for them. Initially
+only the entrance cell has an imbalance.
+
+On an already assigned edge give its value. On an internal edge
+whose removal preserves connectivity give the unperturbed value.
+On a bridge keep the larger side (break ties arbitrarily). If
+the imbalance is on the discarded side, **commit an entire path**
+from its cell to the bridge in the discarded side and across the
+bridge, using only previously unassigned edges. This leaves the
+imbalance at the bridge endpoint on the kept side. Otherwise
+leave the bridge unchanged. Assign every remaining edge of the
+discarded side its original value. This step matters. Perturbing
+the bridge alone can leave two uncompensated cells behind.
+Now any cell on the kept side can be the sink by a simple path
+through unassigned links. With fewer than $n/2$
 queries, more than half the rows still have every horizontal link
 and one intact vertical column connects them. A component larger
-than half the grid persists, so the imbalance stays inside it.
+than half the grid persists in the graph of unread links. It
+cannot be in a discarded side, so the imbalance stays inside it.
 For $n\ge2$ a unique location cannot yet be named. This bound
 allows fractional readings and arbitrary arrays. It says nothing
 about the best method for a structured compiler or binary advice.

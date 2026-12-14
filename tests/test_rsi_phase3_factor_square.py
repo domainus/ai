@@ -82,3 +82,20 @@ def test_certificate_replay():
         assert item["reads"]<=3*(item["greedy"]+item["challenger"]-2)+1
         return
     pytest.fail("expected a strict improvement")
+
+
+def test_bridge_alone_creates_a_dipole():
+    # On an 8-by-8 grid cut off a two-cell strip at the entrance.
+    # Keep the rest. From the lower of the two cells the bridge goes right.
+    n=8
+    i,j=np.indices((n+1,n+1))
+    horizontal=2*(n-j)
+    vertical=2*(n-i)
+    horizontal[0,0]+=1
+    vertical[1,1]-=1
+    def defect():
+        return np.diff(vertical,axis=0)[:,:n]-np.diff(horizontal,axis=1)[:n]
+    assert np.count_nonzero(defect())==3
+    # Also route down from cell (0,0) to (0,1) before assigning that strip.
+    horizontal[0,1]+=1
+    assert np.count_nonzero(defect())==1 and defect()[1,1]==1

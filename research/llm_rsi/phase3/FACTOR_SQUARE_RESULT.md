@@ -65,3 +65,43 @@ size or sign of a useful parameter update. The comparison with
 Skip also gives BP extra work. Keep a matched fixed test writer
 and direct BP as controls when training a successor. Public
 development and diagnostic keys 9254 and 9255 are retired.
+
+## Review correction · separate assistance from self-diagnosis
+
+The independent Gemini 4 Neon reviewer identified a genuine
+proof gap in the lower bound of Theorem 2. Crossing a bridge
+without routing to its endpoint can leave a pair of errors on
+the discarded side. The revised proof commits that whole path.
+A regression test shows three defects before this step and
+one after. The quantitative part of Theorem 1 is useful only
+at small uniform errors. For binary readings a single nonzero
+defect makes those numerical bounds trivial.
+
+The original eight-try experiment tests a deterministic greedy
+path against the policy's ordinary stochastic implementation
+with peeling. BP also keeps message state in ordinary runs.
+And **all** BP prefix estimates there use an external fixed
+algorithm, even on Qwen traces. No hidden oracle is used for
+selection, but this is assisted diagnosis.
+
+[Post-review check](factor_matched.py) on the same public tasks,
+[fresh tapes](factor-matched-9255.json). Compare one ordinary
+compile to eight others with identical settings. Estimate each
+midpoint using Skip or the cheaper of Skip and a fresh compile.
+Use the same tape for the two suffix solvers at the same midpoint.
+
+| Policy | Opportunities | First absent | Skip | Same compiler | BP |
+|---|---:|---:|---:|---:|---:|
+| Qwen initial | 155 | 109 | 116 | 126 | 142 |
+| Qwen G6 | 64 | 45 | 45 | 46 | 59 |
+| Blend Early | 79 | 59 | 61 | 66 | 72 |
+| BP | 51 | 42 | 43 | 46 | 46 |
+
+The matched Qwen G6 procedure got 71.9%, just one more hit than
+Skip. The proposed test for assisted diagnosis would fail on
+unaided G6. Neither the frequency of opportunities nor the
+size of the gain survives unchanged. Measure suffix solver work
+separately from replay, since 46D's doubled comparator replayed
+the chosen answers again. Its wall time is no proof of faster
+inference. That study's conditional wrong-choice rate among
+decisive rows was 3.94% for BP versus 2.21% overall.

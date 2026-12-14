@@ -18,6 +18,9 @@ original path, using BP to finish from midpoints identified a
 wasted addition in 234 of 246 Qwen losses and 208 of 216 G6 losses
 to eight ordinary tries. Restricting the challenger alone got
 168 and 156 right. Against BP itself, just 26 versus 25 of 34.
+Post-review, matching the solver at every stage left unaided
+Qwen G6 at 46/64, just one above restriction. The earlier gain
+was assisted by fixed BP. Repaired the grid lower bound proof.
 Try these labels in a fresh learner. No successor claim.
 
 ### 46D · A fixed inference algorithm changes the baseline
