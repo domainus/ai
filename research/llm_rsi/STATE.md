@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 46A · Gradient updates on a real pretrained compiler policy
+
+[Learning to factor repeated sums](phase3/FACTORS_RESULT.md).
+One public trace, Qwen3-4B on M5 Max. LoRA improved 15.89% to
+27.93% at one attempt with no change in frontier there. A hand
+policy and a direct table update reached 39.03%. Every program
+replayed. Next test the update procedure in isolation with a new
+learner. No sealed access.
+
 ### 45B · The reset kept the evidence and lost the gain
 
 [Bounded proof sampling](phase3/SAMPLER_RESULT.md). G6 had 353
