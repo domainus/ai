@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 47A–B · Word programs can require exponentially many internal states
+
+[Sharp bound](phase3/STREAM.md) · [exact division](phase3/STREAM_FACTOR.md).
+A packed saturating counter of capacity h needs at least 2^h
+reachable register vectors in this instruction set, even with
+only h+1 observable states. A reusable subtraction cell attains
+the bound. A fixed compiler can check capacity 512 with at most
+1,024 states in each intermediate product. It can also recover
+the unique missing suffix after a complete event filter. Two
+algorithms agreed on all 185,076 small divisions. Both are
+human controls. No learning claim, no sealed access.
+
 ### 46F · Verifying a rollback did not improve its teaching value
 
 [Public check](phase3/FACTOR_REPAIR_RESULT.md). With one extra
