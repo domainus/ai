@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace {
 using U=uint32_t;
@@ -212,6 +213,132 @@ extern "C" int inspect(int n,int b,const U* x,int* vals,double* all) {
         for(int side=0;side<2;side++)
             for(int i=0;i<n;i++) for(int u=0;u<2;u++) *vals++=f.save[side][i][u];
         if(all) decide(a,f,0,nullptr,all+4*n*D*j);
+    }
+    return 0;
+}
+
+// Merge equal matrices across parents at each depth. An expansion evaluates
+// one Flags object per drop, just as the stochastic single-path solver does.
+
+namespace {
+int options(const State& a,const Flags& f,bool unique) {
+    int total=size(f.drops[0])+size(f.drops[1]);
+    if(!unique) return total;
+    // A row and column update agree exactly when both toggle the same bit.
+    for(Key p=f.drops[0];p;p&=p-1) {
+        int k=__builtin_ctzll(p), i=k/2, j=i+2*(k%2)-1;
+        U row=a.x[0][j];
+        if(count(row)!=1) continue;
+        int u=low(row);
+        for(int v:{u-1,u+1}) {
+            if(v>=0 && v<a.n && a.x[2][v]==bit(i)) --total;
+        }
+    }
+    return total;
+}
+
+constexpr int WIDTH=16;
+struct Link { int parent,move; };
+struct Child {
+    Link link;
+    std::array<U,N> bits;
+    int score;
+    Key tie;
+    bool operator<(const Child& b) const {
+        if(score!=b.score) return score>b.score;
+        if(tie!=b.tie) return tie>b.tie;
+        return bits<b.bits;
+    }
+};
+
+int search(int n,int t,int width,bool unique,const U* rows,Key key,int* out,int* work) {
+    State lists[2][WIDTH];
+    if(!lists[0][0].init(n,rows)) return -1;
+    std::vector<Link> back(t*width);
+    std::vector<Child> pool;
+    int active=1;
+    for(int depth=0;depth<t;depth++) {
+        auto& now=lists[depth%2];
+        auto& next=lists[1-depth%2];
+        work[0]+=active;
+        pool.clear();
+        for(int r=0;r<active;r++) {
+            Flags f(now[r]);
+            if(f.cost!=t-depth) return -1;
+            for(int s=0;s<2;s++) for(Key p=f.drops[s];p;p&=p-1) {
+                int k=__builtin_ctzll(p), i=k/2;
+                State a=now[r];
+                a.apply(s,i,i+2*(k%2)-1);
+                ++work[1];
+                Key hash=mix(key+depth);
+                for(int j=0;j<n;j++) hash=mix(hash^a.x[0][j]);
+                Child child={{r,s*2*n+k},{},options(a,Flags(a),unique),hash};
+                std::copy_n(a.x[0],n,child.bits.begin());
+                pool.push_back(child);
+            }
+        }
+        std::sort(pool.begin(),pool.end());
+        active=0;
+        for(size_t j=0;j<pool.size() && active<width;j++) {
+            if(j && pool[j].bits==pool[j-1].bits) continue;
+            Link p=back[depth*width+active]=pool[j].link;
+            State& a=next[active++];
+            a=now[p.parent];
+            int i=p.move/2%n;
+            a.apply(p.move/(2*n),i,i+2*(p.move%2)-1);
+        }
+        if(!active) return 0;
+    }
+    if(!lists[t%2][0].done()) return -1;
+    int r=0;
+    for(int j=t-1;j>=0;j--) {
+        Link a=back[j*width+r];
+        out[j]=a.move;
+        r=a.parent;
+    }
+    return 1;
+}
+}
+
+extern "C" int beam(int n,int b,int t,int width,int unique,const U* rows,
+                     const Key* keys,int* ok,int* paths,int* work) {
+    if(width<1 || width>WIDTH) return -1;
+    for(int i=0;i<b;i++) {
+        ok[i]=search(n,t,width,unique,rows+n*i,keys[i],paths+t*i,work+2*i);
+        if(ok[i]<0) return i+1;
+    }
+    return 0;
+}
+
+// Rebuild each program from identity with scalar gates, independent of
+// the solver's four-view updates. A spot check tests one binary input.
+extern "C" int replay(int n,int b,int t,const U* rows,const int* paths,
+                      const U* tests,int* stats) {
+    for(int i=0;i<b;i++) {
+        const int* p=paths+t*i;
+        U a[N];
+        for(int j=0;j<n;j++) a[j]=bit(j);
+        int h=0;
+        while(h<t && p[h]>=0) h++;
+        for(int j=h;j<t;j++) if(p[j]!=-1) return i+1;
+        for(int right:{1,0}) for(int j=0;j<h;j++) {
+            int k=p[right?j:h-j-1];
+            if(k>=4*n) return i+1;
+            if(k/(2*n)!=right) continue;
+            int u=k/2%n,v=u+2*(k%2)-1;
+            if(v<0 || v>=n) return i+1;
+            if(right) std::swap(u,v);
+            a[u]^=a[v];
+        }
+        U bad=0,seen=0;
+        for(int j=0;j<n;j++) {
+            U diff=a[j]^rows[n*i+j];
+            bad|=diff;
+            seen|=__builtin_parity(diff&tests[i]);
+        }
+        stats[3*i]=!bad;
+        stats[3*i+1]=!seen;
+        stats[3*i+2]=h;
     }
     return 0;
 }
