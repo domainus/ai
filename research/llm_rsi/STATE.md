@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 38B · The teacher helps, ordinary training matches it
+
+[Public result](phase3/REPEAT_RESULT.md). Correctly transplanting
+the learned update gained 9.84 / 9.24 points of pass@1 over identity.
+An ordinary source matched within .10 points. A three-component
+filter beat copying, but new source-role examples matched or beat
+recipient examples. None of four witnesses held. 17/20 forecasts
+held. Ledger 307, public 9133–35 only. Next remove inherited directions.
+
 **38B · 38A interpretation corrected, public reset locked.** Independent
 review showed that the old transferred map treats the solver and
 its inverse identically. It also used the final states of controls,
