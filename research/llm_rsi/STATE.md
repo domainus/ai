@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 40C · Later teachers did not produce better replacements
+
+[Results](phase3/HEIR_RESULT.md). Starting at G1 with six views
+already available, G6 gained 1.97 points clean on direct pass@1
+and lost **2.93 points** through the replacement. A six-step
+child with no parent won by 2.40 clean and 1.02 noisy. No scale-up.
+Post hoc controls address the independent review's regularization
+and depth objections. Ledger 326. Next train on the measured effect
+of a lesson on its recipient, using new public problems for credit.
+
 ### 40C · Hold every paid answer fixed
 
 [Public plan](phase3/HEIR.md). Each generation trains a replacement
