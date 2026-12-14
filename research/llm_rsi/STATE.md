@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 42I · The first credit correction did almost all the work
+
+[Reason and measurement](phase3/INNOVATIONS.md). Subtracting predictable
+noise from later actions cut gradient variance 11.6× and 4.4× on public
+XOR. A sixth fit changed both results by under 1%. With fixed visits
+and features, the teacher cannot change its successor’s population
+regression target. Proof search also added 133 and 423 expanded states
+per solver state. No student or sealed run. Key 9196.
+
 ### 42H review · A pilot can remove that jump
 
 [Adaptive rule](phase3/RETRY_CREDIT.md#6--independent-challenge-and-a-better-rule-for-mixed-tasks).
