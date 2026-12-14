@@ -14,8 +14,8 @@ struct Table {
     Rows enabled;
     const Word *check;
     Table(int n, int cells, int k, int m, const Fact *f, const int *x, const int *y,
-          const Event *e, const Word *p, int steps, const int *ids, int words)
-        : clauses(n,k,m,x,y,e,ids,words), steps(steps), facts(f), initial(cells,-1), final(cells,-1), targets(n), enabled(n), check(p) {
+          const Event *e, const Word *p, int steps, const int *ids, int words, bool joint=false)
+        : clauses(n,k,m,x,y,e,ids,words,joint), steps(steps), facts(f), initial(cells,-1), final(cells,-1), targets(n), enabled(n), check(p) {
         for (int j=0;j<k;++j) {
             initial[f[x[j]].site]=x[j]; final[f[y[j]].site]=y[j];
         }
@@ -78,7 +78,9 @@ struct Cut {
     int clock=0;
     bool found=false;
     std::vector<Move> best;
-    Cut(State &s, Work &w) : s(s),w(w),num(s.pos.size()),low(num),part(num) {}
+    std::vector<int> *sites;
+    Cut(State &s, Work &w, std::vector<int> *sites=nullptr)
+      : s(s),w(w),num(s.pos.size()),low(num),part(num),sites(sites) {}
     // A sink component suffices. A smaller one discards more commuting orders.
     void visit(int u) {
         num[u]=low[u]=++clock;
@@ -120,6 +122,7 @@ struct Cut {
             }
         }
         if (!found || ballot.size()<best.size()) {
+            if (sites) sites->assign(stack.begin()+begin, stack.end());
             best=std::move(ballot);
             found=true;
         }

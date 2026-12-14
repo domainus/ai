@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54D · Which failed swaps should a retry avoid?
+
+[Proof, controls and results](phase3/SHUTTLE_JUMP.md) · [Public key 9365](phase3/shuttle-jump-9365.json).
+Joint path checks and route messages raised @1 from 29.15% to 39.55%.
+Proof-guided backtracking reached 39.93%. Penalizing direct blockers
+on the retry reached 41.23%, close to sharpening the prior (40.87%).
+All 34,023 wins replayed. These are fixed procedures. Test feedback
+against an equally trained static prior.
+
 ### 54C · A test for future swaps
 
 [Method and fixed controls](phase3/SHUTTLE_CLAUSE.md) · [Public key 9364](phase3/shuttle-clause-9364.json).

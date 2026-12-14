@@ -18,12 +18,14 @@ def native():
     with tempfile.TemporaryDirectory() as folder:
         lib = Path(folder) / "shuttle.so"
         subprocess.run(["c++", "-std=c++17", "-shared", "-O3", "-fPIC",
-                        str(HERE / "shuttle_walk.cpp"), "-o", str(lib)], check=True)
+                        str(HERE / "shuttle_jump.cpp"), "-o", str(lib)], check=True)
         dll = ct.CDLL(str(lib))
     dll.shuttle_filter.argtypes = [ct.c_int]*5 + [ct.c_void_p]*7
     dll.shuttle_filter.restype = ct.c_int
     dll.shuttle_walk.argtypes = [ct.c_int]*8 + [ct.c_void_p]*9
     dll.shuttle_walk.restype = None
+    dll.shuttle_guided.argtypes = [ct.c_int]*10 + [ct.c_void_p]*12
+    dll.shuttle_guided.restype = None
     return dll
 
 

@@ -9,6 +9,15 @@ struct Bits {
     Bits(int n, int size) : size(size), data(size_t(n)*size) {}
     Word *row(int i) { return data.data()+size_t(i)*size; }
     void put(int i, int j) { row(i)[j/64] |= Rows::bit(j); }
+    bool joint(int i, int j, int a, int b) {
+        bool changed=false;
+        Word *x=row(i), *y=row(j), *left=row(a), *right=row(b);
+        for (int w=0;w<size;w++) {
+            Word fresh=left[w]&right[w]&~(x[w]&y[w]);
+            if (fresh) {changed=true; x[w]|=fresh; y[w]|=fresh;}
+        }
+        return changed;
+    }
     bool add(int i, int j) {
         bool changed=false;
         Word *x=row(i), *y=row(j);
@@ -27,7 +36,7 @@ struct Clauses {
     std::vector<std::vector<std::pair<int,int>>> index;
 
     Clauses(int n, int k, int m, const int *x, const int *y, const Event *e,
-            const int *ids, int words)
+            const int *ids, int words, bool joint=false)
         : size(words), low(size), high(size), can(n,size), done(m,size), index(n) {
         if (!size) return;
         // Each clause is a contiguous bit interval within one machine word.
@@ -67,14 +76,18 @@ struct Clauses {
                 }
             }
         }
-        // Ancestors along each individual token's surviving path graph.
+        // An earlier swap puts both outputs on the way to the future event.
+        // The weaker check follows only one of the two paths at a time.
         bool more=true;
         while (more) {
             more=false;
             for (int i=0;i<m;i++) {
                 auto [a,b,c,d]=e[i];
-                more |= can.add(a,c);
-                more |= can.add(b,d);
+                if (joint) more |= can.joint(a,b,c,d);
+                else {
+                    more |= can.add(a,c);
+                    more |= can.add(b,d);
+                }
             }
         }
     }
