@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 52B · Teaching the credit rule
+
+[Public pilot](phase3/DOCK_RESULT.md) · [evidence](phase3/dock-9345.json).
+A Qwen3-4B adapter assigned blame in its own training loop. Reset
+pupils improved sharply at G2. Freezing the outer rule there matched
+G6. Blind Live reached 30.55% @1 against 42.57% for a fixed alarm
+training the same adapter. All 88,831 claimed schedules passed replay.
+Neither mode passed any of the four gates. Keep the exam closed.
+The load cap here rises to 24. Use fe505fab to replay 52A at 16.
+
 ### 52A · Warehouse scheduling
 
 [Deletion and the two-room obstruction](phase3/PALLET.md) ·

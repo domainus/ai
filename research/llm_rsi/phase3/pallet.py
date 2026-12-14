@@ -7,7 +7,7 @@ import numpy as np
 
 
 CELLS = 64
-BOXES = 16
+BOXES = 24
 LENGTH = 12
 ROW = 2+BOXES*(LENGTH+1)
 MASK = (1 << CELLS)-1

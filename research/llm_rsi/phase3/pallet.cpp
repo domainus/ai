@@ -6,7 +6,7 @@
 
 namespace {
 using U = uint64_t;
-constexpr int K=16, T=12, W=2+K*(T+1);
+constexpr int K=24, T=12, W=2+K*(T+1);
 constexpr U WEST = ~U(0)/255, EAST = WEST<<7;
 inline U bit(int i) {return U(1)<<i;}
 inline int take(U &b) {int j=__builtin_ctzll(b); b&=b-1; return j;}
