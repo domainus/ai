@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 40C · Hold every paid answer fixed
+
+[Public plan](phase3/HEIR.md). Each generation trains a replacement
+from zero using the graph states written by earlier teachers. Transfer
+only the program to a new school. Its pupil must teach yet another
+solver. Compare with a fixed schedule and a source-free teacher.
+Keys 9163–67. Seven focused tests pass. Ledger 325.
+
 ### 40B · One learned row was sufficient at transfer
 
 [Intervention](phase3/CASCADE_SHARED.md). Refit one check on all
