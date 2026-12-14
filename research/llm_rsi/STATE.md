@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 47D · Diagnostic feedback leaves room to improve test writing
+
+[Shortest tests and fixed controls](phase3/STREAM_TRIGGER.md).
+Three ports suffice for exponentially long triggers. A fixed
+Bayesian debugger used eight diagnostic probes to reach 61.07%
+on its first attempt across six depths. A compositional driver
+reached 62.19%. All 395,588 probes replayed. Both knew which
+event was requested. Next withhold that event until questioning
+ends and test how well a fresh solver learns from the replies.
+
 ### 47C · A direct wiring algorithm saturates the public task
 
 [Extraction](phase3/STREAM_PEEL.md). Two silent transitions
