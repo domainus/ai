@@ -52,7 +52,7 @@ struct Pair {
 // gain and events each have two rows. In the first replace the next full
 // action with a skip on the small reducer's path. In the second do the dual.
 extern "C" int credit(int m,int r,int k,const Byte* rules,int active,int batch,int width,
-                      const Byte* words,int64_t* gain,int64_t* events,int64_t* stats) {
+                      int first,const Byte* words,int64_t* gain,int64_t* events,int64_t* stats) {
     Trie trie(m,k,rules);
     for(int i=0;i<r;++i) trie.add(i);
     Pair model{trie,r,{}};
@@ -64,7 +64,7 @@ extern "C" int credit(int m,int r,int k,const Byte* rules,int active,int batch,i
         int n=0;
         while(n<width && word[n]!=255) ++n;
         std::fill(visible.begin(),visible.end(),Byte(0));
-        for(int dir=0;dir<2;++dir) {
+        for(int dir=first;dir<2;++dir) {
             int opposite=dir?active:r;
             s.start(word,n);
             int value=model.finish(s,opposite);
@@ -90,7 +90,7 @@ extern "C" int credit(int m,int r,int k,const Byte* rules,int active,int batch,i
                 gain[i]+=d;
                 ++events[i];
                 if(!dir) visible[id]=1;
-                if(dir && !visible[id]) {
+                if(dir && first==0 && !visible[id]) {
                     ++counts[6];
                     counts[7]+=d;
                 }
@@ -100,6 +100,7 @@ extern "C" int credit(int m,int r,int k,const Byte* rules,int active,int batch,i
                 }
                 value=after;
             }
+            if(first==1) counts[1]=value;
             if(value!=int(s.out.size())) return row+1;
         }
     }

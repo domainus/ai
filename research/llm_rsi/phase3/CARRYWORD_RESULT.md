@@ -119,3 +119,59 @@ supporting rules when installing a small subset. This is a candidate
 explanation. No single causal mechanism was identified. Test it by
 retaining dependencies and comparing with fixed direct search under
 the same slot cap. No claim of recursive improvement or sealed test.
+
+## Review correction · credit depends on the available partners
+
+A Gemini 4 Neon review of 97a1d22a challenged my conclusion about
+ranking. The original Backward method priced actions with thousands
+of partners available, even though the deployed compiler could keep
+only 96. I repeated the comparison with a 192-rule shortlist. I also
+added the missing adaptive direction and a fixed method that reuses
+all practice programs. This is a **post hoc** test on the same public
+tasks. The original records and tie order are unchanged. The profile
+control regenerated exactly the 48 earlier Table banks and every
+reported output length.
+
+| Method | Saved % | @1 % | @4 % | @16 % | D* at 1/4/16 | Gap pp | ms |
+|---|---:|---:|---:|---:|---|---:|---:|
+| Table again | 6.01 | 44.64 | 56.87 | 65.97 | 5/6/7 | +0.95 | 91 |
+| 192, full-path credit | 6.23 | 46.09 | 63.05 | 71.70 | 5/7/8 | +2.02 | 577 |
+| 192, firing count | 6.12 | 44.53 | 53.47 | 59.90 | 5/6/7 | +3.15 | 557 |
+| Prune by firing count | 6.14 | 44.67 | 53.79 | 60.07 | 5/6/7 | +2.48 | 320 |
+| Adaptive Backward | 5.82 | 41.89 | 63.19 | 74.83 | 5/7/8 | +1.55 | 1,007 |
+| Reuse all profiles | 6.27 | 46.58 | 58.47 | 66.67 | 5/6/7 | +1.64 | 619 |
+
+Both 192 methods make the same Table shortlist, run the full-path
+credit calculation against it, then rank by net charge or firings.
+A pure firing control could skip continuations. Prune starts with
+384 Table choices and retains 224, 144 then 96 on firing count.
+Adaptive Backward adds 16 by full-path credit at each of six
+disjoint batches. Reuse adds 16 by Table score each time with all
+1,728 inputs. The small shortlist makes the F-path closer to
+deployment. It improves @1 by 2.11 points over unrestricted Backward
+and 1.56 over its paired firing control. I retract the broad
+dismissal of credit. Its value depends on the reference bank.
+The simpler reuse method still leads these arms at @1 and in total
+savings. Retry rates allow a different compiler to win for each
+program and can reward variability across builds.
+
+[Single direction](rewrite_credit.py) now skips all S-path
+continuations on request. The 192 method used 5,184 whole scans,
+16,891 continuations and 7.21 million replay and reference rewrites
+on average. Reuse needed 10,368 whole scans and no continuations.
+Timings include first-use costs and exclude shared setup as above.
+All 82,944 additional outputs passed. [Source](shrink_credit.py) ·
+[lengths and work](carryword-short-9206.json).
+
+Even agreement in sign can mislead. The review supplied six words
+on rules 0 and 1 from 43C. Take three rewarding chains 01, two
+rewarding chains 10 and one costly singleton 0. Rule 0 gets +4 and
++2 credit on the two paths but raises the gate count from 76 to
+78 alone. Both together use 68. The [regression test](../../../tests/test_rsi_phase3_shrink_credit.py)
+also checks the one-direction implementation against the original
+on both signs. Visibility by opportunities equals the optional
+full choice at that decision only when no higher-priority suffix has
+already won. For example a shorter optional cancellation of 00 can
+preempt a 0000 rule across decisions. The comparisons above use
+minimal patterns. The unbounded chain needs wider joint patterns
+once it has more than four distinct switches.

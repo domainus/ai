@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 43C review · Scoring a short list worked better
+
+[Paired rerun](phase3/CARRYWORD_RESULT.md#review-correction--credit-depends-on-the-available-partners).
+I had dismissed signed compiler credit too broadly. Ranking 192
+shortlisted options by backward credit reached 46.09% @1 against
+43.99% for the unrestricted reference. Reusing every profile at
+each round reached 46.58% with a simpler fixed method. Same keys
+9205–06, 82,944 additional valid outputs, no learned procedure.
+
 ### 43D · Six rounds of gains from a fixed procedure
 
 [Proof and results](phase3/RULE_SWAP.md). We can predict how a new

@@ -22,7 +22,7 @@ def native():
     a=np.ctypeslib.ndpointer(np.uint8,flags="C_CONTIGUOUS")
     i=ct.c_int
     counts=np.ctypeslib.ndpointer(np.int64,flags="C_CONTIGUOUS")
-    fn.argtypes=[i,i,i,a,i,i,i,a,counts,counts,counts]
+    fn.argtypes=[i,i,i,a,i,i,i,i,a,counts,counts,counts]
     fn.restype=i
     return fn
 
@@ -39,7 +39,7 @@ class Credit:
     neutral:np.ndarray
 
 
-def measure(g,bank,words,options):
+def _paths(g,bank,words,options,first):
     rules=tuple(bank)+tuple(options)
     m=r.alphabet(g)
     if not bank or not words or not options or len({u for u,v in rules})!=len(rules):
@@ -57,11 +57,22 @@ def measure(g,bank,words,options):
     gain=np.zeros_like(events)
     stats=np.zeros((len(words),10),np.int64)
     if native()(m,len(rules),table.shape[1],table,len(bank),len(words),width,
-                batch,gain,events,stats):
+                first,batch,gain,events,stats):
         raise ArithmeticError("rewrite or telescoping failure")
-    if np.any(gain.sum(1)!=stats[:,0].sum()-stats[:,1].sum()):
+    if np.any(gain[first:].sum(1)!=stats[:,0].sum()-stats[:,1].sum()):
         raise ArithmeticError("credit did not telescope")
+    if first:
+        return gain[1],events[1],stats[:,3]
     return Credit(stats[:,:2],gain,events,stats[:,2:4],stats[:,4:6],stats[:,6:8],stats[:,8:])
+
+
+def measure(g,bank,words,options):
+    return _paths(g,bank,words,options,0)
+
+
+def backward(g,bank,words,options):
+    """Full path only. Return signed gains, firing counts and rewrite work."""
+    return _paths(g,bank,words,options,1)
 
 
 def expose(g,bank,words,options,*,details=False):
