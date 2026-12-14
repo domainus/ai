@@ -39,3 +39,30 @@ def test_deterministic_compiling_and_fixed_controls():
         assert len(set(a))==f.SLOTS and min(a)>=0 and max(a)<len(x.uses)
     with pytest.raises(ValueError):
         x.apply("cd",(1,)*16)
+
+
+def test_fresh_reset_ballot_and_exact_retries():
+    from research.llm_rsi.phase3 import forge_reset as b, forge_read as read
+    w,lines=b.snapshot()
+    assert set(w)=={"g"+str(k) for k in range(7)}|set(f.FIXED)|set(t.ARMS[1:])|{"frozen"}
+    assert len(lines)==6 and w["frozen"] is w["g6"]
+    data=np.arange(np.prod(read.SHAPE),dtype="<u2").reshape(read.SHAPE)
+    assert np.array_equal(read.unpack(read.pack(data)),data)
+    y=np.array([[94]+[95]*15,[113]*16,[0]*16],dtype="<u2")
+    r=read.rates(np.array([100,100,0],dtype="<u2"),y)
+    assert np.allclose(r["pass6"],[1/48,1/12,1/3])
+    assert r["star"]==[0,0,0]
+    assert read.rates(np.array([100]),y[:1])["star"]==[5,5,6]
+
+
+def test_promotion_requires_record_late_and_all_controls():
+    from research.llm_rsi.phase3 import forge_reset as b, forge_read as read
+    x={k:{"main":{"pass6":[.10]*3,"star":[4]*3}} for k in (*b.snapshot()[0],"local","table")}
+    for i in range(1,7):
+        x[f"g{i}"]={"main":{"pass6":[.10+.01*i]*3,"star":[6]*3}}
+    assert read.screen(x)["passed"]
+    x["trial"]["main"]["pass6"][2]=.16
+    assert not read.screen(x)["tests"]["margin"]
+    del x["local"]
+    with pytest.raises(ValueError):
+        read.screen(x)
