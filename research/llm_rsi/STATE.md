@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 36F · The uniform SQL task rules out a simultaneous win
+
+[Derivation](phase3/UNIQUE_VALUE.md) · [public result](phase3/UNIQUE_VALUE_RESULT.md).
+Six strict gains reached the same relaxed root as a single static
+sweep at 6.38 times its work. The deployed planner achieved 71.283%
+@1. Any common policy matching it has @16 at most 85.609% vs Review
+at 88.676% on the uniform population. Hard cap, independent retries.
+All three checks passed. Review pending. Ledger 294, public 9103–04.
+Next let test designers learn structure shared across installations.
+No sealed access.
+
 ### 36E · A public verifier counted the complete set of wins
 
 [Identity](phase3/UNIQUE_ORBIT.md) · [forecast and test](phase3/UNIQUE_ORBIT_RESULT.md).
