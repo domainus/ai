@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 37D · Test the verifier on another solver’s guesses
+
+[Group price, predictions and design](phase3/GROUPS.md). Learn from
+failed and successful SQL transactions. The verifier can group guesses
+but cannot change their labels. Swap it during a solver update and
+transfer it to a fixed outside proposer and a zero-start learner.
+Compare with Hedge, full labels and the maximum SQL-work control.
+Public keys 9124–26, ledger 302. No sealed access.
+
 ### 37C · A strong fixed learner beat the test writer
 
 [Observed results and full controls](phase3/TRANSACTION_RESULT.md).
