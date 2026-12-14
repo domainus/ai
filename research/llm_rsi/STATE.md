@@ -9,6 +9,18 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 51A · Which instructions improve a compiler?
+
+[Proof and control](phase3/AND.md) · [exact census](phase3/and-census-9330.json)
+
+Six lanes, conditional double exchanges. At the balanced floor of
+`4n−4` reads at most four conditions fit. Keeping two twice-read
+inputs, a second sharp bound holds through eight inputs. All four
+new instructions lose standalone. Reuse lowers the best tree cost
+from 147,456 to 94,720 at 1,024 inputs. The exact static compiler
+provides a test for proposals that improve future builds. This is a
+public mathematical control. No learning claim or sealed access.
+
 ### 50A · Testing changes to the test procedure
 
 [Sharp experimental design limits](phase3/RACE_LATIN.md) ·
