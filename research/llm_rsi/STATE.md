@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 37C · A strong fixed learner beat the test writer
+
+[Observed results and full controls](phase3/TRANSACTION_RESULT.md).
+Live joined just 19/384 clean and 14/384 noisy tests. Ten local and
+transfer forecasts held. Live failed both screens. A direct metric
+trained on four-bit labels reached 62.59% / 52.12% at matched scale
+on public deployments (D*=8 vs Live 6). The task has room for growth.
+Next ask if a learned code can teach a reset pupil more per reply
+than this control. Ledger 301, public 9121–23. No sealed access.
+
 ### 37C · When one transaction can teach more than one test
 
 [Model boundary and precommit](phase3/TRANSACTION.md) ·
