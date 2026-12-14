@@ -9,6 +9,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 42D · Test the first irreversible error
+
+[Sharp certificate budget](phase3/LOCATE.md). A failed sequence of
+drops has exactly one first transition that destroys every optimal
+completion. With 32 possible positions, five simultaneous yes/no
+questions guarantee exact localization with probability 3/23.
+Five sequential questions guarantee it every time. Both values are
+sharp for the bit interface. Timeouts have to be measured separately.
+Use the randomized schedule and optimal weighted cuts as public
+controls for a learner that chooses its own training probes.
+
 ### 42C · Certify which search branches need a test
 
 [Exact cut and proof reuse](phase3/FENCE.md). On a solvable family,
