@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 38E · A fixed method broke the lock, the learned rule plateaued
+
+[Results](phase3/CROSSFIT_RESULT.md). Training on the other companies
+lifted link accuracy 45.24% → 76.73% at fixed hard assignment. On fresh
+migrations the 23-number updater reached 32.78 / 32.65% @1. Freezing
+at G2 matched within .01 points. Keeping a single matrix trained on
+the fixed questions reached 64.53% in both modes. 10/11 forecasts held.
+All advancement gates failed. Ledger 314. Next require improvements
+over retaining the evidence. No sealed access.
+
 **38E · Public test registered.** [Training a verifier on its own
 questions](phase3/CROSSFIT.md). Compare six visits with a learner
 given the same SQL budget on fixed trajectories. Only 23 numbers
