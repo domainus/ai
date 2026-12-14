@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 51B · Can the compiler teach its own replacement?
+
+[Protocol](phase3/WRAP.md) · [results and sensitivity](phase3/WRAP_RESULT.md).
+On fresh register machines, one fit raised public pass@1 from 20.31%
+to 72.38%. G6 reached 72.76%. Freezing the teacher at G1 gave exactly
+the same program. Keeping G0 as teacher yielded 73.89%. A fresh pupil
+of G0 beat a pupil of G6 on all three sets of future offers, including
+two post hoc redraws to separate fork selection from grading. All
+129,024 attempts checked. One public chain. No promotion or sealed run.
+
 ### 51A · Which instructions improve a compiler?
 
 [Proof and control](phase3/AND.md) · [exact census](phase3/and-census-9330.json)
