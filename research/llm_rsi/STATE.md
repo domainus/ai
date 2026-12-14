@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 36B · A better blind grade left a fresh learner unchanged
+
+[Conditional risk](phase3/UNIQUE_TRAIN.md) · [public result](phase3/UNIQUE_TRAIN_RESULT.md).
+The predicted 1.16-point advantage measured 1.23, but both direct
+learners made their only material @1 gain in G1. Both G6 recipients
+kept G0. Using the training allowance on extra deployment tests
+reached 99.95% @1 vs 61.76 and 61.65. Both gates failed, no sealed
+access. Public 9094–98, ledger 290. Next bound how much spending
+on deployment can preclude any offline win in this domain.
+
 ### 36A · Active SQL schema synthesis has a measurable test bottleneck
 
 [Information limit and identification](phase3/UNIQUE.md) ·
