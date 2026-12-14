@@ -9,6 +9,14 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 48C · Hard negatives made the next programs impossible
+
+[Two public keys](phase3/SELFTREE_CONTRAST.md). Choosing the highest
+ranked hit and miss yielded 13 exact programs in 384 tries. More fuel
+could recover just 17. Choosing only the top hit yielded 361 programs
+but still lost to the fixed ranking. G6 and First in 48B had passed
+on 31 identical trees out of 32. Close this teaching interface.
+
 ### 48B · A solver built all the trees in its own replacement
 
 [Public reset](phase3/SELFTREE_RESULT.md). The fixed builder made
