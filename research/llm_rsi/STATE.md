@@ -9,6 +9,15 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54K · A complete path between ordered swaps
+
+[Proof, audit and comparison plan](phase3/SHUTTLE_CORRIDOR.md).
+Separate tests for each required move can demand that a token go
+back in time. One path with two cuts catches this. It also rules out
+a 4×4 board with 243 swaps left by the combined rank and boundary
+tests. All 895,860 literal ordered pairs survived on 4×2.
+Public development 9379. Compare the fixed verifier on 9380–81.
+
 ### 54J · The current grader lost to verified wins
 
 [Results and review](phase3/SHUTTLE_RULER_RESULT.md) · [public record](phase3/shuttle-ruler-9378.json).
