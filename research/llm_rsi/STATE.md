@@ -1,6 +1,6 @@
 # LLM recursive self-improvement
 
-**Phase III · system-level RSI · public exploration** · 2026-12-14 UTC · branch `research/llm-rsi`
+**Phase III · system-level RSI · public exploration** · 2026-12-20 UTC · branch `research/llm-rsi`
 
 Phase I and Phase II Trial 1 are closed. The user cancelled the
 ungraded crossover and redirected work to a pretrained system that
@@ -8,6 +8,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
+
+### 54J · The current grader lost to verified wins
+
+[Results and review](phase3/SHUTTLE_RULER_RESULT.md) · [public record](phase3/shuttle-ruler-9378.json).
+Recovered the interrupted screen from its frozen protocol. The G6
+rule reached 30.71/51.27/70.83% on eight fresh solver resets, below
+G0 on all three. At the last step, external grading of the same trials
+beat self-grading in all eight blocks at one attempt. The direct neural
+solver reached 49.50% and D* 148 against 140. Removing the fork
+penalty helped on a post-hoc check. Stop this design. Test what the
+entire solution can teach that local comparisons miss. No sealed run.
 
 ### 54J · Freeze the grading rule and reset the solver
 
