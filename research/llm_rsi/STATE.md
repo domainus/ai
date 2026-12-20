@@ -9,6 +9,16 @@ changes its own improvement loop. Keep all prior ladders retired.
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
 
+### 54K · Proof versus retries
+
+[Result](phase3/SHUTTLE_CORRIDOR_RESULT.md) · [public 9381](phase3/shuttle-corridor-9381.json).
+On 192 new boards, whole paths lifted Qwen @1 from 51.30% to
+60.12% and D* from 148 to 152. Keeping pair conflicts accounted
+for 4.75 points. Four restarts reached 75.39% and D* 156 in 11.02 s
+against 40.57 s for paths. Numeric Path reached 62.08%.
+All 39,216 successes replayed. A stronger fixed method still loses
+to the compute control. No evidence of an improving loop.
+
 ### 54K · A complete path between ordered swaps
 
 [Proof, audit and comparison plan](phase3/SHUTTLE_CORRIDOR.md).

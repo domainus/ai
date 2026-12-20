@@ -1,11 +1,13 @@
 """Independent route replay and uncompressed path checks for 54K."""
 from functools import cache
+import json
 from random import Random
 
 import numpy as np
 import pytest
 
 from research.llm_rsi.phase3 import shuttle as sh, shuttle_corridor as cc
+from research.llm_rsi.phase3 import shuttle_corridor_result as result
 from research.llm_rsi.phase3 import shuttle_order as so, shuttle_table as st
 from research.llm_rsi.phase3.shuttle_cover import Cover
 
@@ -120,3 +122,18 @@ def test_changed_pivots_equal_fresh_sweeps_in_both_directions():
         run = Cover(full).run(np.arange(4), 5000)
         assert np.all(run.stats[:, 0] == 1)
         assert all(g.verify(board, path.tolist()) for path in run.paths)
+
+
+def test_public_recount_detects_a_moved_restart_even_if_counts_match():
+    data = json.loads((result.HERE/"shuttle-corridor-9381.json").read_text())
+    scores = result.check(data)
+    assert scores["path_deep"].shape == (8, 24, 3)
+    panel = data["panels"][-1]["arms"]
+    four = panel["links_deep_four"]["masks"]
+    i = next(i for i, m in enumerate(panel["links_deep"]["masks"])
+             if m and four[i] != 65535)
+    m = panel["links_deep"]["masks"][i]
+    free = 65535 ^ four[i]
+    four[i] ^= (m & -m) | (free & -free)
+    with pytest.raises(AssertionError):
+        result.check(data)
