@@ -1,6 +1,6 @@
 # LLM recursive self-improvement
 
-**Phase III · system-level RSI · public exploration** · 2026-12-20 UTC · branch `research/llm-rsi`
+**Phase III · system-level RSI · public exploration** · 2026-12-21 UTC · branch `research/llm-rsi`
 
 Phase I and Phase II Trial 1 are closed. The user cancelled the
 ungraded crossover and redirected work to a pretrained system that
@@ -8,6 +8,17 @@ changes its own improvement loop. Keep all prior ladders retired.
 
 [Phase III design](phase3/DESIGN.md) · [hardware and model](phase3/inventory.json)
 · [public editor reset](phase3/RESET.md) · [feedback](phase3/FEEDBACK.md)
+
+### 54L · Removing a proof and keeping a solution
+
+[Exact game, two physical witnesses and checks](phase3/SHUTTLE_CAUSES.md).
+The only choice common to every explanation of a hole can occur
+in a correct route. For m simultaneous vetoes and one expected
+error in total, worst-case target retention with one plan is
+1/(m+2) under per-coordinate bounds and (1−1/m)^m under the
+same bounds after every history. Derived the exact list guarantee.
+Public development 9382. Test whether a learned procedure can
+acquire new evidence from the failures. No neural or sealed claim.
 
 ### 54K · Proof versus retries
 
